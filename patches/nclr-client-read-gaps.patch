@@ -1,0 +1,177 @@
+diff --git a/abi/nclr-wire-contract.json b/abi/nclr-wire-contract.json
+index 76e86b8b..23ce94d6 100644
+--- a/abi/nclr-wire-contract.json
++++ b/abi/nclr-wire-contract.json
+@@ -58,7 +58,7 @@
+     "crates/horizon-mod-api-gen/src/surface/wire_forms.rs": "c657e56ec23889c4d1ecdcfd4aa2dbcf7a3319d140cca2b4482787056c062ae6",
+     "crates/horizon-mod-api-gen/src/wire/append.rs": "699b60fbf2231b7a182f0ee27b6a17ac7a1854d07403e321ef5aad1c0423d2d0",
+     "crates/horizon-mod-api-gen/src/wire/borrowed.rs": "886d570ad909aad2e890d4d52c82147e63919aeda2a0e142ac7b29bc0578fcca",
+-    "crates/horizon-mod-api-gen/src/wire/calls.rs": "77e2d0f2c777c60081a697eeb5c4d0ef4bbf2db0f42df5e61742a69e71d8317e",
++    "crates/horizon-mod-api-gen/src/wire/calls.rs": "afc3070b55421adab41e2307e76152e32ada7c0a4b338f62dc0b61c636d6c14d",
+     "crates/horizon-mod-api-gen/src/wire/host.rs": "fd6fb60befe682c5b31743396c633e551ee8d7806a46bf3dda5a25679197ddde",
+     "abi/nclr-call-adapters.json": "a9d95819358ee614850b090f82dbc6b3a811242f66584f728ab4fed8ec0e9fc7",
+     "crates/horizon-mod-wasm/src/calls.rs": "404649ff71e58c90d49179f3ce8d8735af12c50f8363e07c5a355ec82aede2ed",
+@@ -1456,7 +1456,7 @@
+     "crates/horizon-mod-vocab/src/host/client_render.rs": "4e7a1f273394ef142589b3286ef94700095528c4d8c56e291d9088975da67c21",
+     "crates/horizon-mod-vocab/src/host/client_text.rs": "aeca454244499160e58aa8ae02a2f23178ac490c71063b9446e36c2d94739ad2",
+     "crates/horizon-mod-vocab/src/host/client_view.rs": "cc5e618eb66508be7b68f98dd0bc10ff3aa34e233fb5e83adecb55143034bee4",
+-    "crates/horizon-mod-vocab/src/host/config.rs": "4e9051c154c2a9271e4dc6fad0f3ffcab765a80cc1dd8963553132ddcb3a2728",
++    "crates/horizon-mod-vocab/src/host/config.rs": "7fef84516043b64eb9fc54674856cc8a5bf6a33ef7f7e9f5ff8b1f5d3a4be0ec",
+     "crates/horizon-mod-vocab/src/host/data_maps.rs": "c201c051b1e7fac305248a461b6600b0d061e24d9714fdf40aa7e9450e502afa",
+     "crates/horizon-mod-vocab/src/host/diagnostics.rs": "87ffa5d9bc175e62bb9f7852c046f13e07342a62613ea8a8a5b228c15a28987f",
+     "crates/horizon-mod-vocab/src/host/displays.rs": "bee84c3189a807ee5a630517d6a5254cd5d1b2a373640ad1a92bfd360c1f12c7",
+@@ -1768,7 +1768,7 @@
+     "crates/horizon-mod-vocab/src/hooks/screen_action_pre.rs": "c7999fc6a76547bde3d051dc3efe21213e9afed7bb87a810a110f732fdae7556",
+     "crates/horizon-mod-vocab/src/hooks/supports_enchantment.rs": "2f3f60ecba82da0070eca61b647fc3d9d163f22355f5442ce97a7981dfcf1f47"
+   },
+-  "generated_host_sha256": "8ba178060a976a461fbbfb2cb106329faf0300761c041e740c5668d97c141e52",
++  "generated_host_sha256": "625444bcee04b82e4bff42895e59884c538f35b8cf0ed98e925af29f61636844",
+   "imports": [
+     {
+       "id": 0,
+@@ -12369,6 +12369,61 @@
+       "id": 2119,
+       "owner": "Host",
+       "method": "register_declarative_biome_mapper"
++    },
++    {
++      "id": 2120,
++      "owner": "ClientHost",
++      "method": "client_difficulty"
++    },
++    {
++      "id": 2121,
++      "owner": "ClientHost",
++      "method": "client_game_rule"
++    },
++    {
++      "id": 2122,
++      "owner": "ClientHost",
++      "method": "client_game_rules"
++    },
++    {
++      "id": 2123,
++      "owner": "Tags",
++      "method": "name"
++    },
++    {
++      "id": 2124,
++      "owner": "Tags",
++      "method": "damage_type_in_tag"
++    },
++    {
++      "id": 2125,
++      "owner": "Tags",
++      "method": "item_tags"
++    },
++    {
++      "id": 2126,
++      "owner": "Tags",
++      "method": "block_tags"
++    },
++    {
++      "id": 2127,
++      "owner": "Tags",
++      "method": "fluid_tags"
++    },
++    {
++      "id": 2128,
++      "owner": "Tags",
++      "method": "item_tag_names"
++    },
++    {
++      "id": 2129,
++      "owner": "Tags",
++      "method": "block_tag_names"
++    },
++    {
++      "id": 2130,
++      "owner": "Tags",
++      "method": "fluid_tag_names"
+     }
+   ],
+   "exports": [
+diff --git a/crates/horizon-client/src/game/modding/native_level_world.rs b/crates/horizon-client/src/game/modding/native_level_world.rs
+index bbf7ad30..c34f2090 100644
+--- a/crates/horizon-client/src/game/modding/native_level_world.rs
++++ b/crates/horizon-client/src/game/modding/native_level_world.rs
+@@ -463,6 +463,33 @@ impl Game<'_> {
+             .filter_map(|r| Some((r.name.clone(), rules.get(&r.name)?)))
+             .collect())
+     }
++    /// The difficulty the server synced to this client (`peaceful`..`hard`).
++    /// None before the client joins a world.
++    pub(super) fn client_difficulty(&self) -> Option<&'static str> {
++        self.remote.as_ref().is_some_and(|r| r.logged_in).then(|| {
++            DIFFICULTIES
++                .get(usize::from(self.ui.difficulty))
++                .copied()
++        })?
++    }
++    /// A game rule's value as the client knows it, by namespaced or bare id.
++    pub(super) fn client_game_rule(&self, id: &str) -> Option<GameRuleValue> {
++        if !self.remote.as_ref().is_some_and(|r| r.logged_in) {
++            return None;
++        }
++        self.ui.rules.get(id)
++    }
++    /// Every game rule the client knows, by namespaced id.
++    pub(super) fn client_game_rules(&self) -> Vec<(String, GameRuleValue)> {
++        if !self.remote.as_ref().is_some_and(|r| r.logged_in) {
++            return Vec::new();
++        }
++        let rules = &self.ui.rules;
++        rules
++            .available_rules()
++            .filter_map(|r| Some((r.name.clone(), rules.get(&r.name)?)))
++            .collect()
++    }
+     /// The rain and thunder levels, each 0.0 to 1.0 (`Level.getRainLevel`,
+     /// `getThunderLevel` at partial tick 1.0): both 0 in a level with no weather.
+     /// Reads any open server level or the client's current synchronized level;
+diff --git a/crates/horizon-mod-api-gen/src/wire/calls.rs b/crates/horizon-mod-api-gen/src/wire/calls.rs
+index ea860c0b..42db44ce 100644
+--- a/crates/horizon-mod-api-gen/src/wire/calls.rs
++++ b/crates/horizon-mod-api-gen/src/wire/calls.rs
+@@ -1671,6 +1671,17 @@ pub(super) const APPENDED_IMPORTS: &[(&str, &str)] = &[
+     ("ClientHost", "utc_offset_at"),
+     ("BlockEntityDrawContext", "quads"),
+     ("Host", "register_declarative_biome_mapper"),
++    ("ClientHost", "client_difficulty"),
++    ("ClientHost", "client_game_rule"),
++    ("ClientHost", "client_game_rules"),
++    ("Tags", "name"),
++    ("Tags", "damage_type_in_tag"),
++    ("Tags", "item_tags"),
++    ("Tags", "block_tags"),
++    ("Tags", "fluid_tags"),
++    ("Tags", "item_tag_names"),
++    ("Tags", "block_tag_names"),
++    ("Tags", "fluid_tag_names"),
+ ];
+ 
+ // Upstream appends new host calls into the method list; NCLR's numeric wire contract
+diff --git a/crates/horizon-mod-vocab/src/host/config.rs b/crates/horizon-mod-vocab/src/host/config.rs
+index 72a1e9d4..eaa28f49 100644
+--- a/crates/horizon-mod-vocab/src/host/config.rs
++++ b/crates/horizon-mod-vocab/src/host/config.rs
+@@ -384,4 +384,19 @@ pub trait ConfigClientHost {
+         pos: BlockPos,
+         hit: BlockHit,
+     ) -> Option<BlockState>;
++    /// Side: client. The difficulty the server synced to this client
++    /// (`peaceful`, `easy`, `normal`, `hard`), as `/difficulty` names it.
++    /// None before the client joins a world.
++    #[access(WorldOnly)]
++    fn client_difficulty(&self) -> Option<&'static str>;
++    /// Side: client. A game rule's value as the client knows it, by namespaced or
++    /// bare id (`minecraft:do_daylight_cycle` or `do_daylight_cycle`). None for an
++    /// unknown rule or before the client joins a world. Rules the server does not
++    /// sync stay at their default value.
++    #[access(WorldOnly)]
++    fn client_game_rule(&self, id: &str) -> Option<GameRuleValue>;
++    /// Side: client. Every game rule the client knows, by namespaced id, with its
++    /// current value. Empty before the client joins a world.
++    #[access(WorldOnly)]
++    fn client_game_rules(&self) -> Vec<(String, GameRuleValue)>;
+ }
