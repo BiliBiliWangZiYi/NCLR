@@ -848,6 +848,11 @@ fn convert_generic_with_vanilla(
                             "method": hook.method,
                             "point": hook.point,
                             "static": hook.static_handler,
+                            "injector": hook.injector,
+                            "atTarget": hook.at_target,
+                            "member": hook.member,
+                            "cancellable": hook.cancellable,
+                            "priority": hook.priority,
                         }));
                     }
                 }

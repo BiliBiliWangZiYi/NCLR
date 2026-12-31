@@ -1,55 +1,8 @@
-diff --git a/crates/horizon-client/src/game.rs b/crates/horizon-client/src/game.rs
---- a/crates/horizon-client/src/game.rs
-+++ b/crates/horizon-client/src/game.rs
-@@ -2086,6 +2086,8 @@
-     pvp: pvp::PvpState,
-     /// Horizon mods (`game/modding/mods/mod.rs`), none running unless turned on.
-     mods: mods::ModsState,
-+    /// Bounded server-side Fabric runtime sessions (`game/modding/fabric_server.rs`).
-+    fabric_server: fabric_server::FabricServer,
-     /// The in-game browser's worker, separate from the cloneable reload inputs.
-     mod_jobs: mod_browser::Jobs,
-     /// Every item and recipe, for mods (`game/modding/native_recipes.rs`), made once.
-@@ -3695,7 +3697,8 @@
-         // with none looks at no chunk.
-         self.tickets.record_changes(
-             self.is_logical_server()
--                && mod_api::__private::listened(mod_api::HookId::ChunkTicketLevelUpdated),
-+                && (mod_api::__private::listened(mod_api::HookId::ChunkTicketLevelUpdated)
-+                    || self.fabric_server_listens_chunk_status()),
-         );
-         self.tickets.update(sources);
-         self.run_chunk_ticket_level_updates();
-@@ -4641,6 +4644,7 @@
-         let mut exp_to_drop = None;
-         self.native_break_block(pos, state, &mut canceled, &mut exp_to_drop);
-         if canceled {
-+            self.fabric_block_break_after(pos, state, true);
-             return Ok(false);
-         }
-         let broken = state;
-@@ -4789,6 +4793,9 @@
-         }
-         self.pending.clear(pos);
-         self.process_level_events()?;
-+        if removed {
-+            self.fabric_block_break_after(pos, broken, false);
-+        }
-         Ok(removed)
-     }
-     /// The `ItemStack.interactLivingEntity` fallback in `Player.interactOn`,
-@@ -12412,6 +12419,7 @@
-             extras: Default::default(),
-             pvp: Default::default(),
-             mods: mod_sources,
-+            fabric_server: Default::default(),
-             mod_jobs: Default::default(),
-             recipe_tables: Default::default(),
-             panel: Default::default(),
 diff --git a/crates/horizon-client/src/game/entities/entity.rs b/crates/horizon-client/src/game/entities/entity.rs
+index 7c5abdcb..66a31be7 100644
 --- a/crates/horizon-client/src/game/entities/entity.rs
 +++ b/crates/horizon-client/src/game/entities/entity.rs
-@@ -1438,6 +1438,7 @@
+@@ -1438,6 +1438,7 @@ macro_rules! damage_level_of {
          .with_attributes(&$game.motion.attributes)
          .with_epoch($game.native_lifecycle.epoch())
          .with_entity_attachments(&$game.entity_attachments)
@@ -57,7 +10,7 @@ diff --git a/crates/horizon-client/src/game/entities/entity.rs b/crates/horizon-
          .attacked_by($game.combat.attack())
      };
      ($game:ident, $attack:expr) => {
-@@ -1451,6 +1452,7 @@
+@@ -1451,6 +1452,7 @@ macro_rules! damage_level_of {
          .with_attributes(&$game.motion.attributes)
          .with_epoch($game.native_lifecycle.epoch())
          .with_entity_attachments(&$game.entity_attachments)
@@ -65,7 +18,7 @@ diff --git a/crates/horizon-client/src/game/entities/entity.rs b/crates/horizon-
          .attacked_by($attack)
      };
      ($game:ident) => {
-@@ -1464,6 +1466,7 @@
+@@ -1464,6 +1466,7 @@ macro_rules! damage_level_of {
          .with_attributes(&$game.motion.attributes)
          .with_epoch($game.native_lifecycle.epoch())
          .with_entity_attachments(&$game.entity_attachments)
@@ -74,9 +27,10 @@ diff --git a/crates/horizon-client/src/game/entities/entity.rs b/crates/horizon-
  }
  pub(super) use damage_level_of;
 diff --git a/crates/horizon-client/src/game/mobs/creatures/borrowed_tick.rs b/crates/horizon-client/src/game/mobs/creatures/borrowed_tick.rs
+index 8e4292ba..8cd158f5 100644
 --- a/crates/horizon-client/src/game/mobs/creatures/borrowed_tick.rs
 +++ b/crates/horizon-client/src/game/mobs/creatures/borrowed_tick.rs
-@@ -243,7 +243,8 @@
+@@ -243,7 +243,8 @@ impl Game<'_> {
                  )
                  .with_attributes(&self.motion.attributes)
                  .with_epoch(self.native_lifecycle.epoch())
@@ -87,9 +41,10 @@ diff --git a/crates/horizon-client/src/game/mobs/creatures/borrowed_tick.rs b/cr
                  // Vanilla's goals and sensors scan every player of the level
                  // (`mobs/level_players.rs`): with two players or more, each
 diff --git a/crates/horizon-client/src/game/mobs/creatures/death_tail.rs b/crates/horizon-client/src/game/mobs/creatures/death_tail.rs
+index c8b0382a..fa16123c 100644
 --- a/crates/horizon-client/src/game/mobs/creatures/death_tail.rs
 +++ b/crates/horizon-client/src/game/mobs/creatures/death_tail.rs
-@@ -19,7 +19,9 @@
+@@ -19,7 +19,9 @@ impl Game<'_> {
              // CopperGolem.dropEquipment: the preserved equipment too.
              self.golem_drop_equipment(dying);
          }
@@ -101,9 +56,10 @@ diff --git a/crates/horizon-client/src/game/mobs/creatures/death_tail.rs b/crate
          }
          let (damage_type, attacker) = source.unwrap_or(("minecraft:generic", 0));
 diff --git a/crates/horizon-client/src/game/mobs/creatures/mod.rs b/crates/horizon-client/src/game/mobs/creatures/mod.rs
+index 42090d95..91babdca 100644
 --- a/crates/horizon-client/src/game/mobs/creatures/mod.rs
 +++ b/crates/horizon-client/src/game/mobs/creatures/mod.rs
-@@ -2385,6 +2385,7 @@
+@@ -2385,6 +2385,7 @@ impl Game<'_> {
                  .with_attributes(&self.motion.attributes)
                  .with_epoch(self.native_lifecycle.epoch())
                  .with_entity_attachments(&self.entity_attachments)
@@ -112,9 +68,10 @@ diff --git a/crates/horizon-client/src/game/mobs/creatures/mod.rs b/crates/horiz
                  if let Some(att_idx) = causing_mob_idx
                      && let Ok([t, att]) = self.mobs.get_disjoint_mut([target_idx, att_idx])
 diff --git a/crates/horizon-client/src/game/mobs/dragon.rs b/crates/horizon-client/src/game/mobs/dragon.rs
+index 0cdf7b0c..babdb02e 100644
 --- a/crates/horizon-client/src/game/mobs/dragon.rs
 +++ b/crates/horizon-client/src/game/mobs/dragon.rs
-@@ -2444,7 +2444,9 @@
+@@ -2444,7 +2444,9 @@ impl Game<'_> {
              d.handle_killing_blow();
          }
          self.settle_dragon_phases();
@@ -127,9 +84,10 @@ diff --git a/crates/horizon-client/src/game/mobs/dragon.rs b/crates/horizon-clie
          }
 diff --git a/crates/horizon-client/src/game/modding/fabric_server.rs b/crates/horizon-client/src/game/modding/fabric_server.rs
 new file mode 100644
+index 00000000..9cb61948
 --- /dev/null
 +++ b/crates/horizon-client/src/game/modding/fabric_server.rs
-@@ -0,0 +1,1748 @@
+@@ -0,0 +1,2908 @@
 +//! Server-side Fabric runtime bridge. Guest code stays inside the bounded
 +//! runtime crate; this module converts Horizon's native server hooks into the
 +//! subset of Fabric API events, commands and payloads it can observe.
@@ -137,8 +95,8 @@ new file mode 100644
 +use horizon_protocol::packets::play::Clientbound as C;
 +use mod_api::{BlockClick, LogicalSide};
 +use horizon_client::fabric_items::runtime::{
-+    ServerCommandArg, ServerCommandSource, ServerEntityInfo, ServerInteractionResult,
-+    ServerOutgoing, ServerPlayerInfo, ServerStack, ServerValue, ServerDamage,
++    ServerCommandArg, ServerCommandSource, ServerEntityInfo, ServerHost, ServerInteractionResult,
++    ServerOutgoing, ServerPlayerInfo, ServerSession, ServerStack, ServerValue, ServerDamage,
 +};
 +use std::collections::BTreeSet;
 +
@@ -149,11 +107,16 @@ new file mode 100644
 +    commands: Vec<FabricCommandBinding>,
 +    seen_block_entities: BTreeSet<(String, [i32; 3])>,
 +    local_player: Option<ServerPlayerInfo>,
++    runtime_blocks: BTreeSet<String>,
++    runtime_entities: BTreeSet<String>,
++    custom_blocks: std::collections::BTreeMap<(String, [i32; 3]), String>,
++    custom_block_entities: std::collections::BTreeMap<(String, [i32; 3]), String>,
 +}
 +
 +struct FabricCommandBinding {
 +    runtime: usize,
 +    literals: Vec<String>,
++    aliases: Vec<String>,
 +    arguments: Vec<String>,
 +    usage: String,
 +}
@@ -166,7 +129,20 @@ new file mode 100644
 +        let Some(programs) = mods.fabric.get() else {
 +            return;
 +        };
-+        *self.session.borrow_mut() = Some(programs.connect_server(&[]));
++        let session = programs.connect_server(&[]);
++        self.runtime_blocks.clear();
++        self.runtime_entities.clear();
++        for rt in &session.mods {
++            self.runtime_blocks.extend(rt.host.game.blocks.keys().cloned());
++            self.runtime_entities.extend(
++                rt.host
++                    .game
++                    .registered
++                    .keys()
++                    .filter_map(|key| key.strip_prefix("ENTITY_TYPE/").map(str::to_owned)),
++            );
++        }
++        *self.session.borrow_mut() = Some(session);
 +        self.loaded = true;
 +    }
 +
@@ -185,78 +161,54 @@ new file mode 100644
 +        })
 +    }
 +
-+    fn lifecycle(&mut self, phase: &str, dedicated: bool) -> bool {
-+        let mut session_ref = self.session.borrow_mut();
-+        let Some(session) = session_ref.as_mut() else {
-+            return false;
-+        };
++    fn lifecycle(session: &mut ServerSession, host: &mut dyn ServerHost, phase: &str, dedicated: bool) -> bool {
 +        for rt in &mut session.mods {
-+            if let Err(error) = rt.server_lifecycle(phase, dedicated) {
++            if let Err(error) = rt.server_lifecycle_with_host(phase, dedicated, &mut *host) {
 +                log::warn!("Fabric server lifecycle {phase}: {error}");
 +            }
 +        }
 +        true
 +    }
 +
-+    fn tick(&mut self, start: bool) -> bool {
-+        let mut session_ref = self.session.borrow_mut();
-+        let Some(session) = session_ref.as_mut() else {
-+            return false;
-+        };
++    fn tick(session: &mut ServerSession, host: &mut dyn ServerHost, start: bool) -> bool {
 +        for rt in &mut session.mods {
-+            if let Err(error) = rt.server_tick(start) {
++            if let Err(error) = rt.server_tick_with_host(start, &mut *host) {
 +                log::warn!("Fabric server tick: {error}");
 +            }
 +        }
 +        true
 +    }
 +
-+    fn level_tick(&mut self, start: bool, dimension: &str) -> bool {
-+        let mut session_ref = self.session.borrow_mut();
-+        let Some(session) = session_ref.as_mut() else {
-+            return false;
-+        };
++    fn level_tick(session: &mut ServerSession, host: &mut dyn ServerHost, start: bool, dimension: &str) -> bool {
 +        for rt in &mut session.mods {
-+            if let Err(error) = rt.server_level_tick(start, dimension) {
++            if let Err(error) = rt.server_level_tick_with_host(start, dimension, &mut *host) {
 +                log::warn!("Fabric server level tick: {error}");
 +            }
 +        }
 +        true
 +    }
 +
-+    fn player_join(&mut self, player: &ServerPlayerInfo) -> bool {
-+        let mut session_ref = self.session.borrow_mut();
-+        let Some(session) = session_ref.as_mut() else {
-+            return false;
-+        };
++    fn player_join(session: &mut ServerSession, host: &mut dyn ServerHost, player: &ServerPlayerInfo) -> bool {
 +        for rt in &mut session.mods {
-+            if let Err(error) = rt.server_player_join(player) {
++            if let Err(error) = rt.server_player_join_with_host(player, &mut *host) {
 +                log::warn!("Fabric server player join: {error}");
 +            }
 +        }
 +        true
 +    }
 +
-+    fn player_leave(&mut self, player: &ServerPlayerInfo) -> bool {
-+        let mut session_ref = self.session.borrow_mut();
-+        let Some(session) = session_ref.as_mut() else {
-+            return false;
-+        };
++    fn player_leave(session: &mut ServerSession, host: &mut dyn ServerHost, player: &ServerPlayerInfo) -> bool {
 +        for rt in &mut session.mods {
-+            if let Err(error) = rt.server_player_leave(player) {
++            if let Err(error) = rt.server_player_leave_with_host(player, &mut *host) {
 +                log::warn!("Fabric server player leave: {error}");
 +            }
 +        }
 +        true
 +    }
 +
-+    fn player_tick(&mut self, player: &ServerPlayerInfo, start: bool) -> bool {
-+        let mut session_ref = self.session.borrow_mut();
-+        let Some(session) = session_ref.as_mut() else {
-+            return false;
-+        };
++    fn player_tick(session: &mut ServerSession, host: &mut dyn ServerHost, player: &ServerPlayerInfo, start: bool) -> bool {
 +        for rt in &mut session.mods {
-+            if let Err(error) = rt.server_player_tick(player, start) {
++            if let Err(error) = rt.server_player_tick_with_host(player, start, &mut *host) {
 +                log::warn!("Fabric server player tick: {error}");
 +            }
 +        }
@@ -264,7 +216,7 @@ new file mode 100644
 +    }
 +
 +    fn use_block(
-+        &mut self,
++        session: &mut ServerSession, host: &mut dyn ServerHost,
 +        player: &ServerPlayerInfo,
 +        hand: &str,
 +        pos: [i32; 3],
@@ -273,10 +225,8 @@ new file mode 100644
 +        inside: bool,
 +        state: Option<(&str, &str)>,
 +    ) -> Option<ServerInteractionResult> {
-+        let mut session_ref = self.session.borrow_mut();
-+        let session = session_ref.as_mut()?;
 +        for rt in &mut session.mods {
-+            match rt.server_use_block(player, hand, pos, face, hit_location, inside, state) {
++            match rt.server_use_block_with_host(player, hand, pos, face, hit_location, inside, state, &mut *host) {
 +                Ok(ServerInteractionResult::Pass) => {}
 +                Ok(result) => return Some(result),
 +                Err(error) => log::warn!("Fabric UseBlockCallback: {error}"),
@@ -286,17 +236,15 @@ new file mode 100644
 +    }
 +
 +    fn attack_block(
-+        &mut self,
++        session: &mut ServerSession, host: &mut dyn ServerHost,
 +        player: &ServerPlayerInfo,
 +        hand: &str,
 +        pos: [i32; 3],
 +        face: &str,
 +        state: Option<(&str, &str)>,
 +    ) -> Option<ServerInteractionResult> {
-+        let mut session_ref = self.session.borrow_mut();
-+        let session = session_ref.as_mut()?;
 +        for rt in &mut session.mods {
-+            match rt.server_attack_block(player, hand, pos, face, state) {
++            match rt.server_attack_block_with_host(player, hand, pos, face, state, &mut *host) {
 +                Ok(ServerInteractionResult::Pass) => {}
 +                Ok(result) => return Some(result),
 +                Err(error) => log::warn!("Fabric AttackBlockCallback: {error}"),
@@ -306,15 +254,13 @@ new file mode 100644
 +    }
 +
 +    fn use_item(
-+        &mut self,
++        session: &mut ServerSession, host: &mut dyn ServerHost,
 +        player: &ServerPlayerInfo,
 +        hand: &str,
 +        stack: Option<&ServerStack>,
 +    ) -> Option<ServerInteractionResult> {
-+        let mut session_ref = self.session.borrow_mut();
-+        let session = session_ref.as_mut()?;
 +        for rt in &mut session.mods {
-+            match rt.server_use_item(player, hand, stack) {
++            match rt.server_use_item_with_host(player, hand, stack, &mut *host) {
 +                Ok(ServerInteractionResult::Pass) => {}
 +                Ok(result) => return Some(result),
 +                Err(error) => log::warn!("Fabric UseItemCallback: {error}"),
@@ -324,16 +270,14 @@ new file mode 100644
 +    }
 +
 +    fn use_entity(
-+        &mut self,
++        session: &mut ServerSession, host: &mut dyn ServerHost,
 +        player: &ServerPlayerInfo,
 +        hand: &str,
 +        entity: &ServerEntityInfo,
 +        stack: Option<&ServerStack>,
 +    ) -> Option<ServerInteractionResult> {
-+        let mut session_ref = self.session.borrow_mut();
-+        let session = session_ref.as_mut()?;
 +        for rt in &mut session.mods {
-+            match rt.server_use_entity(player, hand, entity, stack) {
++            match rt.server_use_entity_with_host(player, hand, entity, stack, &mut *host) {
 +                Ok(ServerInteractionResult::Pass) => {}
 +                Ok(result) => return Some(result),
 +                Err(error) => log::warn!("Fabric UseEntityCallback: {error}"),
@@ -343,17 +287,13 @@ new file mode 100644
 +    }
 +
 +    fn block_break_before(
-+        &mut self,
++        session: &mut ServerSession, host: &mut dyn ServerHost,
 +        player: &ServerPlayerInfo,
 +        pos: [i32; 3],
 +        state: Option<(&str, &str)>,
 +    ) -> bool {
-+        let mut session_ref = self.session.borrow_mut();
-+        let Some(session) = session_ref.as_mut() else {
-+            return true;
-+        };
 +        for rt in &mut session.mods {
-+            match rt.server_block_break_before(player, pos, state) {
++            match rt.server_block_break_before_with_host(player, pos, state, &mut *host) {
 +                Ok(true) => {}
 +                Ok(false) => return false,
 +                Err(error) => log::warn!("Fabric PlayerBlockBreakEvents.Before: {error}"),
@@ -363,50 +303,164 @@ new file mode 100644
 +    }
 +
 +    fn block_break_after(
-+        &mut self,
++        session: &mut ServerSession, host: &mut dyn ServerHost,
 +        player: &ServerPlayerInfo,
 +        pos: [i32; 3],
 +        state: Option<(&str, &str)>,
 +        canceled: bool,
 +    ) {
-+        let mut session_ref = self.session.borrow_mut();
-+        let Some(session) = session_ref.as_mut() else {
-+            return;
-+        };
 +        for rt in &mut session.mods {
-+            if let Err(error) = rt.server_block_break_after(player, pos, state, canceled) {
++            if let Err(error) = rt.server_block_break_after_with_host(player, pos, state, canceled, &mut *host) {
 +                log::warn!("Fabric PlayerBlockBreakEvents: {error}");
 +            }
 +        }
 +    }
 +
 +    fn block_entity_event(
-+        &mut self,
++        session: &mut ServerSession, host: &mut dyn ServerHost,
 +        load: bool,
 +        dimension: &str,
 +        pos: [i32; 3],
 +        state: Option<(&str, &str)>,
 +    ) {
-+        let mut session_ref = self.session.borrow_mut();
-+        let Some(session) = session_ref.as_mut() else {
-+            return;
-+        };
 +        for rt in &mut session.mods {
-+            if let Err(error) = rt.server_block_entity_event(load, dimension, pos, state) {
++            if let Err(error) = rt.server_block_entity_event_with_host(load, dimension, pos, state, &mut *host) {
 +                log::warn!("Fabric ServerBlockEntityEvents: {error}");
 +            }
 +        }
 +    }
 +
-+    fn register_commands(&mut self, dedicated: bool) -> Vec<mod_api::Command> {
-+        let mut session_ref = self.session.borrow_mut();
-+        let Some(session) = session_ref.as_mut() else {
-+            return Vec::new();
-+        };
-+        self.commands.clear();
++    fn config_event(
++        session: &mut ServerSession,
++        host: &mut dyn ServerHost,
++        phase: &str,
++        connection: u128,
++        dedicated: bool,
++    ) -> bool {
++        let mut handled = false;
++        for rt in &mut session.mods {
++            match rt.server_config_event_with_host(phase, connection, dedicated, &mut *host) {
++                Ok(()) => handled = true,
++                Err(error) => log::warn!("Fabric configuration event {phase}: {error}"),
++            }
++        }
++        handled
++    }
++
++    fn config_receive(
++        session: &mut ServerSession,
++        host: &mut dyn ServerHost,
++        channel: &str,
++        data: &[u8],
++        connection: u128,
++        dedicated: bool,
++    ) -> bool {
++        let mut handled = false;
++        for rt in &mut session.mods {
++            match rt.server_config_receive_with_host(
++                channel,
++                data,
++                connection,
++                dedicated,
++                &(),
++                &mut *host,
++            ) {
++                Ok(true) => handled = true,
++                Ok(false) => {}
++                Err(error) => log::warn!("Fabric configuration payload {channel}: {error}"),
++            }
++        }
++        handled
++    }
++
++    fn take_config_outgoing(session: &mut ServerSession) -> Vec<ServerOutgoing> {
++        let mut out = Vec::new();
++        for rt in &mut session.mods {
++            match rt.take_server_config_outgoing(&()) {
++                Ok(packets) => out.extend(packets),
++                Err(error) => log::warn!("Fabric configuration payload encode: {error}"),
++            }
++        }
++        out
++    }
++
++    fn login_event(
++        session: &mut ServerSession,
++        host: &mut dyn ServerHost,
++        phase: &str,
++        connection: u128,
++        dedicated: bool,
++    ) -> bool {
++        let mut handled = false;
++        for rt in &mut session.mods {
++            match rt.server_login_event_with_host(phase, connection, dedicated, &mut *host) {
++                Ok(()) => handled = true,
++                Err(error) => log::warn!("Fabric login event {phase}: {error}"),
++            }
++        }
++        handled
++    }
++
++    fn login_receive(
++        session: &mut ServerSession,
++        host: &mut dyn ServerHost,
++        channel: &str,
++        data: &[u8],
++        understood: bool,
++        connection: u128,
++        dedicated: bool,
++    ) -> bool {
++        let mut handled = false;
++        for rt in &mut session.mods {
++            match rt.server_login_receive_with_host(
++                channel,
++                data,
++                understood,
++                connection,
++                dedicated,
++                &mut *host,
++            ) {
++                Ok(true) => handled = true,
++                Ok(false) => {}
++                Err(error) => log::warn!("Fabric login payload {channel}: {error}"),
++            }
++        }
++        handled
++    }
++
++    fn take_login_outgoing(session: &mut ServerSession) -> Vec<ServerOutgoing> {
++        let mut out = Vec::new();
++        for rt in &mut session.mods {
++            out.extend(rt.take_server_login_outgoing());
++        }
++        out
++    }
++
++    fn registry_sync(
++        session: &mut ServerSession,
++        host: &mut dyn ServerHost,
++        connection: u128,
++        phase: &str,
++    ) -> bool {
++        let mut handled = false;
++        for rt in &mut session.mods {
++            if rt.server_registry_sync_with_host(connection, phase, &mut *host) {
++                handled = true;
++            }
++        }
++        handled
++    }
++
++    fn register_commands(
++        session: &mut ServerSession,
++        host: &mut dyn ServerHost,
++        dedicated: bool,
++        bindings: &mut Vec<FabricCommandBinding>,
++    ) -> Vec<mod_api::Command> {
++        bindings.clear();
 +        let mut out = Vec::new();
 +        for (runtime, rt) in session.mods.iter_mut().enumerate() {
-+            let commands = match rt.server_register_commands(dedicated) {
++            let commands = match rt.server_register_commands_with_host(dedicated, &mut *host) {
 +                Ok(commands) => commands,
 +                Err(error) => {
 +                    log::warn!("Fabric command registration: {error}");
@@ -414,13 +468,23 @@ new file mode 100644
 +                }
 +            };
 +            for command in commands {
-+                if self.commands.iter().any(|c| c.usage == command.usage) {
++                if bindings.iter().any(|c| c.usage == command.usage) {
 +                    continue;
 +                }
-+                out.push(mod_api::Command::new(&command.usage));
-+                self.commands.push(FabricCommandBinding {
++                let usage = fabric_command_usage(&command);
++                let mut api = if command.level > 0 {
++                    mod_api::Command::op(&usage, command.level)
++                } else {
++                    mod_api::Command::new(&usage)
++                };
++                for alias in &command.aliases {
++                    api = api.alias(alias);
++                }
++                out.push(api);
++                bindings.push(FabricCommandBinding {
 +                    runtime,
 +                    literals: command.literals.clone(),
++                    aliases: command.aliases.clone(),
 +                    arguments: command.arguments.iter().map(|(name, _)| name.clone()).collect(),
 +                    usage: command.usage.clone(),
 +                });
@@ -430,31 +494,19 @@ new file mode 100644
 +    }
 +
 +    fn run_command(
-+        &mut self,
++        session: &mut ServerSession,
++        host: &mut dyn ServerHost,
++        runtime: usize,
 +        literals: &[String],
 +        args: &[ServerCommandArg],
 +        source: &ServerCommandSource,
 +    ) -> bool {
-+        let Some(binding) = self.commands.iter().find(|c| {
-+            c.literals == literals
-+                && c.arguments.len() == args.len()
-+                && c.arguments
-+                    .iter()
-+                    .zip(args)
-+                    .all(|(name, arg)| name == &arg.name)
-+        }) else {
-+            return false;
-+        };
-+        let runtime = binding.runtime;
-+        let mut session_ref = self.session.borrow_mut();
-+        let Some(session) = session_ref.as_mut() else {
-+            return false;
-+        };
 +        let Some(rt) = session.mods.get_mut(runtime) else {
 +            return false;
 +        };
-+        match rt.server_command(literals, args, source) {
-+            Ok(ran) => ran,
++        match rt.server_command_result_with_host(literals, args, source, &mut *host) {
++            Ok(Some(_)) => true,
++            Ok(None) => false,
 +            Err(error) => {
 +                log::warn!("Fabric command: {error}");
 +                false
@@ -462,18 +514,14 @@ new file mode 100644
 +        }
 +    }
 +
-+    fn receive(&mut self, channel: &str, data: &[u8], player: &ServerPlayerInfo) -> bool {
-+        let mut session_ref = self.session.borrow_mut();
-+        let Some(session) = session_ref.as_mut() else {
-+            return false;
-+        };
++    fn receive(session: &mut ServerSession, host: &mut dyn ServerHost, channel: &str, data: &[u8], player: &ServerPlayerInfo) -> bool {
 +        let mut handled = false;
 +        for rt in &mut session.mods {
 +            if !rt.host.receivers.contains_key(channel) {
 +                continue;
 +            }
 +            handled = true;
-+            if let Err(error) = rt.server_receive(channel, data, player, &()) {
++            if let Err(error) = rt.server_receive_with_host(channel, data, player, &(), &mut *host) {
 +                log::warn!("Fabric server payload {channel}: {error}");
 +            }
 +        }
@@ -508,17 +556,13 @@ new file mode 100644
 +    }
 +
 +    fn entity_allow_load(
-+        &mut self,
++        session: &mut ServerSession, host: &mut dyn ServerHost,
 +        entity: &ServerEntityInfo,
 +        dimension: &str,
 +        loaded_from_disk: bool,
 +    ) -> bool {
-+        let mut session_ref = self.session.borrow_mut();
-+        let Some(session) = session_ref.as_mut() else {
-+            return true;
-+        };
 +        for rt in &mut session.mods {
-+            match rt.server_entity_allow_load(entity, dimension, loaded_from_disk) {
++            match rt.server_entity_allow_load_with_host(entity, dimension, loaded_from_disk, &mut *host) {
 +                Ok(true) => {}
 +                Ok(false) => return false,
 +                Err(error) => log::warn!("Fabric ServerEntityEvents.ALLOW_LOAD: {error}"),
@@ -527,45 +571,33 @@ new file mode 100644
 +        true
 +    }
 +
-+    fn entity_load(&mut self, entity: &ServerEntityInfo, dimension: &str) {
-+        let mut session_ref = self.session.borrow_mut();
-+        let Some(session) = session_ref.as_mut() else {
-+            return;
-+        };
++    fn entity_load(session: &mut ServerSession, host: &mut dyn ServerHost, entity: &ServerEntityInfo, dimension: &str) {
 +        for rt in &mut session.mods {
-+            if let Err(error) = rt.server_entity_load(entity, dimension) {
++            if let Err(error) = rt.server_entity_load_with_host(entity, dimension, &mut *host) {
 +                log::warn!("Fabric ServerEntityEvents.ENTITY_LOAD: {error}");
 +            }
 +        }
 +    }
 +
-+    fn entity_unload(&mut self, entity: &ServerEntityInfo, dimension: &str) {
-+        let mut session_ref = self.session.borrow_mut();
-+        let Some(session) = session_ref.as_mut() else {
-+            return;
-+        };
++    fn entity_unload(session: &mut ServerSession, host: &mut dyn ServerHost, entity: &ServerEntityInfo, dimension: &str) {
 +        for rt in &mut session.mods {
-+            if let Err(error) = rt.server_entity_unload(entity, dimension) {
++            if let Err(error) = rt.server_entity_unload_with_host(entity, dimension, &mut *host) {
 +                log::warn!("Fabric ServerEntityEvents.ENTITY_UNLOAD: {error}");
 +            }
 +        }
 +    }
 +
 +    fn entity_equipment_change(
-+        &mut self,
++        session: &mut ServerSession, host: &mut dyn ServerHost,
 +        entity: &ServerEntityInfo,
 +        dimension: &str,
 +        slot: &str,
 +        from: Option<&ServerStack>,
 +        to: Option<&ServerStack>,
 +    ) {
-+        let mut session_ref = self.session.borrow_mut();
-+        let Some(session) = session_ref.as_mut() else {
-+            return;
-+        };
 +        for rt in &mut session.mods {
 +            if let Err(error) =
-+                rt.server_entity_equipment_change(entity, dimension, slot, from, to)
++                rt.server_entity_equipment_change_with_host(entity, dimension, slot, from, to, &mut *host)
 +            {
 +                log::warn!("Fabric ServerEntityEvents.EQUIPMENT_CHANGE: {error}");
 +            }
@@ -573,18 +605,14 @@ new file mode 100644
 +    }
 +
 +    fn living_allow_death(
-+        &mut self,
++        session: &mut ServerSession, host: &mut dyn ServerHost,
 +        entity: &ServerEntityInfo,
 +        dimension: &str,
 +        damage: &ServerDamage,
 +        amount: f32,
 +    ) -> bool {
-+        let mut session_ref = self.session.borrow_mut();
-+        let Some(session) = session_ref.as_mut() else {
-+            return true;
-+        };
 +        for rt in &mut session.mods {
-+            match rt.server_living_allow_death(entity, dimension, damage, amount) {
++            match rt.server_living_allow_death_with_host(entity, dimension, damage, amount, &mut *host) {
 +                Ok(true) => {}
 +                Ok(false) => return false,
 +                Err(error) => log::warn!("Fabric ServerLivingEntityEvents.ALLOW_DEATH: {error}"),
@@ -594,121 +622,87 @@ new file mode 100644
 +    }
 +
 +    fn living_after_death(
-+        &mut self,
++        session: &mut ServerSession, host: &mut dyn ServerHost,
 +        entity: &ServerEntityInfo,
 +        dimension: &str,
 +        damage: &ServerDamage,
 +    ) {
-+        let mut session_ref = self.session.borrow_mut();
-+        let Some(session) = session_ref.as_mut() else {
-+            return;
-+        };
 +        for rt in &mut session.mods {
-+            if let Err(error) = rt.server_living_after_death(entity, dimension, damage) {
++            if let Err(error) = rt.server_living_after_death_with_host(entity, dimension, damage, &mut *host) {
 +                log::warn!("Fabric ServerLivingEntityEvents.AFTER_DEATH: {error}");
 +            }
 +        }
 +    }
 +
-+    fn player_clone(&mut self, new: &ServerPlayerInfo, old: &ServerPlayerInfo, alive: bool) {
-+        let mut session_ref = self.session.borrow_mut();
-+        let Some(session) = session_ref.as_mut() else {
-+            return;
-+        };
++    fn player_clone(session: &mut ServerSession, host: &mut dyn ServerHost, new: &ServerPlayerInfo, old: &ServerPlayerInfo, alive: bool) {
 +        for rt in &mut session.mods {
-+            if let Err(error) = rt.server_player_clone(new, old, alive) {
++            if let Err(error) = rt.server_player_clone_with_host(new, old, alive, &mut *host) {
 +                log::warn!("Fabric ServerPlayerEvents.COPY_FROM: {error}");
 +            }
 +        }
 +    }
 +
 +    fn player_respawned(
-+        &mut self,
++        session: &mut ServerSession, host: &mut dyn ServerHost,
 +        new: &ServerPlayerInfo,
 +        old: Option<&ServerPlayerInfo>,
 +        alive: bool,
 +    ) {
-+        let mut session_ref = self.session.borrow_mut();
-+        let Some(session) = session_ref.as_mut() else {
-+            return;
-+        };
 +        for rt in &mut session.mods {
-+            if let Err(error) = rt.server_player_respawned(new, old, alive) {
++            if let Err(error) = rt.server_player_respawned_with_host(new, old, alive, &mut *host) {
 +                log::warn!("Fabric ServerPlayerEvents.AFTER_RESPAWN: {error}");
 +            }
 +        }
 +    }
 +
-+    fn chunk_load(&mut self, dimension: &str, chunk: [i32; 2], new: bool) {
-+        let mut session_ref = self.session.borrow_mut();
-+        let Some(session) = session_ref.as_mut() else {
-+            return;
-+        };
++    fn chunk_load(session: &mut ServerSession, host: &mut dyn ServerHost, dimension: &str, chunk: [i32; 2], new: bool) {
 +        for rt in &mut session.mods {
-+            if let Err(error) = rt.server_chunk_load(dimension, chunk, new) {
++            if let Err(error) = rt.server_chunk_load_with_host(dimension, chunk, new, &mut *host) {
 +                log::warn!("Fabric ServerChunkEvents.CHUNK_LOAD: {error}");
 +            }
 +        }
 +    }
 +
-+    fn chunk_unload(&mut self, dimension: &str, chunk: [i32; 2]) {
-+        let mut session_ref = self.session.borrow_mut();
-+        let Some(session) = session_ref.as_mut() else {
-+            return;
-+        };
++    fn chunk_unload(session: &mut ServerSession, host: &mut dyn ServerHost, dimension: &str, chunk: [i32; 2]) {
 +        for rt in &mut session.mods {
-+            if let Err(error) = rt.server_chunk_unload(dimension, chunk) {
++            if let Err(error) = rt.server_chunk_unload_with_host(dimension, chunk, &mut *host) {
 +                log::warn!("Fabric ServerChunkEvents.CHUNK_UNLOAD: {error}");
 +            }
 +        }
 +    }
 +
-+    fn chunk_status_change(&mut self, dimension: &str, chunk: [i32; 2], old: &str, new: &str) {
-+        let mut session_ref = self.session.borrow_mut();
-+        let Some(session) = session_ref.as_mut() else {
-+            return;
-+        };
++    fn chunk_status_change(session: &mut ServerSession, host: &mut dyn ServerHost, dimension: &str, chunk: [i32; 2], old: &str, new: &str) {
 +        for rt in &mut session.mods {
-+            if let Err(error) = rt.server_chunk_status_change(dimension, chunk, old, new) {
++            if let Err(error) = rt.server_chunk_status_change_with_host(dimension, chunk, old, new, &mut *host) {
 +                log::warn!("Fabric ServerChunkEvents.FULL_CHUNK_STATUS_CHANGE: {error}");
 +            }
 +        }
 +    }
 +
-+    fn level_load(&mut self, dimension: &str) {
-+        let mut session_ref = self.session.borrow_mut();
-+        let Some(session) = session_ref.as_mut() else {
-+            return;
-+        };
++    fn level_load(session: &mut ServerSession, host: &mut dyn ServerHost, dimension: &str) {
 +        for rt in &mut session.mods {
-+            if let Err(error) = rt.server_level_load(dimension) {
++            if let Err(error) = rt.server_level_load_with_host(dimension, &mut *host) {
 +                log::warn!("Fabric ServerLevelEvents.LOAD: {error}");
 +            }
 +        }
 +    }
 +
-+    fn level_unload(&mut self, dimension: &str) {
-+        let mut session_ref = self.session.borrow_mut();
-+        let Some(session) = session_ref.as_mut() else {
-+            return;
-+        };
++    fn level_unload(session: &mut ServerSession, host: &mut dyn ServerHost, dimension: &str) {
 +        for rt in &mut session.mods {
-+            if let Err(error) = rt.server_level_unload(dimension) {
++            if let Err(error) = rt.server_level_unload_with_host(dimension, &mut *host) {
 +                log::warn!("Fabric ServerLevelEvents.UNLOAD: {error}");
 +            }
 +        }
 +    }
 +
 +    fn attack_entity(
-+        &mut self,
++        session: &mut ServerSession, host: &mut dyn ServerHost,
 +        player: &ServerPlayerInfo,
 +        hand: &str,
 +        entity: &ServerEntityInfo,
 +    ) -> Option<ServerInteractionResult> {
-+        let mut session_ref = self.session.borrow_mut();
-+        let session = session_ref.as_mut()?;
 +        for rt in &mut session.mods {
-+            match rt.server_attack_entity(player, hand, entity) {
++            match rt.server_attack_entity_with_host(player, hand, entity, &mut *host) {
 +                Ok(ServerInteractionResult::Pass) => {}
 +                Ok(result) => return Some(result),
 +                Err(error) => log::warn!("Fabric AttackEntityCallback: {error}"),
@@ -718,16 +712,12 @@ new file mode 100644
 +    }
 +
 +    fn data_reload(
-+        &mut self,
++        session: &mut ServerSession, host: &mut dyn ServerHost,
 +        resources: &std::collections::BTreeMap<String, Vec<u8>>,
 +        success: bool,
 +    ) {
-+        let mut session_ref = self.session.borrow_mut();
-+        let Some(session) = session_ref.as_mut() else {
-+            return;
-+        };
 +        for rt in &mut session.mods {
-+            if let Err(error) = rt.server_data_reload(resources, success) {
++            if let Err(error) = rt.server_data_reload_with_host(resources, success, &mut *host) {
 +                log::warn!("Fabric server data reload: {error}");
 +            }
 +        }
@@ -834,9 +824,683 @@ new file mode 100644
 +    }
 +}
 +
++fn fabric_command_usage(command: &horizon_client::fabric_items::runtime::ServerCommand) -> String {
++    let mut usage = command.literals.join(" ");
++    for (name, kind) in &command.arguments {
++        let mapped = match kind.as_str() {
++            "long" => "integer",
++            "dimension" | "player_name" | "resource" => "word",
++            other if other.starts_with("custom:") => "word",
++            other => other,
++        };
++        usage.push_str(&format!(" <{name}:{mapped}>"));
++    }
++    usage
++}
++
++/// Bridges the bounded Fabric runtime's server callbacks to Horizon's live world,
++/// players, entities and level settings.
++pub(in crate::game) struct FabricHost<'a, 'g> {
++    pub(in crate::game) game: &'a mut Game<'g>,
++}
++
++impl FabricHost<'_, '_> {
++    fn level_ref(&self, dimension: &str) -> Option<mod_api::LevelRef> {
++        let epoch = self.game.native_lifecycle.epoch()?;
++        Some(self.game.level_ref(epoch, Dim::from_id(dimension).key()))
++    }
++
++    fn player_ref(&self, info: &ServerPlayerInfo) -> Option<mod_api::PlayerRef> {
++        self.game.player(info.uuid)
++    }
++
++    fn guest(&self, uuid: u128) -> Option<&horizon_client::lan::guest::Guest> {
++        self.game
++            .lan
++            .as_ref()?
++            .hub
++            .guests
++            .iter()
++            .find(|g| g.uuid == uuid)
++    }
++
++    fn guest_index(&self, uuid: u128) -> Option<usize> {
++        self.game
++            .lan
++            .as_ref()?
++            .hub
++            .guests
++            .iter()
++            .position(|g| g.uuid == uuid)
++    }
++
++    fn is_local_actor(&mut self, info: &ServerPlayerInfo) -> bool {
++        let uuid = horizon_client::lan::playerdata::ints_uuid(self.game.acting_player_uuid());
++        self.game.remote.is_none() && self.game.player.is_some() && uuid == info.uuid
++    }
++
++    fn stack_from_server(stack: &ServerStack) -> Option<ItemStack> {
++        if stack.count <= 0 || stack.item == "minecraft:air" || stack.item == "minecraft:empty" {
++            return None;
++        }
++        Some(ItemStack::new(&stack.item, stack.count as u32))
++    }
++
++    fn server_stack(stack: &ItemStack) -> ServerStack {
++        stack_snapshot(stack)
++    }
++
++    fn local_inventory(&self) -> Vec<Option<ServerStack>> {
++        let mut out = vec![None; 41];
++        for (i, stack) in self.game.inventory.iter().enumerate().take(36) {
++            if let Some(stack) = stack {
++                out[i] = Some(Self::server_stack(stack));
++            }
++        }
++        for (i, stack) in self.game.armor.iter().enumerate() {
++            if let Some(stack) = stack {
++                out[39 - i] = Some(Self::server_stack(stack));
++            }
++        }
++        if let Some(stack) = &self.game.offhand {
++            out[40] = Some(Self::server_stack(stack));
++        }
++        out
++    }
++}
++
++impl ServerHost for FabricHost<'_, '_> {
++    fn block_state(&mut self, dimension: &str, pos: [i32; 3]) -> Option<(String, String)> {
++        if dimension != self.game.dim.id() {
++            return None;
++        }
++        if let Some(name) = self
++            .game
++            .fabric_server
++            .custom_blocks
++            .get(&(dimension.to_owned(), pos))
++        {
++            return Some((name.clone(), name.clone()));
++        }
++        let state = self.game.world.block(pos[0], pos[1], pos[2]);
++        let info = self.game.pack.assets.registry.state(state)?;
++        Some((info.name.to_string(), info.name.to_string()))
++    }
++
++    fn set_block_state(
++        &mut self,
++        dimension: &str,
++        pos: [i32; 3],
++        state: &str,
++        flags: i32,
++    ) -> bool {
++        if dimension != self.game.dim.id() {
++            return false;
++        }
++        let Some(state_id) = self.game.pack.assets.registry.default_state(state) else {
++            if !self.game.fabric_server.runtime_blocks.contains(state) {
++                return false;
++            }
++            let Some(template) = self.game.pack.assets.registry.default_state("minecraft:stone")
++            else {
++                return false;
++            };
++            let changed = self.game.native_set_block(dimension, pos, template, flags);
++            if changed {
++                self.game
++                    .fabric_server
++                    .custom_blocks
++                    .insert((dimension.to_owned(), pos), state.to_owned());
++                self.game
++                    .fabric_server
++                    .custom_block_entities
++                    .remove(&(dimension.to_owned(), pos));
++            }
++            return changed;
++        };
++        self.game
++            .fabric_server
++            .custom_blocks
++            .remove(&(dimension.to_owned(), pos));
++        self.game.native_set_block(dimension, pos, state_id, flags)
++    }
++
++    fn block_entity_nbt(&mut self, dimension: &str, pos: [i32; 3]) -> Option<String> {
++        let key = (dimension.to_owned(), pos);
++        if self.game.fabric_server.custom_blocks.contains_key(&key) {
++            return Some(
++                self.game
++                    .fabric_server
++                    .custom_block_entities
++                    .get(&key)
++                    .cloned()
++                    .unwrap_or_else(|| "{}".to_owned()),
++            );
++        }
++        let level = self.level_ref(dimension)?;
++        let entity = self.game.block_entity(level, pos)?;
++        let data = self.game.block_entity_data(entity)?;
++        Some(horizon_world::snbt_text::to_snbt(&horizon_core::nbt::Tag::Compound(data)))
++    }
++
++    fn set_block_entity_nbt(&mut self, dimension: &str, pos: [i32; 3], nbt: &str) -> bool {
++        let key = (dimension.to_owned(), pos);
++        if self.game.fabric_server.custom_blocks.contains_key(&key) {
++            self.game
++                .fabric_server
++                .custom_block_entities
++                .insert(key, nbt.to_owned());
++            return true;
++        }
++        let Some(level) = self.level_ref(dimension) else {
++            return false;
++        };
++        let Some(entity) = self.game.block_entity(level, pos) else {
++            return false;
++        };
++        let Ok((horizon_core::nbt::Tag::Compound(data), _)) =
++            horizon_core::nbt::parse_snbt(nbt)
++        else {
++            return false;
++        };
++        self.game.block_entity_replace_data(entity, data).unwrap_or(false)
++    }
++
++    fn mark_block_entity_changed(&mut self, dimension: &str, pos: [i32; 3]) -> bool {
++        if self
++            .game
++            .fabric_server
++            .custom_blocks
++            .contains_key(&(dimension.to_owned(), pos))
++        {
++            return true;
++        }
++        let Some(level) = self.level_ref(dimension) else {
++            return false;
++        };
++        let Some(entity) = self.game.block_entity(level, pos) else {
++            return false;
++        };
++        self.game.block_entity_set_changed(entity).unwrap_or(false)
++    }
++
++    fn player_position(
++        &mut self,
++        player: &ServerPlayerInfo,
++    ) -> Option<([f64; 3], [f32; 2], String)> {
++        if let Some(guest) = self.guest(player.uuid) {
++            return Some((
++                guest.position,
++                [guest.yaw, guest.pitch],
++                guest.dimension.as_str().to_owned(),
++            ));
++        }
++        if self.is_local_actor(player) {
++            let motion = self.game.player.as_ref()?;
++            return Some((
++                [motion.position.x, motion.position.y, motion.position.z],
++                [motion.yaw, 0.0],
++                self.game.dim.id().to_owned(),
++            ));
++        }
++        None
++    }
++
++    fn player_inventory(&mut self, player: &ServerPlayerInfo) -> Option<Vec<Option<ServerStack>>> {
++        if let Some(handle) = self.player_ref(player) {
++            if let Some(slots) = self.game.player_inventory_slots(handle) {
++                let mut out = vec![None; 41];
++                for (slot, stack) in slots {
++                    if let Some(entry) = out.get_mut(slot as usize) {
++                        *entry = Some(Self::server_stack(&stack));
++                    }
++                }
++                return Some(out);
++            }
++        }
++        if self.is_local_actor(player) {
++            return Some(self.local_inventory());
++        }
++        None
++    }
++
++    fn set_player_slot(
++        &mut self,
++        player: &ServerPlayerInfo,
++        slot: usize,
++        stack: Option<&ServerStack>,
++    ) -> bool {
++        if slot > 40 {
++            return false;
++        }
++        let converted = stack.and_then(Self::stack_from_server);
++        if let Some(handle) = self.player_ref(player) {
++            if self
++                .game
++                .player_set_inventory_slot(handle, slot as u32, converted.clone())
++                .is_ok()
++            {
++                return true;
++            }
++        }
++        if self.is_local_actor(player) {
++            let stack = converted.filter(|s| !s.is_empty());
++            match slot {
++                0..=35 => {
++                    if let Some(slot_ref) = self.game.inventory.get_mut(slot) {
++                        *slot_ref = stack;
++                        return true;
++                    }
++                }
++                36..=39 => {
++                    self.game.armor[39 - slot] = stack;
++                    return true;
++                }
++                40 => {
++                    self.game.offhand = stack;
++                    return true;
++                }
++                _ => {}
++            }
++        }
++        false
++    }
++
++    fn player_selected_slot(&mut self, player: &ServerPlayerInfo) -> Option<usize> {
++        if let Some(guest) = self.guest(player.uuid) {
++            return Some(guest.selected);
++        }
++        if self.is_local_actor(player) {
++            return Some(self.game.selected);
++        }
++        self.player_ref(player)
++            .and_then(|handle| self.game.player_selected_slot(handle))
++    }
++
++    fn set_player_selected_slot(&mut self, player: &ServerPlayerInfo, slot: usize) -> bool {
++        if slot > 8 {
++            return false;
++        }
++        if let Some(handle) = self.player_ref(player) {
++            if self.game.player_set_selected_slot(handle, slot) {
++                return true;
++            }
++        }
++        if self.is_local_actor(player) {
++            self.game.selected = slot;
++            return true;
++        }
++        if let Some(index) = self.guest_index(player.uuid) {
++            let Some(host) = self.game.lan.as_mut() else {
++                return false;
++            };
++            host.hub.guests.update(index, |guest| guest.selected = slot);
++            return true;
++        }
++        false
++    }
++
++    fn player_message(&mut self, player: &ServerPlayerInfo, text: &str, overlay: bool) -> bool {
++        let Some(handle) = self.player_ref(player) else {
++            return false;
++        };
++        let line = horizon_client::text::Text::literal(text);
++        if overlay {
++            self.game.player_action_bar(handle, line)
++        } else {
++            self.game.player_tell(handle, line)
++        }
++    }
++
++    fn broadcast_message(&mut self, text: &str, overlay: bool) -> bool {
++        let mut uuids: Vec<u128> = self
++            .game
++            .lan
++            .as_ref()
++            .map(|host| host.hub.online_players().map(|g| g.uuid).collect())
++            .unwrap_or_default();
++        let acting = horizon_client::lan::playerdata::ints_uuid(self.game.acting_player_uuid());
++        if !uuids.contains(&acting) && self.game.player.is_some() {
++            uuids.push(acting);
++        }
++        let mut sent = false;
++        for uuid in uuids {
++            let Some(handle) = self.game.player(uuid) else {
++                continue;
++            };
++            let line = horizon_client::text::Text::literal(text);
++            sent |= if overlay {
++                self.game.player_action_bar(handle, line)
++            } else {
++                self.game.player_tell(handle, line)
++            };
++        }
++        sent
++    }
++
++    fn player_teleport(
++        &mut self,
++        player: &ServerPlayerInfo,
++        dimension: &str,
++        position: [f64; 3],
++        rotation: [f32; 2],
++    ) -> bool {
++        if dimension != self.game.dim.id() || !position.iter().all(|v| v.is_finite()) {
++            return false;
++        }
++        if let Some(index) = self.guest_index(player.uuid) {
++            let Some(host) = self.game.lan.as_mut() else {
++                return false;
++            };
++            host.hub.guests.update(index, |guest| {
++                guest.position = position;
++                guest.previous_position = position;
++                guest.last_reported = (position, rotation);
++                guest.yaw = rotation[0];
++                guest.pitch = rotation[1];
++                guest.head_yaw = rotation[0];
++            });
++            let uuid = player.uuid;
++            let _ = self.game.native_send(
++                uuid,
++                C::PlayerPosition(horizon_protocol::packets::play::PlayerPosition {
++                    teleport: 0,
++                    position,
++                    delta: [0.0; 3],
++                    yaw: rotation[0],
++                    pitch: rotation[1],
++                    relatives: 0,
++                }),
++            );
++            return true;
++        }
++        if self.is_local_actor(player) {
++            if let Some(motion) = self.game.player.as_mut() {
++                motion.position = horizon_core::geometry::Vec3::new(
++                    position[0], position[1], position[2],
++                );
++                motion.yaw = rotation[0];
++                motion.head_yaw = rotation[0];
++                return true;
++            }
++        }
++        false
++    }
++
++    fn player_set_game_mode(&mut self, player: &ServerPlayerInfo, mode: &str) -> bool {
++        let Some(mode) = mod_api::GameMode::from_name(&mode.to_ascii_lowercase())
++            .or_else(|| mode.parse::<i32>().ok().and_then(mod_api::GameMode::from_id))
++        else {
++            return false;
++        };
++        let Some(handle) = self.player_ref(player) else {
++            return false;
++        };
++        self.game.player_set_game_mode(handle, mode)
++    }
++
++    fn player_permission(&mut self, player: &ServerPlayerInfo) -> Option<u8> {
++        if let Some(guest) = self.guest(player.uuid) {
++            return Some(guest.permission);
++        }
++        self.player_ref(player)
++            .and_then(|handle| self.game.player_permission_level(handle))
++    }
++
++    fn player_add_effect(
++        &mut self,
++        player: &ServerPlayerInfo,
++        effect: &str,
++        duration: i32,
++        amplifier: i32,
++        ambient: bool,
++        show_particles: bool,
++        show_icon: bool,
++    ) -> bool {
++        let Some(handle) = self.player_ref(player) else {
++            return false;
++        };
++        let Some(key) = mod_api::__private::effect_key(effect) else {
++            return false;
++        };
++        let active = mod_api::ActiveEffect::new(
++            key,
++            duration,
++            amplifier,
++            ambient,
++            show_particles,
++            show_icon,
++        );
++        self.game
++            .living_add_effect(mod_api::LivingRef::new(handle.entity()), &active)
++    }
++
++    fn player_remove_effect(&mut self, player: &ServerPlayerInfo, effect: &str) -> bool {
++        let Some(handle) = self.player_ref(player) else {
++            return false;
++        };
++        let Some(key) = mod_api::__private::effect_key(effect) else {
++            return false;
++        };
++        self.game
++            .living_remove_effect(mod_api::LivingRef::new(handle.entity()), key)
++    }
++
++    fn player_has_effect(&mut self, player: &ServerPlayerInfo, effect: &str) -> bool {
++        let Some(handle) = self.player_ref(player) else {
++            return false;
++        };
++        let Some(key) = mod_api::__private::effect_key(effect) else {
++            return false;
++        };
++        self.game
++            .living_potion_affected(mod_api::LivingRef::new(handle.entity()), key)
++    }
++
++    fn entities_in_range(
++        &mut self,
++        dimension: &str,
++        position: [f64; 3],
++        radius: f64,
++        limit: usize,
++    ) -> Vec<ServerEntityInfo> {
++        if !radius.is_finite() || radius < 0.0 {
++            return Vec::new();
++        }
++        let Some(level) = self.level_ref(dimension) else {
++            return Vec::new();
++        };
++        let min = [position[0] - radius, position[1] - radius, position[2] - radius];
++        let max = [position[0] + radius, position[1] + radius, position[2] + radius];
++        let Some(entities) = self.game.level_entities_in(level, min, max) else {
++            return Vec::new();
++        };
++        let mut out = Vec::new();
++        for entity in entities {
++            if out.len() >= limit {
++                break;
++            }
++            let kind = self
++                .game
++                .entity_kind(entity)
++                .map(|kind| kind.id(self.game))
++                .unwrap_or_default();
++            out.push(ServerEntityInfo {
++                id: entity.id() as i32,
++                kind,
++            });
++        }
++        out
++    }
++
++    fn entity_position(&mut self, entity: i32) -> Option<([f64; 3], [f32; 2], String)> {
++        let entity = self.game.entity(entity as u32)?;
++        let position = self.game.entity_position(entity)?;
++        let rotation = self.game.entity_rotation(entity).unwrap_or([0.0, 0.0]);
++        Some((position, rotation, self.game.dim.id().to_owned()))
++    }
++
++    fn spawn_entity(
++        &mut self,
++        dimension: &str,
++        kind: &str,
++        position: [f64; 3],
++    ) -> Option<ServerEntityInfo> {
++        let level = self.level_ref(dimension)?;
++        let spawn = mod_api::EntitySpawn::new(mod_api::SpawnBody::Living {
++            reason: mod_api::SpawnReason::Command,
++        });
++        let entity = self
++            .game
++            .level_spawn_entity(level, kind, position, &spawn)
++            .or_else(|| {
++                let spawn = mod_api::EntitySpawn::new(mod_api::SpawnBody::General);
++                self.game.level_spawn_entity(level, kind, position, &spawn)
++            })?;
++        Some(ServerEntityInfo {
++            id: entity.id() as i32,
++            kind: kind.to_owned(),
++        })
++    }
++
++    fn remove_entity(&mut self, entity: i32) -> bool {
++        let Some(entity) = self.game.entity(entity as u32) else {
++            return false;
++        };
++        self.game.entity_discard(entity)
++    }
++
++    fn play_sound(
++        &mut self,
++        dimension: &str,
++        sound: &str,
++        position: [f64; 3],
++        source: &str,
++        volume: f32,
++        pitch: f32,
++    ) -> bool {
++        if dimension != self.game.dim.id() || self.level_ref(dimension).is_none() {
++            return false;
++        }
++        let source = horizon_client::settings::SOUND_SOURCES
++            .iter()
++            .position(|name| *name == source)
++            .unwrap_or(0);
++        self.game.with_level(|_, level, _| {
++            level.native_play_sound(sound, position, source, volume, pitch)
++        })
++    }
++
++    fn send_particles(
++        &mut self,
++        dimension: &str,
++        particle: &str,
++        position: [f64; 3],
++        spread: [f64; 3],
++        speed: f64,
++        count: i32,
++    ) -> bool {
++        if dimension != self.game.dim.id() || self.level_ref(dimension).is_none() {
++            return false;
++        }
++        let options = horizon_client::particles::ParticleType::from_name(particle)
++            .map(horizon_client::particles::ParticleOptions::simple)
++            .unwrap_or_else(|| horizon_client::particles::ParticleOptions::named(particle));
++        self.game.with_level(|_, level, _| {
++            level.native_send_particles(&options, None, position, spread, speed, count)
++        })
++    }
++
++    fn level_time(&mut self, dimension: &str) -> Option<i64> {
++        if dimension != self.game.dim.id() || self.level_ref(dimension).is_none() {
++            return None;
++        }
++        let dim = Dim::from_id(dimension);
++        let clock = self.game.level_clock_name(dim);
++        Some(self.game.command_clock_time(&clock))
++    }
++
++    fn set_level_time(&mut self, dimension: &str, time: i64) -> bool {
++        if dimension != self.game.dim.id() {
++            return false;
++        }
++        let Some(level) = self.level_ref(dimension) else {
++            return false;
++        };
++        self.game.level_set_clock_time(level, time)
++    }
++
++    fn game_rule(&mut self, rule: &str) -> Option<String> {
++        let epoch = self.game.native_lifecycle.epoch()?;
++        let level = self.game.level_ref(epoch, self.game.dim.key());
++        self.game
++            .level_game_rule(level, rule)
++            .ok()
++            .flatten()
++            .map(|value| value.to_string())
++    }
++
++    fn set_game_rule(&mut self, rule: &str, value: &str) -> bool {
++        let Some(epoch) = self.game.native_lifecycle.epoch() else {
++            return false;
++        };
++        let level = self.game.level_ref(epoch, self.game.dim.key());
++        let parsed = match value {
++            "true" => horizon_client_core::gamerules::Value::Bool(true),
++            "false" => horizon_client_core::gamerules::Value::Bool(false),
++            other => match other.parse::<i32>() {
++                Ok(number) => horizon_client_core::gamerules::Value::Int(number),
++                Err(_) => return false,
++            },
++        };
++        self.game.level_set_game_rule(level, rule, parsed)
++    }
++
++    fn level_players(&mut self, dimension: &str) -> Vec<ServerPlayerInfo> {
++        let mut out: Vec<ServerPlayerInfo> = self
++            .game
++            .lan
++            .as_ref()
++            .map(|host| {
++                host.hub
++                    .guests
++                    .iter()
++                    .filter(|guest| guest.dimension.as_str() == dimension)
++                    .map(|guest| ServerPlayerInfo {
++                        uuid: guest.uuid,
++                        name: guest.name.clone(),
++                        entity_id: guest.entity_id,
++                        dimension: guest.dimension.as_str().to_owned(),
++                    })
++                    .collect()
++            })
++            .unwrap_or_default();
++        if self.game.dim.id() == dimension
++            && let Some(info) = self.game.fabric_acting_info()
++            && !out.iter().any(|existing| existing.uuid == info.uuid)
++        {
++            out.push(info);
++        }
++        out
++    }
++}
++
 +impl Game<'_> {
 +    fn fabric_ensure(&mut self) {
 +        self.fabric_server.ensure(&self.mods);
++    }
++
++    fn fabric_with_host<R>(
++        &mut self,
++        f: impl FnOnce(&mut FabricHost<'_, '_>, &mut ServerSession) -> R,
++    ) -> Option<R> {
++        let mut session = self.fabric_server.session.borrow_mut().take()?;
++        let result = {
++            let mut host = FabricHost { game: self };
++            f(&mut host, &mut session)
++        };
++        *self.fabric_server.session.borrow_mut() = Some(session);
++        Some(result)
 +    }
 +
 +    fn fabric_dimension(&self) -> String {
@@ -878,6 +1542,25 @@ new file mode 100644
 +            .unwrap_or_else(|| self.acting_player_name().to_owned());
 +        let mut info = self.fabric_player_info(uuid, &name);
 +        info.entity_id = entity_id;
++        if info.dimension.is_empty() {
++            info.dimension = self.fabric_dimension();
++        }
++        Some(info)
++    }
++
++    fn fabric_acting_hook_info(&mut self) -> Option<ServerPlayerInfo> {
++        if let Some(info) = self.fabric_acting_info() {
++            return Some(info);
++        }
++        if self.remote.is_some() {
++            return None;
++        }
++        let owner = self.lan.as_ref().and_then(|host| host.hub.singleplayer_owner)?;
++        let name = self.acting_player_name().to_owned();
++        let mut info = self.fabric_player_info(owner, &name);
++        if info.entity_id == 0 {
++            info.entity_id = self.own_entity_id();
++        }
 +        if info.dimension.is_empty() {
 +            info.dimension = self.fabric_dimension();
 +        }
@@ -950,13 +1633,17 @@ new file mode 100644
 +
 +    pub(in crate::game) fn fabric_server_starting(&mut self, dedicated: bool) {
 +        self.fabric_ensure();
-+        self.fabric_server.lifecycle("starting", dedicated);
++        let _ = self.fabric_with_host(|host, session| {
++            FabricServer::lifecycle(session, host, "starting", dedicated)
++        });
 +        self.fabric_send_outgoing();
 +    }
 +
 +    pub(in crate::game) fn fabric_server_started(&mut self, dedicated: bool) {
 +        self.fabric_ensure();
-+        self.fabric_server.lifecycle("started", dedicated);
++        let _ = self.fabric_with_host(|host, session| {
++            FabricServer::lifecycle(session, host, "started", dedicated)
++        });
 +        if !dedicated
 +            && self.remote.is_none()
 +            && self.fabric_server.session.borrow().is_some()
@@ -964,23 +1651,31 @@ new file mode 100644
 +            && let Some(info) = self.fabric_acting_info()
 +        {
 +            self.fabric_server.local_player = Some(info.clone());
-+            self.fabric_server.player_join(&info);
++            let _ = self.fabric_with_host(|host, session| {
++                FabricServer::player_join(session, host, &info)
++            });
 +        }
 +        self.fabric_send_outgoing();
 +    }
 +
 +    pub(in crate::game) fn fabric_server_stopping(&mut self, dedicated: bool) {
 +        self.fabric_ensure();
-+        self.fabric_server.lifecycle("stopping", dedicated);
++        let _ = self.fabric_with_host(|host, session| {
++            FabricServer::lifecycle(session, host, "stopping", dedicated)
++        });
 +        if let Some(info) = self.fabric_server.local_player.take() {
-+            self.fabric_server.player_leave(&info);
++            let _ = self.fabric_with_host(|host, session| {
++                FabricServer::player_leave(session, host, &info)
++            });
 +        }
 +        self.fabric_send_outgoing();
 +    }
 +
 +    pub(in crate::game) fn fabric_server_stopped(&mut self, dedicated: bool) {
 +        self.fabric_ensure();
-+        self.fabric_server.lifecycle("stopped", dedicated);
++        let _ = self.fabric_with_host(|host, session| {
++            FabricServer::lifecycle(session, host, "stopped", dedicated)
++        });
 +        self.fabric_send_outgoing();
 +        self.fabric_server.seen_block_entities.clear();
 +    }
@@ -989,7 +1684,10 @@ new file mode 100644
 +        if !self.fabric_server.loaded {
 +            self.fabric_ensure();
 +        }
-+        if self.fabric_server.tick(start) {
++        if self
++            .fabric_with_host(|host, session| FabricServer::tick(session, host, start))
++            .unwrap_or(false)
++        {
 +            self.fabric_send_outgoing();
 +        }
 +    }
@@ -998,7 +1696,12 @@ new file mode 100644
 +        if !self.fabric_server.loaded {
 +            self.fabric_ensure();
 +        }
-+        if self.fabric_server.level_tick(start, dimension) {
++        if self
++            .fabric_with_host(|host, session| {
++                FabricServer::level_tick(session, host, start, dimension)
++            })
++            .unwrap_or(false)
++        {
 +            self.fabric_send_outgoing();
 +        }
 +    }
@@ -1006,7 +1709,10 @@ new file mode 100644
 +    pub(in crate::game) fn fabric_player_joined(&mut self, player: u128, name: &str) {
 +        self.fabric_ensure();
 +        let info = self.fabric_player_info(player, name);
-+        if self.fabric_server.player_join(&info) {
++        if self
++            .fabric_with_host(|host, session| FabricServer::player_join(session, host, &info))
++            .unwrap_or(false)
++        {
 +            self.fabric_send_outgoing();
 +        }
 +    }
@@ -1014,7 +1720,10 @@ new file mode 100644
 +    pub(in crate::game) fn fabric_player_left(&mut self, player: u128, name: &str) {
 +        self.fabric_ensure();
 +        let info = self.fabric_player_info(player, name);
-+        if self.fabric_server.player_leave(&info) {
++        if self
++            .fabric_with_host(|host, session| FabricServer::player_leave(session, host, &info))
++            .unwrap_or(false)
++        {
 +            self.fabric_send_outgoing();
 +        }
 +    }
@@ -1025,7 +1734,12 @@ new file mode 100644
 +        }
 +        self.fabric_ensure();
 +        let info = self.fabric_player_ref_info(player);
-+        if self.fabric_server.player_tick(&info, start) {
++        if self
++            .fabric_with_host(|host, session| {
++                FabricServer::player_tick(session, host, &info, start)
++            })
++            .unwrap_or(false)
++        {
 +            self.fabric_send_outgoing();
 +        }
 +    }
@@ -1038,19 +1752,23 @@ new file mode 100644
 +            return None;
 +        }
 +        self.fabric_ensure();
-+        let info = self.fabric_acting_info()?;
++        let info = self.fabric_acting_hook_info()?;
 +        let state = self.world.block(click.pos[0], click.pos[1], click.pos[2]);
 +        let names = self.fabric_state_names(state);
 +        let state_ref = names.as_ref().map(|(a, b)| (a.as_str(), b.as_str()));
-+        let result = self.fabric_server.use_block(
-+            &info,
-+            hand_name(click.hand),
-+            click.pos,
-+            face_name(click.hit.face),
-+            click.hit.point,
-+            click.hit.inside,
-+            state_ref,
-+        );
++        let result = self.fabric_with_host(|host, session| {
++            FabricServer::use_block(
++                session,
++                host,
++                &info,
++                hand_name(click.hand),
++                click.pos,
++                face_name(click.hit.face),
++                click.hit.point,
++                click.hit.inside,
++                state_ref,
++            )
++        }).flatten();
 +        self.fabric_send_outgoing();
 +        result.and_then(fabric_result)
 +    }
@@ -1065,17 +1783,21 @@ new file mode 100644
 +            return None;
 +        }
 +        self.fabric_ensure();
-+        let info = self.fabric_acting_info()?;
++        let info = self.fabric_acting_hook_info()?;
 +        let names = self.fabric_state_names(state);
 +        let state_ref = names.as_ref().map(|(a, b)| (a.as_str(), b.as_str()));
 +        let hand = self.hand;
-+        let result = self.fabric_server.attack_block(
-+            &info,
-+            hand_name(hand),
-+            pos,
-+            face_name(face),
-+            state_ref,
-+        );
++        let result = self.fabric_with_host(|host, session| {
++            FabricServer::attack_block(
++                session,
++                host,
++                &info,
++                hand_name(hand),
++                pos,
++                face_name(face),
++                state_ref,
++            )
++        }).flatten();
 +        self.fabric_send_outgoing();
 +        result.and_then(fabric_result)
 +    }
@@ -1089,7 +1811,7 @@ new file mode 100644
 +            return None;
 +        }
 +        self.fabric_ensure();
-+        let info = self.fabric_acting_info()?;
++        let info = self.fabric_acting_hook_info()?;
 +        let snapshot = ServerStack {
 +            item: mod_api::__private::item_key_id(stack.item())
 +                .unwrap_or_default()
@@ -1097,8 +1819,10 @@ new file mode 100644
 +            count: stack.count() as i32,
 +        };
 +        let result = self
-+            .fabric_server
-+            .use_item(&info, hand_name(hand), Some(&snapshot));
++            .fabric_with_host(|host, session| {
++                FabricServer::use_item(session, host, &info, hand_name(hand), Some(&snapshot))
++            })
++            .flatten();
 +        self.fabric_send_outgoing();
 +        result.and_then(fabric_result)
 +    }
@@ -1114,18 +1838,24 @@ new file mode 100644
 +            return None;
 +        }
 +        self.fabric_ensure();
-+        let info = self.fabric_acting_info()?;
++        let info = self.fabric_acting_hook_info()?;
 +        let snapshot = stack.map(stack_snapshot);
 +        let target = ServerEntityInfo {
 +            id: entity,
 +            kind: kind.to_owned(),
 +        };
-+        let result = self.fabric_server.use_entity(
-+            &info,
-+            hand_name(hand),
-+            &target,
-+            snapshot.as_ref(),
-+        );
++        let result = self
++            .fabric_with_host(|host, session| {
++                FabricServer::use_entity(
++                    session,
++                    host,
++                    &info,
++                    hand_name(hand),
++                    &target,
++                    snapshot.as_ref(),
++                )
++            })
++            .flatten();
 +        self.fabric_send_outgoing();
 +        result.and_then(fabric_result)
 +    }
@@ -1139,12 +1869,16 @@ new file mode 100644
 +            return true;
 +        }
 +        self.fabric_ensure();
-+        let Some(info) = self.fabric_acting_info() else {
++        let Some(info) = self.fabric_acting_hook_info() else {
 +            return true;
 +        };
 +        let names = self.fabric_state_names(state);
 +        let state_ref = names.as_ref().map(|(a, b)| (a.as_str(), b.as_str()));
-+        let allow = self.fabric_server.block_break_before(&info, pos, state_ref);
++        let allow = self
++            .fabric_with_host(|host, session| {
++                FabricServer::block_break_before(session, host, &info, pos, state_ref)
++            })
++            .unwrap_or(true);
 +        self.fabric_send_outgoing();
 +        allow
 +    }
@@ -1158,13 +1892,14 @@ new file mode 100644
 +        if self.remote.is_some() || !self.fabric_server.loaded {
 +            return;
 +        }
-+        let Some(info) = self.fabric_acting_info() else {
++        let Some(info) = self.fabric_acting_hook_info() else {
 +            return;
 +        };
 +        let names = self.fabric_state_names(state);
 +        let state_ref = names.as_ref().map(|(a, b)| (a.as_str(), b.as_str()));
-+        self.fabric_server
-+            .block_break_after(&info, pos, state_ref, canceled);
++        let _ = self.fabric_with_host(|host, session| {
++            FabricServer::block_break_after(session, host, &info, pos, state_ref, canceled)
++        });
 +        self.fabric_send_outgoing();
 +    }
 +
@@ -1191,8 +1926,9 @@ new file mode 100644
 +            .as_ref()
 +            .map(|(a, b)| (a.as_str(), b.as_str()))
 +            .or(Some((block, block)));
-+        self.fabric_server
-+            .block_entity_event(true, &dimension, pos, state_ref);
++        let _ = self.fabric_with_host(|host, session| {
++            FabricServer::block_entity_event(session, host, true, &dimension, pos, state_ref)
++        });
 +        self.fabric_send_outgoing();
 +    }
 +
@@ -1214,11 +1950,14 @@ new file mode 100644
 +            let state = self.world.block(pos[0], pos[1], pos[2]);
 +            let names = self.fabric_state_names(state);
 +            let state_ref = names.as_ref().map(|(a, b)| (a.as_str(), b.as_str()));
-+            self.fabric_server
-+                .block_entity_event(false, &dim, pos, state_ref);
++            let _ = self.fabric_with_host(|host, session| {
++                FabricServer::block_entity_event(session, host, false, &dim, pos, state_ref)
++            });
 +        }
 +        if self.fabric_server_listens_chunks() {
-+            self.fabric_server.chunk_unload(dimension, chunk);
++            let _ = self.fabric_with_host(|host, session| {
++                FabricServer::chunk_unload(session, host, dimension, chunk)
++            });
 +        }
 +        self.fabric_send_outgoing();
 +    }
@@ -1309,13 +2048,17 @@ new file mode 100644
 +            kind: kind.to_owned(),
 +        };
 +        if !self
-+            .fabric_server
-+            .entity_allow_load(&info, dimension, loaded_from_disk)
++            .fabric_with_host(|host, session| {
++                FabricServer::entity_allow_load(session, host, &info, dimension, loaded_from_disk)
++            })
++            .unwrap_or(true)
 +        {
 +            *canceled = true;
 +            return;
 +        }
-+        self.fabric_server.entity_load(&info, dimension);
++        let _ = self.fabric_with_host(|host, session| {
++            FabricServer::entity_load(session, host, &info, dimension)
++        });
 +        self.fabric_send_outgoing();
 +    }
 +
@@ -1335,7 +2078,9 @@ new file mode 100644
 +            id: entity as i32,
 +            kind: kind.to_owned(),
 +        };
-+        self.fabric_server.entity_unload(&info, dimension);
++        let _ = self.fabric_with_host(|host, session| {
++            FabricServer::entity_unload(session, host, &info, dimension)
++        });
 +        self.fabric_send_outgoing();
 +    }
 +
@@ -1363,13 +2108,17 @@ new file mode 100644
 +            kind: kind.to_owned(),
 +        };
 +        let dimension = self.fabric_dimension();
-+        self.fabric_server.entity_equipment_change(
-+            &info,
-+            &dimension,
-+            slot,
-+            from.as_ref(),
-+            to.as_ref(),
-+        );
++        let _ = self.fabric_with_host(|host, session| {
++            FabricServer::entity_equipment_change(
++                session,
++                host,
++                &info,
++                &dimension,
++                slot,
++                from.as_ref(),
++                to.as_ref(),
++            )
++        });
 +        self.fabric_send_outgoing();
 +    }
 +
@@ -1401,8 +2150,9 @@ new file mode 100644
 +            entity_id: new_info.entity_id,
 +            dimension: old_dimension,
 +        };
-+        self.fabric_server
-+            .player_clone(&new_info, &old_info, !was_death);
++        let _ = self.fabric_with_host(|host, session| {
++            FabricServer::player_clone(session, host, &new_info, &old_info, !was_death)
++        });
 +        self.fabric_send_outgoing();
 +    }
 +
@@ -1417,7 +2167,9 @@ new file mode 100644
 +            return;
 +        }
 +        let info = self.fabric_player_info(player, name);
-+        self.fabric_server.player_respawned(&info, None, false);
++        let _ = self.fabric_with_host(|host, session| {
++            FabricServer::player_respawned(session, host, &info, None, false)
++        });
 +        self.fabric_send_outgoing();
 +    }
 +
@@ -1436,7 +2188,9 @@ new file mode 100644
 +        if !self.fabric_server_listens_chunks() {
 +            return;
 +        }
-+        self.fabric_server.chunk_load(dimension, chunk, new);
++        let _ = self.fabric_with_host(|host, session| {
++            FabricServer::chunk_load(session, host, dimension, chunk, new)
++        });
 +        self.fabric_send_outgoing();
 +    }
 +
@@ -1450,7 +2204,9 @@ new file mode 100644
 +        if self.remote.is_some() || !self.fabric_server_listens_chunk_status() {
 +            return;
 +        }
-+        self.fabric_server.chunk_status_change(dimension, chunk, old, new);
++        let _ = self.fabric_with_host(|host, session| {
++            FabricServer::chunk_status_change(session, host, dimension, chunk, old, new)
++        });
 +        self.fabric_send_outgoing();
 +    }
 +
@@ -1464,7 +2220,9 @@ new file mode 100644
 +        if !self.fabric_server_listens_levels() {
 +            return;
 +        }
-+        self.fabric_server.level_load(dimension);
++        let _ = self.fabric_with_host(|host, session| {
++            FabricServer::level_load(session, host, dimension)
++        });
 +        self.fabric_send_outgoing();
 +    }
 +
@@ -1472,7 +2230,9 @@ new file mode 100644
 +        if self.remote.is_some() || !self.fabric_server_listens_levels() {
 +            return;
 +        }
-+        self.fabric_server.level_unload(dimension);
++        let _ = self.fabric_with_host(|host, session| {
++            FabricServer::level_unload(session, host, dimension)
++        });
 +        self.fabric_send_outgoing();
 +    }
 +
@@ -1493,7 +2253,7 @@ new file mode 100644
 +        if !self.fabric_server.loaded {
 +            return;
 +        }
-+        let Some(info) = self.fabric_acting_info() else {
++        let Some(info) = self.fabric_acting_hook_info() else {
 +            return;
 +        };
 +        let target = ServerEntityInfo {
@@ -1501,7 +2261,12 @@ new file mode 100644
 +            kind: kind.to_owned(),
 +        };
 +        let hand = hand_name(self.hand);
-+        if let Some(result) = self.fabric_server.attack_entity(&info, hand, &target) {
++        if let Some(result) = self
++            .fabric_with_host(|host, session| {
++                FabricServer::attack_entity(session, host, &info, hand, &target)
++            })
++            .flatten()
++        {
 +            if result != ServerInteractionResult::Pass {
 +                *canceled = true;
 +            }
@@ -1538,8 +2303,17 @@ new file mode 100644
 +        };
 +        let dimension = self.fabric_dimension();
 +        if !self
-+            .fabric_server
-+            .living_allow_death(&info, &dimension, &damage, 0.0)
++            .fabric_with_host(|host, session| {
++                FabricServer::living_allow_death(
++                    session,
++                    host,
++                    &info,
++                    &dimension,
++                    &damage,
++                    0.0,
++                )
++            })
++            .unwrap_or(true)
 +        {
 +            *cancel = true;
 +        }
@@ -1570,8 +2344,9 @@ new file mode 100644
 +            }),
 +        };
 +        let dimension = self.fabric_dimension();
-+        self.fabric_server
-+            .living_after_death(&info, &dimension, &damage);
++        let _ = self.fabric_with_host(|host, session| {
++            FabricServer::living_after_death(session, host, &info, &dimension, &damage)
++        });
 +        self.fabric_send_outgoing();
 +    }
 +
@@ -1586,7 +2361,9 @@ new file mode 100644
 +                resources.insert(path, bytes.clone());
 +            }
 +        }
-+        self.fabric_server.data_reload(&resources, true);
++        let _ = self.fabric_with_host(|host, session| {
++            FabricServer::data_reload(session, host, &resources, true)
++        });
 +        self.fabric_send_outgoing();
 +    }
 +
@@ -1596,7 +2373,14 @@ new file mode 100644
 +        }
 +        self.fabric_ensure();
 +        let dedicated = self.options.dedicated.is_some();
-+        commands.extend(self.fabric_server.register_commands(dedicated));
++        let mut bindings = std::mem::take(&mut self.fabric_server.commands);
++        let registered = self.fabric_with_host(|host, session| {
++            FabricServer::register_commands(session, host, dedicated, &mut bindings)
++        });
++        self.fabric_server.commands = bindings;
++        if let Some(registered) = registered {
++            commands.extend(registered);
++        }
 +    }
 +
 +    fn fabric_argument_value(&self, value: &mod_api::CommandArgumentValue) -> ServerValue {
@@ -1686,14 +2470,202 @@ new file mode 100644
 +                value: self.fabric_argument_value(&arg.value),
 +            })
 +            .collect();
-+        let ran = self
++        let Some(runtime) = self
 +            .fabric_server
-+            .run_command(&command.literals, &args, &source);
++            .commands
++            .iter()
++            .find(|binding| {
++                let root_matches = binding.literals == command.literals
++                    || (command.literals.len() == binding.literals.len()
++                        && command.literals.first().is_some_and(|root| {
++                            binding.aliases.iter().any(|alias| alias == root)
++                        })
++                        && binding
++                            .literals
++                            .iter()
++                            .zip(&command.literals)
++                            .skip(1)
++                            .all(|(a, b)| a == b));
++                root_matches
++                    && binding.arguments.len() == args.len()
++                    && binding
++                        .arguments
++                        .iter()
++                        .zip(&args)
++                        .all(|(name, arg)| name == &arg.name)
++            })
++            .map(|binding| binding.runtime)
++        else {
++            return false;
++        };
++        let ran = self
++            .fabric_with_host(|host, session| {
++                FabricServer::run_command(
++                    session,
++                    host,
++                    runtime,
++                    &command.literals,
++                    &args,
++                    &source,
++                )
++            })
++            .unwrap_or(false);
 +        if ran {
 +            self.fabric_send_outgoing();
 +            self.fabric_deliver_feedback();
 +        }
 +        ran
++    }
++
++    pub(in crate::game) fn fabric_tab_complete(
++        &mut self,
++        player: u128,
++        name: &str,
++        command: &str,
++        range: [usize; 2],
++        suggestions: &mut Vec<horizon_client_core::suggestion::Suggestion>,
++    ) {
++        if self.remote.is_some() || !self.fabric_server.loaded {
++            return;
++        }
++        let handle = self.player(player);
++        let info = match handle {
++            Some(handle) => self.fabric_player_ref_info(handle),
++            None => self.fabric_player_info(player, name),
++        };
++        let permission = match handle {
++            Some(handle) => self.player_permission_level(handle),
++            None => self
++                .lan
++                .as_ref()
++                .and_then(|host| host.hub.guests.iter().find(|guest| guest.uuid == player))
++                .map(|guest| guest.permission),
++        }
++        .unwrap_or(0);
++        let position = self
++            .lan
++            .as_ref()
++            .and_then(|host| host.hub.guests.iter().find(|guest| guest.uuid == player))
++            .map(|guest| guest.position)
++            .or_else(|| {
++                self.player
++                    .as_ref()
++                    .map(|motion| [motion.position.x, motion.position.y, motion.position.z])
++            })
++            .unwrap_or([0.0; 3]);
++        let source = ServerCommandSource {
++            player: Some(info),
++            dimension: self.fabric_dimension(),
++            position,
++            rotation: [0.0, 0.0],
++            permission,
++        };
++        let found = self.fabric_with_host(|host, session| {
++            let mut out = Vec::new();
++            for rt in &mut session.mods {
++                match rt.server_suggest_with_host(command, &source, &mut *host) {
++                    Ok(list) => out.extend(list),
++                    Err(error) => log::warn!("Fabric command suggestions: {error}"),
++                }
++            }
++            out
++        });
++        if let Some(found) = found {
++            for text in found {
++                if text.is_empty() || suggestions.iter().any(|entry| entry.text == text) {
++                    continue;
++                }
++                suggestions.push(horizon_client_core::suggestion::Suggestion {
++                    range: (range[0], range[1]),
++                    text,
++                    tooltip: None,
++                    int_value: None,
++                });
++            }
++        }
++    }
++
++    pub(in crate::game) fn fabric_server_config_event(
++        &mut self,
++        phase: &str,
++        connection: u128,
++        dedicated: bool,
++    ) -> bool {
++        self.fabric_ensure();
++        self.fabric_with_host(|host, session| {
++            FabricServer::config_event(session, host, phase, connection, dedicated)
++        })
++        .unwrap_or(false)
++    }
++
++    pub(in crate::game) fn fabric_server_config_payload(
++        &mut self,
++        connection: u128,
++        channel: &str,
++        data: &[u8],
++        dedicated: bool,
++    ) -> bool {
++        self.fabric_ensure();
++        self.fabric_with_host(|host, session| {
++            FabricServer::config_receive(session, host, channel, data, connection, dedicated)
++        })
++        .unwrap_or(false)
++    }
++
++    pub(in crate::game) fn fabric_take_config_outgoing(&mut self) -> Vec<ServerOutgoing> {
++        self.fabric_ensure();
++        self.fabric_with_host(|_, session| FabricServer::take_config_outgoing(session))
++            .unwrap_or_default()
++    }
++
++    pub(in crate::game) fn fabric_server_login_event(
++        &mut self,
++        phase: &str,
++        connection: u128,
++        dedicated: bool,
++    ) -> bool {
++        self.fabric_ensure();
++        self.fabric_with_host(|host, session| {
++            FabricServer::login_event(session, host, phase, connection, dedicated)
++        })
++        .unwrap_or(false)
++    }
++
++    pub(in crate::game) fn fabric_server_login_payload(
++        &mut self,
++        connection: u128,
++        channel: &str,
++        data: &[u8],
++        understood: bool,
++        dedicated: bool,
++    ) -> bool {
++        self.fabric_ensure();
++        self.fabric_with_host(|host, session| {
++            FabricServer::login_receive(
++                session,
++                host,
++                channel,
++                data,
++                understood,
++                connection,
++                dedicated,
++            )
++        })
++        .unwrap_or(false)
++    }
++
++    pub(in crate::game) fn fabric_take_login_outgoing(&mut self) -> Vec<ServerOutgoing> {
++        self.fabric_ensure();
++        self.fabric_with_host(|_, session| FabricServer::take_login_outgoing(session))
++            .unwrap_or_default()
++    }
++
++    pub(in crate::game) fn fabric_registry_sync(&mut self, connection: u128, phase: &str) -> bool {
++        self.fabric_ensure();
++        self.fabric_with_host(|host, session| {
++            FabricServer::registry_sync(session, host, connection, phase)
++        })
++        .unwrap_or(false)
 +    }
 +
 +    pub(in crate::game) fn fabric_server_packet(
@@ -1723,7 +2695,12 @@ new file mode 100644
 +            entity_id,
 +            dimension,
 +        };
-+        if self.fabric_server.receive(channel, data, &info) {
++        if self
++            .fabric_with_host(|host, session| {
++                FabricServer::receive(session, host, channel, data, &info)
++            })
++            .unwrap_or(false)
++        {
 +            self.fabric_send_outgoing();
 +        }
 +    }
@@ -1734,6 +2711,12 @@ new file mode 100644
 +    use super::*;
 +    use std::path::PathBuf;
 +    use std::time::{Duration, Instant};
++
++    fn string_bytes(text: &str) -> Vec<u8> {
++        let mut out = vec![text.len() as u8];
++        out.extend_from_slice(text.as_bytes());
++        out
++    }
 +
 +    fn guest_report(game: &mut Game<'_>) -> Option<String> {
 +        let mut session_ref = game.fabric_server.session.borrow_mut();
@@ -1784,7 +2767,7 @@ new file mode 100644
 +                            "fabric_server",
 +                            Some("Fabric Server"),
 +                            Some(42),
-+                            true,
++                            false,
 +                            Some(&options),
 +                        )
 +                        .unwrap();
@@ -1858,6 +2841,141 @@ new file mode 100644
 +                            .unwrap_or_default();
 +                        println!("FABRIC SERVER after commands: {state}");
 +                        assert!(state.contains("commandRuns=3"), "{state}");
++                        let probe_ran = g
++                            .integrated
++                            .as_ref()
++                            .unwrap()
++                            .call(|server| {
++                                let Some(uuid) = server.lan.as_ref().and_then(|host| {
++                                    host.hub
++                                        .guests
++                                        .iter()
++                                        .find(|guest| guest.name == "SingleTester")
++                                        .map(|guest| guest.uuid)
++                                }) else {
++                                    return false;
++                                };
++                                let Some(handle) = server.player(uuid) else {
++                                    return false;
++                                };
++                                let source = mod_api::CommandSource::Player {
++                                    player: handle,
++                                    permission: mod_api::PermissionLevel::Owners,
++                                };
++                                let invocation = mod_api::CommandInvocation::new(
++                                    vec!["fabricprobe".to_owned()],
++                                    Vec::new(),
++                                    mod_api::DimensionKey::OVERWORLD,
++                                    [0.5, 65.0, 0.5],
++                                )
++                                .with_player(handle);
++                                let mut ran = false;
++                                server.native_run_mod_command(&source, &invocation, &mut ran);
++                                ran
++                            })
++                            .unwrap();
++                        assert!(probe_ran, "fabricprobe did not run");
++                        let suggestions = g
++                            .integrated
++                            .as_ref()
++                            .unwrap()
++                            .call(|server| {
++                                let Some(uuid) = server.lan.as_ref().and_then(|host| {
++                                    host.hub
++                                        .guests
++                                        .iter()
++                                        .find(|guest| guest.name == "SingleTester")
++                                        .map(|guest| guest.uuid)
++                                }) else {
++                                    return Vec::new();
++                                };
++                                let mut out = Vec::new();
++                                server.native_tab_complete(
++                                    uuid,
++                                    "SingleTester",
++                                    "fabricpick ",
++                                    [11, 11],
++                                    &mut out,
++                                );
++                                out.into_iter().map(|s| s.text).collect::<Vec<_>>()
++                            })
++                            .unwrap();
++                        assert!(
++                            suggestions.iter().any(|text| text == "alpha")
++                                && suggestions.iter().any(|text| text == "beta"),
++                            "{suggestions:?}"
++                        );
++                        let login = g
++                            .integrated
++                            .as_ref()
++                            .unwrap()
++                            .call(|server| {
++                                assert!(server.fabric_server_login_event("init", 42, false));
++                                assert!(server.fabric_server_login_event("query_start", 42, false));
++                                let outgoing = server.fabric_take_login_outgoing();
++                                let first = outgoing.first().cloned();
++                                assert!(server.fabric_server_login_payload(
++                                    42,
++                                    "serverguest:login_query",
++                                    &string_bytes("login-ok"),
++                                    true,
++                                    false,
++                                ));
++                                assert!(server.fabric_server_login_event("disconnect", 42, false));
++                                first.map(|packet| (outgoing.len(), packet.channel, packet.data))
++                            })
++                            .unwrap()
++                            .expect("login query packet");
++                        assert_eq!(login.0, 1);
++                        assert_eq!(login.1, "serverguest:login_query");
++                        assert_eq!(login.2, string_bytes("query"));
++                        let config = g
++                            .integrated
++                            .as_ref()
++                            .unwrap()
++                            .call(|server| {
++                                assert!(server.fabric_server_config_event(
++                                    "before_configure",
++                                    42,
++                                    false,
++                                ));
++                                assert!(server.fabric_server_config_event(
++                                    "configure", 42, false,
++                                ));
++                                assert!(server.fabric_server_config_payload(
++                                    42,
++                                    "serverguest:config_ping",
++                                    &string_bytes("cfg"),
++                                    false,
++                                ));
++                                let outgoing = server.fabric_take_config_outgoing();
++                                let first = outgoing.first().cloned();
++                                assert!(server.fabric_server_config_event(
++                                    "disconnect",
++                                    42,
++                                    false,
++                                ));
++                                first.map(|packet| (outgoing.len(), packet.channel, packet.data))
++                            })
++                            .unwrap()
++                            .expect("config pong packet");
++                        assert_eq!(config.0, 1);
++                        assert_eq!(config.1, "serverguest:config_pong");
++                        assert_eq!(config.2, string_bytes("config:cfg"));
++                        let state = g
++                            .integrated
++                            .as_ref()
++                            .unwrap()
++                            .call(|server| guest_report(server))
++                            .unwrap()
++                            .unwrap_or_default();
++                        println!("FABRIC SERVER after probe/network: {state}");
++                        assert!(
++                            state.contains("probe=true,minecraft:air,minecraft:stone,false,1,true,true,false,"),
++                            "{state}"
++                        );
++                        assert!(state.contains("config=1,1,1,1,cfg,1"), "{state}");
++                        assert!(state.contains("login=1,1,1,1,login-ok"), "{state}");
 +                        g.close_world().unwrap();
 +                        let deadline = Instant::now() + Duration::from_secs(60);
 +                        while g.pending_save.is_some()
@@ -1879,9 +2997,10 @@ new file mode 100644
 +    }
 +}
 diff --git a/crates/horizon-client/src/game/modding/native_entities.rs b/crates/horizon-client/src/game/modding/native_entities.rs
+index 47f46545..341fba47 100644
 --- a/crates/horizon-client/src/game/modding/native_entities.rs
 +++ b/crates/horizon-client/src/game/modding/native_entities.rs
-@@ -221,7 +221,10 @@
+@@ -221,7 +221,10 @@ impl Game<'_> {
          removed: &[u32],
          through: Option<horizon_client::join_seq::JoinSeq>,
      ) -> bool {
@@ -1893,7 +3012,7 @@ diff --git a/crates/horizon-client/src/game/modding/native_entities.rs b/crates/
              return true;
          }
          self.assign_pending_join_ids();
-@@ -544,7 +547,9 @@
+@@ -544,7 +547,9 @@ impl Game<'_> {
      /// be told when it leaves.
      pub(super) fn native_joins_skip(&mut self) {
          let observed = horizon_client::join_seq::JoinSeq::latest();
@@ -1905,9 +3024,10 @@ diff --git a/crates/horizon-client/src/game/modding/native_entities.rs b/crates/
              while let Some((slot, id, seq)) =
                  self.next_unannounced(self.persist.joined_seq, &[], None)
 diff --git a/crates/horizon-client/src/game/modding/native_mobs.rs b/crates/horizon-client/src/game/modding/native_mobs.rs
+index 33bdc3cc..ef69ad1f 100644
 --- a/crates/horizon-client/src/game/modding/native_mobs.rs
 +++ b/crates/horizon-client/src/game/modding/native_mobs.rs
-@@ -17,7 +17,9 @@
+@@ -17,7 +17,9 @@ impl Game<'_> {
      /// `living_equipment_change`, or one still sets `listened` in
      /// `living_equipment_listened`.
      fn native_equipment_listened(&mut self) -> bool {
@@ -1919,9 +3039,10 @@ diff --git a/crates/horizon-client/src/game/modding/native_mobs.rs b/crates/hori
          }
          let mut listened = false;
 diff --git a/crates/horizon-client/src/game/modding/original_player.rs b/crates/horizon-client/src/game/modding/original_player.rs
+index f3699f92..05964d8d 100644
 --- a/crates/horizon-client/src/game/modding/original_player.rs
 +++ b/crates/horizon-client/src/game/modding/original_player.rs
-@@ -42,7 +42,9 @@
+@@ -42,7 +42,9 @@ impl Game<'_> {
          conn: u32,
      ) -> Option<OriginalPlayerSnapshot> {
          static NEXT: AtomicU64 = AtomicU64::new(1);
@@ -1933,9 +3054,10 @@ diff --git a/crates/horizon-client/src/game/modding/original_player.rs b/crates/
          }
          let guest = self.lan.as_ref()?.hub.guest(conn)?;
 diff --git a/crates/horizon-client/src/game/native_hooks/base.rs b/crates/horizon-client/src/game/native_hooks/base.rs
+index 1993646e..f95e92fc 100644
 --- a/crates/horizon-client/src/game/native_hooks/base.rs
 +++ b/crates/horizon-client/src/game/native_hooks/base.rs
-@@ -693,10 +693,12 @@
+@@ -693,10 +693,12 @@ impl Game<'_> {
      /// Server startup has begun, before play can be accepted.
      pub(in crate::game) fn native_server_starting(&mut self, dedicated: bool) {
          self.fire_server_starting(dedicated);
@@ -1948,7 +3070,7 @@ diff --git a/crates/horizon-client/src/game/native_hooks/base.rs b/crates/horizo
          self.reset_permission_service();
      }
      /// The server opened its worlds and is about to tick (NeoForge's
-@@ -704,6 +706,7 @@
+@@ -704,6 +706,7 @@ impl Game<'_> {
      /// `WorldOpenReady` fired: the end of the open, before the tick loop.
      pub(in crate::game) fn native_server_started(&mut self, dedicated: bool) {
          self.fire_server_started(dedicated);
@@ -1956,7 +3078,7 @@ diff --git a/crates/horizon-client/src/game/native_hooks/base.rs b/crates/horizo
      }
      /// The server begins teardown (NeoForge's `ServerStoppingEvent`):
      /// the start of vanilla's `MinecraftServer.stopServer`, with the worlds
-@@ -713,6 +716,7 @@
+@@ -713,6 +716,7 @@ impl Game<'_> {
      /// fails still fires this before the final save attempt and `native_server_stopped`.
      pub(in crate::game) fn native_server_stopping(&mut self, dedicated: bool) {
          self.fire_server_stopping(dedicated);
@@ -1964,7 +3086,7 @@ diff --git a/crates/horizon-client/src/game/native_hooks/base.rs b/crates/horizo
      }
      /// The authoritative server tick's phases: `ServerTickStart` before any
      /// level is ticked (NeoForge's `ServerTickEvent.Pre`), `ServerTickEnd`
-@@ -726,14 +730,19 @@
+@@ -726,14 +730,19 @@ impl Game<'_> {
          phase: ServerTickPhase,
      ) {
          self.fire_server_tick(context, phase);
@@ -1984,7 +3106,7 @@ diff --git a/crates/horizon-client/src/game/native_hooks/base.rs b/crates/horizo
      }
      /// Before one tick of the End's dragon fight (`EnderDragonFight.tick`). Set `canceled`
      /// to skip the fight tick; the dragon and crystals still tick as entities. Server-side.
-@@ -808,6 +817,9 @@
+@@ -808,6 +817,9 @@ impl Game<'_> {
          result: &mut Option<mod_api::InteractionResult>,
      ) {
          self.fire_entity_interact(dimension, hand, entity, kind, stack, result);
@@ -1994,7 +3116,7 @@ diff --git a/crates/horizon-client/src/game/native_hooks/base.rs b/crates/horizo
      }
      /// A player left-clicks the block `state` at `pos`, `face` the face hit
      /// (`[0, 1, 0]` is the top): where `ServerPlayerGameMode.handleBlockBreakAction`
-@@ -825,20 +837,27 @@
+@@ -825,20 +837,27 @@ impl Game<'_> {
          canceled: &mut bool,
      ) {
          self.fire_left_click_block(pos, face, state, canceled);
@@ -2022,7 +3144,7 @@ diff --git a/crates/horizon-client/src/game/native_hooks/base.rs b/crates/horizo
      }
      pub(in crate::game) fn native_health_hud(
          &mut self,
-@@ -1607,6 +1626,7 @@
+@@ -1607,6 +1626,7 @@ impl Game<'_> {
          commands: &mut Vec<mod_api::Command>,
      ) {
          self.fire_register_commands(commands);
@@ -2030,7 +3152,7 @@ diff --git a/crates/horizon-client/src/game/native_hooks/base.rs b/crates/horizo
      }
      /// Execute a parsed mod command with its origin and effective permission.
      pub(in crate::game) fn native_run_mod_command(
-@@ -1616,6 +1636,9 @@
+@@ -1616,6 +1636,9 @@ impl Game<'_> {
          ran: &mut bool,
      ) {
          self.fire_run_mod_command(source, command, ran);
@@ -2040,7 +3162,15 @@ diff --git a/crates/horizon-client/src/game/native_hooks/base.rs b/crates/horizo
      }
      /// A player takes an item from an armor stand or puts one on it
      /// (`ArmorStand.interact`, after the stand's disabled-slot checks and
-@@ -3716,6 +3739,9 @@
+@@ -3083,6 +3106,7 @@ impl Game<'_> {
+         suggestions: &mut Vec<Suggestion>,
+     ) {
+         self.fire_tab_complete(player, name, command, range, suggestions);
++        self.fabric_tab_complete(player, name, command, range, suggestions);
+     }
+ 
+     /// A server broadcast line is about to be logged and sent. Change `line`
+@@ -3716,6 +3740,9 @@ impl Game<'_> {
          let initial = *exp_to_drop;
          self.fire_break_block(pos, state, canceled, exp_to_drop);
          *exp_to_drop = exp_to_drop.or(initial);
@@ -2050,7 +3180,7 @@ diff --git a/crates/horizon-client/src/game/native_hooks/base.rs b/crates/horizo
      }
      /// A player right clicks a block (NeoForge's
      /// `PlayerInteractEvent.RightClickBlock`): once per hand, where
-@@ -3741,6 +3767,14 @@
+@@ -3741,6 +3768,14 @@ impl Game<'_> {
          canceled: &mut bool,
      ) {
          self.fire_right_click_block(click, use_block, use_item, cancellation_result, canceled);
@@ -2065,7 +3195,7 @@ diff --git a/crates/horizon-client/src/game/native_hooks/base.rs b/crates/horizo
      }
      /// A player fills (`stack` an empty bucket) or empties a bucket at `pos`:
      /// `BucketItem.use`, where it asks `Level.mayInteract`. Set `canceled`
-@@ -3771,6 +3805,12 @@
+@@ -3771,6 +3806,12 @@ impl Game<'_> {
          pos: [f64; 3],
          canceled: &mut bool,
      ) {
@@ -2078,7 +3208,7 @@ diff --git a/crates/horizon-client/src/game/native_hooks/base.rs b/crates/horizo
          self.fire_attack_entity(dimension, entity, kind, pos, canceled);
      }
      /// `dimension`'s level opened on the server (NeoForge's `LevelEvent.Load`,
-@@ -3782,6 +3822,7 @@
+@@ -3782,6 +3823,7 @@ impl Game<'_> {
      /// `native_level_unload` follows. Server-side.
      pub(in crate::game) fn native_level_load(&mut self, dimension: &str) {
          self.fire_level_load(dimension);
@@ -2086,7 +3216,7 @@ diff --git a/crates/horizon-client/src/game/native_hooks/base.rs b/crates/horizo
      }
      /// `dimension`'s level closed (NeoForge's `LevelEvent.Unload`, posted after
      /// `level.close()` in `MinecraftServer.stopServer`), after its last save:
-@@ -3793,6 +3834,7 @@
+@@ -3793,6 +3835,7 @@ impl Game<'_> {
      /// `native_level_load`. Don't read its blocks. Server-side.
      pub(in crate::game) fn native_level_unload(&mut self, dimension: &str) {
          self.fire_level_unload(dimension);
@@ -2094,7 +3224,7 @@ diff --git a/crates/horizon-client/src/game/native_hooks/base.rs b/crates/horizo
      }
      /// The Overworld, the Nether and the End were regenerated by a mod's `RuntimeLevels::reset_vanilla`, after their terrain was removed, with the new seed already in effect; they open from it the next time somebody enters them. `native_level_unload` fired for each of them that was open before, and `native_level_load` fires for each that opens again. Server-side.
      pub(in crate::game) fn native_levels_reset(&mut self) {
-@@ -3825,6 +3867,7 @@
+@@ -3825,6 +3868,7 @@ impl Game<'_> {
          new: bool,
      ) {
          self.fire_chunk_load(dimension, chunk, new);
@@ -2102,7 +3232,7 @@ diff --git a/crates/horizon-client/src/game/native_hooks/base.rs b/crates/horizo
      }
      /// `player` (`name`) joined the game (NeoForge's
      /// `PlayerLoggedInEvent`): placed in the world and listed in
-@@ -3832,6 +3875,7 @@
+@@ -3832,6 +3876,7 @@ impl Game<'_> {
      /// Once a join, with no player's state swapped in. Server-side.
      pub(in crate::game) fn native_player_logged_in(&mut self, player: u128, name: &str) {
          self.fire_player_logged_in(player, name);
@@ -2110,7 +3240,7 @@ diff --git a/crates/horizon-client/src/game/native_hooks/base.rs b/crates/horizo
      }
      /// `player` (`name`) left the game (NeoForge's `PlayerLoggedOutEvent`), by
      /// any path: a lost connection, a kick, the server stopping or failing.
-@@ -3843,6 +3887,7 @@
+@@ -3843,6 +3888,7 @@ impl Game<'_> {
      /// Server-side.
      pub(in crate::game) fn native_player_logged_out(&mut self, player: u128, name: &str) {
          self.fire_player_logged_out(player, name);
@@ -2118,7 +3248,7 @@ diff --git a/crates/horizon-client/src/game/native_hooks/base.rs b/crates/horizo
      }
      /// `PlayerRespawnPositionEvent`: where `player` respawns, once the server found it. The
      /// `original_*` arguments are that point; the mods may change `level`, `position`, `yaw`,
-@@ -3859,6 +3904,7 @@
+@@ -3859,6 +3905,7 @@ impl Game<'_> {
      /// death that ends in a respawn, on a server; not for the End-exit one.
      pub(in crate::game) fn native_player_respawned(&mut self, player: u128, name: &str) {
          self.fire_player_respawned(player, name);
@@ -2126,7 +3256,7 @@ diff --git a/crates/horizon-client/src/game/native_hooks/base.rs b/crates/horizo
      }
      /// A player was saved to the world's store (NeoForge's
      /// `PlayerEvent.SaveToFile`, `PlayerList.save`): when they leave or the
-@@ -3910,6 +3956,7 @@
+@@ -3910,6 +3957,7 @@ impl Game<'_> {
          original: mod_api::OriginalPlayerRef,
      ) {
          self.fire_player_clone(player, name, was_death, original);
@@ -2134,7 +3264,7 @@ diff --git a/crates/horizon-client/src/game/native_hooks/base.rs b/crates/horizo
      }
      /// The number of players with the mod container at `pos` of `dimension`
      /// open went from `previous` to `viewers` (vanilla's
-@@ -4036,6 +4083,7 @@
+@@ -4036,6 +4084,7 @@ impl Game<'_> {
          to: Option<&ItemStack>,
      ) {
          self.fire_living_equipment_change(entity, kind, slot, from, to);
@@ -2142,7 +3272,7 @@ diff --git a/crates/horizon-client/src/game/native_hooks/base.rs b/crates/horizo
      }
      /// `player` died: where `ServerPlayer.die` starts, with the death
      /// message's key when the game knows it (`death.attack.lava`; none for a
-@@ -4081,6 +4129,7 @@
+@@ -4081,6 +4130,7 @@ impl Game<'_> {
          kind: &str,
      ) {
          self.fire_entity_leave_level(dimension, entity, kind);
@@ -2150,7 +3280,7 @@ diff --git a/crates/horizon-client/src/game/native_hooks/base.rs b/crates/horizo
      }
      /// An entity joins the server level `dimension` (NeoForge's
      /// `EntityJoinLevelEvent`): vanilla's `PersistentEntitySectionManager.addEntity`.
-@@ -4110,6 +4159,10 @@
+@@ -4110,6 +4160,10 @@ impl Game<'_> {
          canceled: &mut bool,
      ) {
          self.fire_entity_join_level(dimension, entity, kind, pos, loaded_from_disk, canceled);
@@ -2162,9 +3292,10 @@ diff --git a/crates/horizon-client/src/game/native_hooks/base.rs b/crates/horizo
      /// An entity mounts or dismounts a vehicle (NeoForge's `EntityMountEvent`, posted from
      /// `Entity.startRiding` and `removeVehicle`): `entity` of type `kind` (`minecraft:player`,
 diff --git a/crates/horizon-client/src/game/native_hooks/block_entity_tick.rs b/crates/horizon-client/src/game/native_hooks/block_entity_tick.rs
+index a6041ad7..c7a0c8c8 100644
 --- a/crates/horizon-client/src/game/native_hooks/block_entity_tick.rs
 +++ b/crates/horizon-client/src/game/native_hooks/block_entity_tick.rs
-@@ -22,6 +22,7 @@
+@@ -22,6 +22,7 @@ impl Game<'_> {
          entity: BlockEntityRef,
      ) {
          self.fire_block_entity_tick_post(block, state, entity);
@@ -2173,9 +3304,10 @@ diff --git a/crates/horizon-client/src/game/native_hooks/block_entity_tick.rs b/
  
      /// The tick of the mod block entity at `pos`.
 diff --git a/crates/horizon-client/src/game/native_hooks/chunk_ticket_level_updated.rs b/crates/horizon-client/src/game/native_hooks/chunk_ticket_level_updated.rs
+index 1962924f..ed6909f5 100644
 --- a/crates/horizon-client/src/game/native_hooks/chunk_ticket_level_updated.rs
 +++ b/crates/horizon-client/src/game/native_hooks/chunk_ticket_level_updated.rs
-@@ -14,5 +14,20 @@
+@@ -14,5 +14,20 @@ impl Game<'_> {
          new: mod_api::ChunkTicketLevel,
      ) {
          self.fire_chunk_ticket_level_updated(chunk, old, new);
@@ -2197,20 +3329,21 @@ diff --git a/crates/horizon-client/src/game/native_hooks/chunk_ticket_level_upda
      }
  }
 diff --git a/crates/horizon-client/src/game/native_hooks/living_death.rs b/crates/horizon-client/src/game/native_hooks/living_death.rs
+index 1eb710ba..7b53b06e 100644
 --- a/crates/horizon-client/src/game/native_hooks/living_death.rs
 +++ b/crates/horizon-client/src/game/native_hooks/living_death.rs
-@@ -14,6 +14,10 @@
-         cancel: &mut bool,
-     ) {
-         self.fire_living_death(entity, kind, source, weapon, cancel);
-+        if *cancel {
-+            return;
-+        }
-+        self.fabric_living_allow_death_hook(entity, kind, source, cancel);
+@@ -17,6 +17,10 @@ impl Game<'_> {
          if *cancel {
              return;
          }
-@@ -88,7 +92,7 @@
++        self.fabric_living_allow_death_hook(entity, kind, source, cancel);
++        if *cancel {
++            return;
++        }
+         // The death is decided; the loot and the message follow. `causing` is 0
+         // when the blow has no attacker.
+         let killer = u32::try_from(source.causing).unwrap_or(0);
+@@ -88,7 +92,7 @@ impl Game<'_> {
          if mob.death_canceled {
              return true;
          }
@@ -2220,9 +3353,10 @@ diff --git a/crates/horizon-client/src/game/native_hooks/living_death.rs b/crate
          }
          let accepted = mob
 diff --git a/crates/horizon-client/src/game/native_hooks/living_death_post.rs b/crates/horizon-client/src/game/native_hooks/living_death_post.rs
+index 3feb490d..48ad1179 100644
 --- a/crates/horizon-client/src/game/native_hooks/living_death_post.rs
 +++ b/crates/horizon-client/src/game/native_hooks/living_death_post.rs
-@@ -11,6 +11,7 @@
+@@ -11,6 +11,7 @@ impl Game<'_> {
          attacker: u32,
      ) {
          self.fire_living_death_post(entity, damage_type, attacker);
@@ -2231,9 +3365,10 @@ diff --git a/crates/horizon-client/src/game/native_hooks/living_death_post.rs b/
  }
  
 diff --git a/crates/horizon-client/src/game/native_hooks/on_chunk_unloaded.rs b/crates/horizon-client/src/game/native_hooks/on_chunk_unloaded.rs
+index ad1a1143..7e7f3086 100644
 --- a/crates/horizon-client/src/game/native_hooks/on_chunk_unloaded.rs
 +++ b/crates/horizon-client/src/game/native_hooks/on_chunk_unloaded.rs
-@@ -20,6 +20,7 @@
+@@ -20,6 +20,7 @@ impl Game<'_> {
      /// Server-side.
      pub(in crate::game) fn native_chunk_unload(&mut self, dimension: &str, chunk: [i32; 2]) {
          self.fire_chunk_unload(dimension, chunk);
@@ -2242,9 +3377,10 @@ diff --git a/crates/horizon-client/src/game/native_hooks/on_chunk_unloaded.rs b/
              self.forget_composter_chunk(level.dimension(), chunk);
          }
 diff --git a/crates/horizon-client/src/game/native_hooks/shared.rs b/crates/horizon-client/src/game/native_hooks/shared.rs
+index 40e3638c..d01429af 100644
 --- a/crates/horizon-client/src/game/native_hooks/shared.rs
 +++ b/crates/horizon-client/src/game/native_hooks/shared.rs
-@@ -1707,7 +1707,9 @@
+@@ -1707,7 +1707,9 @@ pub(super) fn incoming_damage(
      victim: Victim,
      container: &mut DamageContainer,
  ) -> bool {
@@ -2255,7 +3391,7 @@ diff --git a/crates/horizon-client/src/game/native_hooks/shared.rs b/crates/hori
          return false;
      }
      let mob = match hurting {
-@@ -1715,6 +1717,14 @@
+@@ -1715,6 +1717,14 @@ pub(super) fn incoming_damage(
          _ => None,
      };
      let (entity, kind, source) = hurt_server_args(hurting, level.attack());
@@ -2270,7 +3406,7 @@ diff --git a/crates/horizon-client/src/game/native_hooks/shared.rs b/crates/hori
      let mut canceled = false;
      let attack = level.attack();
      let Ok(weapon) = attack.weapon_of(source.direct).try_into_api() else {
-@@ -1770,7 +1780,9 @@
+@@ -1770,7 +1780,9 @@ pub(super) fn damage_post(
      hurting: Hurting<'_>,
      container: &DamageContainer,
  ) {
@@ -2281,7 +3417,7 @@ diff --git a/crates/horizon-client/src/game/native_hooks/shared.rs b/crates/hori
          return;
      }
      let mob = match hurting {
-@@ -1778,6 +1790,20 @@
+@@ -1778,6 +1790,20 @@ pub(super) fn damage_post(
          _ => None,
      };
      let (entity, kind, source) = hurt_server_args(hurting, level.attack());
@@ -2302,10 +3438,47 @@ diff --git a/crates/horizon-client/src/game/native_hooks/shared.rs b/crates/hori
      let snapshot = (*container).try_into_api().expect("scalar damage snapshot");
      HitLevel::for_hit(level.reborrow(), mob, source.causing)
          .native_living_damage_post(entity, kind, &source, &snapshot);
+@@ -2149,7 +2175,7 @@ impl GameLevel<'_> {
+     /// that isn't in its registry (`Holder.direct`, a variable range): players
+     /// hear it if their resources define it (`assets/mymod/sounds.json`, a
+     /// content mod's).
+-    pub(super) fn native_play_sound(
++    pub(in crate::game) fn native_play_sound(
+         &mut self,
+         sound: &str,
+         at: [f64; 3],
+@@ -2188,7 +2214,7 @@ impl GameLevel<'_> {
+     ///: Horizon clients draw it from the sprite
+     /// set in the mod's `assets/<namespace>/particles/<path>.json`, a client
+     /// without that file draws nothing, and vanilla clients aren't sent it.
+-    pub(super) fn native_send_particles(
++    pub(in crate::game) fn native_send_particles(
+         &mut self,
+         options: &ParticleOptions,
+         state: Option<BlockStateId>,
+@@ -2304,7 +2330,7 @@ impl GameLevel<'_> {
+         );
+         true
+     }
+-    pub(super) fn native_set_block(
++    pub(in crate::game) fn native_set_block(
+         &mut self,
+         ticks: &mut Ticks,
+         pos: [i32; 3],
+@@ -2492,7 +2518,7 @@ impl Game<'_> {
+     /// Returns false for another dimension, an invalid state, or no change.
+     /// `flags` selects vanilla's neighbour, shape and client updates. A block
+     /// entity block gets its block entity.
+-    pub(super) fn native_set_block(
++    pub(in crate::game) fn native_set_block(
+         &mut self,
+         dimension: &str,
+         pos: [i32; 3],
 diff --git a/crates/horizon-client/src/game/native_hooks/use_item_hand.rs b/crates/horizon-client/src/game/native_hooks/use_item_hand.rs
+index d05251c7..af9eafa1 100644
 --- a/crates/horizon-client/src/game/native_hooks/use_item_hand.rs
 +++ b/crates/horizon-client/src/game/native_hooks/use_item_hand.rs
-@@ -88,17 +88,24 @@
+@@ -88,18 +88,25 @@ impl Game<'_> {
      pub(in crate::game) fn use_item_in_hand(&mut self, stack: &ItemStack) -> Option<bool> {
          use mod_api::InteractionResult as Result;
          let mut result = None;
@@ -2326,16 +3499,18 @@ diff --git a/crates/horizon-client/src/game/native_hooks/use_item_hand.rs b/crat
                  player_entity_id,
                  result: &mut result,
              });
-+        }
+         }
 +        if let Some(answer) = fabric_answer {
 +            result = Some(answer);
-         }
++        }
          match result? {
              Result::Pass | Result::TryWithEmptyHand => None,
+             Result::Success => {
 diff --git a/crates/horizon-client/src/game/network/lan_actions/death_state.rs b/crates/horizon-client/src/game/network/lan_actions/death_state.rs
+index a8320b58..d5d28f87 100644
 --- a/crates/horizon-client/src/game/network/lan_actions/death_state.rs
 +++ b/crates/horizon-client/src/game/network/lan_actions/death_state.rs
-@@ -33,7 +33,7 @@
+@@ -33,7 +33,7 @@ impl Game<'_> {
          {
              return true;
          }
@@ -2345,9 +3520,10 @@ diff --git a/crates/horizon-client/src/game/network/lan_actions/death_state.rs b
          }
          let (damage_type, causing) = self.guest_damage_source(conn);
 diff --git a/crates/horizon-client/src/game/network/lan_actions/packets.rs b/crates/horizon-client/src/game/network/lan_actions/packets.rs
+index 104ffd14..7df6c2da 100644
 --- a/crates/horizon-client/src/game/network/lan_actions/packets.rs
 +++ b/crates/horizon-client/src/game/network/lan_actions/packets.rs
-@@ -1017,6 +1017,7 @@
+@@ -1017,6 +1017,7 @@ impl Game<'_> {
              S::CustomPayload(p) if p.channel == horizon_client::perf_net::CHANNEL => {
                  self.guest_perf(conn, &p.data)
              }
@@ -2356,9 +3532,10 @@ diff --git a/crates/horizon-client/src/game/network/lan_actions/packets.rs b/cra
              // ServerCommonPacketListenerImpl.handleCustomClickAction: the server only logs
              // the click, so a mod's cancel leaves nothing else to skip.
 diff --git a/crates/horizon-client/src/game/network/lan_actions/respawn.rs b/crates/horizon-client/src/game/network/lan_actions/respawn.rs
+index 1bade560..3eb7da15 100644
 --- a/crates/horizon-client/src/game/network/lan_actions/respawn.rs
 +++ b/crates/horizon-client/src/game/network/lan_actions/respawn.rs
-@@ -371,8 +371,9 @@
+@@ -371,8 +371,9 @@ impl Game<'_> {
          };
          let dying = host.hub.guests[gi].health <= 0.0 && !host.hub.guests[gi].dead;
          // The killing blow, for the death hooks.
@@ -2370,7 +3547,7 @@ diff --git a/crates/horizon-client/src/game/network/lan_actions/respawn.rs b/cra
          // The hit `living_death` hears with it, for the drops too.
          let hit = blow
              .as_ref()
-@@ -688,7 +689,8 @@
+@@ -688,7 +689,8 @@ impl Game<'_> {
              // the one `living_death` heard, so a death it cancelled returns
              // above and is never told here.
              if let Some((damage_type, attacker)) = &blow
@@ -2381,9 +3558,10 @@ diff --git a/crates/horizon-client/src/game/network/lan_actions/respawn.rs b/cra
                  self.native_living_death_post(id as u32, damage_type, *attacker);
              }
 diff --git a/crates/horizon-client/src/game/world/server_reload/mod.rs b/crates/horizon-client/src/game/world/server_reload/mod.rs
+index 4f1f1367..f257c838 100644
 --- a/crates/horizon-client/src/game/world/server_reload/mod.rs
 +++ b/crates/horizon-client/src/game/world/server_reload/mod.rs
-@@ -152,6 +152,7 @@
+@@ -152,6 +152,7 @@ impl Game<'_> {
          self.reload_resources = prepared.resources;
          self.structure_templates.clear();
          self.forget_stand_rests();
@@ -2391,10 +3569,60 @@ diff --git a/crates/horizon-client/src/game/world/server_reload/mod.rs b/crates/
      }
      /// The retained server reload listeners of the last successful reload.
      pub(super) fn reload_resources(&self) -> &dyn ServerReloadResources {
+diff --git a/crates/horizon-client/src/game.rs b/crates/horizon-client/src/game.rs
+index 8fb8092a..c69e9b42 100644
+--- a/crates/horizon-client/src/game.rs
++++ b/crates/horizon-client/src/game.rs
+@@ -2086,6 +2086,8 @@ struct Game<'a> {
+     pvp: pvp::PvpState,
+     /// Horizon mods (`game/modding/mods/mod.rs`), none running unless turned on.
+     mods: mods::ModsState,
++    /// Bounded server-side Fabric runtime sessions (`game/modding/fabric_server.rs`).
++    fabric_server: fabric_server::FabricServer,
+     /// The in-game browser's worker, separate from the cloneable reload inputs.
+     mod_jobs: mod_browser::Jobs,
+     /// Every item and recipe, for mods (`game/modding/native_recipes.rs`), made once.
+@@ -3695,7 +3697,8 @@ impl Game<'_> {
+         // with none looks at no chunk.
+         self.tickets.record_changes(
+             self.is_logical_server()
+-                && mod_api::__private::listened(mod_api::HookId::ChunkTicketLevelUpdated),
++                && (mod_api::__private::listened(mod_api::HookId::ChunkTicketLevelUpdated)
++                    || self.fabric_server_listens_chunk_status()),
+         );
+         self.tickets.update(sources);
+         self.run_chunk_ticket_level_updates();
+@@ -4641,6 +4644,7 @@ impl Game<'_> {
+         let mut exp_to_drop = None;
+         self.native_break_block(pos, state, &mut canceled, &mut exp_to_drop);
+         if canceled {
++            self.fabric_block_break_after(pos, state, true);
+             return Ok(false);
+         }
+         let broken = state;
+@@ -4789,6 +4793,9 @@ impl Game<'_> {
+         }
+         self.pending.clear(pos);
+         self.process_level_events()?;
++        if removed {
++            self.fabric_block_break_after(pos, broken, false);
++        }
+         Ok(removed)
+     }
+     /// The `ItemStack.interactLivingEntity` fallback in `Player.interactOn`,
+@@ -12412,6 +12419,7 @@ impl<'a> Game<'a> {
+             extras: Default::default(),
+             pvp: Default::default(),
+             mods: mod_sources,
++            fabric_server: Default::default(),
+             mod_jobs: Default::default(),
+             recipe_tables: Default::default(),
+             panel: Default::default(),
 diff --git a/crates/horizon-client/src/health.rs b/crates/horizon-client/src/health.rs
+index 5d629491..c6def861 100644
 --- a/crates/horizon-client/src/health.rs
 +++ b/crates/horizon-client/src/health.rs
-@@ -110,6 +110,31 @@
+@@ -110,6 +110,31 @@ impl DamageHooks {
          }
      }
  }
@@ -2426,7 +3654,7 @@ diff --git a/crates/horizon-client/src/health.rs b/crates/horizon-client/src/hea
  /// The level a hit lands in, as damage code sees it: its blocks, its random
  /// (`Level.random`) and its own attachments, lent to the damage hooks as their level host.
  /// Built from the level's world, or, in the mob tick, which reads the world while mobs
-@@ -147,6 +172,8 @@
+@@ -147,6 +172,8 @@ pub struct DamageLevel<'a> {
      causing_body: Option<LivingBody<'a>>,
      /// Extra player fields (effects, hands, UUID, attachments) lent during a player hit.
      player_extra: Option<PlayerHitExtra<'a>>,
@@ -2435,7 +3663,7 @@ diff --git a/crates/horizon-client/src/health.rs b/crates/horizon-client/src/hea
  }
  impl<'a> DamageLevel<'a> {
      /// The level of `world`, whose blocks `registry` names.
-@@ -186,6 +213,7 @@
+@@ -186,6 +213,7 @@ impl<'a> DamageLevel<'a> {
              victim_body: None,
              causing_body: None,
              player_extra: None,
@@ -2443,7 +3671,7 @@ diff --git a/crates/horizon-client/src/health.rs b/crates/horizon-client/src/hea
          }
      }
      /// The level of `world`, with the random and attachments `lent` took out of it.
-@@ -217,6 +245,7 @@
+@@ -217,6 +245,7 @@ impl<'a> DamageLevel<'a> {
              victim_body: None,
              causing_body: None,
              player_extra: None,
@@ -2451,7 +3679,7 @@ diff --git a/crates/horizon-client/src/health.rs b/crates/horizon-client/src/hea
          }
      }
      /// A hookless level over `world` using `random`, for parallel mob lanes that run only while
-@@ -251,6 +280,7 @@
+@@ -251,6 +280,7 @@ impl<'a> DamageLevel<'a> {
              victim_body: None,
              causing_body: None,
              player_extra: None,
@@ -2459,7 +3687,7 @@ diff --git a/crates/horizon-client/src/health.rs b/crates/horizon-client/src/hea
          }
      }
      /// The same level, for a shorter borrow.
-@@ -275,6 +305,7 @@
+@@ -275,6 +305,7 @@ impl<'a> DamageLevel<'a> {
              victim_body: self.victim_body,
              causing_body: self.causing_body,
              player_extra: self.player_extra,
@@ -2467,14 +3695,13 @@ diff --git a/crates/horizon-client/src/health.rs b/crates/horizon-client/src/hea
          }
      }
      /// The same level with a task-local random, retaining its typed hook and attachment context.
-@@ -302,7 +333,21 @@
+@@ -302,8 +333,22 @@ impl<'a> DamageLevel<'a> {
              victim_body: self.victim_body,
              causing_body: self.causing_body,
              player_extra: self.player_extra,
--        }
 +            fabric: self.fabric,
-+        }
-+    }
+         }
+     }
 +    /// Lend the server's Fabric damage listeners and this hit's dimension id.
 +    pub fn with_fabric(
 +        mut self,
@@ -2487,6 +3714,7 @@ diff --git a/crates/horizon-client/src/health.rs b/crates/horizon-client/src/hea
 +    /// The Fabric damage listeners lent to this hit, with its dimension id.
 +    pub fn fabric(&self) -> Option<(&'a str, &'a dyn FabricDamageHooks)> {
 +        self.fabric
-     }
++    }
      /// Runs `push` as the short entry of `LivingEntity.knockback` (power and direction), which
      /// delegates to the full entry: the knockback hook, fired once inside the full entry, tells
+     /// its listener the push came in as [`mod_api::KnockbackEntry::Short`]. A direct call of the

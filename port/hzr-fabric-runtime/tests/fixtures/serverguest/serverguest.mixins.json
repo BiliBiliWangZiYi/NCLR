@@ -1,0 +1,1 @@
+{"package": "", "mixins": ["ServerTickMixin", "ServerPlayerMixin", "ServerPlayerEffectMixin"]}

@@ -182,7 +182,7 @@ python3 tools/fabric/state_report.py pack "$GAME/nclr-states.tsv" "$WORK/Fabric-
 
 ### 服务端 Fabric 有界兼容回归
 
-`port/hzr-fabric-runtime/tests/ServerGuest.java` 与 `ServerTickMixin.java` 是服务端入口、生命周期、tick、玩家连接、玩法回调、命令、自定义 payload、方块实体事件和服务端 Mixin 映射的源码夹具。用目标 26.3 服务端 JAR、Fabric Loader 与 Fabric API 编译到临时目录后，设置 `NCLR_SERVER_GUEST_CLASSES` 运行 `cargo test --offline --test server`。将编译后的类与 `fabric.mod.json` 打包为临时 JAR，设置 `NCLR_SERVER_GUEST_JAR`，可在新准备的 Horizon 目录运行真实集成服务端回归：`cargo test -p horizon-client --lib -- game::fabric_server::tests::fabric_server_guest_round_trip --ignored --exact --nocapture --test-threads=1`。夹具源码可保留在仓库，编译产物和外部 JAR 不提交。
+`port/hzr-fabric-runtime/tests/ServerGuest.java`、`ServerTickMixin.java`、`ServerPlayerMixin.java`、`ServerPlayerEffectMixin.java` 与 `tests/fixtures/serverguest/` 下的 `fabric.mod.json`、`serverguest.mixins.json` 是服务端入口、生命周期、tick、玩家连接、玩法回调、命令、自定义 payload、configuration/login 网络桥、方块实体 NBT、服务端 Mixin cancel/return 映射的源码夹具。用目标 26.3 服务端 JAR、Fabric Loader 与 Fabric API 编译到临时目录后，设置 `NCLR_SERVER_GUEST_CLASSES` 运行 `cargo test --offline --test server`。将编译后的类、`fabric.mod.json` 和 `serverguest.mixins.json` 打包为临时 JAR，设置 `NCLR_SERVER_GUEST_JAR`，可在新准备的 Horizon 目录运行真实集成服务端回归：`cargo test -p horizon-client --lib -- game::fabric_server::tests::fabric_server_guest_round_trip --ignored --exact --nocapture --test-threads=1`。集成回归会执行 `fabricprobe` 校验真实世界/玩家/方块实体/实体/游戏模式/效果/背包操作，校验命令补全与 configuration/login 事件及 payload 队列，并验证 `@Inject` 对 `ServerPlayer.sendSystemMessage` 的取消和 `hasEffect` 的返回值覆盖。夹具源码可保留在仓库，编译产物和外部 JAR 不提交。
 
 ### 有界 Gson 支持
 

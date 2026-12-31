@@ -1,6 +1,6 @@
 use hzr_fabric_runtime::{
-    Entrypoints, Runtime, ServerCommandArg, ServerCommandSource, ServerEntityInfo,
-    ServerInteractionResult, ServerPlayerInfo, ServerStack, ServerValue, ServerDamage,
+    Entrypoints, Runtime, ServerCommandArg, ServerCommandSource, ServerDamage, ServerEntityInfo,
+    ServerHost, ServerInteractionResult, ServerPlayerInfo, ServerStack, ServerValue,
 };
 use hzr_java_runtime::{Classes, Method, VirtualFs};
 use std::{collections::{BTreeMap, BTreeSet}, fs, path::PathBuf};
@@ -21,6 +21,266 @@ fn string_bytes(text: &str) -> Vec<u8> {
     let mut out = vec![text.len() as u8];
     out.extend_from_slice(text.as_bytes());
     out
+}
+
+#[derive(Default)]
+struct TestHost {
+    blocks: BTreeMap<(String, [i32; 3]), (String, String)>,
+    nbt: BTreeMap<(String, [i32; 3]), String>,
+    changed: Vec<(String, [i32; 3])>,
+    inventory: Vec<Option<ServerStack>>,
+    position: Option<([f64; 3], [f32; 2], String)>,
+    messages: Vec<(u128, String, bool)>,
+    broadcasts: Vec<String>,
+    teleports: Vec<(u128, String, [f64; 3], [f32; 2])>,
+    modes: Vec<(u128, String)>,
+    permission: Option<u8>,
+    effects: std::collections::BTreeSet<String>,
+    entities: Vec<ServerEntityInfo>,
+    removed: Vec<i32>,
+    sounds: Vec<(String, String, [f64; 3], String, f32, f32)>,
+    particles: Vec<(String, String, [f64; 3], [f64; 3], f64, i32)>,
+    time: Option<i64>,
+    rules: BTreeMap<String, String>,
+    spawned: Vec<(String, String, [f64; 3])>,
+    next_id: i32,
+}
+
+impl ServerHost for TestHost {
+    fn block_state(&mut self, dimension: &str, pos: [i32; 3]) -> Option<(String, String)> {
+        self.blocks.get(&(dimension.to_owned(), pos)).cloned()
+    }
+    fn set_block_state(&mut self, dimension: &str, pos: [i32; 3], state: &str, _flags: i32) -> bool {
+        let id = state.split('[').next().unwrap_or(state).to_owned();
+        self.blocks
+            .insert((dimension.to_owned(), pos), (id.clone(), id));
+        true
+    }
+    fn block_entity_nbt(&mut self, dimension: &str, pos: [i32; 3]) -> Option<String> {
+        self.nbt
+            .get(&(dimension.to_owned(), pos))
+            .cloned()
+            .or_else(|| Some("{\"id\":\"minecraft:chest\"}".into()))
+    }
+    fn set_block_entity_nbt(&mut self, dimension: &str, pos: [i32; 3], nbt: &str) -> bool {
+        self.nbt.insert((dimension.to_owned(), pos), nbt.to_owned());
+        true
+    }
+    fn mark_block_entity_changed(&mut self, dimension: &str, pos: [i32; 3]) -> bool {
+        self.changed.push((dimension.to_owned(), pos));
+        true
+    }
+    fn player_position(&mut self, _player: &ServerPlayerInfo) -> Option<([f64; 3], [f32; 2], String)> {
+        self.position.clone()
+    }
+    fn player_inventory(&mut self, _player: &ServerPlayerInfo) -> Option<Vec<Option<ServerStack>>> {
+        if self.inventory.is_empty() {
+            None
+        } else {
+            Some(self.inventory.clone())
+        }
+    }
+    fn set_player_slot(&mut self, _player: &ServerPlayerInfo, slot: usize, stack: Option<&ServerStack>) -> bool {
+        if self.inventory.len() <= slot {
+            self.inventory.resize(slot + 1, None);
+        }
+        self.inventory[slot] = stack.cloned();
+        true
+    }
+    fn player_selected_slot(&mut self, _player: &ServerPlayerInfo) -> Option<usize> {
+        Some(0)
+    }
+    fn set_player_selected_slot(&mut self, _player: &ServerPlayerInfo, _slot: usize) -> bool {
+        true
+    }
+    fn player_message(&mut self, player: &ServerPlayerInfo, text: &str, overlay: bool) -> bool {
+        self.messages.push((player.uuid, text.to_owned(), overlay));
+        true
+    }
+    fn broadcast_message(&mut self, text: &str, _overlay: bool) -> bool {
+        self.broadcasts.push(text.to_owned());
+        true
+    }
+    fn player_teleport(
+        &mut self,
+        player: &ServerPlayerInfo,
+        dimension: &str,
+        position: [f64; 3],
+        rotation: [f32; 2],
+    ) -> bool {
+        self.teleports.push((player.uuid, dimension.to_owned(), position, rotation));
+        self.position = Some((position, rotation, dimension.to_owned()));
+        true
+    }
+    fn player_set_game_mode(&mut self, player: &ServerPlayerInfo, mode: &str) -> bool {
+        self.modes.push((player.uuid, mode.to_owned()));
+        true
+    }
+    fn player_permission(&mut self, _player: &ServerPlayerInfo) -> Option<u8> {
+        self.permission
+    }
+    fn player_add_effect(
+        &mut self,
+        _player: &ServerPlayerInfo,
+        effect: &str,
+        _duration: i32,
+        _amplifier: i32,
+        _ambient: bool,
+        _show_particles: bool,
+        _show_icon: bool,
+    ) -> bool {
+        self.effects.insert(effect.to_owned());
+        true
+    }
+    fn player_remove_effect(&mut self, _player: &ServerPlayerInfo, effect: &str) -> bool {
+        self.effects.remove(effect)
+    }
+    fn player_has_effect(&mut self, _player: &ServerPlayerInfo, effect: &str) -> bool {
+        self.effects.contains(effect)
+    }
+    fn entities_in_range(
+        &mut self,
+        _dimension: &str,
+        _position: [f64; 3],
+        _radius: f64,
+        _limit: usize,
+    ) -> Vec<ServerEntityInfo> {
+        self.entities.clone()
+    }
+    fn entity_position(&mut self, _entity: i32) -> Option<([f64; 3], [f32; 2], String)> {
+        Some(([5.0, 65.0, 5.0], [0.0, 0.0], "minecraft:overworld".into()))
+    }
+    fn spawn_entity(
+        &mut self,
+        dimension: &str,
+        kind: &str,
+        position: [f64; 3],
+    ) -> Option<ServerEntityInfo> {
+        self.next_id += 1;
+        let id = 500 + self.next_id;
+        self.spawned.push((dimension.to_owned(), kind.to_owned(), position));
+        Some(ServerEntityInfo { id, kind: kind.to_owned() })
+    }
+    fn add_entity(
+        &mut self,
+        dimension: &str,
+        kind: &str,
+        position: [f64; 3],
+    ) -> Option<ServerEntityInfo> {
+        self.next_id += 1;
+        let id = 600 + self.next_id;
+        self.spawned.push((dimension.to_owned(), kind.to_owned(), position));
+        Some(ServerEntityInfo { id, kind: kind.to_owned() })
+    }
+    fn remove_entity(&mut self, entity: i32) -> bool {
+        self.removed.push(entity);
+        true
+    }
+    fn play_sound(
+        &mut self,
+        dimension: &str,
+        sound: &str,
+        position: [f64; 3],
+        source: &str,
+        volume: f32,
+        pitch: f32,
+    ) -> bool {
+        self.sounds.push((dimension.to_owned(), sound.to_owned(), position, source.to_owned(), volume, pitch));
+        true
+    }
+    fn send_particles(
+        &mut self,
+        dimension: &str,
+        particle: &str,
+        position: [f64; 3],
+        spread: [f64; 3],
+        speed: f64,
+        count: i32,
+    ) -> bool {
+        self.particles.push((dimension.to_owned(), particle.to_owned(), position, spread, speed, count));
+        true
+    }
+    fn level_time(&mut self, _dimension: &str) -> Option<i64> {
+        self.time
+    }
+    fn set_level_time(&mut self, _dimension: &str, time: i64) -> bool {
+        self.time = Some(time);
+        true
+    }
+    fn game_rule(&mut self, rule: &str) -> Option<String> {
+        self.rules.get(&rule.to_ascii_lowercase()).cloned()
+    }
+    fn set_game_rule(&mut self, rule: &str, value: &str) -> bool {
+        self.rules.insert(rule.to_ascii_lowercase(), value.to_owned());
+        true
+    }
+    fn level_players(&mut self, _dimension: &str) -> Vec<ServerPlayerInfo> {
+        Vec::new()
+    }
+}
+
+fn mixin_class(
+    name: &str,
+    target: &str,
+    handler: &str,
+    handler_desc: &str,
+    call: &str,
+    call_desc: &str,
+    method: &str,
+    point: &str,
+    cancellable: bool,
+) -> Vec<u8> {
+    let mut mixin = hzr_java_runtime::mixin::ClassFile::new(name, "java/lang/Object", 0x0421).unwrap();
+    mixin
+        .annotate_class(
+            hzr_java_runtime::mixin::Annotation::new("org/spongepowered/asm/mixin/Mixin").value(
+                "value",
+                hzr_java_runtime::mixin::AnnotationValue::Array(vec![
+                    hzr_java_runtime::mixin::AnnotationValue::Class(format!("L{target};")),
+                ]),
+            ),
+        )
+        .unwrap();
+    let call_ref = mixin.methodref("ServerGuest", call, call_desc, false).unwrap();
+    mixin.add_method(
+        0x0009,
+        handler,
+        handler_desc,
+        Some(hzr_java_runtime::mixin::Code {
+            max_stack: 1,
+            max_locals: 2,
+            code: vec![0x2b, 0xb8, (call_ref >> 8) as u8, call_ref as u8, 0xb1],
+            handlers: Vec::new(),
+            attributes: Vec::new(),
+        }),
+    );
+    let mut inject = hzr_java_runtime::mixin::Annotation::new(
+        "org/spongepowered/asm/mixin/injection/Inject",
+    )
+    .value(
+        "method",
+        hzr_java_runtime::mixin::AnnotationValue::String(method.into()),
+    )
+    .value(
+        "at",
+        hzr_java_runtime::mixin::AnnotationValue::Annotation(
+            hzr_java_runtime::mixin::Annotation::new(
+                "org/spongepowered/asm/mixin/injection/At",
+            )
+            .value(
+                "value",
+                hzr_java_runtime::mixin::AnnotationValue::String(point.into()),
+            ),
+        ),
+    );
+    if cancellable {
+        inject = inject.value(
+            "cancellable",
+            hzr_java_runtime::mixin::AnnotationValue::Boolean(true),
+        );
+    }
+    mixin.annotate_method(handler, handler_desc, inject).unwrap();
+    mixin.to_bytes().unwrap()
 }
 
 #[test]
@@ -95,18 +355,70 @@ fn server_guest_lifecycle_hooks_commands_and_payloads() {
         )
         .unwrap();
     classes.insert(&mixin.to_bytes().unwrap()).unwrap();
+    let message_desc = "(Lnet/minecraft/server/level/ServerPlayer;Lorg/spongepowered/asm/mixin/injection/callback/CallbackInfo;)V";
+    classes
+        .insert(&mixin_class(
+            "test/MessageMixin",
+            "net/minecraft/server/level/ServerPlayer",
+            "onMessage",
+            message_desc,
+            "cancelCi",
+            "(Lorg/spongepowered/asm/mixin/injection/callback/CallbackInfo;)V",
+            "sendSystemMessage",
+            "HEAD",
+            true,
+        ))
+        .unwrap();
+    let effect_desc = "(Lnet/minecraft/server/level/ServerPlayer;Lorg/spongepowered/asm/mixin/injection/callback/CallbackInfoReturnable;)V";
+    classes
+        .insert(&mixin_class(
+            "test/EffectMixin",
+            "net/minecraft/server/level/ServerPlayer",
+            "onEffect",
+            effect_desc,
+            "overrideEffect",
+            "(Lorg/spongepowered/asm/mixin/injection/callback/CallbackInfoReturnable;)V",
+            "hasEffect",
+            "RETURN",
+            true,
+        ))
+        .unwrap();
     let mut resources = BTreeMap::new();
     resources.insert(
         "assets/serverguest/nclr/fabric_runtime/server_mixins.json".into(),
-        serde_json::to_vec(&serde_json::json!([{
-            "class": "test/ServerTickMixin",
-            "handler": "onTick",
-            "descriptor": handler_desc,
-            "target": "net/minecraft/server/MinecraftServer",
-            "method": "tickServer",
-            "point": "HEAD",
-            "static": true
-        }]))
+        serde_json::to_vec(&serde_json::json!([
+            {
+                "class": "test/ServerTickMixin",
+                "handler": "onTick",
+                "descriptor": handler_desc,
+                "target": "net/minecraft/server/MinecraftServer",
+                "method": "tickServer",
+                "point": "HEAD",
+                "static": true
+            },
+            {
+                "class": "test/MessageMixin",
+                "handler": "onMessage",
+                "descriptor": message_desc,
+                "target": "net/minecraft/server/level/ServerPlayer",
+                "method": "sendSystemMessage",
+                "point": "HEAD",
+                "static": true,
+                "injector": "inject",
+                "cancellable": true
+            },
+            {
+                "class": "test/EffectMixin",
+                "handler": "onEffect",
+                "descriptor": effect_desc,
+                "target": "net/minecraft/server/level/ServerPlayer",
+                "method": "hasEffect",
+                "point": "RETURN",
+                "static": true,
+                "injector": "inject",
+                "cancellable": true
+            }
+        ]))
         .unwrap(),
     );
     let entries = Entrypoints {
@@ -272,6 +584,65 @@ fn server_guest_lifecycle_hooks_commands_and_payloads() {
     let feedback: Vec<String> = rt.take_server_feedback().into_iter().map(|f| f.text).collect();
     assert_eq!(feedback, ["pong", "pong:Alex", "n=7"]);
 
+    let mut host = TestHost::default();
+    host.rules.insert("keep_inventory".into(), "false".into());
+    host.entities.push(ServerEntityInfo { id: 9, kind: "minecraft:pig".into() });
+    host.permission = Some(2);
+    host.time = Some(1234);
+    let commands = rt.server_register_commands_with_host(false, &mut host).unwrap();
+    let usages: Vec<&str> = commands.iter().map(|c| c.usage.as_str()).collect();
+    assert!(usages.contains(&"fabricprobe"), "{usages:?}");
+    assert!(usages.contains(&"fabricpick <mode:word>"), "{usages:?}");
+    let suggestions = rt.server_suggest("fabricpick ", &source).unwrap();
+    assert_eq!(suggestions, ["alpha", "beta"]);
+    let suggestions = rt.server_suggest("fabricpick al", &source).unwrap();
+    assert_eq!(suggestions, ["alpha", "beta"]);
+    let ran = rt
+        .server_command_result_with_host(&["fabricprobe".into()], &[], &source, &mut host)
+        .unwrap();
+    assert_eq!(ran, Some(1));
+    let state = report(&mut rt);
+    eprintln!("probe state: {state}");
+    assert!(
+        state.contains("probe=true,minecraft:air,minecraft:stone,false,1,true,true,false,1,true,true,1234,1,1,minecraft:chest"),
+        "{state}"
+    );
+    assert_eq!(host.teleports.len(), 1);
+    assert_eq!(host.teleports[0].2, [8.0, 66.0, 8.0]);
+    assert_eq!(host.modes.iter().map(|m| m.1.as_str()).collect::<Vec<_>>(), ["SURVIVAL", "CREATIVE"]);
+    assert!(host.effects.contains("minecraft:speed"));
+    assert_eq!(host.inventory[0].as_ref().map(|s| (s.item.as_str(), s.count)), Some(("minecraft:diamond", 2)));
+    assert!(host.messages.is_empty());
+    assert_eq!(host.sounds[0].1, "minecraft:note_block_pling");
+    assert_eq!(host.particles[0].1, "minecraft:smoke");
+    assert_eq!(host.particles[0].5, 3);
+    assert_eq!(host.rules.get("keep_inventory").map(String::as_str), Some("true"));
+    assert_eq!(host.changed.len(), 1);
+    assert_eq!(host.spawned.len(), 2);
+
+    rt.server_login_event("init", 42, false).unwrap();
+    rt.server_login_event("query_start", 42, false).unwrap();
+    let login_out = rt.take_server_login_outgoing();
+    assert_eq!(login_out.len(), 1, "{login_out:?}");
+    assert_eq!(login_out[0].player, 42);
+    assert_eq!(login_out[0].channel, "serverguest:login_query");
+    assert_eq!(login_out[0].data, string_bytes("query"));
+    assert!(rt
+        .server_login_receive("serverguest:login_query", &string_bytes("login-ok"), true, 42, false)
+        .unwrap());
+    rt.server_login_event("disconnect", 42, false).unwrap();
+    rt.server_config_event("before_configure", 42, false).unwrap();
+    rt.server_config_event("configure", 42, false).unwrap();
+    assert!(rt
+        .server_config_receive("serverguest:config_ping", &string_bytes("cfg"), 42, false, &())
+        .unwrap());
+    let config_out = rt.take_server_config_outgoing(&()).unwrap();
+    assert_eq!(config_out.len(), 1, "{config_out:?}");
+    assert_eq!(config_out[0].player, 42);
+    assert_eq!(config_out[0].channel, "serverguest:config_pong");
+    assert!(config_out[0].data.windows(10).any(|w| w == b"config:cfg"));
+    rt.server_config_event("disconnect", 42, false).unwrap();
+
     let mob = ServerEntityInfo { id: 9, kind: "minecraft:pig".into() };
     let legacy = rt
         .vm
@@ -359,4 +730,6 @@ fn server_guest_lifecycle_hooks_commands_and_payloads() {
     assert!(state.contains("attackEntity=1"), "{state}");
     assert!(state.contains("reload=1,1,1,1,1,1,1,1,1,1"), "{state}");
     assert!(state.contains("legacyWorld=1"), "{state}");
+    assert!(state.contains("config=1,1,1,1,cfg,1"), "{state}");
+    assert!(state.contains("login=1,1,1,1,login-ok"), "{state}");
 }

@@ -3,6 +3,7 @@
 //! with only the objects built here; no socket, filesystem or native pointer is
 //! granted to guest code.
 use super::*;
+use super::bindings::ServerCall;
 use game::at;
 use hzr_java_runtime::Signature;
 use serde::Deserialize;
@@ -28,6 +29,7 @@ const STATE: &str = "net/minecraft/world/level/block/state/BlockState";
 const BLOCK: &str = "net/minecraft/world/level/block/Block";
 const BLOCK_ENTITY: &str = "net/minecraft/world/level/block/entity/BlockEntity";
 const ENTITY: &str = "net/minecraft/world/entity/Entity";
+const LIVING_ENTITY: &str = "net/minecraft/world/entity/LivingEntity";
 const LEVEL: &str = "net/minecraft/world/level/Level";
 const PLAYER: &str = "net/minecraft/world/entity/player/Player";
 const ITEM: &str = "net/minecraft/world/item/Item";
@@ -84,11 +86,32 @@ const LOOT_TABLE_EVENTS: &str = "net/fabricmc/fabric/api/loot/v3/LootTableEvents
 const LOOT_TABLE_SOURCE: &str = "net/fabricmc/fabric/api/loot/v3/LootTableSource";
 const CLOSEABLE_RESOURCE_MANAGER: &str = "net/minecraft/server/packs/resources/CloseableResourceManager";
 const DAMAGE_SOURCE: &str = "net/minecraft/world/damagesource/DamageSource";
+const GAME_RULES: &str = "net/minecraft/world/level/gamerules/GameRules";
+const GAME_RULE: &str = "net/minecraft/world/level/gamerules/GameRule";
+const GAME_MODE: &str = "net/minecraft/world/level/GameType";
+const MOB_EFFECT_INSTANCE: &str = "net/minecraft/world/effect/MobEffectInstance";
+const MOB_EFFECT: &str = "net/minecraft/world/effect/MobEffect";
+const COMPOUND_TAG: &str = "net/minecraft/nbt/CompoundTag";
+const ENTITY_TYPE: &str = "net/minecraft/world/entity/EntityType";
+const SOUND_EVENT: &str = "net/minecraft/sounds/SoundEvent";
+const SOUND_SOURCE: &str = "net/minecraft/sounds/SoundSource";
+const AABB: &str = "net/minecraft/world/phys/AABB";
+const CONFIG_NETWORKING: &str = "net/fabricmc/fabric/api/networking/v1/ServerConfigurationNetworking";
+const CONFIG_CTX: &str = "net/fabricmc/fabric/api/networking/v1/ServerConfigurationNetworking$Context";
+const CONFIG_LISTENER: &str = "net/minecraft/server/network/ServerConfigurationPacketListenerImpl";
+const CONFIG_EVENTS: &str = "net/fabricmc/fabric/api/networking/v1/ServerConfigurationConnectionEvents";
+const LOGIN_NETWORKING: &str = "net/fabricmc/fabric/api/networking/v1/ServerLoginNetworking";
+const LOGIN_EVENTS: &str = "net/fabricmc/fabric/api/networking/v1/ServerLoginConnectionEvents";
+const LOGIN_LISTENER: &str = "net/minecraft/server/network/ServerLoginPacketListenerImpl";
+const LOGIN_SENDER: &str = "net/fabricmc/fabric/api/networking/v1/LoginPacketSender";
+const LOGIN_SYNC: &str = "net/fabricmc/fabric/api/networking/v1/ServerLoginNetworking$LoginSynchronizer";
+const FRIENDLY_BUF: &str = "net/minecraft/network/FriendlyByteBuf";
 const ENTITY_SPAWN_REASON: &str = "net/minecraft/world/entity/EntitySpawnReason";
 const EQUIPMENT_SLOT: &str = "net/minecraft/world/entity/EquipmentSlot";
 const LEVEL_CHUNK: &str = "net/minecraft/world/level/chunk/LevelChunk";
 const CHUNK_POS: &str = "net/minecraft/world/level/ChunkPos";
 const FULL_CHUNK_STATUS: &str = "net/minecraft/server/level/FullChunkStatus";
+const ARGUMENT_TYPE_REGISTRY: &str = "net/fabricmc/fabric/api/command/v2/ArgumentTypeRegistry";
 const LOOT_TABLE: &str = "net/minecraft/world/level/storage/loot/LootTable";
 const LOOT_TABLE_BUILDER: &str = "net/minecraft/world/level/storage/loot/LootTable$Builder";
 const REGISTRY: &str = "net/minecraft/core/Registry";
@@ -98,6 +121,8 @@ const SHARED_STATE: &str = "net/minecraft/server/packs/resources/PreparableReloa
 const PREPARATION_BARRIER: &str =
     "net/minecraft/server/packs/resources/PreparableReloadListener$PreparationBarrier";
 const EXECUTOR: &str = "java/util/concurrent/Executor";
+const SUGGESTIONS_BUILDER: &str = "com/mojang/brigadier/suggestion/SuggestionsBuilder";
+const COMPLETABLE_FUTURE: &str = "java/util/concurrent/CompletableFuture";
 
 #[derive(Clone, Debug)]
 pub struct ReloadListener {
@@ -177,7 +202,174 @@ pub struct ServerCommand {
     pub arguments: Vec<(String, String)>,
     pub usage: String,
     pub handler: Value,
+    pub requires: Option<Value>,
+    pub suggestions: Vec<(String, Value)>,
+    pub aliases: Vec<String>,
+    pub level: u8,
 }
+
+pub trait ServerHost {
+    fn block_state(&mut self, _dimension: &str, _pos: [i32; 3]) -> Option<(String, String)> {
+        None
+    }
+    fn set_block_state(
+        &mut self,
+        _dimension: &str,
+        _pos: [i32; 3],
+        _state: &str,
+        _flags: i32,
+    ) -> bool {
+        false
+    }
+    fn block_entity_nbt(&mut self, _dimension: &str, _pos: [i32; 3]) -> Option<String> {
+        None
+    }
+    fn set_block_entity_nbt(&mut self, _dimension: &str, _pos: [i32; 3], _nbt: &str) -> bool {
+        false
+    }
+    fn mark_block_entity_changed(&mut self, _dimension: &str, _pos: [i32; 3]) -> bool {
+        false
+    }
+    fn player_position(&mut self, _player: &ServerPlayerInfo) -> Option<([f64; 3], [f32; 2], String)> {
+        None
+    }
+    fn player_inventory(&mut self, _player: &ServerPlayerInfo) -> Option<Vec<Option<ServerStack>>> {
+        None
+    }
+    fn set_player_slot(
+        &mut self,
+        _player: &ServerPlayerInfo,
+        _slot: usize,
+        _stack: Option<&ServerStack>,
+    ) -> bool {
+        false
+    }
+    fn player_selected_slot(&mut self, _player: &ServerPlayerInfo) -> Option<usize> {
+        None
+    }
+    fn set_player_selected_slot(&mut self, _player: &ServerPlayerInfo, _slot: usize) -> bool {
+        false
+    }
+    fn player_message(&mut self, _player: &ServerPlayerInfo, _text: &str, _overlay: bool) -> bool {
+        false
+    }
+    fn broadcast_message(&mut self, _text: &str, _overlay: bool) -> bool {
+        false
+    }
+    fn player_teleport(
+        &mut self,
+        _player: &ServerPlayerInfo,
+        _dimension: &str,
+        _position: [f64; 3],
+        _rotation: [f32; 2],
+    ) -> bool {
+        false
+    }
+    fn player_set_game_mode(&mut self, _player: &ServerPlayerInfo, _mode: &str) -> bool {
+        false
+    }
+    fn player_permission(&mut self, _player: &ServerPlayerInfo) -> Option<u8> {
+        None
+    }
+    fn player_add_effect(
+        &mut self,
+        _player: &ServerPlayerInfo,
+        _effect: &str,
+        _duration: i32,
+        _amplifier: i32,
+        _ambient: bool,
+        _show_particles: bool,
+        _show_icon: bool,
+    ) -> bool {
+        false
+    }
+    fn player_remove_effect(&mut self, _player: &ServerPlayerInfo, _effect: &str) -> bool {
+        false
+    }
+    fn player_has_effect(&mut self, _player: &ServerPlayerInfo, _effect: &str) -> bool {
+        false
+    }
+    fn entities_in_range(
+        &mut self,
+        _dimension: &str,
+        _position: [f64; 3],
+        _radius: f64,
+        _limit: usize,
+    ) -> Vec<ServerEntityInfo> {
+        Vec::new()
+    }
+    fn entity_position(&mut self, _entity: i32) -> Option<([f64; 3], [f32; 2], String)> {
+        None
+    }
+    fn spawn_entity(
+        &mut self,
+        _dimension: &str,
+        _kind: &str,
+        _position: [f64; 3],
+    ) -> Option<ServerEntityInfo> {
+        None
+    }
+    fn add_entity(
+        &mut self,
+        dimension: &str,
+        kind: &str,
+        position: [f64; 3],
+    ) -> Option<ServerEntityInfo> {
+        self.spawn_entity(dimension, kind, position)
+    }
+    fn remove_entity(&mut self, _entity: i32) -> bool {
+        false
+    }
+    fn play_sound(
+        &mut self,
+        _dimension: &str,
+        _sound: &str,
+        _position: [f64; 3],
+        _source: &str,
+        _volume: f32,
+        _pitch: f32,
+    ) -> bool {
+        false
+    }
+    fn send_particles(
+        &mut self,
+        _dimension: &str,
+        _particle: &str,
+        _position: [f64; 3],
+        _spread: [f64; 3],
+        _speed: f64,
+        _count: i32,
+    ) -> bool {
+        false
+    }
+    fn level_time(&mut self, _dimension: &str) -> Option<i64> {
+        None
+    }
+    fn set_level_time(&mut self, _dimension: &str, _time: i64) -> bool {
+        false
+    }
+    fn game_rule(&mut self, _rule: &str) -> Option<String> {
+        None
+    }
+    fn set_game_rule(&mut self, _rule: &str, _value: &str) -> bool {
+        false
+    }
+    fn level_players(&mut self, _dimension: &str) -> Vec<ServerPlayerInfo> {
+        Vec::new()
+    }
+    fn config_can_send(&mut self, _connection: u128, _channel: &str) -> Option<bool> {
+        None
+    }
+    fn login_can_send(&mut self, _connection: u128, _channel: &str) -> Option<bool> {
+        None
+    }
+    fn registry_sync(&mut self, _connection: u128, _phase: &str) -> bool {
+        false
+    }
+}
+
+pub struct NullServerHost;
+impl ServerHost for NullServerHost {}
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct ServerFeedback {
@@ -244,6 +436,16 @@ struct ServerMixinMeta {
     point: String,
     #[serde(default, rename = "static")]
     static_handler: bool,
+    #[serde(default)]
+    injector: Option<String>,
+    #[serde(default, rename = "atTarget")]
+    at_target: Option<String>,
+    #[serde(default)]
+    member: Option<String>,
+    #[serde(default)]
+    cancellable: bool,
+    #[serde(default)]
+    priority: i32,
 }
 
 #[derive(Clone, Debug)]
@@ -251,14 +453,24 @@ struct ServerMixinHook {
     class: String,
     handler: String,
     descriptor: String,
+    target: String,
+    method: String,
+    point: String,
+    injector: String,
+    at_target: Option<String>,
+    member: Option<String>,
+    cancellable: bool,
+    priority: i32,
     params: Vec<MixinParam>,
     static_handler: bool,
 }
 
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Debug)]
 enum MixinParam {
     Target,
-    Callback,
+    Callback { returnable: bool },
+    Arg(usize),
+    Operation,
 }
 
 #[derive(Clone, Default)]
@@ -273,8 +485,20 @@ pub struct ServerState {
     pub sent: Vec<(u128, String, Value)>,
     pub feedback: Vec<ServerFeedback>,
     pub commands: Vec<ServerCommand>,
+    pub argument_types: BTreeMap<String, String>,
+    pub argument_type_classes: BTreeMap<String, String>,
     pub tick: i64,
     mixin_hooks: BTreeMap<String, Vec<ServerMixinHook>>,
+    mixin_calls: BTreeMap<(String, String), Vec<ServerMixinHook>>,
+    mixin_members: Vec<ServerMixinHook>,
+    mixin_depth: u32,
+    pub pre_launch: bool,
+    pub(crate) config_incoming: BTreeMap<String, Value>,
+    pub(crate) config_outgoing: BTreeMap<String, Value>,
+    pub(crate) config_receivers: BTreeMap<String, Value>,
+    pub(crate) config_sent: Vec<(u128, String, Value)>,
+    pub(crate) login_receivers: BTreeMap<String, Value>,
+    pub(crate) login_sent: Vec<(u128, String, Vec<u8>)>,
 }
 
 fn mixin_hook_key(target: &str, method: &str, point: &str) -> Option<&'static str> {
@@ -327,10 +551,11 @@ pub(super) fn load_mixin_hooks(
             return;
         }
     };
-    if metas.len() > 128 {
+    if metas.len() > 512 {
         warn("server mixin metadata limit");
         return;
     }
+    let mut total = 0usize;
     for meta in metas {
         if meta.class.len() > 512
             || meta.handler.len() > 128
@@ -341,13 +566,14 @@ pub(super) fn load_mixin_hooks(
             warn("server mixin entry size");
             continue;
         }
-        let Some(key) = mixin_hook_key(&meta.target, &meta.method, &meta.point) else {
-            continue;
-        };
+        if total >= 512 {
+            warn("server mixin hook limit");
+            break;
+        }
         let signature = match Signature::parse(&meta.descriptor) {
-            Ok(signature) if signature.ret == "V" => signature,
-            _ => {
-                warn(&format!("server mixin {}: non-void or invalid handler", meta.handler));
+            Ok(signature) => signature,
+            Err(_) => {
+                warn(&format!("server mixin {}: invalid handler descriptor", meta.handler));
                 continue;
             }
         };
@@ -364,34 +590,77 @@ pub(super) fn load_mixin_hooks(
             warn(&format!("server mixin {}: missing constructor", meta.class));
             continue;
         }
-        let target_desc = format!("L{};", meta.target);
-        let mut params = Vec::new();
-        let mut supported = true;
-        for arg in signature.args {
-            if arg == target_desc {
-                params.push(MixinParam::Target);
-            } else if arg == "Lorg/spongepowered/asm/mixin/injection/callback/CallbackInfo;" {
-                params.push(MixinParam::Callback);
-            } else {
-                supported = false;
-                break;
+        let injector = meta.injector.clone().unwrap_or_else(|| "inject".into());
+        if injector == "inject" {
+            let point = meta.point.to_ascii_uppercase();
+            if !matches!(point.as_str(), "HEAD" | "TAIL" | "RETURN" | "INVOKE" | "INVOKE_ASSIGN" | "INVOKE_STRING" | "FIELD" | "NEW" | "CONSTANT" | "JUMP") {
+                continue;
             }
         }
-        if !supported {
-            warn(&format!("server mixin {}: unsupported handler parameters", meta.handler));
+        let target_desc = format!("L{};", meta.target);
+        let mut params = Vec::new();
+        let mut arg_index = 0usize;
+        for arg in &signature.args {
+            if *arg == target_desc {
+                params.push(MixinParam::Target);
+            } else if *arg == "Lorg/spongepowered/asm/mixin/injection/callback/CallbackInfo;" {
+                params.push(MixinParam::Callback { returnable: false });
+            } else if *arg == "Lorg/spongepowered/asm/mixin/injection/callback/CallbackInfoReturnable;" {
+                params.push(MixinParam::Callback { returnable: true });
+            } else if arg.ends_with("/Operation;") || arg.ends_with("Operation;") && arg.contains("mixin") {
+                params.push(MixinParam::Operation);
+            } else if arg.starts_with('[') || arg.starts_with('L') || matches!(*arg, "Z" | "B" | "C" | "S" | "I" | "J" | "F" | "D") {
+                params.push(MixinParam::Arg(arg_index));
+                arg_index += 1;
+            } else {
+                params.push(MixinParam::Arg(arg_index));
+                arg_index += 1;
+            }
+        }
+        let hook = ServerMixinHook {
+            class: meta.class,
+            handler: meta.handler,
+            descriptor: meta.descriptor,
+            target: meta.target.clone(),
+            method: meta.method.clone(),
+            point: meta.point.to_ascii_uppercase(),
+            injector: injector.clone(),
+            at_target: meta.at_target,
+            member: meta.member,
+            cancellable: meta.cancellable,
+            priority: meta.priority,
+            params,
+            static_handler: meta.static_handler,
+        };
+        total += 1;
+        if matches!(injector.as_str(), "shadow" | "accessor" | "invoker") {
+            h.server.mixin_members.push(hook);
             continue;
         }
-        h.server
-            .mixin_hooks
-            .entry(key.to_owned())
-            .or_default()
-            .push(ServerMixinHook {
-                class: meta.class,
-                handler: meta.handler,
-                descriptor: meta.descriptor,
-                params,
-                static_handler: meta.static_handler,
-            });
+        let event_key = if injector == "inject" {
+            mixin_hook_key(&meta.target, &meta.method, &meta.point)
+        } else {
+            None
+        };
+        if let Some(key) = event_key {
+            h.server
+                .mixin_hooks
+                .entry(key.to_owned())
+                .or_default()
+                .push(hook);
+        } else {
+            h.server
+                .mixin_calls
+                .entry((meta.target.clone(), meta.method.clone()))
+                .or_default()
+                .push(hook);
+        }
+    }
+    for hooks in h.server.mixin_calls.values_mut() {
+        hooks.sort_by_key(|hook| hook.priority);
+    }
+    for hooks in h.server.mixin_hooks.values_mut() {
+        hooks.sort_by_key(|hook| hook.priority);
     }
 }
 
@@ -403,6 +672,13 @@ pub(super) fn roots(h: &Host) -> Vec<Value> {
     roots.extend(s.entities.values().copied());
     roots.extend(s.sent.iter().map(|(_, _, v)| *v));
     roots.extend(s.commands.iter().map(|c| c.handler));
+    roots.extend(s.commands.iter().filter_map(|c| c.requires));
+    roots.extend(s.commands.iter().flat_map(|c| c.suggestions.iter().map(|(_, provider)| *provider)));
+    roots.extend(s.config_incoming.values().copied());
+    roots.extend(s.config_outgoing.values().copied());
+    roots.extend(s.config_receivers.values().copied());
+    roots.extend(s.config_sent.iter().map(|(_, _, value)| *value));
+    roots.extend(s.login_receivers.values().copied());
     roots
 }
 
@@ -583,6 +859,55 @@ fn stack_object(vm: &mut Vm, h: &Host, stack: &ServerStack) -> Result<Value> {
     game::stack_from_item(vm, item, stack.count.clamp(1, 99))
 }
 
+fn stack_from_object(vm: &Vm, stack: Value) -> Option<ServerStack> {
+    if stack == Null {
+        return None;
+    }
+    let obj = vm.obj(stack).ok()?;
+    let item = obj.get("#item")?;
+    let id = vm.text(item).ok()?.to_owned();
+    let count = obj.get("#count").and_then(|v| v.int().ok()).unwrap_or(0);
+    if count <= 0 || id.is_empty() || id == "minecraft:air" {
+        None
+    } else {
+        Some(ServerStack { item: id, count })
+    }
+}
+
+fn state_name_of(vm: &Vm, state: Value) -> Result<String> {
+    if state == Null {
+        return Ok("minecraft:air".into());
+    }
+    let obj = vm.obj(state)?;
+    if let Some(name) = obj.get("#name") {
+        if let Ok(text) = vm.text(name) {
+            if !text.is_empty() {
+                return Ok(text.to_owned());
+            }
+        }
+    }
+    if let Some(block) = obj.get("#block") {
+        if let Ok(text) = vm.text(block) {
+            if !text.is_empty() {
+                return Ok(text.to_owned());
+            }
+        }
+    }
+    Ok(vm.display(state).unwrap_or_else(|_| "minecraft:air".into()))
+}
+
+fn state_from_name(vm: &mut Vm, h: &Host, name: &str) -> Result<Value> {
+    let id = name.split('[').next().unwrap_or(name);
+    state_object(vm, h, Some((id, name)))
+}
+
+fn block_entity_kind(_vm: &Vm, state: Option<(&str, &str)>) -> String {
+    match state {
+        Some((id, _)) if !id.is_empty() => block_name(id),
+        _ => "minecraft:chest".into(),
+    }
+}
+
 fn pos_object(vm: &mut Vm, x: i32, y: i32, z: i32) -> Result<Value> {
     let pos = vm.alloc(POS)?;
     vm.set(pos, "x", I(x))?;
@@ -597,6 +922,46 @@ fn vec3_object(vm: &mut Vm, x: f64, y: f64, z: f64) -> Result<Value> {
     vm.set(v, "y", D(y))?;
     vm.set(v, "z", D(z))?;
     Ok(v)
+}
+
+fn aabb_bounds(vm: &Vm, value: Value) -> Option<([f64; 3], [f64; 3])> {
+    let obj = vm.obj(value).ok()?;
+    let get = |key: &str| obj.get(key).and_then(|v| v.double().ok()).unwrap_or(0.0);
+    Some((
+        [get("minX"), get("minY"), get("minZ")],
+        [get("maxX"), get("maxY"), get("maxZ")],
+    ))
+}
+
+fn sync_entity_position(
+    vm: &mut Vm,
+    backend: &mut dyn ServerHost,
+    entity: Value,
+) -> Result<()> {
+    let Some(id) = vm.obj(entity).ok().and_then(|o| o.get("#id")).and_then(|v| v.int().ok()) else {
+        return Ok(());
+    };
+    if let Some((position, rotation, _dimension)) = backend.entity_position(id) {
+        vm.set(entity, "#x", D(position[0]))?;
+        vm.set(entity, "#y", D(position[1]))?;
+        vm.set(entity, "#z", D(position[2]))?;
+        vm.set(entity, "#yaw", F(rotation[0]))?;
+        vm.set(entity, "#pitch", F(rotation[1]))?;
+    }
+    Ok(())
+}
+
+fn entity_from_info(
+    vm: &mut Vm,
+    h: &mut Host,
+    backend: &mut dyn ServerHost,
+    info: &ServerEntityInfo,
+    server: Value,
+    level: Value,
+) -> Result<Value> {
+    let entity = entity_object(vm, h, info, server, level)?;
+    sync_entity_position(vm, backend, entity)?;
+    Ok(entity)
 }
 
 fn state_object(vm: &mut Vm, h: &Host, state: Option<(&str, &str)>) -> Result<Value> {
@@ -673,7 +1038,7 @@ fn interaction_result(vm: &Vm, value: Value) -> ServerInteractionResult {
     ServerInteractionResult::Pass
 }
 
-fn call_interaction(h: &mut Host, vm: &mut Vm, key: &str, args: &[Value]) -> Result<ServerInteractionResult> {
+fn call_interaction(h: &mut ServerCall, vm: &mut Vm, key: &str, args: &[Value]) -> Result<ServerInteractionResult> {
     for handler in event_handlers(h, key) {
         let value = vm.apply(h, handler, args)?;
         let result = interaction_result(vm, value);
@@ -684,7 +1049,7 @@ fn call_interaction(h: &mut Host, vm: &mut Vm, key: &str, args: &[Value]) -> Res
     Ok(ServerInteractionResult::Pass)
 }
 
-fn text_of(h: &mut Host, vm: &mut Vm, value: Value) -> Result<String> {
+fn text_of(h: &mut dyn Bindings, vm: &mut Vm, value: Value) -> Result<String> {
     let value = if vm.obj(value).ok().is_some_and(|o| o.lambda.is_some()) {
         vm.apply(h, value, &[])?
     } else {
@@ -870,7 +1235,7 @@ fn class_has_method(vm: &Vm, kind: &str, name: &str) -> bool {
         .is_some_and(|file| file.methods.iter().any(|method| method.name == name))
 }
 
-fn join_future(h: &mut Host, vm: &mut Vm, value: Value) -> Result<Value> {
+fn join_future(h: &mut dyn Bindings, vm: &mut Vm, value: Value) -> Result<Value> {
     if value == Null || vm.kind(value).ok() != Some("java/util/concurrent/CompletableFuture") {
         return Ok(value);
     }
@@ -882,7 +1247,7 @@ fn join_future(h: &mut Host, vm: &mut Vm, value: Value) -> Result<Value> {
     vm.call(h, value, &method, &[])
 }
 
-fn run_reload_listener(h: &mut Host, vm: &mut Vm, listener: &ReloadListener) -> Result<()> {
+fn run_reload_listener(h: &mut dyn Bindings, vm: &mut Vm, listener: &ReloadListener) -> Result<()> {
     let mut target = listener.listener;
     if listener.function != Null {
         let provider = vm.alloc(HOLDER_LOOKUP_PROVIDER)?;
@@ -966,6 +1331,17 @@ fn overlay_path_to_data(path: &str) -> Option<String> {
 }
 
 fn box_primitive(vm: &mut Vm, value: Value, requested: Option<&str>) -> Result<Value> {
+    if let Some(requested) = requested {
+        if requested == "java/lang/String" && vm.kind(value).ok() != Some("java/lang/String") {
+            if let Some(text) = vm.obj(value).ok().and_then(|o| o.get("#value")) {
+                let text = vm.text(text)?.to_owned();
+                return vm.string(&text);
+            }
+        }
+        if vm.kind(value).ok() == Some(requested) {
+            return Ok(value);
+        }
+    }
     let class = match (value, requested) {
         (I(_), Some("java/lang/Boolean")) => "java/lang/Boolean",
         (I(_), Some("java/lang/Short")) => "java/lang/Short",
@@ -1002,12 +1378,26 @@ pub(super) fn field(vm: &mut Vm, m: &Method) -> Result<Option<Value>> {
         (LOOT_TABLE_SOURCE, _) => vm.intern(LOOT_TABLE_SOURCE, &m.name)?,
         (EQUIPMENT_SLOT, _) => vm.intern(EQUIPMENT_SLOT, &m.name)?,
         (ENTITY_SPAWN_REASON, _) => vm.intern(ENTITY_SPAWN_REASON, &m.name)?,
+        (GAME_RULES, _) => vm.intern(GAME_RULE, &m.name)?,
+        (ENTITY_TYPE | "net/minecraft/world/entity/EntityTypes", _) => {
+            entity_type_object(vm, &m.name.to_ascii_lowercase())?
+        }
+        (GAME_MODE, _) => vm.intern(GAME_MODE, &m.name)?,
+        ("net/minecraft/sounds/SoundEvents", _) => {
+            let id = format!("minecraft:{}", m.name.to_ascii_lowercase());
+            vm.intern(SOUND_EVENT, &id)?
+        }
+        (SOUND_SOURCE, _) => vm.intern(SOUND_SOURCE, &m.name)?,
+        ("net/minecraft/world/effect/MobEffects", _) => {
+            let id = format!("minecraft:{}", m.name.to_ascii_lowercase());
+            vm.intern(MOB_EFFECT, &id)?
+        }
         _ => return Ok(None),
     };
     Ok(Some(v))
 }
 
-fn argument_kind(vm: &Vm, ty: Value) -> Result<String> {
+fn argument_kind(h: &Host, vm: &Vm, ty: Value) -> Result<String> {
     let obj = vm.obj(ty)?;
     if let Some(kind) = obj.get("#kind")
         && let Ok(kind) = vm.text(kind)
@@ -1015,6 +1405,9 @@ fn argument_kind(vm: &Vm, ty: Value) -> Result<String> {
         return Ok(kind.to_owned());
     }
     let class = obj.class.as_str();
+    if let Some(id) = h.server.argument_types.get(class) {
+        return Ok(format!("custom:{id}"));
+    }
     Ok(match class {
         STRING_ARG => "word".into(),
         INTEGER_ARG => "integer".into(),
@@ -1045,25 +1438,98 @@ fn builder_child_list(vm: &mut Vm, o: Value) -> Result<Value> {
     Ok(list)
 }
 
+fn value_number(value: Value) -> f64 {
+    match value {
+        I(v) => v as f64,
+        J(v) => v as f64,
+        F(v) => v as f64,
+        D(v) => v,
+        _ => 0.0,
+    }
+}
+
+fn class_name(vm: &Vm, value: Value) -> Result<String> {
+    if let Ok(text) = vm.text(value) {
+        return Ok(text.trim_start_matches('L').trim_end_matches(';').replace('.', "/"));
+    }
+    Ok(vm.kind(value)?.to_owned())
+}
+
 fn collect_builder(
+    h: &Host,
     vm: &Vm,
     builder: Value,
     literals: &mut Vec<String>,
     arguments: &mut Vec<(String, String)>,
+    requires: &mut Option<Value>,
+    suggestions: &mut Vec<(String, Value)>,
+    aliases: &mut Vec<String>,
     out: &mut Vec<ServerCommand>,
+    depth: usize,
 ) -> Result<()> {
-    let obj = vm.obj(builder)?;
-    if let Some(lit) = obj.get("#literal") {
-        literals.push(vm.text(lit)?.to_owned());
-    } else if let Some(name) = obj.get("#name") {
-        let name = vm.text(name)?.to_owned();
-        let kind = obj
-            .get("#kind")
-            .and_then(|k| vm.text(k).ok())
-            .unwrap_or("word")
-            .to_owned();
-        arguments.push((name, kind));
+    collect_builder_inner(
+        h, vm, builder, literals, arguments, requires, suggestions, aliases, out, depth, true,
+    )
+}
+
+fn collect_builder_inner(
+    h: &Host,
+    vm: &Vm,
+    builder: Value,
+    literals: &mut Vec<String>,
+    arguments: &mut Vec<(String, String)>,
+    requires: &mut Option<Value>,
+    suggestions: &mut Vec<(String, Value)>,
+    aliases: &mut Vec<String>,
+    out: &mut Vec<ServerCommand>,
+    depth: usize,
+    consume: bool,
+) -> Result<()> {
+    if depth > 8 {
+        return Err("command redirect limit".into());
     }
+    let obj = vm.obj(builder)?;
+    let previous_requires = requires.clone();
+    let previous_suggestions = suggestions.clone();
+    let previous_aliases = aliases.clone();
+    let mut own_suggestions = Vec::new();
+    let mut own_aliases = Vec::new();
+    if consume {
+        if let Some(lit) = obj.get("#literal") {
+            literals.push(vm.text(lit)?.to_owned());
+        } else if let Some(name) = obj.get("#name") {
+            let name = vm.text(name)?.to_owned();
+            let kind = obj
+                .get("#kind")
+                .and_then(|k| vm.text(k).ok())
+                .unwrap_or("word")
+                .to_owned();
+            if let Some(provider) = obj.get("#suggests").filter(|v| *v != Null) {
+                own_suggestions.push((name.clone(), provider));
+            }
+            arguments.push((name, kind));
+        }
+        if let Some(provider) = obj.get("#suggests").filter(|v| *v != Null)
+            && obj.get("#literal").is_some()
+        {
+            own_suggestions.push((String::new(), provider));
+        }
+    }
+    if let Some(predicate) = obj.get("#requires").filter(|v| *v != Null) {
+        *requires = Some(predicate);
+    }
+    if let Some(list) = obj.get("#aliases") {
+        for item in vm.obj(list)?.elements.clone() {
+            if let Ok(text) = vm.text(item)
+                && text.len() <= 64
+                && !text.is_empty()
+            {
+                own_aliases.push(text.to_owned());
+            }
+        }
+    }
+    suggestions.extend(own_suggestions);
+    aliases.extend(own_aliases);
     if let Some(command) = obj.get("#command")
         && command != Null
     {
@@ -1074,12 +1540,46 @@ fn collect_builder(
         for (name, kind) in arguments.iter() {
             usage.push_str(&format!(" <{name}:{kind}>"));
         }
+        let mut command_aliases = aliases.clone();
+        command_aliases.sort();
+        command_aliases.dedup();
         out.push(ServerCommand {
             literals: literals.clone(),
             arguments: arguments.clone(),
             usage,
             handler: command,
+            requires: requires.clone(),
+            suggestions: suggestions.clone(),
+            aliases: command_aliases,
+            level: 0,
         });
+    }
+    if let Some(target) = obj.get("#redirect").filter(|v| *v != Null) {
+        let target_obj = vm.obj(target)?;
+        if target_obj.class == DISPATCHER {
+            if let Some(roots) = target_obj.get("#roots") {
+                for root in vm.obj(roots)?.elements.clone() {
+                    let mut l = literals.clone();
+                    let mut a = arguments.clone();
+                    let mut r = requires.clone();
+                    let mut s = suggestions.clone();
+                    let mut al = aliases.clone();
+                    collect_builder_inner(
+                        h, vm, root, &mut l, &mut a, &mut r, &mut s, &mut al, out, depth + 1,
+                        true,
+                    )?;
+                }
+            }
+        } else {
+            let mut l = literals.clone();
+            let mut a = arguments.clone();
+            let mut r = requires.clone();
+            let mut s = suggestions.clone();
+            let mut al = aliases.clone();
+            collect_builder_inner(
+                h, vm, target, &mut l, &mut a, &mut r, &mut s, &mut al, out, depth + 1, false,
+            )?;
+        }
     }
     if let Some(children) = obj.get("#children") {
         let children = vm.obj(children)?.elements.clone();
@@ -1089,10 +1589,241 @@ fn collect_builder(
         for child in children {
             let mut l = literals.clone();
             let mut a = arguments.clone();
-            collect_builder(vm, child, &mut l, &mut a, out)?;
+            let mut r = requires.clone();
+            let mut s = suggestions.clone();
+            let mut al = aliases.clone();
+            collect_builder(
+                h, vm, child, &mut l, &mut a, &mut r, &mut s, &mut al, out, depth + 1,
+            )?;
         }
     }
+    *requires = previous_requires;
+    *suggestions = previous_suggestions;
+    *aliases = previous_aliases;
     Ok(())
+}
+fn entity_type_object(vm: &mut Vm, kind: &str) -> Result<Value> {
+    let kind = if kind.contains(':') {
+        kind.to_owned()
+    } else if kind.is_empty() {
+        "minecraft:pig".into()
+    } else {
+        format!("minecraft:{kind}")
+    };
+    vm.intern(ENTITY_TYPE, &kind)
+}
+
+fn compound_tag_object(vm: &mut Vm, nbt: &str) -> Result<Value> {
+    tag::from_snbt(vm, nbt).or_else(|_| vm.named(COMPOUND_TAG, nbt))
+}
+
+fn level_dimension(vm: &Vm, level: Value) -> String {
+    vm.obj(level)
+        .ok()
+        .and_then(|obj| obj.get("#dimension"))
+        .and_then(|v| vm.text(v).ok())
+        .unwrap_or("minecraft:overworld")
+        .to_owned()
+}
+
+fn buf_object(vm: &mut Vm, bytes: &[u8]) -> Result<Value> {
+    let buf = vm.alloc(FRIENDLY_BUF)?;
+    let list = vm.alloc(LIST)?;
+    vm.obj_mut(list)?.elements = bytes.iter().map(|b| I(*b as i32)).collect();
+    vm.set(buf, "#bytes", list)?;
+    vm.set(buf, "#read", I(0))?;
+    Ok(buf)
+}
+
+fn buf_bytes(vm: &Vm, buf: Value) -> Result<Vec<u8>> {
+    let list = vm.obj(buf)?.get("#bytes").ok_or("missing byte buffer")?;
+    let mut out = Vec::new();
+    for value in &vm.obj(list)?.elements {
+        let byte = value.int().unwrap_or(0);
+        out.push((byte & 0xff) as u8);
+    }
+    Ok(out)
+}
+
+fn buf_store(vm: &mut Vm, buf: Value, bytes: &[u8]) -> Result<()> {
+    let list = if let Some(list) = vm.obj(buf)?.get("#bytes") {
+        list
+    } else {
+        let list = vm.alloc(LIST)?;
+        vm.set(buf, "#bytes", list)?;
+        list
+    };
+    vm.obj_mut(list)?.elements = bytes.iter().map(|b| I(*b as i32)).collect();
+    Ok(())
+}
+
+fn read_varint_bytes(bytes: &[u8], cursor: &mut usize) -> Option<i32> {
+    let mut value = 0u32;
+    let mut shift = 0;
+    loop {
+        let byte = *bytes.get(*cursor)?;
+        *cursor += 1;
+        value |= ((byte & 0x7f) as u32) << shift;
+        if byte & 0x80 == 0 {
+            return Some(value as i32);
+        }
+        shift += 7;
+        if shift >= 35 {
+            return None;
+        }
+    }
+}
+
+fn write_varint_bytes(out: &mut Vec<u8>, value: i32) {
+    let mut value = value as u32;
+    loop {
+        if value & !0x7f == 0 {
+            out.push(value as u8);
+            return;
+        }
+        out.push(((value & 0x7f) | 0x80) as u8);
+        value >>= 7;
+    }
+}
+
+fn resource_name(text: &str, fallback: &str) -> String {
+    let text = text.trim();
+    if text.is_empty() {
+        return fallback.to_owned();
+    }
+    if text.contains(':') {
+        return text.to_owned();
+    }
+    if text.contains('/') || text.contains('.') && !text.chars().all(|c| c.is_ascii_uppercase() || c.is_ascii_digit() || c == '_') {
+        return text.to_owned();
+    }
+    format!("minecraft:{}", text.to_ascii_lowercase())
+}
+
+fn sound_name(vm: &Vm, value: Value) -> String {
+    if value == Null {
+        return "minecraft:ui.button.click".into();
+    }
+    if let Ok(text) = vm.text(value) {
+        if !text.is_empty() {
+            return resource_name(text, "minecraft:ui.button.click");
+        }
+    }
+    if let Ok(obj) = vm.obj(value) {
+        for key in ["#id", "#value", "#name"] {
+            if let Some(inner) = obj.get(key) {
+                if let Ok(text) = vm.text(inner) {
+                    if !text.is_empty() {
+                        return resource_name(text, "minecraft:ui.button.click");
+                    }
+                }
+            }
+        }
+    }
+    resource_name(&vm.display(value).unwrap_or_default(), "minecraft:ui.button.click")
+}
+
+fn sound_source_name(vm: &Vm, value: Value) -> String {
+    let text = match vm.text(value) {
+        Ok(text) => text.to_owned(),
+        Err(_) => vm.display(value).unwrap_or_else(|_| "MASTER".into()),
+    };
+    text.to_ascii_lowercase()
+}
+
+fn particle_name(vm: &Vm, value: Value) -> String {
+    if let Ok(text) = vm.text(value) {
+        if !text.is_empty() {
+            return resource_name(text, "minecraft:smoke");
+        }
+    }
+    if let Ok(obj) = vm.obj(value) {
+        for key in ["#id", "#value", "#name"] {
+            if let Some(inner) = obj.get(key) {
+                if let Ok(text) = vm.text(inner) {
+                    if !text.is_empty() {
+                        return resource_name(text, "minecraft:smoke");
+                    }
+                }
+            }
+        }
+    }
+    resource_name(&vm.display(value).unwrap_or_default(), "minecraft:smoke")
+}
+
+fn game_mode_name(vm: &Vm, mode: Value) -> String {
+    if let Ok(text) = vm.text(mode) {
+        if !text.is_empty() {
+            return text.to_ascii_uppercase();
+        }
+    }
+    if let Ok(obj) = vm.obj(mode) {
+        if let Some(name) = obj.get("#name").and_then(|v| vm.text(v).ok()) {
+            return name.to_ascii_uppercase();
+        }
+    }
+    "SURVIVAL".into()
+}
+
+fn effect_name(vm: &Vm, effect: Value) -> Result<String> {
+    if effect == Null {
+        return Ok("minecraft:speed".into());
+    }
+    let normalize = |text: &str| -> String {
+        if let Some((_, tail)) = text.rsplit_once('.') {
+            if text.contains("MobEffects") || text.contains("Effects.") {
+                return format!("minecraft:{}", tail.to_ascii_lowercase());
+            }
+        }
+        if text.contains(':') {
+            text.to_owned()
+        } else if !text.is_empty() && !text.contains('/') {
+            format!("minecraft:{}", text.to_ascii_lowercase())
+        } else {
+            String::new()
+        }
+    };
+    if let Ok(obj) = vm.obj(effect) {
+        for key in ["#id", "#value", "#effect", "#name"] {
+            if let Some(value) = obj.get(key) {
+                if let Ok(text) = vm.text(value) {
+                    let normalized = normalize(text);
+                    if !normalized.is_empty() {
+                        return Ok(normalized);
+                    }
+                }
+                if let Ok(inner) = vm.obj(value) {
+                    for inner_key in ["#id", "#name"] {
+                        if let Some(inner_value) = inner.get(inner_key) {
+                            if let Ok(text) = vm.text(inner_value) {
+                                let normalized = normalize(text);
+                                if !normalized.is_empty() {
+                                    return Ok(normalized);
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+    let text = vm.text(effect).unwrap_or("minecraft:speed");
+    let normalized = normalize(text);
+    Ok(if normalized.is_empty() { "minecraft:speed".into() } else { normalized })
+}
+
+fn parse_effect_instance(vm: &Vm, effect: Value) -> Result<Option<(String, i32, i32, bool, bool, bool)>> {
+    if effect == Null {
+        return Ok(None);
+    }
+    let obj = vm.obj(effect)?;
+    let name = effect_name(vm, effect)?;
+    let duration = obj.get("#duration").and_then(|v| v.int().ok()).unwrap_or(200);
+    let amplifier = obj.get("#amplifier").and_then(|v| v.int().ok()).unwrap_or(0);
+    let ambient = obj.get("#ambient").is_some_and(|v| v.boolean().unwrap_or(false));
+    let particles = obj.get("#visible").is_none_or(|v| v.boolean().unwrap_or(true));
+    let icon = obj.get("#showIcon").is_none_or(|v| v.boolean().unwrap_or(true));
+    Ok(Some((name, duration, amplifier, ambient, particles, icon)))
 }
 
 fn arg_value(vm: &mut Vm, h: &mut Host, value: &ServerValue) -> Result<Value> {
@@ -1149,9 +1880,18 @@ fn arg_value(vm: &mut Vm, h: &mut Host, value: &ServerValue) -> Result<Value> {
             v
         }
         ServerValue::Custom { kind, value } => {
-            let v = vm.alloc("net/minecraft/commands/arguments/ResourceOrTagArgument$Result")?;
+            let id = kind.strip_prefix("custom:").unwrap_or(kind);
+            let class = h
+                .server
+                .argument_type_classes
+                .get(id)
+                .cloned()
+                .unwrap_or_else(|| "net/minecraft/commands/arguments/ResourceOrTagArgument$Result".into());
+            let v = vm.alloc(&class)?;
             set_str(vm, v, "#kind", kind)?;
             set_str(vm, v, "#value", value)?;
+            let text = vm.string(value)?;
+            vm.set(v, "#text", text)?;
             v
         }
         ServerValue::Nbt(text) => vm.string(text)?,
@@ -1189,6 +1929,710 @@ fn source_object(
     Ok((stack, level))
 }
 
+fn clone_source_stack(vm: &mut Vm, o: Value) -> Result<Value> {
+    let class = vm.kind(o)?.to_owned();
+    let fields = vm.obj(o)?.fields.clone();
+    let copy = vm.alloc(&class)?;
+    for (key, value) in fields {
+        vm.set(copy, &key, value)?;
+    }
+    Ok(copy)
+}
+
+fn source_player_uuid(vm: &Vm, player: Value) -> Option<u128> {
+    if player == Null {
+        return None;
+    }
+    vm.obj(player)
+        .ok()?
+        .get("#uuid")
+        .and_then(|u| vm.text(u).ok())
+        .and_then(|text| u128::from_str_radix(text, 16).ok())
+}
+
+fn push_source_feedback(
+    h: &mut Host,
+    vm: &Vm,
+    stack: Value,
+    text: String,
+    success: bool,
+) -> Result<()> {
+    let suppressed = vm
+        .obj(stack)
+        .ok()
+        .and_then(|obj| obj.get("#suppressed"))
+        .is_some_and(|v| v.boolean().unwrap_or(false));
+    if suppressed {
+        return Ok(());
+    }
+    if h.server.feedback.len() >= 256 {
+        return Err("feedback budget".into());
+    }
+    let player = at(vm, stack, "#player")?;
+    let uuid = source_player_uuid(vm, player);
+    h.server.feedback.push(ServerFeedback {
+        player: uuid,
+        text,
+        success,
+    });
+    Ok(())
+}
+
+fn broadcast_feedback(
+    h: &mut Host,
+    vm: &Vm,
+    stack: Value,
+    text: String,
+    success: bool,
+) -> Result<()> {
+    let suppressed = vm
+        .obj(stack)
+        .ok()
+        .and_then(|obj| obj.get("#suppressed"))
+        .is_some_and(|v| v.boolean().unwrap_or(false));
+    if suppressed {
+        return Ok(());
+    }
+    let players: Vec<u128> = h.server.players.keys().copied().collect();
+    if players.is_empty() {
+        if h.server.feedback.len() >= 256 {
+            return Err("feedback budget".into());
+        }
+        h.server.feedback.push(ServerFeedback {
+            player: None,
+            text,
+            success,
+        });
+    } else {
+        for uuid in players {
+            if h.server.feedback.len() >= 256 {
+                return Err("feedback budget".into());
+            }
+            h.server.feedback.push(ServerFeedback {
+                player: Some(uuid),
+                text: text.clone(),
+                success,
+            });
+        }
+    }
+    Ok(())
+}
+
+fn invoke_command_handler(
+    h: &mut ServerCall,
+    vm: &mut Vm,
+    command: &ServerCommand,
+    args: &[ServerCommandArg],
+    source_value: Value,
+) -> Result<i32> {
+    let ctx = vm.alloc(CONTEXT)?;
+    vm.set(ctx, "#source", source_value)?;
+    vm.set(ctx, "source", source_value)?;
+    for arg in args {
+        let value = arg_value(vm, h.host, &arg.value)?;
+        vm.set(ctx, &format!("#arg/{}", arg.name), value)?;
+        let kind = vm.string(&arg_value_kind(&arg.value))?;
+        vm.set(ctx, &format!("#kind/{}", arg.name), kind)?;
+    }
+    let handler = command.handler;
+    let value = if vm.obj(handler).ok().is_some_and(|o| o.lambda.is_some()) {
+        vm.apply(h, handler, &[ctx])?
+    } else {
+        let class = vm.kind(handler)?.to_owned();
+        let method = Method::new(
+            &class,
+            "run",
+            "(Lcom/mojang/brigadier/context/CommandContext;)I",
+        );
+        vm.call(h, handler, &method, &[ctx])?
+    };
+    Ok(value.int().unwrap_or(1))
+}
+
+fn player_object_info(vm: &Vm, player: Value) -> Option<ServerPlayerInfo> {
+    if player == Null {
+        return None;
+    }
+    let obj = vm.obj(player).ok()?;
+    let uuid = obj
+        .get("#uuid")
+        .and_then(|u| vm.text(u).ok())
+        .and_then(|text| u128::from_str_radix(text, 16).ok())?;
+    let name = obj
+        .get("#name")
+        .and_then(|n| vm.text(n).ok())
+        .unwrap_or("Player")
+        .to_owned();
+    let entity_id = obj.get("#id").and_then(|v| v.int().ok()).unwrap_or(0);
+    let dimension = obj
+        .get("level")
+        .and_then(|level| vm.obj(level).ok())
+        .and_then(|level| level.get("#dimension"))
+        .and_then(|d| vm.text(d).ok())
+        .or_else(|| obj.get("#dimension").and_then(|d| vm.text(d).ok()))
+        .unwrap_or("minecraft:overworld")
+        .to_owned();
+    Some(ServerPlayerInfo {
+        uuid,
+        name,
+        entity_id,
+        dimension,
+    })
+}
+
+fn entity_object_info(vm: &Vm, entity: Value) -> Option<ServerEntityInfo> {
+    if entity == Null {
+        return None;
+    }
+    let obj = vm.obj(entity).ok()?;
+    Some(ServerEntityInfo {
+        id: obj.get("#id").and_then(|v| v.int().ok()).unwrap_or(0),
+        kind: obj
+            .get("#kind")
+            .and_then(|v| vm.text(v).ok())
+            .unwrap_or("minecraft:pig")
+            .to_owned(),
+    })
+}
+
+fn sync_player_object(
+    vm: &mut Vm,
+    h: &mut Host,
+    backend: &mut dyn ServerHost,
+    player: Value,
+) -> Result<()> {
+    let Some(info) = player_object_info(vm, player) else {
+        return Ok(());
+    };
+    if let Some((position, rotation, dimension)) = backend.player_position(&info) {
+        vm.set(player, "#x", D(position[0]))?;
+        vm.set(player, "#y", D(position[1]))?;
+        vm.set(player, "#z", D(position[2]))?;
+        vm.set(player, "#yaw", F(rotation[0]))?;
+        vm.set(player, "#pitch", F(rotation[1]))?;
+        set_str(vm, player, "#dimension", &dimension)?;
+    }
+    if let Some(slots) = backend.player_inventory(&info) {
+        let inv = at(vm, player, "inventory")?;
+        let mut items = Vec::with_capacity(41);
+        for index in 0..41 {
+            let item = match slots.get(index).and_then(|slot| slot.as_ref()) {
+                Some(stack) => stack_object(vm, h, stack)?,
+                None => game::empty(vm)?,
+            };
+            items.push(item);
+        }
+        let list = at(vm, inv, "#items")?;
+        vm.obj_mut(list)?.elements = items.clone();
+        let main = at(vm, inv, "items")?;
+        vm.obj_mut(main)?.elements = items[..36].to_vec();
+        if let Some(selected) = backend.player_selected_slot(&info) {
+            vm.set(inv, "selected", I(selected as i32))?;
+        }
+    }
+    if let Some(permission) = backend.player_permission(&info) {
+        vm.set(player, "#permission", I(permission as i32))?;
+    }
+    Ok(())
+}
+
+fn sync_server_state(vm: &mut Vm, h: &mut ServerCall) -> Result<()> {
+    let players: Vec<Value> = h.server.players.values().copied().collect();
+    for player in players {
+        let Some(info) = player_object_info(vm, player) else {
+            continue;
+        };
+        let backend = &mut *h.backend;
+        if let Some((position, rotation, dimension)) = backend.player_position(&info) {
+            vm.set(player, "#x", D(position[0]))?;
+            vm.set(player, "#y", D(position[1]))?;
+            vm.set(player, "#z", D(position[2]))?;
+            vm.set(player, "#yaw", F(rotation[0]))?;
+            vm.set(player, "#pitch", F(rotation[1]))?;
+            set_str(vm, player, "#dimension", &dimension)?;
+        }
+        let backend = &mut *h.backend;
+        if let Some(slots) = backend.player_inventory(&info) {
+            let inv = at(vm, player, "inventory")?;
+            let mut items = Vec::with_capacity(41);
+            for index in 0..41 {
+                let item = match slots.get(index).and_then(|slot| slot.as_ref()) {
+                    Some(stack) => stack_object(vm, h, stack)?,
+                    None => game::empty(vm)?,
+                };
+                items.push(item);
+            }
+            let list = at(vm, inv, "#items")?;
+            vm.obj_mut(list)?.elements = items.clone();
+            let main = at(vm, inv, "items")?;
+            vm.obj_mut(main)?.elements = items[..36].to_vec();
+            let backend = &mut *h.backend;
+            if let Some(selected) = backend.player_selected_slot(&info) {
+                vm.set(inv, "selected", I(selected as i32))?;
+            }
+        }
+        let backend = &mut *h.backend;
+        if let Some(permission) = backend.player_permission(&info) {
+            vm.set(player, "#permission", I(permission as i32))?;
+        }
+    }
+    Ok(())
+}
+
+fn suggestion_list(
+    h: &mut ServerCall,
+    vm: &mut Vm,
+    provider: Value,
+    source_value: Value,
+    input: &str,
+    start: usize,
+    args: &[(String, ServerValue)],
+) -> Result<Vec<String>> {
+    let ctx = vm.alloc(CONTEXT)?;
+    vm.set(ctx, "#source", source_value)?;
+    vm.set(ctx, "source", source_value)?;
+    for (name, source_value) in args {
+        let value = arg_value(vm, h.host, source_value)?;
+        vm.set(ctx, &format!("#arg/{name}"), value)?;
+        let kind = vm.string(&arg_value_kind(source_value))?;
+        vm.set(ctx, &format!("#kind/{name}"), kind)?;
+    }
+    let builder = vm.alloc(SUGGESTIONS_BUILDER)?;
+    let input_value = vm.string(input)?;
+    vm.set(builder, "#input", input_value)?;
+    vm.set(builder, "#start", I(start.min(input.len()) as i32))?;
+    let list = vm.alloc(LIST)?;
+    vm.set(builder, "#suggestions", list)?;
+    let result = vm.apply(h, provider, &[ctx, builder])?;
+    let mut out = Vec::new();
+    let mut collect = |value: Value| {
+        if let Ok(obj) = vm.obj(value) {
+            if let Some(list) = obj.get("#suggestions") {
+                if let Ok(list) = vm.obj(list) {
+                    for item in &list.elements {
+                        let text = match vm.obj(*item).ok().and_then(|o| o.get("#text")) {
+                            Some(text) => vm.text(text).ok().map(str::to_owned),
+                            None => vm.text(*item).ok().map(str::to_owned),
+                        };
+                        if let Some(text) = text {
+                            if !text.is_empty() && text.len() <= 128 && out.len() < 64 {
+                                out.push(text);
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    };
+    if result != Null {
+        if vm.kind(result).ok() == Some(COMPLETABLE_FUTURE) {
+            if let Some(value) = vm.obj(result).ok().and_then(|o| o.get("#suggestions")) {
+                collect(value);
+            }
+        } else {
+            collect(result);
+        }
+    }
+    collect(builder);
+    out.sort();
+    out.dedup();
+    Ok(out)
+}
+
+fn command_matches_literals(command: &ServerCommand, literals: &[String]) -> bool {
+    if command.literals == literals {
+        return true;
+    }
+    if let Some(first) = literals.first()
+        && command.aliases.iter().any(|alias| alias == first)
+        && command.literals.len() == literals.len()
+        && command.literals.iter().skip(1).zip(literals.iter().skip(1)).all(|(a, b)| a == b)
+    {
+        return true;
+    }
+    false
+}
+
+fn server_event(vm: &mut Vm, h: &mut ServerCall, key: &str, args: &[Value]) -> Result<()> {
+    sync_server_state(vm, h)?;
+    let handlers = event_handlers(h, key);
+    for handler in handlers {
+        vm.apply(h, handler, args)?;
+    }
+    Ok(())
+}
+
+fn mixin_hooks_for(h: &Host, owner: &str, method: &str) -> Vec<ServerMixinHook> {
+    let mut out = Vec::new();
+    for ((target, name), hooks) in &h.server.mixin_calls {
+        let owner_matches = owner == target
+            || is_a(owner, target)
+            || is_a(target, owner);
+        let method_matches = name == method || name == "*";
+        if owner_matches && method_matches {
+            out.extend(hooks.iter().cloned());
+        }
+    }
+    out.sort_by_key(|hook| hook.priority);
+    out
+}
+
+fn mixin_member_hooks_for(h: &Host, class: &str, handler: &str) -> Vec<ServerMixinHook> {
+    h.server
+        .mixin_members
+        .iter()
+        .filter(|hook| hook.class == class && hook.handler == handler)
+        .cloned()
+        .collect()
+}
+
+fn mixin_instance_fields(vm: &Vm, hook: &ServerMixinHook) -> Vec<String> {
+    vm.classes
+        .file(&hook.class)
+        .map(|file| file.fields.iter().map(|field| field.name.clone()).collect())
+        .unwrap_or_default()
+}
+
+fn mixin_invoke(
+    vm: &mut Vm,
+    call: &mut ServerCall,
+    hook: &ServerMixinHook,
+    target: Value,
+    args: &[Value],
+    return_value: Value,
+) -> Result<(Value, Option<Value>, bool)> {
+    let mut callback: Option<Value> = None;
+    let mut callback_returnable = false;
+    for param in &hook.params {
+        if let MixinParam::Callback { returnable } = param {
+            callback_returnable = *returnable;
+            let class = if *returnable {
+                "org/spongepowered/asm/mixin/injection/callback/CallbackInfoReturnable"
+            } else {
+                "org/spongepowered/asm/mixin/injection/callback/CallbackInfo"
+            };
+            let cb = vm.alloc(class)?;
+            vm.set(cb, "cancelled", I(0))?;
+            vm.set(cb, "returnValue", return_value)?;
+            callback = Some(cb);
+            break;
+        }
+    }
+    let operation = vm.alloc("com/llamalad7/mixinextras/sugar/Operation")?;
+    vm.set(operation, "#result", return_value)?;
+    let mut values = Vec::new();
+    for param in &hook.params {
+        let value = match param {
+            MixinParam::Target => target,
+            MixinParam::Callback { .. } => callback.unwrap_or(Null),
+            MixinParam::Arg(index) => args.get(*index).copied().unwrap_or(Null),
+            MixinParam::Operation => operation,
+        };
+        values.push(value);
+    }
+    let method = Method::new(&hook.class, &hook.handler, &hook.descriptor);
+    let result = if hook.static_handler {
+        vm.call_static(call, &method, &values)?
+    } else {
+        let instance = vm.construct(call, &hook.class, "()V", &[])?;
+        vm.set(instance, "#target", target)?;
+        let target_fields = vm.obj(target).ok().map(|o| o.fields.clone()).unwrap_or_default();
+        for field in mixin_instance_fields(vm, hook) {
+            if let Some(value) = target_fields.get(&field) {
+                vm.set(instance, &field, *value)?;
+            }
+        }
+        vm.call(call, instance, &method, &values)?
+    };
+    let (cancelled, return_value) = match callback {
+        Some(cb) => {
+            let obj = vm.obj(cb)?;
+            let cancelled = obj.get("cancelled").is_some_and(|v| v.int().unwrap_or(0) != 0);
+            let mut return_value = if callback_returnable {
+                obj.get("returnValue").unwrap_or(Null)
+            } else {
+                Null
+            };
+            if return_value != Null {
+                if let Ok(value_obj) = vm.obj(return_value) {
+                    if matches!(
+                        value_obj.class.as_str(),
+                        "java/lang/Boolean"
+                            | "java/lang/Integer"
+                            | "java/lang/Long"
+                            | "java/lang/Float"
+                            | "java/lang/Double"
+                            | "java/lang/Short"
+                            | "java/lang/Byte"
+                            | "java/lang/Character"
+                    ) {
+                        if let Some(inner) = value_obj.get("#value") {
+                            return_value = inner;
+                        }
+                    }
+                }
+            }
+            (cancelled, return_value)
+        }
+        None => (false, Null),
+    };
+    Ok((result, if return_value == Null { None } else { Some(return_value) }, cancelled))
+}
+
+struct MixinBefore {
+    skip: Option<Value>,
+    args: Option<Vec<Value>>,
+}
+
+fn mixin_before(
+    vm: &mut Vm,
+    h: &mut Host,
+    backend: &mut Option<&mut dyn ServerHost>,
+    hooks: &[ServerMixinHook],
+    target: Value,
+    args: &[Value],
+) -> Result<MixinBefore> {
+    let mut out = MixinBefore { skip: None, args: None };
+    let mut current = args.to_vec();
+    h.server.mixin_depth += 1;
+    let result: Result<()> = (|| {
+        for hook in hooks {
+            let before = match hook.injector.as_str() {
+                "inject" => matches!(hook.point.as_str(), "HEAD" | "INVOKE" | "INVOKE_ASSIGN" | "INVOKE_STRING" | "FIELD" | "NEW" | "CONSTANT" | "JUMP"),
+                "overwrite" | "redirect" | "wrap_method" | "modify_arg" | "modify_args" | "modify_variable" | "modify_constant" | "modify_receiver" => true,
+                _ => false,
+            };
+            if !before {
+                continue;
+            }
+            let mut null = NullServerHost;
+            let mut call = ServerCall {
+                host: h,
+                backend: backend.as_deref_mut().map(|b| &mut *b).unwrap_or(&mut null),
+            };
+            let (value, callback_value, cancelled) =
+                mixin_invoke(vm, &mut call, hook, target, &current, Null)?;
+            match hook.injector.as_str() {
+                "inject" => {
+                    if cancelled {
+                        if hook.params.iter().any(|p| matches!(p, MixinParam::Callback { returnable: true })) {
+                            out.skip = Some(callback_value.unwrap_or(Null));
+                        } else {
+                            out.skip = Some(Void);
+                        }
+                        break;
+                    }
+                }
+                "overwrite" | "wrap_method" => {
+                    out.skip = Some(value);
+                    break;
+                }
+                "redirect" => {
+                    if value != Null || !hook.descriptor.ends_with(")V") {
+                        out.skip = Some(value);
+                        break;
+                    }
+                }
+                "modify_arg" | "modify_variable" | "modify_constant" | "modify_receiver" => {
+                    if value != Null {
+                        if current.is_empty() {
+                            current.push(value);
+                        } else {
+                            current[0] = value;
+                        }
+                    }
+                }
+                _ => {}
+            }
+        }
+        Ok(())
+    })();
+    h.server.mixin_depth = h.server.mixin_depth.saturating_sub(1);
+    result?;
+    if out.skip.is_none() && current != args {
+        out.args = Some(current);
+    }
+    Ok(out)
+}
+
+fn mixin_after(
+    vm: &mut Vm,
+    h: &mut Host,
+    backend: &mut Option<&mut dyn ServerHost>,
+    hooks: &[ServerMixinHook],
+    target: Value,
+    args: &[Value],
+    result: Value,
+) -> Result<Value> {
+    let mut current = result;
+    h.server.mixin_depth += 1;
+    let outcome: Result<()> = (|| {
+        for hook in hooks {
+            let after = match hook.injector.as_str() {
+                "inject" => matches!(hook.point.as_str(), "RETURN" | "TAIL"),
+                "modify_return" | "modify_expression" | "wrap_operation" => true,
+                _ => false,
+            };
+            if !after {
+                continue;
+            }
+            let mut null = NullServerHost;
+            let mut call = ServerCall {
+                host: h,
+                backend: backend.as_deref_mut().map(|b| &mut *b).unwrap_or(&mut null),
+            };
+            let (value, callback_value, cancelled) = if hook.injector == "inject" {
+                mixin_invoke(vm, &mut call, hook, target, &[], current)?
+            } else if hook.injector == "wrap_operation" {
+                let operation = vm.alloc("com/llamalad7/mixinextras/sugar/Operation")?;
+                vm.set(operation, "#result", current)?;
+                let mut values = Vec::new();
+                for param in &hook.params {
+                    let value = match param {
+                        MixinParam::Target => target,
+                        MixinParam::Operation => operation,
+                        MixinParam::Arg(index) => args.get(*index).copied().unwrap_or(Null),
+                        MixinParam::Callback { .. } => Null,
+                    };
+                    values.push(value);
+                }
+                let method = Method::new(&hook.class, &hook.handler, &hook.descriptor);
+                let value = if hook.static_handler {
+                    vm.call_static(&mut call, &method, &values)?
+                } else {
+                    let instance = vm.construct(&mut call, &hook.class, "()V", &[])?;
+                    vm.set(instance, "#target", target)?;
+                    vm.call(&mut call, instance, &method, &values)?
+                };
+                (value, None, false)
+            } else {
+                let mut values = vec![current];
+                values.extend_from_slice(args);
+                mixin_invoke(vm, &mut call, hook, target, &values, current)?
+            };
+            if let Some(value) = callback_value {
+                if cancelled || value != Null {
+                    current = value;
+                }
+            } else if value != Null || !hook.descriptor.ends_with(")V") {
+                current = value;
+            }
+        }
+        Ok(())
+    })();
+    h.server.mixin_depth = h.server.mixin_depth.saturating_sub(1);
+    outcome?;
+    Ok(current)
+}
+
+fn mixin_member_dispatch(
+    vm: &mut Vm,
+    h: &mut Host,
+    backend: &mut dyn ServerHost,
+    hooks: &[ServerMixinHook],
+    method: &Method,
+    o: Value,
+    a: &[Value],
+) -> Result<Option<Value>> {
+    let Some(hook) = hooks.first() else {
+        return Ok(None);
+    };
+    let target = if vm.kind(o).ok() == Some(hook.class.as_str()) {
+        vm.obj(o)?.get("#target").unwrap_or(o)
+    } else {
+        o
+    };
+    let member = hook.member.clone().unwrap_or_else(|| method.name.clone());
+    match hook.injector.as_str() {
+        "accessor" => {
+            if a.is_empty() {
+                let value = vm.obj(target)?.get(&member).or_else(|| vm.obj(target).ok().and_then(|obj| obj.get(&format!("#{member}")))).unwrap_or(Null);
+                Ok(Some(value))
+            } else {
+                vm.set(target, &member, a[0])?;
+                Ok(Some(Void))
+            }
+        }
+        "invoker" | "shadow" => {
+            let mut call_method = method.clone();
+            call_method.owner = hook.target.clone();
+            call_method.name = member;
+            let value = super::bindings::call_with_backend(
+                h,
+                Some(backend),
+                vm,
+                &call_method,
+                Some(target),
+                a,
+            )?;
+            Ok(value)
+        }
+        _ => Ok(None),
+    }
+}
+
+fn server_mixin_event(vm: &mut Vm, h: &mut ServerCall, key: &str, target: Value) -> Result<()> {
+    let hooks = h.server.mixin_hooks.get(key).cloned().unwrap_or_default();
+    if hooks.is_empty() {
+        return Ok(());
+    }
+    let mut cancel = false;
+    for hook in hooks {
+        let (_, return_value, cancelled) = mixin_invoke(vm, h, &hook, target, &[], Null)?;
+        if cancelled {
+            cancel = true;
+        }
+        let _ = return_value;
+        if cancel && !hook.cancellable {
+            // A cancelled tick/stop callback stops the remaining handlers of the same point.
+            break;
+        }
+    }
+    Ok(())
+}
+
+fn config_listener_object(vm: &mut Vm, server: Value, connection: u128) -> Result<Value> {
+    let listener = vm.alloc(CONFIG_LISTENER)?;
+    vm.set(listener, "#server", server)?;
+    vm.set(listener, "#connection", I(connection as i32))?;
+    let id = vm.intern("java/util/UUID", &format!("{:032x}", connection))?;
+    vm.set(listener, "#id", id)?;
+    Ok(listener)
+}
+
+fn login_listener_object(vm: &mut Vm, server: Value, connection: u128) -> Result<Value> {
+    let listener = vm.alloc(LOGIN_LISTENER)?;
+    vm.set(listener, "#server", server)?;
+    vm.set(listener, "#connection", I(connection as i32))?;
+    let name = vm.string("player")?;
+    vm.set(listener, "#name", name)?;
+    Ok(listener)
+}
+
+fn login_sender_object(vm: &mut Vm, server: Value, connection: u128) -> Result<Value> {
+    let sender = vm.alloc(LOGIN_SENDER)?;
+    vm.set(sender, "#server", server)?;
+    vm.set(sender, "#connection", I(connection as i32))?;
+    Ok(sender)
+}
+
+fn login_sync_object(vm: &mut Vm) -> Result<Value> {
+    let sync = vm.alloc(LOGIN_SYNC)?;
+    vm.set(sync, "#waited", I(0))?;
+    Ok(sync)
+}
+
+fn config_context_object(vm: &mut Vm, server: Value, listener: Value, sender: Value) -> Result<Value> {
+    let ctx = vm.alloc(CONFIG_CTX)?;
+    vm.set(ctx, "#server", server)?;
+    vm.set(ctx, "#listener", listener)?;
+    vm.set(ctx, "#sender", sender)?;
+    vm.set(ctx, "server", server)?;
+    vm.set(ctx, "packetListener", listener)?;
+    vm.set(ctx, "responseSender", sender)?;
+    Ok(ctx)
+}
+
 impl Runtime {
     pub fn set_server_registries(&mut self, tables: &[(String, Vec<String>)]) {
         let mut known: BTreeMap<String, BTreeSet<String>> = BTreeMap::new();
@@ -1205,56 +2649,16 @@ impl Runtime {
         self.host.game.registry = std::sync::Arc::new(known);
     }
 
-    fn server_event(&mut self, key: &str, args: &[Value]) -> Result<()> {
-        let handlers = event_handlers(&self.host, key);
-        for handler in handlers {
-            let (vm, h) = (&mut self.vm, &mut self.host);
-            vm.apply(h, handler, args)?;
-        }
-        Ok(())
-    }
-
-    fn server_mixin_event(&mut self, key: &str, target: Value) -> Result<()> {
-        let hooks = self.host.server.mixin_hooks.get(key).cloned().unwrap_or_default();
-        if hooks.is_empty() {
-            return Ok(());
-        }
-        for hook in hooks {
-            let callback = self.vm.alloc("org/spongepowered/asm/mixin/injection/callback/CallbackInfo")?;
-            self.vm.set(callback, "cancelled", I(0))?;
-            self.vm.set(callback, "returnValue", Null)?;
-            let args: Vec<Value> = hook
-                .params
-                .iter()
-                .map(|param| match param {
-                    MixinParam::Target => target,
-                    MixinParam::Callback => callback,
-                })
-                .collect();
-            let method = Method::new(&hook.class, &hook.handler, &hook.descriptor);
-            if hook.static_handler {
-                self.vm.call_static(&mut self.host, &method, &args)?;
-            } else {
-                let instance = self.vm.construct(&mut self.host, &hook.class, "()V", &[])?;
-                let fields: Vec<String> = self
-                    .vm
-                    .classes
-                    .file(&hook.class)
-                    .map(|file| file.fields.iter().map(|field| field.name.clone()).collect())
-                    .unwrap_or_default();
-                let target_fields = self.vm.obj(target)?.fields.clone();
-                for field in fields {
-                    if let Some(value) = target_fields.get(&field) {
-                        self.vm.set(instance, &field, *value)?;
-                    }
-                }
-                self.vm.call(&mut self.host, instance, &method, &args)?;
-            }
-        }
-        Ok(())
-    }
-
     pub fn server_lifecycle(&mut self, phase: &str, dedicated: bool) -> Result<()> {
+        self.server_lifecycle_with_host(phase, dedicated, &mut NullServerHost)
+    }
+
+    pub fn server_lifecycle_with_host(
+        &mut self,
+        phase: &str,
+        dedicated: bool,
+        backend: &mut dyn ServerHost,
+    ) -> Result<()> {
         let field = match phase {
             "starting" => "SERVER_STARTING",
             "started" => "SERVER_STARTED",
@@ -1263,94 +2667,132 @@ impl Runtime {
             _ => return Err("unknown server lifecycle phase".into()),
         };
         self.vm.begin_callback()?;
-        let server = {
-            let (vm, h) = (&mut self.vm, &mut self.host);
-            ensure_server(h, vm, dedicated)?
+        let result = {
+            let mut call = ServerCall { host: &mut self.host, backend };
+            let vm = &mut self.vm;
+            let h = &mut call;
+            let server = ensure_server(h, vm, dedicated)?;
+            if phase == "stopping" {
+                server_mixin_event(vm, h, "server_stop_start", server)?;
+            }
+            let key = format!("{LIFECYCLE}.{field}");
+            server_event(vm, h, &key, &[server])?;
+            if phase == "stopped" {
+                server_mixin_event(vm, h, "server_stop_end", server)?;
+                h.server.active = false;
+                h.server.players.clear();
+                h.server.entities.clear();
+            }
+            Ok(())
         };
-        if phase == "stopping" {
-            self.server_mixin_event("server_stop_start", server)?;
-        }
-        let key = format!("{LIFECYCLE}.{field}");
-        self.server_event(&key, &[server])?;
-        if phase == "stopped" {
-            self.server_mixin_event("server_stop_end", server)?;
-            self.host.server.active = false;
-            self.host.server.players.clear();
-            self.host.server.entities.clear();
-        }
         self.collect(&[])?;
-        Ok(())
+        result
     }
 
     pub fn server_tick(&mut self, start: bool) -> Result<()> {
+        self.server_tick_with_host(start, &mut NullServerHost)
+    }
+
+    pub fn server_tick_with_host(&mut self, start: bool, backend: &mut dyn ServerHost) -> Result<()> {
         self.vm.begin_callback()?;
-        let (server, tick) = {
-            let (vm, h) = (&mut self.vm, &mut self.host);
+        let result = {
+            let mut call = ServerCall { host: &mut self.host, backend };
+            let vm = &mut self.vm;
+            let h = &mut call;
             let dedicated = h.server.dedicated;
             let server = ensure_server(h, vm, dedicated)?;
             if start {
                 h.server.tick += 1;
                 let tick = h.server.tick;
                 vm.set(server, "#tick", I(tick as i32))?;
-                (server, Some(tick))
-            } else {
-                (server, None)
+                server_mixin_event(vm, h, "server_tick_start", server)?;
             }
+            let field = if start { "START_SERVER_TICK" } else { "END_SERVER_TICK" };
+            let key = format!("{TICK}.{field}");
+            server_event(vm, h, &key, &[server])?;
+            if !start {
+                server_mixin_event(vm, h, "server_tick_end", server)?;
+            }
+            Ok(())
         };
-        let _ = tick;
-        if start {
-            self.server_mixin_event("server_tick_start", server)?;
-        }
-        let field = if start { "START_SERVER_TICK" } else { "END_SERVER_TICK" };
-        let key = format!("{TICK}.{field}");
-        self.server_event(&key, &[server])?;
-        if !start {
-            self.server_mixin_event("server_tick_end", server)?;
-        }
         self.collect(&[])?;
-        Ok(())
+        result
     }
 
     pub fn server_level_tick(&mut self, start: bool, dimension: &str) -> Result<()> {
+        self.server_level_tick_with_host(start, dimension, &mut NullServerHost)
+    }
+
+    pub fn server_level_tick_with_host(
+        &mut self,
+        start: bool,
+        dimension: &str,
+        backend: &mut dyn ServerHost,
+    ) -> Result<()> {
         self.vm.begin_callback()?;
-        let level = {
-            let (vm, h) = (&mut self.vm, &mut self.host);
+        let result = {
+            let mut call = ServerCall { host: &mut self.host, backend };
+            let vm = &mut self.vm;
+            let h = &mut call;
             let dedicated = h.server.dedicated;
             let server = ensure_server(h, vm, dedicated)?;
-            server_level(h, vm, server, dimension)?
+            let level = server_level(h, vm, server, dimension)?;
+            if start {
+                server_mixin_event(vm, h, "level_tick_start", level)?;
+            }
+            let field = if start { "START_LEVEL_TICK" } else { "END_LEVEL_TICK" };
+            let key = format!("{TICK}.{field}");
+            server_event(vm, h, &key, &[level])?;
+            if !start {
+                server_mixin_event(vm, h, "level_tick_end", level)?;
+            }
+            Ok(())
         };
-        if start {
-            self.server_mixin_event("level_tick_start", level)?;
-        }
-        let field = if start { "START_LEVEL_TICK" } else { "END_LEVEL_TICK" };
-        let key = format!("{TICK}.{field}");
-        self.server_event(&key, &[level])?;
-        if !start {
-            self.server_mixin_event("level_tick_end", level)?;
-        }
         self.collect(&[])?;
-        Ok(())
+        result
     }
 
     pub fn server_player_tick(&mut self, info: &ServerPlayerInfo, start: bool) -> Result<()> {
+        self.server_player_tick_with_host(info, start, &mut NullServerHost)
+    }
+
+    pub fn server_player_tick_with_host(
+        &mut self,
+        info: &ServerPlayerInfo,
+        start: bool,
+        backend: &mut dyn ServerHost,
+    ) -> Result<()> {
         self.vm.begin_callback()?;
-        let player = {
-            let (vm, h) = (&mut self.vm, &mut self.host);
+        let result = {
+            let mut call = ServerCall { host: &mut self.host, backend };
+            let vm = &mut self.vm;
+            let h = &mut call;
             let dedicated = h.server.dedicated;
             let server = ensure_server(h, vm, dedicated)?;
             let level = server_level(h, vm, server, &info.dimension)?;
-            player_object(vm, h, info, server, level)?
+            let player = player_object(vm, h, info, server, level)?;
+            let key = if start { "player_tick_start" } else { "player_tick_end" };
+            server_mixin_event(vm, h, key, player)?;
+            Ok(())
         };
-        let key = if start { "player_tick_start" } else { "player_tick_end" };
-        self.server_mixin_event(key, player)?;
         self.collect(&[])?;
-        Ok(())
+        result
     }
 
     pub fn server_player_join(&mut self, info: &ServerPlayerInfo) -> Result<()> {
+        self.server_player_join_with_host(info, &mut NullServerHost)
+    }
+
+    pub fn server_player_join_with_host(
+        &mut self,
+        info: &ServerPlayerInfo,
+        backend: &mut dyn ServerHost,
+    ) -> Result<()> {
         self.vm.begin_callback()?;
-        let (listener, sender, server, player) = {
-            let (vm, h) = (&mut self.vm, &mut self.host);
+        let result = {
+            let mut call = ServerCall { host: &mut self.host, backend };
+            let vm = &mut self.vm;
+            let h = &mut call;
             let dedicated = h.server.dedicated;
             let server = ensure_server(h, vm, dedicated)?;
             let level = server_level(h, vm, server, &info.dimension)?;
@@ -1363,20 +2805,30 @@ impl Runtime {
             set_intern(vm, sender, "#uuid", "java/util/UUID", &format!("{:032x}", info.uuid))?;
             vm.set(sender, "#player", player)?;
             vm.set(sender, "#server", server)?;
-            (listener, sender, server, player)
+            let key = format!("{PLAY}.JOIN");
+            server_event(vm, h, &key, &[listener, sender, server])?;
+            let key = format!("{PLAYER_EVENTS}.JOIN");
+            server_event(vm, h, &key, &[player])?;
+            Ok(())
         };
-        let key = format!("{PLAY}.JOIN");
-        self.server_event(&key, &[listener, sender, server])?;
-        let key = format!("{PLAYER_EVENTS}.JOIN");
-        self.server_event(&key, &[player])?;
         self.collect(&[])?;
-        Ok(())
+        result
     }
 
     pub fn server_player_leave(&mut self, info: &ServerPlayerInfo) -> Result<()> {
+        self.server_player_leave_with_host(info, &mut NullServerHost)
+    }
+
+    pub fn server_player_leave_with_host(
+        &mut self,
+        info: &ServerPlayerInfo,
+        backend: &mut dyn ServerHost,
+    ) -> Result<()> {
         self.vm.begin_callback()?;
-        let (listener, server, player) = {
-            let (vm, h) = (&mut self.vm, &mut self.host);
+        let result = {
+            let mut call = ServerCall { host: &mut self.host, backend };
+            let vm = &mut self.vm;
+            let h = &mut call;
             let dedicated = h.server.dedicated;
             let server = ensure_server(h, vm, dedicated)?;
             let level = server_level(h, vm, server, &info.dimension)?;
@@ -1385,16 +2837,16 @@ impl Runtime {
             vm.set(listener, "#player", player)?;
             vm.set(listener, "player", player)?;
             vm.set(listener, "#server", server)?;
-            (listener, server, player)
+            let key = format!("{PLAY}.DISCONNECT");
+            server_event(vm, h, &key, &[listener, server])?;
+            let key = format!("{PLAYER_EVENTS}.LEAVE");
+            server_event(vm, h, &key, &[player])?;
+            h.server.players.remove(&info.uuid);
+            h.server.entities.remove(&info.entity_id);
+            Ok(())
         };
-        let key = format!("{PLAY}.DISCONNECT");
-        self.server_event(&key, &[listener, server])?;
-        let key = format!("{PLAYER_EVENTS}.LEAVE");
-        self.server_event(&key, &[player])?;
-        self.host.server.players.remove(&info.uuid);
-        self.host.server.entities.remove(&info.entity_id);
         self.collect(&[])?;
-        Ok(())
+        result
     }
 
     pub fn server_use_block(
@@ -1407,9 +2859,24 @@ impl Runtime {
         inside: bool,
         state: Option<(&str, &str)>,
     ) -> Result<ServerInteractionResult> {
+        self.server_use_block_with_host(player, hand, pos, face, hit_location, inside, state, &mut NullServerHost)
+    }
+
+    pub fn server_use_block_with_host(
+        &mut self,
+        player: &ServerPlayerInfo,
+        hand: &str,
+        pos: [i32; 3],
+        face: &str,
+        hit_location: [f64; 3],
+        inside: bool,
+        state: Option<(&str, &str)>,
+        backend: &mut dyn ServerHost,
+    ) -> Result<ServerInteractionResult> {
         self.vm.begin_callback()?;
         let result = {
-            let (vm, h) = (&mut self.vm, &mut self.host);
+            let mut call = ServerCall { host: &mut self.host, backend };
+            let (vm, h) = (&mut self.vm, &mut call);
             let dedicated = h.server.dedicated;
             let server = ensure_server(h, vm, dedicated)?;
             let level = server_level(h, vm, server, &player.dimension)?;
@@ -1437,9 +2904,22 @@ impl Runtime {
         face: &str,
         state: Option<(&str, &str)>,
     ) -> Result<ServerInteractionResult> {
+        self.server_attack_block_with_host(player, hand, pos, face, state, &mut NullServerHost)
+    }
+
+    pub fn server_attack_block_with_host(
+        &mut self,
+        player: &ServerPlayerInfo,
+        hand: &str,
+        pos: [i32; 3],
+        face: &str,
+        state: Option<(&str, &str)>,
+        backend: &mut dyn ServerHost,
+    ) -> Result<ServerInteractionResult> {
         self.vm.begin_callback()?;
         let result = {
-            let (vm, h) = (&mut self.vm, &mut self.host);
+            let mut call = ServerCall { host: &mut self.host, backend };
+            let (vm, h) = (&mut self.vm, &mut call);
             let dedicated = h.server.dedicated;
             let server = ensure_server(h, vm, dedicated)?;
             let level = server_level(h, vm, server, &player.dimension)?;
@@ -1465,9 +2945,20 @@ impl Runtime {
         hand: &str,
         stack: Option<&ServerStack>,
     ) -> Result<ServerInteractionResult> {
+        self.server_use_item_with_host(player, hand, stack, &mut NullServerHost)
+    }
+
+    pub fn server_use_item_with_host(
+        &mut self,
+        player: &ServerPlayerInfo,
+        hand: &str,
+        stack: Option<&ServerStack>,
+        backend: &mut dyn ServerHost,
+    ) -> Result<ServerInteractionResult> {
         self.vm.begin_callback()?;
         let result = {
-            let (vm, h) = (&mut self.vm, &mut self.host);
+            let mut call = ServerCall { host: &mut self.host, backend };
+            let (vm, h) = (&mut self.vm, &mut call);
             let dedicated = h.server.dedicated;
             let server = ensure_server(h, vm, dedicated)?;
             let level = server_level(h, vm, server, &player.dimension)?;
@@ -1499,9 +2990,21 @@ impl Runtime {
         entity: &ServerEntityInfo,
         stack: Option<&ServerStack>,
     ) -> Result<ServerInteractionResult> {
+        self.server_use_entity_with_host(player, hand, entity, stack, &mut NullServerHost)
+    }
+
+    pub fn server_use_entity_with_host(
+        &mut self,
+        player: &ServerPlayerInfo,
+        hand: &str,
+        entity: &ServerEntityInfo,
+        stack: Option<&ServerStack>,
+        backend: &mut dyn ServerHost,
+    ) -> Result<ServerInteractionResult> {
         self.vm.begin_callback()?;
         let result = {
-            let (vm, h) = (&mut self.vm, &mut self.host);
+            let mut call = ServerCall { host: &mut self.host, backend };
+            let (vm, h) = (&mut self.vm, &mut call);
             let dedicated = h.server.dedicated;
             let server = ensure_server(h, vm, dedicated)?;
             let level = server_level(h, vm, server, &player.dimension)?;
@@ -1533,9 +3036,20 @@ impl Runtime {
         pos: [i32; 3],
         state: Option<(&str, &str)>,
     ) -> Result<bool> {
+        self.server_block_break_before_with_host(player, pos, state, &mut NullServerHost)
+    }
+
+    pub fn server_block_break_before_with_host(
+        &mut self,
+        player: &ServerPlayerInfo,
+        pos: [i32; 3],
+        state: Option<(&str, &str)>,
+        backend: &mut dyn ServerHost,
+    ) -> Result<bool> {
         self.vm.begin_callback()?;
         let allow = {
-            let (vm, h) = (&mut self.vm, &mut self.host);
+            let mut call = ServerCall { host: &mut self.host, backend };
+            let (vm, h) = (&mut self.vm, &mut call);
             let dedicated = h.server.dedicated;
             let server = ensure_server(h, vm, dedicated)?;
             let level = server_level(h, vm, server, &player.dimension)?;
@@ -1567,9 +3081,21 @@ impl Runtime {
         state: Option<(&str, &str)>,
         canceled: bool,
     ) -> Result<()> {
+        self.server_block_break_after_with_host(player, pos, state, canceled, &mut NullServerHost)
+    }
+
+    pub fn server_block_break_after_with_host(
+        &mut self,
+        player: &ServerPlayerInfo,
+        pos: [i32; 3],
+        state: Option<(&str, &str)>,
+        canceled: bool,
+        backend: &mut dyn ServerHost,
+    ) -> Result<()> {
         self.vm.begin_callback()?;
         let key = {
-            let (vm, h) = (&mut self.vm, &mut self.host);
+            let mut call = ServerCall { host: &mut self.host, backend };
+            let (vm, h) = (&mut self.vm, &mut call);
             let dedicated = h.server.dedicated;
             let server = ensure_server(h, vm, dedicated)?;
             let level = server_level(h, vm, server, &player.dimension)?;
@@ -1601,9 +3127,21 @@ impl Runtime {
         pos: [i32; 3],
         state: Option<(&str, &str)>,
     ) -> Result<()> {
+        self.server_block_entity_event_with_host(load, dimension, pos, state, &mut NullServerHost)
+    }
+
+    pub fn server_block_entity_event_with_host(
+        &mut self,
+        load: bool,
+        dimension: &str,
+        pos: [i32; 3],
+        state: Option<(&str, &str)>,
+        backend: &mut dyn ServerHost,
+    ) -> Result<()> {
         self.vm.begin_callback()?;
         {
-            let (vm, h) = (&mut self.vm, &mut self.host);
+            let mut call = ServerCall { host: &mut self.host, backend };
+            let (vm, h) = (&mut self.vm, &mut call);
             let dedicated = h.server.dedicated;
             let server = ensure_server(h, vm, dedicated)?;
             let level = server_level(h, vm, server, dimension)?;
@@ -1628,9 +3166,20 @@ impl Runtime {
         dimension: &str,
         loaded_from_disk: bool,
     ) -> Result<bool> {
+        self.server_entity_allow_load_with_host(entity, dimension, loaded_from_disk, &mut NullServerHost)
+    }
+
+    pub fn server_entity_allow_load_with_host(
+        &mut self,
+        entity: &ServerEntityInfo,
+        dimension: &str,
+        loaded_from_disk: bool,
+        backend: &mut dyn ServerHost,
+    ) -> Result<bool> {
         self.vm.begin_callback()?;
         let allow = {
-            let (vm, h) = (&mut self.vm, &mut self.host);
+            let mut call = ServerCall { host: &mut self.host, backend };
+            let (vm, h) = (&mut self.vm, &mut call);
             let dedicated = h.server.dedicated;
             let server = ensure_server(h, vm, dedicated)?;
             let level = server_level(h, vm, server, dimension)?;
@@ -1663,9 +3212,19 @@ impl Runtime {
         entity: &ServerEntityInfo,
         dimension: &str,
     ) -> Result<()> {
+        self.server_entity_load_with_host(entity, dimension, &mut NullServerHost)
+    }
+
+    pub fn server_entity_load_with_host(
+        &mut self,
+        entity: &ServerEntityInfo,
+        dimension: &str,
+        backend: &mut dyn ServerHost,
+    ) -> Result<()> {
         self.vm.begin_callback()?;
         {
-            let (vm, h) = (&mut self.vm, &mut self.host);
+            let mut call = ServerCall { host: &mut self.host, backend };
+            let (vm, h) = (&mut self.vm, &mut call);
             let dedicated = h.server.dedicated;
             let server = ensure_server(h, vm, dedicated)?;
             let level = server_level(h, vm, server, dimension)?;
@@ -1684,9 +3243,19 @@ impl Runtime {
         entity: &ServerEntityInfo,
         dimension: &str,
     ) -> Result<()> {
+        self.server_entity_unload_with_host(entity, dimension, &mut NullServerHost)
+    }
+
+    pub fn server_entity_unload_with_host(
+        &mut self,
+        entity: &ServerEntityInfo,
+        dimension: &str,
+        backend: &mut dyn ServerHost,
+    ) -> Result<()> {
         self.vm.begin_callback()?;
         {
-            let (vm, h) = (&mut self.vm, &mut self.host);
+            let mut call = ServerCall { host: &mut self.host, backend };
+            let (vm, h) = (&mut self.vm, &mut call);
             let dedicated = h.server.dedicated;
             let server = ensure_server(h, vm, dedicated)?;
             let level = server_level(h, vm, server, dimension)?;
@@ -1709,9 +3278,22 @@ impl Runtime {
         from: Option<&ServerStack>,
         to: Option<&ServerStack>,
     ) -> Result<()> {
+        self.server_entity_equipment_change_with_host(entity, dimension, slot, from, to, &mut NullServerHost)
+    }
+
+    pub fn server_entity_equipment_change_with_host(
+        &mut self,
+        entity: &ServerEntityInfo,
+        dimension: &str,
+        slot: &str,
+        from: Option<&ServerStack>,
+        to: Option<&ServerStack>,
+        backend: &mut dyn ServerHost,
+    ) -> Result<()> {
         self.vm.begin_callback()?;
         {
-            let (vm, h) = (&mut self.vm, &mut self.host);
+            let mut call = ServerCall { host: &mut self.host, backend };
+            let (vm, h) = (&mut self.vm, &mut call);
             let dedicated = h.server.dedicated;
             let server = ensure_server(h, vm, dedicated)?;
             let level = server_level(h, vm, server, dimension)?;
@@ -1741,9 +3323,21 @@ impl Runtime {
         damage: &ServerDamage,
         amount: f32,
     ) -> Result<bool> {
+        self.server_living_allow_damage_with_host(entity, dimension, damage, amount, &mut NullServerHost)
+    }
+
+    pub fn server_living_allow_damage_with_host(
+        &mut self,
+        entity: &ServerEntityInfo,
+        dimension: &str,
+        damage: &ServerDamage,
+        amount: f32,
+        backend: &mut dyn ServerHost,
+    ) -> Result<bool> {
         self.vm.begin_callback()?;
         let allow = {
-            let (vm, h) = (&mut self.vm, &mut self.host);
+            let mut call = ServerCall { host: &mut self.host, backend };
+            let (vm, h) = (&mut self.vm, &mut call);
             let dedicated = h.server.dedicated;
             let server = ensure_server(h, vm, dedicated)?;
             let level = server_level(h, vm, server, dimension)?;
@@ -1773,9 +3367,23 @@ impl Runtime {
         amount: f32,
         blocked: bool,
     ) -> Result<()> {
+        self.server_living_after_damage_with_host(entity, dimension, damage, original, amount, blocked, &mut NullServerHost)
+    }
+
+    pub fn server_living_after_damage_with_host(
+        &mut self,
+        entity: &ServerEntityInfo,
+        dimension: &str,
+        damage: &ServerDamage,
+        original: f32,
+        amount: f32,
+        blocked: bool,
+        backend: &mut dyn ServerHost,
+    ) -> Result<()> {
         self.vm.begin_callback()?;
         {
-            let (vm, h) = (&mut self.vm, &mut self.host);
+            let mut call = ServerCall { host: &mut self.host, backend };
+            let (vm, h) = (&mut self.vm, &mut call);
             let dedicated = h.server.dedicated;
             let server = ensure_server(h, vm, dedicated)?;
             let level = server_level(h, vm, server, dimension)?;
@@ -1801,9 +3409,21 @@ impl Runtime {
         damage: &ServerDamage,
         amount: f32,
     ) -> Result<bool> {
+        self.server_living_allow_death_with_host(entity, dimension, damage, amount, &mut NullServerHost)
+    }
+
+    pub fn server_living_allow_death_with_host(
+        &mut self,
+        entity: &ServerEntityInfo,
+        dimension: &str,
+        damage: &ServerDamage,
+        amount: f32,
+        backend: &mut dyn ServerHost,
+    ) -> Result<bool> {
         self.vm.begin_callback()?;
         let allow = {
-            let (vm, h) = (&mut self.vm, &mut self.host);
+            let mut call = ServerCall { host: &mut self.host, backend };
+            let (vm, h) = (&mut self.vm, &mut call);
             let dedicated = h.server.dedicated;
             let server = ensure_server(h, vm, dedicated)?;
             let level = server_level(h, vm, server, dimension)?;
@@ -1838,9 +3458,20 @@ impl Runtime {
         dimension: &str,
         damage: &ServerDamage,
     ) -> Result<()> {
+        self.server_living_after_death_with_host(entity, dimension, damage, &mut NullServerHost)
+    }
+
+    pub fn server_living_after_death_with_host(
+        &mut self,
+        entity: &ServerEntityInfo,
+        dimension: &str,
+        damage: &ServerDamage,
+        backend: &mut dyn ServerHost,
+    ) -> Result<()> {
         self.vm.begin_callback()?;
         {
-            let (vm, h) = (&mut self.vm, &mut self.host);
+            let mut call = ServerCall { host: &mut self.host, backend };
+            let (vm, h) = (&mut self.vm, &mut call);
             let dedicated = h.server.dedicated;
             let server = ensure_server(h, vm, dedicated)?;
             let level = server_level(h, vm, server, dimension)?;
@@ -1861,9 +3492,20 @@ impl Runtime {
         old: &ServerPlayerInfo,
         alive: bool,
     ) -> Result<()> {
+        self.server_player_clone_with_host(new, old, alive, &mut NullServerHost)
+    }
+
+    pub fn server_player_clone_with_host(
+        &mut self,
+        new: &ServerPlayerInfo,
+        old: &ServerPlayerInfo,
+        alive: bool,
+        backend: &mut dyn ServerHost,
+    ) -> Result<()> {
         self.vm.begin_callback()?;
         {
-            let (vm, h) = (&mut self.vm, &mut self.host);
+            let mut call = ServerCall { host: &mut self.host, backend };
+            let (vm, h) = (&mut self.vm, &mut call);
             let dedicated = h.server.dedicated;
             let server = ensure_server(h, vm, dedicated)?;
             let level = server_level(h, vm, server, &new.dimension)?;
@@ -1885,9 +3527,20 @@ impl Runtime {
         old: Option<&ServerPlayerInfo>,
         alive: bool,
     ) -> Result<()> {
+        self.server_player_respawned_with_host(new, old, alive, &mut NullServerHost)
+    }
+
+    pub fn server_player_respawned_with_host(
+        &mut self,
+        new: &ServerPlayerInfo,
+        old: Option<&ServerPlayerInfo>,
+        alive: bool,
+        backend: &mut dyn ServerHost,
+    ) -> Result<()> {
         self.vm.begin_callback()?;
         {
-            let (vm, h) = (&mut self.vm, &mut self.host);
+            let mut call = ServerCall { host: &mut self.host, backend };
+            let (vm, h) = (&mut self.vm, &mut call);
             let dedicated = h.server.dedicated;
             let server = ensure_server(h, vm, dedicated)?;
             let level = server_level(h, vm, server, &new.dimension)?;
@@ -1905,9 +3558,16 @@ impl Runtime {
     }
 
     pub fn server_chunk_load(&mut self, dimension: &str, chunk: [i32; 2], new: bool) -> Result<()> {
+        self.server_chunk_load_with_host(dimension, chunk, new, &mut NullServerHost)
+    }
+
+    pub fn server_chunk_load_with_host(&mut self, dimension: &str, chunk: [i32; 2], new: bool,
+        backend: &mut dyn ServerHost,
+    ) -> Result<()> {
         self.vm.begin_callback()?;
         {
-            let (vm, h) = (&mut self.vm, &mut self.host);
+            let mut call = ServerCall { host: &mut self.host, backend };
+            let (vm, h) = (&mut self.vm, &mut call);
             let dedicated = h.server.dedicated;
             let server = ensure_server(h, vm, dedicated)?;
             let level = server_level(h, vm, server, dimension)?;
@@ -1928,9 +3588,16 @@ impl Runtime {
     }
 
     pub fn server_chunk_unload(&mut self, dimension: &str, chunk: [i32; 2]) -> Result<()> {
+        self.server_chunk_unload_with_host(dimension, chunk, &mut NullServerHost)
+    }
+
+    pub fn server_chunk_unload_with_host(&mut self, dimension: &str, chunk: [i32; 2],
+        backend: &mut dyn ServerHost,
+    ) -> Result<()> {
         self.vm.begin_callback()?;
         {
-            let (vm, h) = (&mut self.vm, &mut self.host);
+            let mut call = ServerCall { host: &mut self.host, backend };
+            let (vm, h) = (&mut self.vm, &mut call);
             let dedicated = h.server.dedicated;
             let server = ensure_server(h, vm, dedicated)?;
             let level = server_level(h, vm, server, dimension)?;
@@ -1951,9 +3618,21 @@ impl Runtime {
         old: &str,
         new: &str,
     ) -> Result<()> {
+        self.server_chunk_status_change_with_host(dimension, chunk, old, new, &mut NullServerHost)
+    }
+
+    pub fn server_chunk_status_change_with_host(
+        &mut self,
+        dimension: &str,
+        chunk: [i32; 2],
+        old: &str,
+        new: &str,
+        backend: &mut dyn ServerHost,
+    ) -> Result<()> {
         self.vm.begin_callback()?;
         {
-            let (vm, h) = (&mut self.vm, &mut self.host);
+            let mut call = ServerCall { host: &mut self.host, backend };
+            let (vm, h) = (&mut self.vm, &mut call);
             let dedicated = h.server.dedicated;
             let server = ensure_server(h, vm, dedicated)?;
             let level = server_level(h, vm, server, dimension)?;
@@ -1970,9 +3649,16 @@ impl Runtime {
     }
 
     pub fn server_level_load(&mut self, dimension: &str) -> Result<()> {
+        self.server_level_load_with_host(dimension, &mut NullServerHost)
+    }
+
+    pub fn server_level_load_with_host(&mut self, dimension: &str,
+        backend: &mut dyn ServerHost,
+    ) -> Result<()> {
         self.vm.begin_callback()?;
         {
-            let (vm, h) = (&mut self.vm, &mut self.host);
+            let mut call = ServerCall { host: &mut self.host, backend };
+            let (vm, h) = (&mut self.vm, &mut call);
             let dedicated = h.server.dedicated;
             let server = ensure_server(h, vm, dedicated)?;
             let level = server_level(h, vm, server, dimension)?;
@@ -1990,9 +3676,16 @@ impl Runtime {
     }
 
     pub fn server_level_unload(&mut self, dimension: &str) -> Result<()> {
+        self.server_level_unload_with_host(dimension, &mut NullServerHost)
+    }
+
+    pub fn server_level_unload_with_host(&mut self, dimension: &str,
+        backend: &mut dyn ServerHost,
+    ) -> Result<()> {
         self.vm.begin_callback()?;
         {
-            let (vm, h) = (&mut self.vm, &mut self.host);
+            let mut call = ServerCall { host: &mut self.host, backend };
+            let (vm, h) = (&mut self.vm, &mut call);
             let dedicated = h.server.dedicated;
             let server = ensure_server(h, vm, dedicated)?;
             let level = server_level(h, vm, server, dimension)?;
@@ -2020,9 +3713,20 @@ impl Runtime {
         hand: &str,
         entity: &ServerEntityInfo,
     ) -> Result<ServerInteractionResult> {
+        self.server_attack_entity_with_host(player, hand, entity, &mut NullServerHost)
+    }
+
+    pub fn server_attack_entity_with_host(
+        &mut self,
+        player: &ServerPlayerInfo,
+        hand: &str,
+        entity: &ServerEntityInfo,
+        backend: &mut dyn ServerHost,
+    ) -> Result<ServerInteractionResult> {
         self.vm.begin_callback()?;
         let result = {
-            let (vm, h) = (&mut self.vm, &mut self.host);
+            let mut call = ServerCall { host: &mut self.host, backend };
+            let (vm, h) = (&mut self.vm, &mut call);
             let dedicated = h.server.dedicated;
             let server = ensure_server(h, vm, dedicated)?;
             let level = server_level(h, vm, server, &player.dimension)?;
@@ -2037,9 +3741,16 @@ impl Runtime {
     }
 
     pub fn server_tags_loaded(&mut self, client: bool) -> Result<()> {
+        self.server_tags_loaded_with_host(client, &mut NullServerHost)
+    }
+
+    pub fn server_tags_loaded_with_host(&mut self, client: bool,
+        backend: &mut dyn ServerHost,
+    ) -> Result<()> {
         self.vm.begin_callback()?;
         {
-            let (vm, h) = (&mut self.vm, &mut self.host);
+            let mut call = ServerCall { host: &mut self.host, backend };
+            let (vm, h) = (&mut self.vm, &mut call);
             let access = registry_access_object(vm)?;
             let key = format!("{COMMON_LIFECYCLE}.TAGS_LOADED");
             for handler in event_handlers(h, &key) {
@@ -2054,6 +3765,15 @@ impl Runtime {
         &mut self,
         pack_resources: &BTreeMap<String, Vec<u8>>,
         success: bool,
+    ) -> Result<()> {
+        self.server_data_reload_with_host(pack_resources, success, &mut NullServerHost)
+    }
+
+    pub fn server_data_reload_with_host(
+        &mut self,
+        pack_resources: &BTreeMap<String, Vec<u8>>,
+        success: bool,
+        backend: &mut dyn ServerHost,
     ) -> Result<()> {
         self.vm.begin_callback()?;
         {
@@ -2071,7 +3791,8 @@ impl Runtime {
             self.host.resources = merged;
             self.host.block_tags = super::collect_block_tags(&self.host.resources);
             self.host.item_tags = super::collect_item_tags(&self.host.resources);
-            let (vm, h) = (&mut self.vm, &mut self.host);
+            let mut call = ServerCall { host: &mut self.host, backend };
+            let (vm, h) = (&mut self.vm, &mut call);
             let dedicated = h.server.dedicated;
             let server = ensure_server(h, vm, dedicated)?;
             let manager = resource_manager_object(vm, "SERVER_DATA")?;
@@ -2151,9 +3872,16 @@ impl Runtime {
     }
 
     pub fn server_register_commands(&mut self, dedicated: bool) -> Result<Vec<ServerCommand>> {
+        self.server_register_commands_with_host(dedicated, &mut NullServerHost)
+    }
+
+    pub fn server_register_commands_with_host(&mut self, dedicated: bool,
+        backend: &mut dyn ServerHost,
+    ) -> Result<Vec<ServerCommand>> {
         self.vm.begin_callback()?;
         let commands = {
-            let (vm, h) = (&mut self.vm, &mut self.host);
+            let mut call = ServerCall { host: &mut self.host, backend };
+            let (vm, h) = (&mut self.vm, &mut call);
             let server = ensure_server(h, vm, dedicated)?;
             h.server.commands.clear();
             let dispatcher = vm.alloc(DISPATCHER)?;
@@ -2165,6 +3893,36 @@ impl Runtime {
                 vm.apply(h, handler, &[dispatcher, build_ctx, selection])?;
             }
             let _ = server;
+            let command_count = h.server.commands.len();
+            for index in 0..command_count {
+                let Some(predicate) = h.server.commands[index].requires else {
+                    continue;
+                };
+                let mut required = 4u8;
+                'levels: for level in 0..=4u8 {
+                    for player in [None, Some(ServerPlayerInfo::default())] {
+                        let source = ServerCommandSource {
+                            player,
+                            dimension: "minecraft:overworld".into(),
+                            position: [0.0, 0.0, 0.0],
+                            rotation: [0.0, 0.0],
+                            permission: level,
+                        };
+                        let (stack, _) = source_object(vm, h, &source)?;
+                        let allowed = vm
+                            .apply(h, predicate, &[stack])
+                            .map(|value| value.boolean().unwrap_or(false))
+                            .unwrap_or(false);
+                        h.server.players.remove(&0);
+                        h.server.entities.remove(&0);
+                        if allowed {
+                            required = level;
+                            break 'levels;
+                        }
+                    }
+                }
+                h.server.commands[index].level = required;
+            }
             h.server.commands.clone()
         };
         self.collect(&[])?;
@@ -2177,13 +3935,32 @@ impl Runtime {
         args: &[ServerCommandArg],
         source: &ServerCommandSource,
     ) -> Result<bool> {
+        Ok(self.server_command_result(literals, args, source)?.is_some())
+    }
+
+    pub fn server_command_result(
+        &mut self,
+        literals: &[String],
+        args: &[ServerCommandArg],
+        source: &ServerCommandSource,
+    ) -> Result<Option<i32>> {
+        self.server_command_result_with_host(literals, args, source, &mut NullServerHost)
+    }
+
+    pub fn server_command_result_with_host(
+        &mut self,
+        literals: &[String],
+        args: &[ServerCommandArg],
+        source: &ServerCommandSource,
+        backend: &mut dyn ServerHost,
+    ) -> Result<Option<i32>> {
         let command = self
             .host
             .server
             .commands
             .iter()
             .find(|c| {
-                c.literals == literals
+                command_matches_literals(c, literals)
                     && c.arguments.len() == args.len()
                     && c.arguments
                         .iter()
@@ -2192,35 +3969,419 @@ impl Runtime {
             })
             .cloned();
         let Some(command) = command else {
+            return Ok(None);
+        };
+        self.vm.begin_callback()?;
+        let result = {
+            let mut call = ServerCall { host: &mut self.host, backend };
+            let (vm, h) = (&mut self.vm, &mut call);
+            let (source_value, _) = source_object(vm, h, source)?;
+            if let Some(predicate) = command.requires {
+                let allowed = vm
+                    .apply(h, predicate, &[source_value])
+                    .map(|value| value.boolean().unwrap_or(false))
+                    .unwrap_or(false);
+                if allowed {
+                    Some(invoke_command_handler(h, vm, &command, args, source_value)?)
+                } else {
+                    None
+                }
+            } else {
+                Some(invoke_command_handler(h, vm, &command, args, source_value)?)
+            }
+        };
+        self.collect(&[])?;
+        Ok(result)
+    }
+
+    pub fn server_suggest(
+        &mut self,
+        input: &str,
+        source: &ServerCommandSource,
+    ) -> Result<Vec<String>> {
+        self.server_suggest_with_host(input, source, &mut NullServerHost)
+    }
+
+    pub fn server_suggest_with_host(
+        &mut self,
+        input: &str,
+        source: &ServerCommandSource,
+        backend: &mut dyn ServerHost,
+    ) -> Result<Vec<String>> {
+        let trimmed = input.trim_start();
+        let ends_space = trimmed.ends_with(char::is_whitespace);
+        let tokens: Vec<String> = trimmed.split_whitespace().map(str::to_owned).collect();
+        let commands = self.host.server.commands.clone();
+        if commands.is_empty() {
+            return Ok(Vec::new());
+        }
+        self.vm.begin_callback()?;
+        let result = {
+            let mut call = ServerCall { host: &mut self.host, backend };
+            let (vm, h) = (&mut self.vm, &mut call);
+            let (source_value, _) = source_object(vm, h.host, source)?;
+            let mut out = Vec::new();
+            for command in &commands {
+                if source.permission < command.level {
+                    continue;
+                }
+                let roots: Vec<String> = std::iter::once(command.literals[0].clone())
+                    .chain(command.aliases.iter().cloned())
+                    .collect();
+                for root in roots {
+                    let mut path = command.literals.clone();
+                    path[0] = root;
+                    if tokens.len() <= path.len() {
+                        let complete = tokens.len() == path.len() && !ends_space;
+                        if tokens.len() == path.len() && ends_space {
+                            if let Some((name, provider)) = command
+                                .suggestions
+                                .iter()
+                                .find(|(name, _)| name == &command.arguments[0].0)
+                                .or_else(|| command.suggestions.iter().find(|(name, _)| name.is_empty()))
+                            {
+                                let _ = name;
+                                out.extend(suggestion_list(
+                                    h,
+                                    vm,
+                                    *provider,
+                                    source_value,
+                                    trimmed,
+                                    trimmed.len(),
+                                    &[],
+                                )?);
+                            }
+                            continue;
+                        }
+                        if tokens
+                            .iter()
+                            .zip(path.iter())
+                            .all(|(token, literal)| token == literal)
+                        {
+                            if !complete && tokens.len() == path.len() {
+                                continue;
+                            }
+                            let prefix = if complete {
+                                tokens.last().map(String::as_str).unwrap_or("")
+                            } else {
+                                ""
+                            };
+                            if path[tokens.len().saturating_sub(1).min(path.len() - 1)]
+                                .starts_with(prefix)
+                            {
+                                out.push(path[tokens.len().saturating_sub(1).min(path.len() - 1)].clone());
+                            }
+                            continue;
+                        }
+                        if tokens.len() < path.len()
+                            && tokens.iter().zip(path.iter()).all(|(token, literal)| token == literal)
+                            && ends_space
+                        {
+                            let next = &path[tokens.len()];
+                            out.push(next.clone());
+                            continue;
+                        }
+                        if complete
+                            && tokens.len() == path.len()
+                            && tokens.iter().zip(path.iter()).all(|(token, literal)| token == literal)
+                        {
+                            continue;
+                        }
+                        continue;
+                    }
+                    if tokens.len() > path.len()
+                        && tokens.iter().take(path.len()).zip(path.iter()).all(|(token, literal)| token == literal)
+                    {
+                        let arg_index = tokens.len() - path.len() - 1;
+                        let (arg_name, arg_kind) = match command.arguments.get(arg_index) {
+                            Some(arg) => arg,
+                            None => continue,
+                        };
+                        let partial = if ends_space && arg_index + 1 == tokens.len() - path.len() {
+                            ""
+                        } else {
+                            tokens.last().map(String::as_str).unwrap_or("")
+                        };
+                        let start = trimmed.len().saturating_sub(partial.len());
+                        let provider = command
+                            .suggestions
+                            .iter()
+                            .rev()
+                            .find(|(name, _)| name == arg_name)
+                            .map(|(_, provider)| *provider)
+                            .or_else(|| {
+                                command
+                                    .suggestions
+                                    .iter()
+                                    .rev()
+                                    .find(|(name, _)| name.is_empty())
+                                    .map(|(_, provider)| *provider)
+                            });
+                        if let Some(provider) = provider {
+                            let mut args = Vec::new();
+                            for (name, kind) in command.arguments.iter().take(arg_index) {
+                                let value = match kind.as_str() {
+                                    "integer" => ServerValue::Integer(0),
+                                    "boolean" => ServerValue::Boolean(false),
+                                    "number" => ServerValue::Number(0.0),
+                                    _ => ServerValue::String(tokens[path.len() + args.len()].clone()),
+                                };
+                                args.push((name.clone(), value));
+                            }
+                            let _ = arg_kind;
+                            out.extend(suggestion_list(
+                                h,
+                                vm,
+                                provider,
+                                source_value,
+                                trimmed,
+                                start,
+                                &args,
+                            )?);
+                        } else if matches!(arg_kind.as_str(), "boolean") {
+                            for word in ["true", "false"] {
+                                if word.starts_with(partial) {
+                                    out.push(word.to_owned());
+                                }
+                            }
+                        }
+                        continue;
+                    }
+                }
+            }
+            out.sort();
+            out.dedup();
+            out.truncate(64);
+            out
+        };
+        self.collect(&[])?;
+        Ok(result)
+    }
+
+    pub fn server_config_event(
+        &mut self,
+        phase: &str,
+        connection: u128,
+        dedicated: bool,
+    ) -> Result<()> {
+        self.server_config_event_with_host(phase, connection, dedicated, &mut NullServerHost)
+    }
+
+    pub fn server_config_event_with_host(
+        &mut self,
+        phase: &str,
+        connection: u128,
+        dedicated: bool,
+        backend: &mut dyn ServerHost,
+    ) -> Result<()> {
+        let field = match phase {
+            "before_configure" => "BEFORE_CONFIGURE",
+            "configure" => "CONFIGURE",
+            "disconnect" => "DISCONNECT",
+            _ => return Err("unknown configuration phase".into()),
+        };
+        self.vm.begin_callback()?;
+        let result = {
+            let mut call = ServerCall { host: &mut self.host, backend };
+            let (vm, h) = (&mut self.vm, &mut call);
+            let server = ensure_server(h, vm, dedicated)?;
+            let listener = config_listener_object(vm, server, connection)?;
+            let key = format!("{CONFIG_EVENTS}.{field}");
+            server_event(vm, h, &key, &[listener, server])?;
+            Ok(())
+        };
+        self.collect(&[])?;
+        result
+    }
+
+    pub fn server_config_receive(
+        &mut self,
+        channel: &str,
+        data: &[u8],
+        connection: u128,
+        dedicated: bool,
+        wire: &dyn NativeWire,
+    ) -> Result<bool> {
+        self.server_config_receive_with_host(
+            channel,
+            data,
+            connection,
+            dedicated,
+            wire,
+            &mut NullServerHost,
+        )
+    }
+
+    pub fn server_config_receive_with_host(
+        &mut self,
+        channel: &str,
+        data: &[u8],
+        connection: u128,
+        dedicated: bool,
+        wire: &dyn NativeWire,
+        backend: &mut dyn ServerHost,
+    ) -> Result<bool> {
+        let Some(codec) = self.host.server.config_incoming.get(channel).copied() else {
+            return Ok(false);
+        };
+        let Some(handler) = self.host.server.config_receivers.get(channel).copied() else {
             return Ok(false);
         };
         self.vm.begin_callback()?;
-        {
-            let (vm, h) = (&mut self.vm, &mut self.host);
-            let (source, _) = source_object(vm, h, source)?;
-            let ctx = vm.alloc(CONTEXT)?;
-            vm.set(ctx, "#source", source)?;
-            vm.set(ctx, "source", source)?;
-            for arg in args {
-                let value = arg_value(vm, h, &arg.value)?;
-                vm.set(ctx, &format!("#arg/{}", arg.name), value)?;
-                let kind = vm.string(&arg_value_kind(&arg.value))?; vm.set(ctx, &format!("#kind/{}", arg.name), kind)?;
-            }
-            let handler = command.handler;
-            if vm.obj(handler).ok().is_some_and(|o| o.lambda.is_some()) {
-                let _ = vm.apply(h, handler, &[ctx])?;
-            } else {
-                let class = vm.kind(handler)?.to_owned();
-                let method = Method::new(
-                    &class,
-                    "run",
-                    "(Lcom/mojang/brigadier/context/CommandContext;)I",
-                );
-                let _ = vm.call(h, handler, &method, &[ctx])?;
-            }
-        }
+        let result = {
+            let mut call = ServerCall { host: &mut self.host, backend };
+            let (vm, h) = (&mut self.vm, &mut call);
+            let server = ensure_server(h, vm, dedicated)?;
+            let listener = config_listener_object(vm, server, connection)?;
+            let sender = vm.alloc(PACKET_SENDER)?;
+            let phase = vm.intern(PACKET_SENDER, "configuration")?;
+            vm.set(sender, "#phase", phase)?;
+            vm.set(sender, "#connection", I(connection as i32))?;
+            vm.set(sender, "#server", server)?;
+            let ctx = config_context_object(vm, server, listener, sender)?;
+            let payload = wire::decode(vm, h, codec, data, wire)?;
+            vm.apply(h, handler, &[payload, ctx])?;
+            Ok(true)
+        };
         self.collect(&[])?;
-        Ok(true)
+        result
+    }
+
+    pub fn take_server_config_outgoing(&mut self, wire: &dyn NativeWire) -> Result<Vec<ServerOutgoing>> {
+        let queued = std::mem::take(&mut self.host.server.config_sent);
+        let mut out = Vec::with_capacity(queued.len());
+        for (connection, id, value) in queued {
+            let codec = *self
+                .host
+                .server
+                .config_outgoing
+                .get(&id)
+                .ok_or("unregistered sender")?;
+            let data = wire::encode(&mut self.vm, &mut self.host, codec, value, wire)?;
+            out.push(ServerOutgoing {
+                player: connection,
+                channel: id,
+                data,
+            });
+        }
+        Ok(out)
+    }
+
+    pub fn server_login_event(
+        &mut self,
+        phase: &str,
+        connection: u128,
+        dedicated: bool,
+    ) -> Result<()> {
+        self.server_login_event_with_host(phase, connection, dedicated, &mut NullServerHost)
+    }
+
+    pub fn server_login_event_with_host(
+        &mut self,
+        phase: &str,
+        connection: u128,
+        dedicated: bool,
+        backend: &mut dyn ServerHost,
+    ) -> Result<()> {
+        let field = match phase {
+            "init" => "INIT",
+            "query_start" => "QUERY_START",
+            "disconnect" => "DISCONNECT",
+            _ => return Err("unknown login phase".into()),
+        };
+        self.vm.begin_callback()?;
+        let result = {
+            let mut call = ServerCall { host: &mut self.host, backend };
+            let (vm, h) = (&mut self.vm, &mut call);
+            let server = ensure_server(h, vm, dedicated)?;
+            let listener = login_listener_object(vm, server, connection)?;
+            let sender = login_sender_object(vm, server, connection)?;
+            let sync = login_sync_object(vm)?;
+            let key = format!("{LOGIN_EVENTS}.{field}");
+            let args = if field == "QUERY_START" {
+                vec![listener, server, sender, sync]
+            } else {
+                vec![listener, server]
+            };
+            server_event(vm, h, &key, &args)?;
+            Ok(())
+        };
+        self.collect(&[])?;
+        result
+    }
+
+    pub fn server_login_receive(
+        &mut self,
+        channel: &str,
+        data: &[u8],
+        understood: bool,
+        connection: u128,
+        dedicated: bool,
+    ) -> Result<bool> {
+        self.server_login_receive_with_host(
+            channel,
+            data,
+            understood,
+            connection,
+            dedicated,
+            &mut NullServerHost,
+        )
+    }
+
+    pub fn server_login_receive_with_host(
+        &mut self,
+        channel: &str,
+        data: &[u8],
+        understood: bool,
+        connection: u128,
+        dedicated: bool,
+        backend: &mut dyn ServerHost,
+    ) -> Result<bool> {
+        let Some(handler) = self.host.server.login_receivers.get(channel).copied() else {
+            return Ok(false);
+        };
+        self.vm.begin_callback()?;
+        let result = {
+            let mut call = ServerCall { host: &mut self.host, backend };
+            let (vm, h) = (&mut self.vm, &mut call);
+            let server = ensure_server(h, vm, dedicated)?;
+            let listener = login_listener_object(vm, server, connection)?;
+            let sender = login_sender_object(vm, server, connection)?;
+            let sync = login_sync_object(vm)?;
+            let buf = buf_object(vm, data)?;
+            vm.apply(
+                h,
+                handler,
+                &[server, listener, I(understood as i32), buf, sync, sender],
+            )?;
+            Ok(true)
+        };
+        self.collect(&[])?;
+        result
+    }
+
+    pub fn take_server_login_outgoing(&mut self) -> Vec<ServerOutgoing> {
+        std::mem::take(&mut self.host.server.login_sent)
+            .into_iter()
+            .map(|(connection, channel, data)| ServerOutgoing {
+                player: connection,
+                channel,
+                data,
+            })
+            .collect()
+    }
+
+    pub fn server_registry_sync(&mut self, connection: u128, phase: &str) -> bool {
+        self.server_registry_sync_with_host(connection, phase, &mut NullServerHost)
+    }
+
+    pub fn server_registry_sync_with_host(
+        &mut self,
+        connection: u128,
+        phase: &str,
+        backend: &mut dyn ServerHost,
+    ) -> bool {
+        backend.registry_sync(connection, phase)
     }
 
     pub fn server_receive(
@@ -2230,10 +4391,22 @@ impl Runtime {
         player: &ServerPlayerInfo,
         wire: &dyn NativeWire,
     ) -> Result<()> {
+        self.server_receive_with_host(id, data, player, wire, &mut NullServerHost)
+    }
+
+    pub fn server_receive_with_host(
+        &mut self,
+        id: &str,
+        data: &[u8],
+        player: &ServerPlayerInfo,
+        wire: &dyn NativeWire,
+        backend: &mut dyn ServerHost,
+    ) -> Result<()> {
         let handler = *self.host.receivers.get(id).ok_or("unregistered receiver")?;
         let codec = *self.host.incoming.get(id).ok_or("unregistered payload")?;
         self.vm.begin_callback()?;
-        let (vm, h) = (&mut self.vm, &mut self.host);
+        let mut call = ServerCall { host: &mut self.host, backend };
+            let (vm, h) = (&mut self.vm, &mut call);
         let dedicated = h.server.dedicated;
         let server = ensure_server(h, vm, dedicated)?;
         let level = server_level(h, vm, server, &player.dimension)?;
@@ -2317,6 +4490,7 @@ fn arg_value_kind(value: &ServerValue) -> String {
 
 pub(super) fn binding(
     h: &mut Host,
+    mut backend: Option<&mut dyn ServerHost>,
     vm: &mut Vm,
     m: &Method,
     o: Value,
@@ -2324,7 +4498,34 @@ pub(super) fn binding(
 ) -> Result<Option<Value>> {
     let c = m.owner.as_str();
     let n = m.name.as_str();
-    let value = match (c, n, a) {
+    let c_match = match vm.kind(o).ok() {
+        Some(SERVER_PLAYER) if matches!(c, PLAYER | ENTITY | LIVING_ENTITY) => SERVER_PLAYER,
+        Some(SERVER_LEVEL) if c == LEVEL => SERVER_LEVEL,
+        _ => c,
+    };
+    let member_hooks = mixin_member_hooks_for(h, c, n);
+    if !member_hooks.is_empty() && h.server.mixin_depth < 8 {
+        let mut null = NullServerHost;
+        let backend_ref = backend.as_deref_mut().unwrap_or(&mut null);
+        if let Some(value) = mixin_member_dispatch(vm, h, backend_ref, &member_hooks, m, o, a)? {
+            return Ok(Some(value));
+        }
+    }
+    let mixin_hooks = if h.server.mixin_depth < 8 {
+        mixin_hooks_for(h, c, n)
+    } else {
+        Vec::new()
+    };
+    let mut modified_args: Option<Vec<Value>> = None;
+    if !mixin_hooks.is_empty() {
+        let before = mixin_before(vm, h, &mut backend, &mixin_hooks, o, a)?;
+        if let Some(value) = before.skip {
+            return Ok(Some(value));
+        }
+        modified_args = before.args;
+    }
+    let a: &[Value] = modified_args.as_deref().unwrap_or(a);
+    let value = match (c_match, n, a) {
         (INTERACTION_RESULT, "consumesAction" | "isAccepted", []) => {
             let text = vm.text(o)?;
             I(matches!(text, "SUCCESS" | "SUCCESS_SERVER" | "CONSUME") as i32)
@@ -2465,6 +4666,205 @@ pub(super) fn binding(
             found.unwrap_or(Null)
         }
         (SERVER_PLAYER, "getServer", []) => at(vm, o, "#server")?,
+        (SERVER_PLAYER | PLAYER, "getInventory", []) => {
+            if let Some(backend) = backend.as_deref_mut() {
+                sync_player_object(vm, h, backend, o)?;
+            }
+            at(vm, o, "inventory")?
+        }
+        (SERVER_PLAYER | PLAYER, "getItemInHand" | "getMainHandItem" | "getOffhandItem", [hand]) => {
+            let inv = at(vm, o, "inventory")?;
+            let items = at(vm, inv, "#items")?;
+            let slot = if n == "getOffhandItem" || vm.text(*hand).is_ok_and(|h| h.eq_ignore_ascii_case("off_hand") || h.eq_ignore_ascii_case("offhand") || h == "OFF_HAND") {
+                40usize
+            } else {
+                at(vm, inv, "selected")?.int().unwrap_or(0).clamp(0, 8) as usize
+            };
+            vm.obj(items)?.elements.get(slot).copied().unwrap_or(Null)
+        }
+        (SERVER_PLAYER, "sendSystemMessage", [message]) => {
+            let text = text_of(h, vm, *message)?;
+            let info = player_object_info(vm, o);
+            let sent = info.as_ref().is_some_and(|info| {
+                backend
+                    .as_deref_mut()
+                    .is_some_and(|backend| backend.player_message(info, &text, false))
+            });
+            if !sent {
+                if let Some(uuid) = source_player_uuid(vm, o) {
+                    h.server.feedback.push(ServerFeedback {
+                        player: Some(uuid),
+                        text,
+                        success: true,
+                    });
+                }
+            }
+            Void
+        }
+        (SERVER_PLAYER, "sendSystemMessage", [message, overlay]) => {
+            let text = text_of(h, vm, *message)?;
+            let overlay = overlay.boolean().unwrap_or(false);
+            let info = player_object_info(vm, o);
+            let sent = info.as_ref().is_some_and(|info| {
+                backend
+                    .as_deref_mut()
+                    .is_some_and(|backend| backend.player_message(info, &text, overlay))
+            });
+            if !sent {
+                if let Some(uuid) = source_player_uuid(vm, o) {
+                    h.server.feedback.push(ServerFeedback {
+                        player: Some(uuid),
+                        text,
+                        success: true,
+                    });
+                }
+            }
+            Void
+        }
+        (SERVER_PLAYER, "displayClientMessage", [message, overlay]) => {
+            let text = text_of(h, vm, *message)?;
+            let overlay = overlay.boolean().unwrap_or(true);
+            let info = player_object_info(vm, o);
+            if let Some(info) = info.as_ref() {
+                if let Some(backend) = backend.as_deref_mut() {
+                    let _ = backend.player_message(info, &text, overlay);
+                }
+            }
+            Void
+        }
+        (SERVER_PLAYER, "teleportTo" | "teleportRelative" | "teleport", args) if args.len() >= 3 => {
+            let info = player_object_info(vm, o);
+            if let Some(info) = info {
+                let current_dimension = info.dimension.clone();
+                let current_position = [
+                    vm.obj(o)?.get("#x").and_then(|v| v.double().ok()).unwrap_or(0.0),
+                    vm.obj(o)?.get("#y").and_then(|v| v.double().ok()).unwrap_or(0.0),
+                    vm.obj(o)?.get("#z").and_then(|v| v.double().ok()).unwrap_or(0.0),
+                ];
+                let mut dimension = current_dimension.clone();
+                let mut position = current_position;
+                let mut rotation = [
+                    vm.obj(o)?.get("#yaw").and_then(|v| v.float().ok()).unwrap_or(0.0),
+                    vm.obj(o)?.get("#pitch").and_then(|v| v.float().ok()).unwrap_or(0.0),
+                ];
+                let mut relative = false;
+                if n == "teleportRelative" {
+                    relative = true;
+                }
+                let mut numbers = Vec::new();
+                for arg in args.iter() {
+                    if vm.kind(*arg).ok() == Some(SERVER_LEVEL) {
+                        dimension = vm.text(at(vm, *arg, "#dimension")?)?.to_owned();
+                        continue;
+                    }
+                    if vm.kind(*arg).ok() == Some("java/util/Set") {
+                        let text = vm.display(*arg).unwrap_or_default();
+                        if text.contains("ROTATION") || text.contains("X") || text.contains("Y") || text.contains("Z") {
+                            relative = true;
+                        }
+                        continue;
+                    }
+                    if let Ok(value) = arg.double() {
+                        numbers.push(value);
+                    } else if let Ok(value) = arg.float() {
+                        numbers.push(value as f64);
+                    } else if let Ok(value) = arg.int() {
+                        numbers.push(value as f64);
+                    }
+                }
+                if numbers.len() >= 3 {
+                    if relative && n != "teleportTo" {
+                        position = [
+                            position[0] + numbers[0],
+                            position[1] + numbers[1],
+                            position[2] + numbers[2],
+                        ];
+                    } else {
+                        position = [numbers[0], numbers[1], numbers[2]];
+                    }
+                }
+                if numbers.len() >= 5 {
+                    rotation = [numbers[3] as f32, numbers[4] as f32];
+                }
+                if let Some(backend) = backend.as_deref_mut() {
+                    let _ = backend.player_teleport(&info, &dimension, position, rotation);
+                }
+                vm.set(o, "#x", D(position[0]))?;
+                vm.set(o, "#y", D(position[1]))?;
+                vm.set(o, "#z", D(position[2]))?;
+                vm.set(o, "#yaw", F(rotation[0]))?;
+                vm.set(o, "#pitch", F(rotation[1]))?;
+                set_str(vm, o, "#dimension", &dimension)?;
+            }
+            I(1)
+        }
+        (SERVER_PLAYER, "getGameMode", []) => {
+            let mode = vm.obj(o)?.get("#gameMode").unwrap_or(Null);
+            if mode == Null {
+                vm.intern(GAME_MODE, "SURVIVAL")?
+            } else {
+                mode
+            }
+        }
+        (SERVER_PLAYER, "setGameMode", [mode]) => {
+            let name = game_mode_name(vm, *mode);
+            let info = player_object_info(vm, o);
+            let changed = info.as_ref().is_some_and(|info| {
+                backend
+                    .as_deref_mut()
+                    .is_some_and(|backend| backend.player_set_game_mode(info, &name))
+            });
+            let mode = vm.intern(GAME_MODE, &name)?;
+            vm.set(o, "#gameMode", mode)?;
+            I(changed as i32)
+        }
+        (SERVER_PLAYER, "hasPermissions", [I(level)]) => {
+            let permission = player_object_info(vm, o).and_then(|info| {
+                backend
+                    .as_deref_mut()
+                    .and_then(|backend| backend.player_permission(&info))
+            }).or_else(|| vm.obj(o).ok().and_then(|p| p.get("#permission")).and_then(|v| v.int().ok()).map(|v| v as u8)).unwrap_or(0);
+            I((permission >= *level as u8) as i32)
+        }
+        (SERVER_PLAYER, "getPermissionLevel" | "getUnsignedPermission", []) => {
+            let permission = player_object_info(vm, o).and_then(|info| {
+                backend
+                    .as_deref_mut()
+                    .and_then(|backend| backend.player_permission(&info))
+            }).or_else(|| vm.obj(o).ok().and_then(|p| p.get("#permission")).and_then(|v| v.int().ok()).map(|v| v as u8)).unwrap_or(0);
+            I(permission as i32)
+        }
+        (SERVER_PLAYER, "addEffect", [effect]) => {
+            let info = player_object_info(vm, o);
+            let parsed = parse_effect_instance(vm, *effect)?;
+            let applied = match (info.as_ref(), parsed) {
+                (Some(info), Some((effect, duration, amplifier, ambient, particles, icon))) => backend
+                    .as_deref_mut()
+                    .is_some_and(|backend| backend.player_add_effect(info, &effect, duration, amplifier, ambient, particles, icon)),
+                _ => false,
+            };
+            I(applied as i32)
+        }
+        (SERVER_PLAYER, "removeEffect", [effect]) => {
+            let name = effect_name(vm, *effect)?;
+            let info = player_object_info(vm, o);
+            let removed = info.as_ref().is_some_and(|info| {
+                backend
+                    .as_deref_mut()
+                    .is_some_and(|backend| backend.player_remove_effect(info, &name))
+            });
+            I(removed as i32)
+        }
+        (SERVER_PLAYER, "hasEffect", [effect]) => {
+            let name = effect_name(vm, *effect)?;
+            let info = player_object_info(vm, o);
+            let has = info.as_ref().is_some_and(|info| {
+                backend
+                    .as_deref_mut()
+                    .is_some_and(|backend| backend.player_has_effect(info, &name))
+            });
+            I(has as i32)
+        }
         (SERVER_PLAYER, "connection" | "getConnection", []) => {
             if let Some(listener) = vm.obj(o)?.get("#connection") {
                 listener
@@ -2481,6 +4881,13 @@ pub(super) fn binding(
             vm.obj(o)?.get("#name").unwrap_or(Null)
         }
         (SERVER_PLAYER | PLAYER | ENTITY, "getX" | "getY" | "getZ", []) => {
+            if let Some(backend) = backend.as_deref_mut() {
+                if player_object_info(vm, o).is_some() {
+                    sync_player_object(vm, h, backend, o)?;
+                } else {
+                    sync_entity_position(vm, backend, o)?;
+                }
+            }
             let key = match n {
                 "getX" => "#x",
                 "getY" => "#y",
@@ -2499,13 +4906,354 @@ pub(super) fn binding(
         (SERVER_LEVEL, "isClientSide", []) => I(0),
         (SERVER_LEVEL, "getServer", []) => at(vm, o, "#server")?,
         (SERVER_LEVEL, "dimension", []) => at(vm, o, "#dimension")?,
+        (AABB, "<init>", [x1, y1, z1, x2, y2, z2]) => {
+            let vals = [x1, y1, z1, x2, y2, z2].map(|v| value_number(*v));
+            let (minx, maxx) = (vals[0].min(vals[3]), vals[0].max(vals[3]));
+            let (miny, maxy) = (vals[1].min(vals[4]), vals[1].max(vals[4]));
+            let (minz, maxz) = (vals[2].min(vals[5]), vals[2].max(vals[5]));
+            vm.set(o, "minX", D(minx))?;
+            vm.set(o, "minY", D(miny))?;
+            vm.set(o, "minZ", D(minz))?;
+            vm.set(o, "maxX", D(maxx))?;
+            vm.set(o, "maxY", D(maxy))?;
+            vm.set(o, "maxZ", D(maxz))?;
+            Void
+        }
+        (AABB, "minX" | "minY" | "minZ" | "maxX" | "maxY" | "maxZ", []) => at(vm, o, n)?,
+        (AABB, "getCenter" | "center", []) => {
+            let obj = vm.obj(o)?;
+            let get = |key: &str| obj.get(key).and_then(|v| v.double().ok()).unwrap_or(0.0);
+            vec3_object(
+                vm,
+                (get("minX") + get("maxX")) / 2.0,
+                (get("minY") + get("maxY")) / 2.0,
+                (get("minZ") + get("maxZ")) / 2.0,
+            )?
+        }
+        (AABB, "inflate", [amount]) => {
+            let amount = value_number(*amount);
+            let (min, max) = aabb_bounds(vm, o).unwrap_or(([0.0; 3], [0.0; 3]));
+            let copy = vm.alloc(AABB)?;
+            vm.set(copy, "minX", D(min[0] - amount))?;
+            vm.set(copy, "minY", D(min[1] - amount))?;
+            vm.set(copy, "minZ", D(min[2] - amount))?;
+            vm.set(copy, "maxX", D(max[0] + amount))?;
+            vm.set(copy, "maxY", D(max[1] + amount))?;
+            vm.set(copy, "maxZ", D(max[2] + amount))?;
+            copy
+        }
+        (AABB, "contains", [x, y, z]) => {
+            let obj = vm.obj(o)?;
+            let get = |key: &str| obj.get(key).and_then(|v| v.double().ok()).unwrap_or(0.0);
+            let (x, y, z) = (value_number(*x), value_number(*y), value_number(*z));
+            I((x >= get("minX") && x <= get("maxX") && y >= get("minY") && y <= get("maxY") && z >= get("minZ") && z <= get("maxZ")) as i32)
+        }
+        (AABB, "getSize", []) => {
+            let (min, max) = aabb_bounds(vm, o).unwrap_or(([0.0; 3], [0.0; 3]));
+            vec3_object(vm, max[0] - min[0], max[1] - min[1], max[2] - min[2])?
+        }
+        (SERVER_LEVEL, "getEntities" | "getEntitiesOfClass", args) if args.len() >= 2 => {
+            let dimension = vm.text(at(vm, o, "#dimension")?)?.to_owned();
+            let server = at(vm, o, "#server")?;
+            let mut bounds = None;
+            let mut kind_filter: Option<String> = None;
+            for arg in args {
+                if vm.kind(*arg).ok() == Some(AABB) {
+                    bounds = aabb_bounds(vm, *arg);
+                } else if let Ok(kind) = vm.kind(*arg) {
+                    if kind.contains("EntityTypeTest") || kind == ENTITY_TYPE || kind == "net/minecraft/world/entity/EntityType" {
+                        if let Ok(text) = vm.text(*arg) {
+                            kind_filter = Some(text.to_owned());
+                        } else if let Some(value) = vm.obj(*arg).ok().and_then(|o| o.get("#value")) {
+                            kind_filter = vm.text(value).ok().map(str::to_owned);
+                        }
+                    }
+                }
+            }
+            let (min, max) = bounds.unwrap_or(([0.0; 3], [0.0; 3]));
+            let center = [
+                (min[0] + max[0]) / 2.0,
+                (min[1] + max[1]) / 2.0,
+                (min[2] + max[2]) / 2.0,
+            ];
+            let radius = ((max[0] - min[0]).powi(2) + (max[1] - min[1]).powi(2) + (max[2] - min[2]).powi(2))
+                .sqrt()
+                / 2.0
+                + 1.0;
+            let entities = backend
+                .as_deref_mut()
+                .map(|backend| backend.entities_in_range(&dimension, center, radius, 256))
+                .unwrap_or_default();
+            let mut values = Vec::new();
+            let mut seen = BTreeMap::new();
+            for info in entities {
+                if let Some(filter) = &kind_filter {
+                    if !info.kind.is_empty() && info.kind != *filter && !info.kind.ends_with(filter.rsplit(':').next().unwrap_or(filter)) {
+                        continue;
+                    }
+                }
+                if seen.contains_key(&info.id) {
+                    continue;
+                }
+                let level = server_level(h, vm, server, &dimension)?;
+                let entity = if let Some(backend) = backend.as_deref_mut() {
+                    entity_from_info(vm, h, backend, &info, server, level)?
+                } else {
+                    entity_object(vm, h, &info, server, level)?
+                };
+                let obj = vm.obj(entity)?;
+                let x = obj.get("#x").and_then(|v| v.double().ok()).unwrap_or(center[0]);
+                let y = obj.get("#y").and_then(|v| v.double().ok()).unwrap_or(center[1]);
+                let z = obj.get("#z").and_then(|v| v.double().ok()).unwrap_or(center[2]);
+                if x < min[0] || x > max[0] || y < min[1] || y > max[1] || z < min[2] || z > max[2] {
+                    continue;
+                }
+                seen.insert(info.id, entity);
+                values.push(entity);
+            }
+            vm.sequence(LIST, &values)?
+        }
+        (SERVER_LEVEL, "getNearestPlayer", args) if !args.is_empty() => {
+            let dimension = vm.text(at(vm, o, "#dimension")?)?.to_owned();
+            let server = at(vm, o, "#server")?;
+            let level = server_level(h, vm, server, &dimension)?;
+            let mut origin = None;
+            let mut exclude = None;
+            let mut numbers = Vec::new();
+            for arg in args {
+                if let Ok(kind) = vm.kind(*arg) {
+                    if kind == SERVER_PLAYER || kind == PLAYER || kind == ENTITY || kind == SERVER {
+                        if kind != SERVER {
+                            exclude = Some(*arg);
+                        }
+                    }
+                }
+                if let Ok(value) = arg.double() {
+                    numbers.push(value);
+                } else if let Ok(value) = arg.float() {
+                    numbers.push(value as f64);
+                } else if let Ok(value) = arg.int() {
+                    numbers.push(value as f64);
+                }
+            }
+            if numbers.len() >= 3 {
+                origin = Some([numbers[0], numbers[1], numbers[2]]);
+            } else if let Some(exclude) = exclude {
+                origin = Some([
+                    vm.obj(exclude)?.get("#x").and_then(|v| v.double().ok()).unwrap_or(0.0),
+                    vm.obj(exclude)?.get("#y").and_then(|v| v.double().ok()).unwrap_or(0.0),
+                    vm.obj(exclude)?.get("#z").and_then(|v| v.double().ok()).unwrap_or(0.0),
+                ]);
+            }
+            let origin = origin.unwrap_or([0.0, 0.0, 0.0]);
+            let exclude_id = exclude.and_then(|e| vm.obj(e).ok().and_then(|o| o.get("#id")).and_then(|v| v.int().ok()));
+            let mut best: Option<(f64, Value)> = None;
+            let players: Vec<Value> = h.server.players.values().copied().collect();
+            for player in players {
+                let id = vm.obj(player).ok().and_then(|o| o.get("#id")).and_then(|v| v.int().ok());
+                if exclude_id.is_some() && exclude_id == id {
+                    continue;
+                }
+                let x = vm.obj(player)?.get("#x").and_then(|v| v.double().ok()).unwrap_or(0.0);
+                let y = vm.obj(player)?.get("#y").and_then(|v| v.double().ok()).unwrap_or(0.0);
+                let z = vm.obj(player)?.get("#z").and_then(|v| v.double().ok()).unwrap_or(0.0);
+                let d = (x - origin[0]).powi(2) + (y - origin[1]).powi(2) + (z - origin[2]).powi(2);
+                if best.as_ref().is_none_or(|(best_d, _)| d < *best_d) {
+                    best = Some((d, player));
+                }
+            }
+            let _ = level;
+            best.map(|(_, player)| player).unwrap_or(Null)
+        }
+        (SERVER_LEVEL, "getPlayers", _) => {
+            let dimension = vm.text(at(vm, o, "#dimension")?)?.to_owned();
+            let server = at(vm, o, "#server")?;
+            let infos = backend
+                .as_deref_mut()
+                .map(|backend| backend.level_players(&dimension))
+                .unwrap_or_default();
+            let mut values = Vec::new();
+            for info in infos {
+                let level = server_level(h, vm, server, &info.dimension)?;
+                values.push(player_object(vm, h, &info, server, level)?);
+            }
+            vm.sequence(LIST, &values)?
+        }
+        (SERVER_LEVEL, "addFreshEntity", [entity]) => {
+            let dimension = vm.text(at(vm, o, "#dimension")?)?.to_owned();
+            let server = at(vm, o, "#server")?;
+            let level = server_level(h, vm, server, &dimension)?;
+            let kind = vm.obj(*entity)?.get("#kind").and_then(|v| vm.text(v).ok()).unwrap_or("minecraft:pig").to_owned();
+            let position = [
+                vm.obj(*entity)?.get("#x").and_then(|v| v.double().ok()).unwrap_or(0.0),
+                vm.obj(*entity)?.get("#y").and_then(|v| v.double().ok()).unwrap_or(0.0),
+                vm.obj(*entity)?.get("#z").and_then(|v| v.double().ok()).unwrap_or(0.0),
+            ];
+            let added = backend
+                .as_deref_mut()
+                .and_then(|backend| backend.add_entity(&dimension, &kind, position));
+            if let Some(info) = added {
+                vm.set(*entity, "#id", I(info.id))?;
+                h.server.entities.insert(info.id, *entity);
+                let _ = level;
+                I(1)
+            } else {
+                I(0)
+            }
+        }
+        (ENTITY_TYPE, "create", [level, _]) => {
+            let kind = vm.text(o).unwrap_or("minecraft:pig").to_owned();
+            let entity = vm.alloc(ENTITY)?;
+            set_str(vm, entity, "#kind", &kind)?;
+            vm.set(entity, "#id", I(0))?;
+            vm.set(entity, "level", *level)?;
+            vm.set(entity, "#server", at(vm, *level, "#server")?)?;
+            vm.set(entity, "#x", D(0.0))?;
+            vm.set(entity, "#y", D(0.0))?;
+            vm.set(entity, "#z", D(0.0))?;
+            entity
+        }
+        (ENTITY_TYPE, "spawn", args) if args.len() >= 2 => {
+            let kind = vm.text(o).unwrap_or("minecraft:pig").to_owned();
+            let mut dimension = String::new();
+            let mut position = [0.0, 0.0, 0.0];
+            for arg in args {
+                if vm.kind(*arg).ok() == Some(SERVER_LEVEL) {
+                    dimension = vm.text(at(vm, *arg, "#dimension")?)?.to_owned();
+                } else if vm.kind(*arg).ok() == Some(POS) {
+                    position = [
+                        pos_x(vm, *arg)? as f64,
+                        pos_y(vm, *arg)? as f64,
+                        pos_z(vm, *arg)? as f64,
+                    ];
+                }
+            }
+            let dimension = dimension_or_default(&dimension).to_owned();
+            let server = ensure_server(h, vm, h.server.dedicated)?;
+            let level = server_level(h, vm, server, &dimension)?;
+            let info = backend
+                .as_deref_mut()
+                .and_then(|backend| backend.spawn_entity(&dimension, &kind, position));
+            if let Some(info) = info {
+                if let Some(backend) = backend.as_deref_mut() {
+                    entity_from_info(vm, h, backend, &info, server, level)?
+                } else {
+                    entity_object(vm, h, &info, server, level)?
+                }
+            } else {
+                let entity = vm.alloc(ENTITY)?;
+                set_str(vm, entity, "#kind", &kind)?;
+                vm.set(entity, "#id", I(0))?;
+                vm.set(entity, "level", level)?;
+                vm.set(entity, "#server", server)?;
+                vm.set(entity, "#x", D(position[0]))?;
+                vm.set(entity, "#y", D(position[1]))?;
+                vm.set(entity, "#z", D(position[2]))?;
+                entity
+            }
+        }
         (SERVER_LEVEL, "getBlockState", [pos]) => {
-            let key = format!("#block/{},{},{}", pos_x(vm, *pos)?, pos_y(vm, *pos)?, pos_z(vm, *pos)?);
-            if let Some(state) = vm.obj(o)?.get(&key) {
+            let p = [pos_x(vm, *pos)?, pos_y(vm, *pos)?, pos_z(vm, *pos)?];
+            let dimension = vm.text(at(vm, o, "#dimension")?)?.to_owned();
+            let key = format!("#block/{},{},{}", p[0], p[1], p[2]);
+            let from_host = backend
+                .as_deref_mut()
+                .and_then(|backend| backend.block_state(&dimension, p));
+            if let Some((_id, name)) = from_host {
+                state_from_name(vm, h, &name)?
+            } else if let Some(state) = vm.obj(o)?.get(&key) {
                 state
             } else {
                 state_object(vm, h, None)?
             }
+        }
+        (SERVER_LEVEL, "setBlock", [pos, state, flags]) => {
+            let p = [pos_x(vm, *pos)?, pos_y(vm, *pos)?, pos_z(vm, *pos)?];
+            let dimension = vm.text(at(vm, o, "#dimension")?)?.to_owned();
+            let name = state_name_of(vm, *state)?;
+            let flags = flags.int().unwrap_or(3);
+            let changed = backend
+                .as_deref_mut()
+                .is_some_and(|backend| backend.set_block_state(&dimension, p, &name, flags));
+            let state = state_from_name(vm, h, &name)?;
+            cache_state(vm, o, p, state)?;
+            I(changed as i32)
+        }
+        (SERVER_LEVEL, "setBlockAndUpdate", [pos, state]) => {
+            let p = [pos_x(vm, *pos)?, pos_y(vm, *pos)?, pos_z(vm, *pos)?];
+            let dimension = vm.text(at(vm, o, "#dimension")?)?.to_owned();
+            let name = state_name_of(vm, *state)?;
+            let changed = backend
+                .as_deref_mut()
+                .is_some_and(|backend| backend.set_block_state(&dimension, p, &name, 3));
+            let state = state_from_name(vm, h, &name)?;
+            cache_state(vm, o, p, state)?;
+            I(changed as i32)
+        }
+        (SERVER_LEVEL, "removeBlock", [pos, moved]) => {
+            let p = [pos_x(vm, *pos)?, pos_y(vm, *pos)?, pos_z(vm, *pos)?];
+            let dimension = vm.text(at(vm, o, "#dimension")?)?.to_owned();
+            let moved = moved.boolean().unwrap_or(false);
+            let changed = backend.as_deref_mut().is_some_and(|backend| {
+                backend.set_block_state(&dimension, p, "minecraft:air", if moved { 0 } else { 3 })
+            });
+            let air = state_object(vm, h, None)?;
+            cache_state(vm, o, p, air)?;
+            I(changed as i32)
+        }
+        (SERVER_LEVEL, "getBlockEntity", [pos]) => {
+            let p = [pos_x(vm, *pos)?, pos_y(vm, *pos)?, pos_z(vm, *pos)?];
+            let dimension = vm.text(at(vm, o, "#dimension")?)?.to_owned();
+            let state = backend
+                .as_deref_mut()
+                .and_then(|backend| backend.block_state(&dimension, p));
+            let nbt = backend
+                .as_deref_mut()
+                .and_then(|backend| backend.block_entity_nbt(&dimension, p));
+            let kind = block_entity_kind(vm, state.as_ref().map(|(id, name)| (id.as_str(), name.as_str())));
+            let pos_value = pos_object(vm, p[0], p[1], p[2])?;
+            let state_value = match state.as_ref() {
+                Some((_id, name)) => state_from_name(vm, h, name)?,
+                None => state_object(vm, h, None)?,
+            };
+            let be = block_entity_object(vm, pos_value, state_value, o, &kind)?;
+            if let Some(nbt) = nbt {
+                set_str(vm, be, "#nbt", &nbt)?;
+            }
+            vm.set(be, "#dimension", at(vm, o, "#dimension")?)?;
+            be
+        }
+        (SERVER_LEVEL, "getGameTime", []) => {
+            let dimension = vm.text(at(vm, o, "#dimension")?)?.to_owned();
+            match backend.as_deref_mut().and_then(|backend| backend.level_time(&dimension)) {
+                Some(time) => J(time),
+                None => J(h.server.tick),
+            }
+        }
+        (SERVER_LEVEL, "getDayTime", []) => {
+            let dimension = vm.text(at(vm, o, "#dimension")?)?.to_owned();
+            match backend.as_deref_mut().and_then(|backend| backend.level_time(&dimension)) {
+                Some(time) => J(time),
+                None => J(h.server.tick),
+            }
+        }
+        (SERVER_LEVEL, "setDayTime", [time]) => {
+            let dimension = vm.text(at(vm, o, "#dimension")?)?.to_owned();
+            let time = match *time {
+                J(v) => v,
+                I(v) => v as i64,
+                _ => 0,
+            };
+            if let Some(backend) = backend.as_deref_mut() {
+                let _ = backend.set_level_time(&dimension, time);
+            }
+            Void
+        }
+        (SERVER_LEVEL, "getGameRules", []) => {
+            let rules = vm.alloc(GAME_RULES)?;
+            let dimension = vm.text(at(vm, o, "#dimension")?)?.to_owned();
+            set_str(vm, rules, "#dimension", &dimension)?;
+            rules
         }
         (SERVER_LEVEL, "getPlayerByUUID", [uuid]) => {
             let text = vm.text(*uuid).ok().map(str::to_owned);
@@ -2535,6 +5283,18 @@ pub(super) fn binding(
                 &[],
             )?;
             let id = vm.text(at(vm, ty, "#id")?)?;
+            let phase = vm.obj(o)?.get("#phase").and_then(|v| vm.text(v).ok()).unwrap_or("").to_owned();
+            if phase == "configuration" {
+                if !h.server.config_outgoing.contains_key(id) {
+                    return Err("unregistered channel".into());
+                }
+                if h.server.config_sent.len() >= 64 {
+                    return Err("send budget".into());
+                }
+                let connection = vm.obj(o)?.get("#connection").and_then(|v| v.int().ok()).unwrap_or(0) as u128;
+                h.server.config_sent.push((connection, id.to_owned(), *payload));
+                return Ok(Some(Void));
+            }
             if !h.outgoing.contains_key(id) {
                 return Err("unregistered channel".into());
             }
@@ -2595,15 +5355,49 @@ pub(super) fn binding(
             h.server.sent.push((uuid, id.to_owned(), *payload));
             Void
         }
+        (ARGUMENT_TYPE_REGISTRY, "registerArgumentType", [id, class, _]) => {
+            let id = vm.text(*id)?.to_owned();
+            let class = class_name(vm, *class)?;
+            if id.len() > 128 || class.len() > 512 {
+                return Err("argument type limit".into());
+            }
+            h.server.argument_types.insert(class.clone(), id.clone());
+            h.server.argument_type_classes.insert(id, class);
+            Void
+        }
         (DISPATCHER, "<init>", _) => {
             set_new(vm, o, "#commands", LIST)?;
+            set_new(vm, o, "#roots", LIST)?;
             Void
         }
         (DISPATCHER, "register", [builder]) => {
             let mut out = Vec::new();
-            collect_builder(vm, *builder, &mut Vec::new(), &mut Vec::new(), &mut out)?;
+            let mut requires = None;
+            let mut suggestions = Vec::new();
+            let mut aliases = Vec::new();
+            collect_builder(
+                h,
+                vm,
+                *builder,
+                &mut Vec::new(),
+                &mut Vec::new(),
+                &mut requires,
+                &mut suggestions,
+                &mut aliases,
+                &mut out,
+                0,
+            )?;
             if h.server.commands.len() + out.len() > 256 {
                 return Err("command limit".into());
+            }
+            if vm.obj(o)?.get("#roots").is_none() {
+                set_new(vm, o, "#roots", LIST)?;
+            }
+            if let Some(roots) = vm.obj(o)?.get("#roots") {
+                if vm.obj(roots)?.elements.len() >= 256 {
+                    return Err("command root limit".into());
+                }
+                vm.obj_mut(roots)?.elements.push(*builder);
             }
             h.server.commands.extend(out);
             *builder
@@ -2619,7 +5413,7 @@ pub(super) fn binding(
             let builder = vm.alloc(REQUIRED_BUILDER)?;
             vm.set(builder, "#name", *name)?;
             vm.set(builder, "#arg_type", *ty)?;
-            let kind = argument_kind(vm, *ty)?; set_str(vm, builder, "#kind", &kind)?;
+            let kind = argument_kind(h, vm, *ty)?; set_str(vm, builder, "#kind", &kind)?;
             set_new(vm, builder, "#children", LIST)?;
             vm.set(builder, "#command", Null)?;
             builder
@@ -2633,17 +5427,25 @@ pub(super) fn binding(
         (REQUIRED_BUILDER, "<init>", [name, ty]) => {
             vm.set(o, "#name", *name)?;
             vm.set(o, "#arg_type", *ty)?;
-            let kind = argument_kind(vm, *ty)?; set_str(vm, o, "#kind", &kind)?;
+            let kind = argument_kind(h, vm, *ty)?; set_str(vm, o, "#kind", &kind)?;
             set_new(vm, o, "#children", LIST)?;
             vm.set(o, "#command", Null)?;
             Void
         }
-        (BUILDER | LITERAL_BUILDER | REQUIRED_BUILDER, "then", [child]) => {
+        (BUILDER | LITERAL_BUILDER | REQUIRED_BUILDER, "then" | "fork", [child]) => {
             let list = builder_child_list(vm, o)?;
             if vm.obj(list)?.elements.len() >= 256 {
                 return Err("command child limit".into());
             }
             vm.obj_mut(list)?.elements.push(*child);
+            o
+        }
+        (BUILDER | LITERAL_BUILDER | REQUIRED_BUILDER, "redirect", [target]) => {
+            vm.set(o, "#redirect", *target)?;
+            o
+        }
+        (BUILDER | LITERAL_BUILDER | REQUIRED_BUILDER, "redirect" | "fork", [target, _modifier]) => {
+            vm.set(o, "#redirect", *target)?;
             o
         }
         (BUILDER | LITERAL_BUILDER | REQUIRED_BUILDER, "executes", [handler]) => {
@@ -2654,7 +5456,10 @@ pub(super) fn binding(
             vm.set(o, "#requires", *predicate)?;
             o
         }
-        (BUILDER | LITERAL_BUILDER | REQUIRED_BUILDER, "suggests", [_]) => o,
+        (BUILDER | LITERAL_BUILDER | REQUIRED_BUILDER, "suggests", [provider]) => {
+            vm.set(o, "#suggests", *provider)?;
+            o
+        }
         (STRING_ARG, "word", []) => argument_type(vm, "word", None)?,
         (STRING_ARG, "string", []) => argument_type(vm, "string", None)?,
         (STRING_ARG, "greedyString", []) => argument_type(vm, "text", None)?,
@@ -2678,6 +5483,244 @@ pub(super) fn binding(
         (GAME_PROFILE_ARG, "gameProfile" | "gameProfiles", []) => {
             argument_type(vm, "player_name", None)?
         }
+        (CONFIG_NETWORKING, "send", [listener, payload]) => {
+            let ty = vm.call(
+                h,
+                *payload,
+                &Method::new(
+                    "net/minecraft/network/protocol/common/custom/CustomPacketPayload",
+                    "type",
+                    "()Lnet/minecraft/network/protocol/common/custom/CustomPacketPayload$Type;",
+                ),
+                &[],
+            )?;
+            let id = vm.text(at(vm, ty, "#id")?)?;
+            if !h.server.config_outgoing.contains_key(id) {
+                return Err("unregistered channel".into());
+            }
+            if h.server.config_sent.len() >= 64 {
+                return Err("send budget".into());
+            }
+            let connection = vm.obj(*listener)?.get("#connection").and_then(|v| v.int().ok()).unwrap_or(0) as u128;
+            h.server.config_sent.push((connection, id.to_owned(), *payload));
+            Void
+        }
+        (CONFIG_NETWORKING, "canSend", [listener, target]) => {
+            let channel = if let Ok(kind) = vm.kind(*target) {
+                if kind == "net/minecraft/network/protocol/common/custom/CustomPacketPayload$Type" {
+                    vm.obj(*target)?.get("#id").and_then(|id| vm.text(id).ok()).map(str::to_owned)
+                } else {
+                    vm.text(*target).ok().map(str::to_owned)
+                }
+            } else {
+                vm.text(*target).ok().map(str::to_owned)
+            };
+            let channel = channel.unwrap_or_default();
+            let connection = vm.obj(*listener)?.get("#connection").and_then(|v| v.int().ok()).unwrap_or(0) as u128;
+            let host_ok = backend
+                .as_deref_mut()
+                .and_then(|backend| backend.config_can_send(connection, &channel));
+            let registered = h.server.config_outgoing.contains_key(&channel);
+            I(host_ok.unwrap_or(registered) as i32)
+        }
+        (CONFIG_NETWORKING, "getServer", [_]) => {
+            let server = ensure_server(h, vm, h.server.dedicated)?;
+            server
+        }
+        (CONFIG_NETWORKING, "isReconfiguring", [_]) => I(0),
+        (CONFIG_NETWORKING, "getSender", [listener]) => {
+            let sender = vm.alloc(PACKET_SENDER)?;
+            let phase = vm.intern(PACKET_SENDER, "configuration")?;
+            vm.set(sender, "#phase", phase)?;
+            vm.set(sender, "#connection", at(vm, *listener, "#connection")?)?;
+            vm.set(sender, "#server", at(vm, *listener, "#server")?)?;
+            sender
+        }
+        (CONFIG_NETWORKING, "createClientboundPacket", [payload]) => *payload,
+        (CONFIG_NETWORKING, "getGlobalReceivers", []) => {
+            let values: Vec<Value> = h.server.config_receivers.keys().filter_map(|id| vm.intern("net/minecraft/resources/Identifier", id).ok()).collect();
+            vm.sequence("java/util/Set", &values)?
+        }
+        (CONFIG_CTX, "server" | "getServer", []) => at(vm, o, "#server")?,
+        (CONFIG_CTX, "packetListener" | "getPacketListener", []) => at(vm, o, "#listener")?,
+        (CONFIG_CTX, "responseSender" | "getResponseSender", []) => at(vm, o, "#sender")?,
+        (CONFIG_LISTENER, "getServer", []) => at(vm, o, "#server")?,
+        (CONFIG_LISTENER, "isAcceptingMessages", []) => I(1),
+        (CONFIG_LISTENER, "send", [packet]) => {
+            if let Some(id) = vm.obj(*packet).ok().and_then(|obj| obj.get("#channel")).and_then(|v| vm.text(v).ok()).map(str::to_owned) {
+                let connection = vm.obj(o)?.get("#connection").and_then(|v| v.int().ok()).unwrap_or(0) as u128;
+                let data = vm.obj(*packet).ok().and_then(|obj| obj.get("#data")).and_then(|v| vm.text(v).ok()).unwrap_or("").as_bytes().to_vec();
+                h.server.login_sent.push((connection, id, data));
+            }
+            Void
+        }
+        (LOGIN_NETWORKING, "getServer", [_]) => ensure_server(h, vm, h.server.dedicated)?,
+        (LOGIN_NETWORKING, "getGlobalReceivers", []) => {
+            let values: Vec<Value> = h.server.login_receivers.keys().filter_map(|id| vm.intern("net/minecraft/resources/Identifier", id).ok()).collect();
+            vm.sequence("java/util/Set", &values)?
+        }
+        (LOGIN_SENDER, "sendPacket", [id, buf] | [id, buf, _]) => {
+            let channel = vm.text(*id)?.to_owned();
+            if !h.server.login_receivers.is_empty() && !h.server.login_receivers.contains_key(&channel) && !h.owns_id(&channel) {
+                return Err("foreign login channel".into());
+            }
+            let bytes = buf_bytes(vm, *buf).unwrap_or_default();
+            let connection = vm.obj(o)?.get("#connection").and_then(|v| v.int().ok()).unwrap_or(0) as u128;
+            if h.server.login_sent.len() >= 64 {
+                return Err("send budget".into());
+            }
+            h.server.login_sent.push((connection, channel, bytes));
+            Void
+        }
+        (LOGIN_SENDER, "sendPacket", [id, buf]) => {
+            let _ = (id, buf);
+            Void
+        }
+        (LOGIN_SYNC, "waitFor", [_]) => Void,
+        (FRIENDLY_BUF, "<init>", _) => {
+            if vm.obj(o)?.get("#bytes").is_none() {
+                let list = vm.alloc(LIST)?;
+                vm.set(o, "#bytes", list)?;
+            }
+            vm.set(o, "#read", I(0))?;
+            Void
+        }
+        (FRIENDLY_BUF, "writeUtf", [text] | [text, _]) => {
+            let mut bytes = buf_bytes(vm, o)?;
+            let text = vm.text(*text)?.to_owned();
+            write_varint_bytes(&mut bytes, text.len() as i32);
+            bytes.extend_from_slice(text.as_bytes());
+            buf_store(vm, o, &bytes)?;
+            o
+        }
+        (FRIENDLY_BUF, "readUtf", [] | [_]) => {
+            let bytes = buf_bytes(vm, o)?;
+            let mut cursor = vm.obj(o)?.get("#read").and_then(|v| v.int().ok()).unwrap_or(0).max(0) as usize;
+            let len = read_varint_bytes(&bytes, &mut cursor).unwrap_or(0).max(0) as usize;
+            let end = (cursor + len).min(bytes.len());
+            let text = String::from_utf8_lossy(&bytes[cursor..end]).into_owned();
+            vm.set(o, "#read", I(end as i32))?;
+            vm.string(&text)?
+        }
+        (FRIENDLY_BUF, "writeByteArray", [bytes]) => {
+            let values: Vec<u8> = vm.obj(*bytes)?.elements.iter().map(|v| (v.int().unwrap_or(0) & 0xff) as u8).collect();
+            let mut current = buf_bytes(vm, o)?;
+            write_varint_bytes(&mut current, values.len() as i32);
+            current.extend_from_slice(&values);
+            buf_store(vm, o, &current)?;
+            o
+        }
+        (FRIENDLY_BUF, "readByteArray", [] | [_]) => {
+            let bytes = buf_bytes(vm, o)?;
+            let mut cursor = vm.obj(o)?.get("#read").and_then(|v| v.int().ok()).unwrap_or(0).max(0) as usize;
+            let len = read_varint_bytes(&bytes, &mut cursor).unwrap_or(0).max(0) as usize;
+            let end = (cursor + len).min(bytes.len());
+            let values: Vec<Value> = bytes[cursor..end].iter().map(|b| I(*b as i32)).collect();
+            vm.set(o, "#read", I(end as i32))?;
+            vm.sequence("java/util/List", &values)?
+        }
+        (FRIENDLY_BUF, "writeVarInt", [value]) => {
+            let mut bytes = buf_bytes(vm, o)?;
+            write_varint_bytes(&mut bytes, value.int().unwrap_or(0));
+            buf_store(vm, o, &bytes)?;
+            o
+        }
+        (FRIENDLY_BUF, "readVarInt", []) => {
+            let bytes = buf_bytes(vm, o)?;
+            let mut cursor = vm.obj(o)?.get("#read").and_then(|v| v.int().ok()).unwrap_or(0).max(0) as usize;
+            let value = read_varint_bytes(&bytes, &mut cursor).unwrap_or(0);
+            vm.set(o, "#read", I(cursor as i32))?;
+            I(value)
+        }
+        (FRIENDLY_BUF, "readableBytes", []) => {
+            let bytes = buf_bytes(vm, o)?;
+            let read = vm.obj(o)?.get("#read").and_then(|v| v.int().ok()).unwrap_or(0).max(0) as usize;
+            I(bytes.len().saturating_sub(read) as i32)
+        }
+        (FRIENDLY_BUF, "isReadable", [] | [_]) => {
+            let bytes = buf_bytes(vm, o)?;
+            let read = vm.obj(o)?.get("#read").and_then(|v| v.int().ok()).unwrap_or(0).max(0) as usize;
+            I((bytes.len() > read) as i32)
+        }
+        (FRIENDLY_BUF, "release" | "retain", _) => I(1),
+        (FRIENDLY_BUF, "array" | "toByteArray", []) => {
+            let bytes = buf_bytes(vm, o)?;
+            let values: Vec<Value> = bytes.iter().map(|b| I(*b as i32)).collect();
+            vm.sequence("java/util/List", &values)?
+        }
+        (class, "buffer", []) if class.ends_with("/Unpooled") => buf_object(vm, &[])?,
+        (SUGGESTIONS_BUILDER, "<init>", [input, start]) => {
+            vm.set(o, "#input", *input)?;
+            vm.set(o, "#start", *start)?;
+            let list = vm.alloc(LIST)?;
+            vm.set(o, "#suggestions", list)?;
+            Void
+        }
+        (SUGGESTIONS_BUILDER, "suggest", [text] | [text, _]) => {
+            let list = if let Some(list) = vm.obj(o)?.get("#suggestions") {
+                list
+            } else {
+                let list = vm.alloc(LIST)?;
+                vm.set(o, "#suggestions", list)?;
+                list
+            };
+            let text = vm.text(*text)?.to_owned();
+            if vm.obj(list)?.elements.len() < 64 && !text.is_empty() {
+                let suggestion = vm.alloc("com/mojang/brigadier/suggestion/Suggestion")?;
+                let value = vm.string(&text)?;
+                vm.set(suggestion, "#text", value)?;
+                vm.obj_mut(list)?.elements.push(suggestion);
+            }
+            o
+        }
+        (SUGGESTIONS_BUILDER, "getInput", []) => at(vm, o, "#input")?,
+        (SUGGESTIONS_BUILDER, "getStart", []) => at(vm, o, "#start")?,
+        (SUGGESTIONS_BUILDER, "getRemaining", []) => {
+            let input = at(vm, o, "#input")?;
+            let text = vm.text(input)?.to_owned();
+            let start = vm.obj(o)?.get("#start").and_then(|v| v.int().ok()).unwrap_or(0) as usize;
+            let remaining = text.get(start.min(text.len())..).unwrap_or("").to_owned();
+            vm.string(&remaining)?
+        }
+        (SUGGESTIONS_BUILDER, "build" | "buildFuture", []) => {
+            let list = at(vm, o, "#suggestions")?;
+            if n == "build" {
+                let result = vm.alloc("com/mojang/brigadier/suggestion/Suggestions")?;
+                vm.set(result, "#suggestions", list)?;
+                vm.set(result, "#input", at(vm, o, "#input")?)?;
+                result
+            } else {
+                let future = vm.alloc(COMPLETABLE_FUTURE)?;
+                vm.set(future, "#suggestions", list)?;
+                future
+            }
+        }
+        (SUGGESTIONS_BUILDER, "createOffset", [offset]) => {
+            let copy = vm.alloc(SUGGESTIONS_BUILDER)?;
+            vm.set(copy, "#input", at(vm, o, "#input")?)?;
+            let start = vm.obj(o)?.get("#start").and_then(|v| v.int().ok()).unwrap_or(0);
+            vm.set(copy, "#start", I(start + offset.int().unwrap_or(0)))?;
+            let list = vm.alloc(LIST)?;
+            vm.set(copy, "#suggestions", list)?;
+            copy
+        }
+        (SUGGESTIONS_BUILDER, "restart", [input]) => {
+            vm.set(o, "#input", *input)?;
+            vm.set(o, "#start", I(0))?;
+            o
+        }
+        (COMPLETABLE_FUTURE, "get" | "join", []) => {
+            let result = vm.alloc("com/mojang/brigadier/suggestion/Suggestions")?;
+            if let Some(list) = vm.obj(o)?.get("#suggestions") {
+                vm.set(result, "#suggestions", list)?;
+            }
+            result
+        }
+        ("com/mojang/brigadier/suggestion/Suggestions", "getList", []) => {
+            at(vm, o, "#suggestions")?
+        }
+        ("com/mojang/brigadier/suggestion/Suggestion", "getText", []) => at(vm, o, "#text")?,
+        ("com/mojang/brigadier/suggestion/Suggestion", "toString", []) => at(vm, o, "#text")?,
         (CONTEXT, "getSource", []) => at(vm, o, "#source")?,
         (CONTEXT, "getArgument", [name, ty]) => {
             let key = format!("#arg/{}", vm.text(*name)?);
@@ -2740,41 +5783,577 @@ pub(super) fn binding(
             let permission = at(vm, o, "#permission")?.int().unwrap_or(4);
             I((permission >= *level) as i32)
         }
+        (SOURCE_STACK, "getUnsignedPermission" | "getPermissionLevel", []) => {
+            at(vm, o, "#permission")?
+        }
+        (SOURCE_STACK, "isPlayer", []) => I((at(vm, o, "#player")? != Null) as i32),
+        (SOURCE_STACK, "getTextName", []) => {
+            let player = at(vm, o, "#player")?;
+            if player == Null {
+                vm.string("Server")?
+            } else {
+                let name = at(vm, player, "#name")?;
+                if name == Null {
+                    vm.string("Player")?
+                } else {
+                    let text = vm.text(name)?.to_owned();
+                    vm.string(&text)?
+                }
+            }
+        }
+        (SOURCE_STACK, "getDisplayName", []) => {
+            let player = at(vm, o, "#player")?;
+            let name = if player == Null {
+                "Server".to_owned()
+            } else {
+                let name = at(vm, player, "#name")?;
+                if name == Null { "Player".to_owned() } else { vm.text(name)?.to_owned() }
+            };
+            vm.named("net/minecraft/network/chat/MutableComponent", &name)?
+        }
         (SOURCE_STACK, "sendSuccess", [message, _]) => {
             let text = text_of(h, vm, *message)?;
-            let player = at(vm, o, "#player")?;
-            let uuid = if player == Null {
-                None
-            } else {
-                vm.obj(player)?
-                    .get("#uuid")
-                    .and_then(|u| vm.text(u).ok())
-                    .and_then(|s| u128::from_str_radix(s, 16).ok())
-            };
-            h.server.feedback.push(ServerFeedback {
-                player: uuid,
-                text,
-                success: true,
-            });
+            push_source_feedback(h, vm, o, text, true)?;
             Void
         }
         (SOURCE_STACK, "sendFailure", [message]) => {
             let text = text_of(h, vm, *message)?;
-            let player = at(vm, o, "#player")?;
-            let uuid = if player == Null {
-                None
-            } else {
-                vm.obj(player)?
-                    .get("#uuid")
-                    .and_then(|u| vm.text(u).ok())
-                    .and_then(|s| u128::from_str_radix(s, 16).ok())
-            };
-            h.server.feedback.push(ServerFeedback {
-                player: uuid,
-                text,
-                success: false,
-            });
+            push_source_feedback(h, vm, o, text, false)?;
             Void
+        }
+        (SOURCE_STACK, "sendSystemMessage", [message]) => {
+            let text = text_of(h, vm, *message)?;
+            push_source_feedback(h, vm, o, text, true)?;
+            Void
+        }
+        (SOURCE_STACK, "broadcast", [message, _]) => {
+            let text = text_of(h, vm, *message)?;
+            broadcast_feedback(h, vm, o, text, true)?;
+            Void
+        }
+        (SOURCE_STACK, "withPosition", [pos]) => {
+            let copy = clone_source_stack(vm, o)?;
+            let value = if vm.kind(*pos).ok() == Some(VEC3) {
+                *pos
+            } else if vm.kind(*pos).ok() == Some(POS) {
+                vec3_object(vm, pos_x(vm, *pos)? as f64, pos_y(vm, *pos)? as f64, pos_z(vm, *pos)? as f64)?
+            } else {
+                *pos
+            };
+            vm.set(copy, "#position", value)?;
+            copy
+        }
+        (SOURCE_STACK, "withPosition", [D(x), D(y), D(z)]) => {
+            let copy = clone_source_stack(vm, o)?;
+            let value = vec3_object(vm, *x, *y, *z)?;
+            vm.set(copy, "#position", value)?;
+            copy
+        }
+        (SOURCE_STACK, "withRotation", [rot]) => {
+            let copy = clone_source_stack(vm, o)?;
+            let value = if vm.kind(*rot).ok() == Some(VEC2) {
+                *rot
+            } else {
+                let x = vm.obj(*rot)?.get("x").or_else(|| vm.obj(*rot).ok().and_then(|v| v.get("yaw"))).unwrap_or(F(0.0));
+                let y = vm.obj(*rot)?.get("y").or_else(|| vm.obj(*rot).ok().and_then(|v| v.get("pitch"))).unwrap_or(F(0.0));
+                let v = vm.alloc(VEC2)?;
+                vm.set(v, "x", D(value_number(x)))?;
+                vm.set(v, "y", D(value_number(y)))?;
+                v
+            };
+            vm.set(copy, "#rotation", value)?;
+            copy
+        }
+        (SOURCE_STACK, "withRotation", [F(yaw), F(pitch)]) => {
+            let copy = clone_source_stack(vm, o)?;
+            let value = vm.alloc(VEC2)?;
+            vm.set(value, "x", D(*yaw as f64))?;
+            vm.set(value, "y", D(*pitch as f64))?;
+            vm.set(copy, "#rotation", value)?;
+            copy
+        }
+        (SOURCE_STACK, "withRotation", [D(yaw), D(pitch)]) => {
+            let copy = clone_source_stack(vm, o)?;
+            let value = vm.alloc(VEC2)?;
+            vm.set(value, "x", D(*yaw))?;
+            vm.set(value, "y", D(*pitch))?;
+            vm.set(copy, "#rotation", value)?;
+            copy
+        }
+        (SOURCE_STACK, "withPermission", [I(level)]) => {
+            let copy = clone_source_stack(vm, o)?;
+            vm.set(copy, "#permission", I((*level).clamp(0, 4)))?;
+            copy
+        }
+        (SOURCE_STACK, "withMaximumPermission", []) => {
+            let copy = clone_source_stack(vm, o)?;
+            vm.set(copy, "#permission", I(4))?;
+            copy
+        }
+        (SOURCE_STACK, "withSuppressedOutput", []) => {
+            let copy = clone_source_stack(vm, o)?;
+            vm.set(copy, "#suppressed", I(1))?;
+            copy
+        }
+        (SOURCE_STACK, "withLevel", [level]) => {
+            let copy = clone_source_stack(vm, o)?;
+            vm.set(copy, "#level", *level)?;
+            if let Ok(dimension) = at(vm, *level, "#dimension") {
+                vm.set(copy, "#dimension", dimension)?;
+            }
+            if let Ok(server) = at(vm, *level, "#server") {
+                vm.set(copy, "#server", server)?;
+            }
+            copy
+        }
+        (SOURCE_STACK, "withCallback", [callback]) => {
+            let copy = clone_source_stack(vm, o)?;
+            vm.set(copy, "#callback", *callback)?;
+            copy
+        }
+        (SOURCE_STACK, "withEntity", [entity]) => {
+            let copy = clone_source_stack(vm, o)?;
+            vm.set(copy, "#player", *entity)?;
+            copy
+        }
+        (_STACK, "setCount", [I(count)]) => {
+            if o == game::empty(vm)? {
+                return Err("empty stack is immutable".into());
+            }
+            vm.set(o, "#count", I(*count))?;
+            Void
+        }
+        (_STACK, "shrink", [I(count)]) => {
+            if o == game::empty(vm)? {
+                return Err("empty stack is immutable".into());
+            }
+            let current = vm.obj(o)?.get("#count").and_then(|v| v.int().ok()).unwrap_or(0);
+            vm.set(o, "#count", I((current - *count).max(0)))?;
+            Void
+        }
+        (_STACK, "split", [I(count)]) => {
+            let current = vm.obj(o)?.get("#count").and_then(|v| v.int().ok()).unwrap_or(0);
+            let take = (*count).clamp(0, current.max(0));
+            let item = vm.obj(o)?.get("#item").unwrap_or(Null);
+            if take <= 0 || item == Null {
+                game::empty(vm)?
+            } else {
+                vm.set(o, "#count", I(current - take))?;
+                game::stack_from_item(vm, item, take)?
+            }
+        }
+        (INVENTORY, "setItem", [I(slot), stack]) => {
+            let slot = (*slot).clamp(0, 40) as usize;
+            let items = at(vm, o, "#items")?;
+            let item = if *stack == Null { game::empty(vm)? } else { *stack };
+            vm.obj_mut(items)?.elements[slot] = item;
+            if slot < 36 {
+                let main = at(vm, o, "items")?;
+                vm.obj_mut(main)?.elements[slot] = item;
+            }
+            if let Some(player) = vm.obj(o)?.get("player").filter(|p| *p != Null) {
+                if let Some(info) = player_object_info(vm, player) {
+                    if let Some(backend) = backend.as_deref_mut() {
+                        let stack = stack_from_object(vm, item);
+                        let _ = backend.set_player_slot(&info, slot, stack.as_ref());
+                    }
+                }
+            }
+            Void
+        }
+        (INVENTORY, "setSelectedSlot" | "setSelected", [I(slot)]) => {
+            let slot = (*slot).clamp(0, 8) as usize;
+            vm.set(o, "selected", I(slot as i32))?;
+            if let Some(player) = vm.obj(o)?.get("player").filter(|p| *p != Null) {
+                if let Some(info) = player_object_info(vm, player) {
+                    if let Some(backend) = backend.as_deref_mut() {
+                        let _ = backend.set_player_selected_slot(&info, slot);
+                    }
+                }
+            }
+            Void
+        }
+        (INVENTORY, "removeItem", [I(slot), I(count)]) => {
+            let slot = (*slot).clamp(0, 40) as usize;
+            let items = at(vm, o, "#items")?;
+            let item = vm.obj(items)?.elements.get(slot).copied().unwrap_or(Null);
+            let current = if item == Null {
+                0
+            } else {
+                vm.obj(item)?.get("#count").and_then(|v| v.int().ok()).unwrap_or(0)
+            };
+            let left = (current - *count).max(0);
+            let value = if left <= 0 {
+                game::empty(vm)?
+            } else {
+                vm.set(item, "#count", I(left))?;
+                item
+            };
+            vm.obj_mut(items)?.elements[slot] = value;
+            if slot < 36 {
+                let main = at(vm, o, "items")?;
+                vm.obj_mut(main)?.elements[slot] = value;
+            }
+            if let Some(player) = vm.obj(o)?.get("player").filter(|p| *p != Null) {
+                if let Some(info) = player_object_info(vm, player) {
+                    if let Some(backend) = backend.as_deref_mut() {
+                        let stack = stack_from_object(vm, value);
+                        let _ = backend.set_player_slot(&info, slot, stack.as_ref());
+                    }
+                }
+            }
+            Void
+        }
+        (INVENTORY, "add", [stack]) => {
+            let empty = game::empty(vm)?;
+            let item = if *stack == Null { empty } else { *stack };
+            let count = stack_from_object(vm, item).map(|s| s.count).unwrap_or(0);
+            if count <= 0 {
+                I(0)
+            } else {
+                let items = at(vm, o, "#items")?;
+                let slots = vm.obj(items)?.elements.clone();
+                let slot = slots.iter().position(|value| *value == empty).unwrap_or(40);
+                let mut remaining = 0;
+                if slot < 36 {
+                    vm.obj_mut(items)?.elements[slot] = item;
+                    let main = at(vm, o, "items")?;
+                    vm.obj_mut(main)?.elements[slot] = item;
+                    if let Some(player) = vm.obj(o)?.get("player").filter(|p| *p != Null) {
+                        if let Some(info) = player_object_info(vm, player) {
+                            if let Some(backend) = backend.as_deref_mut() {
+                                let stack = stack_from_object(vm, item);
+                                let _ = backend.set_player_slot(&info, slot, stack.as_ref());
+                            }
+                        }
+                    }
+                } else {
+                    remaining = count;
+                }
+                I(remaining)
+            }
+        }
+        (INVENTORY, "clearContent", []) => {
+            let empty = game::empty(vm)?;
+            let items = at(vm, o, "#items")?;
+            let slots = vm.obj(items)?.elements.len();
+            for slot in 0..slots {
+                vm.obj_mut(items)?.elements[slot] = empty;
+            }
+            if let Some(main) = vm.obj(o)?.get("items") {
+                for value in &mut vm.obj_mut(main)?.elements {
+                    *value = empty;
+                }
+            }
+            if let Some(player) = vm.obj(o)?.get("player").filter(|p| *p != Null) {
+                if let Some(info) = player_object_info(vm, player) {
+                    if let Some(backend) = backend.as_deref_mut() {
+                        for slot in 0..41 {
+                            let _ = backend.set_player_slot(&info, slot, None);
+                        }
+                    }
+                }
+            }
+            Void
+        }
+        (SERVER_PLAYER | PLAYER | ENTITY, "getYRot" | "getXRot" | "getYHeadRot" | "getViewYRot", []) => {
+            if let Some(backend) = backend.as_deref_mut() {
+                if player_object_info(vm, o).is_some() {
+                    sync_player_object(vm, h, backend, o)?;
+                } else {
+                    sync_entity_position(vm, backend, o)?;
+                }
+            }
+            let key = if n == "getXRot" { "#pitch" } else { "#yaw" };
+            vm.obj(o)?.get(key).unwrap_or(F(0.0))
+        }
+        (SERVER_PLAYER | PLAYER | ENTITY, "getYRot" | "getXRot", [D(_partial)]) => {
+            let key = if n == "getXRot" { "#pitch" } else { "#yaw" };
+            vm.obj(o)?.get(key).unwrap_or(F(0.0))
+        }
+        (SERVER_PLAYER | PLAYER | ENTITY, "getPosition" | "position", []) => {
+            if let Some(backend) = backend.as_deref_mut() {
+                if player_object_info(vm, o).is_some() {
+                    sync_player_object(vm, h, backend, o)?;
+                } else {
+                    sync_entity_position(vm, backend, o)?;
+                }
+            }
+            let x = vm.obj(o)?.get("#x").and_then(|v| v.double().ok()).unwrap_or(0.0);
+            let y = vm.obj(o)?.get("#y").and_then(|v| v.double().ok()).unwrap_or(0.0);
+            let z = vm.obj(o)?.get("#z").and_then(|v| v.double().ok()).unwrap_or(0.0);
+            vec3_object(vm, x, y, z)?
+        }
+        (ENTITY | SERVER_PLAYER, "getType", []) => {
+            let kind = vm.obj(o)?.get("#kind").and_then(|v| vm.text(v).ok()).unwrap_or("minecraft:pig").to_owned();
+            entity_type_object(vm, &kind)?
+        }
+        (ENTITY | SERVER_PLAYER, "getLevel" | "level", []) => at(vm, o, "level")?,
+        (ENTITY | SERVER_PLAYER, "getServer", []) => at(vm, o, "#server")?,
+        (ENTITY | SERVER_PLAYER, "getBbWidth", []) => F(0.6),
+        (ENTITY | SERVER_PLAYER, "getBbHeight", []) => F(1.8),
+        (ENTITY | SERVER_PLAYER, "getEyeHeight", []) => F(1.62),
+        (ENTITY | SERVER_PLAYER, "isRemoved", []) => {
+            I(vm.obj(o)?.get("#removed").is_some_and(|v| v.boolean().unwrap_or(false)) as i32)
+        }
+        (ENTITY | SERVER_PLAYER, "isAlive", []) => {
+            I(!vm.obj(o)?.get("#removed").is_some_and(|v| v.boolean().unwrap_or(false)) as i32)
+        }
+        (ENTITY | SERVER_PLAYER, "discard" | "remove", args) if args.len() <= 1 => {
+            let id = vm.obj(o)?.get("#id").and_then(|v| v.int().ok()).unwrap_or(0);
+            if let Some(backend) = backend.as_deref_mut() {
+                let _ = backend.remove_entity(id);
+            }
+            vm.set(o, "#removed", I(1))?;
+            Void
+        }
+        (ENTITY_TYPE, "getDescription" | "getDescriptionId", []) => {
+            let kind = vm.text(o).unwrap_or("minecraft:pig").to_owned();
+            vm.named("net/minecraft/network/chat/MutableComponent", &kind)?
+        }
+        (ENTITY_TYPE, "toString", []) => {
+            let text = vm.text(o)?.to_owned();
+            vm.string(&text)?
+        }
+        (BLOCK_ENTITY, "saveWithoutMetadata" | "saveWithMetadata" | "saveWithFullMetadata" | "saveCustomOnly" | "getUpdateTag", _) => {
+            let pos = at(vm, o, "worldPosition")?;
+            let p = [pos_x(vm, pos)?, pos_y(vm, pos)?, pos_z(vm, pos)?];
+            let level = at(vm, o, "level")?;
+            let dimension = level_dimension(vm, level);
+            let nbt = backend
+                .as_deref_mut()
+                .and_then(|backend| backend.block_entity_nbt(&dimension, p))
+                .or_else(|| vm.obj(o).ok().and_then(|obj| obj.get("#nbt")).and_then(|v| vm.text(v).ok()).map(str::to_owned))
+                .unwrap_or_else(|| "{}".into());
+            compound_tag_object(vm, &nbt)?
+        }
+        (BLOCK_ENTITY, "loadWithComponents" | "loadCustomOnly", [tag, ..]) => {
+            let pos = at(vm, o, "worldPosition")?;
+            let p = [pos_x(vm, pos)?, pos_y(vm, pos)?, pos_z(vm, pos)?];
+            let level = at(vm, o, "level")?;
+            let dimension = level_dimension(vm, level);
+            let nbt = match tag::snbt(vm, *tag) {
+                Ok(text) => text,
+                Err(_) => match vm.text(*tag) {
+                    Ok(text) => text.to_owned(),
+                    Err(_) => vm.display(*tag).unwrap_or_else(|_| "{}".into()),
+                },
+            };
+            if let Some(backend) = backend.as_deref_mut() {
+                let _ = backend.set_block_entity_nbt(&dimension, p, &nbt);
+            }
+            set_str(vm, o, "#nbt", &nbt)?;
+            Void
+        }
+        (BLOCK_ENTITY, "setChanged", []) => {
+            let pos = at(vm, o, "worldPosition")?;
+            let p = [pos_x(vm, pos)?, pos_y(vm, pos)?, pos_z(vm, pos)?];
+            let level = at(vm, o, "level")?;
+            let dimension = level_dimension(vm, level);
+            if let Some(backend) = backend.as_deref_mut() {
+                let _ = backend.mark_block_entity_changed(&dimension, p);
+            }
+            Void
+        }
+        (BLOCK_ENTITY, "setRemoved", []) => {
+            vm.set(o, "#removed", I(1))?;
+            Void
+        }
+        (BLOCK_ENTITY, "isRemoved", []) => {
+            I(vm.obj(o)?.get("#removed").is_some_and(|v| v.boolean().unwrap_or(false)) as i32)
+        }
+        (BLOCK_ENTITY, "getType", []) => {
+            let kind = vm
+                .obj(o)?
+                .get("#type")
+                .and_then(|v| vm.text(v).ok())
+                .unwrap_or("minecraft:chest")
+                .to_owned();
+            vm.intern("net/minecraft/world/level/block/entity/BlockEntityType", &kind)?
+        }
+        (GAME_RULES, "get", [rule]) => {
+            let name = vm.text(*rule).unwrap_or("").to_ascii_lowercase();
+            let value = backend
+                .as_deref_mut()
+                .and_then(|backend| backend.game_rule(&name))
+                .unwrap_or_default();
+            let boxed = |vm: &mut Vm, class: &str, value: Value| -> Result<Value> {
+                let object = vm.alloc(class)?;
+                vm.set(object, "#value", value)?;
+                Ok(object)
+            };
+            match value.as_str() {
+                "true" | "TRUE" => boxed(vm, "java/lang/Boolean", I(1))?,
+                "false" | "FALSE" | "" => boxed(vm, "java/lang/Boolean", I(0))?,
+                other => match other.parse::<i32>() {
+                    Ok(value) => boxed(vm, "java/lang/Integer", I(value))?,
+                    Err(_) => vm.string(other)?,
+                },
+            }
+        }
+        (GAME_RULES, "getAsString", [rule]) => {
+            let name = vm.text(*rule).unwrap_or("").to_ascii_lowercase();
+            let value = backend
+                .as_deref_mut()
+                .and_then(|backend| backend.game_rule(&name))
+                .unwrap_or_else(|| "false".into());
+            vm.string(&value)?
+        }
+        (GAME_RULES, "set", [rule, value, _]) => {
+            let name = vm.text(*rule).unwrap_or("").to_ascii_lowercase();
+            let raw = vm
+                .obj(*value)
+                .ok()
+                .and_then(|obj| obj.get("#value"))
+                .unwrap_or(*value);
+            let value = if let Ok(flag) = raw.boolean() {
+                if flag { "true".to_owned() } else { "false".to_owned() }
+            } else if let Ok(int) = raw.int() {
+                int.to_string()
+            } else if let Ok(long) = raw.long() {
+                long.to_string()
+            } else {
+                match vm.text(raw) {
+                    Ok(text) => text.to_owned(),
+                    Err(_) => vm.display(raw).unwrap_or_else(|_| "false".into()),
+                }
+            };
+            if let Some(backend) = backend.as_deref_mut() {
+                let _ = backend.set_game_rule(&name, &value);
+            }
+            Void
+        }
+        (GAME_RULE, "id" | "toString", _) => {
+            let text = vm.text(o).unwrap_or("").to_ascii_lowercase();
+            vm.string(&text)?
+        }
+        (GAME_RULE, "getIdentifier" | "getIdentifierWithFallback", []) => {
+            let text = vm.text(o).unwrap_or("").to_ascii_lowercase();
+            vm.intern("net/minecraft/resources/Identifier", &text)?
+        }
+        (GAME_RULE, "getDescriptionId", []) => {
+            let text = format!("gamerule.{}", vm.text(o).unwrap_or("").to_ascii_lowercase());
+            vm.string(&text)?
+        }
+        (GAME_RULE, "defaultValue", []) => I(0),
+        (SOUND_EVENT, "value", []) => o,
+        (SOUND_SOURCE, "getName", []) => {
+            let text = vm.text(o)?.to_ascii_lowercase();
+            vm.string(&text)?
+        }
+        (MOB_EFFECT_INSTANCE, "<init>", args) if !args.is_empty() => {
+            let name = effect_name(vm, args[0])?;
+            set_str(vm, o, "#effect", &name)?;
+            let duration = args.get(1).and_then(|v| v.int().ok()).unwrap_or(200);
+            let amplifier = args.get(2).and_then(|v| v.int().ok()).unwrap_or(0);
+            let ambient = args.get(3).is_some_and(|v| v.boolean().unwrap_or(false));
+            let visible = args.get(4).is_none_or(|v| v.boolean().unwrap_or(true));
+            let show_icon = args.get(5).is_none_or(|v| v.boolean().unwrap_or(true));
+            vm.set(o, "#duration", I(duration))?;
+            vm.set(o, "#amplifier", I(amplifier))?;
+            vm.set(o, "#ambient", I(ambient as i32))?;
+            vm.set(o, "#visible", I(visible as i32))?;
+            vm.set(o, "#showIcon", I(show_icon as i32))?;
+            Void
+        }
+        (MOB_EFFECT_INSTANCE, "getEffect", []) => {
+            let name = vm.obj(o)?.get("#effect").unwrap_or(Null);
+            if name != Null {
+                let text = vm.text(name)?.to_owned();
+                vm.intern(MOB_EFFECT, &text)?
+            } else {
+                Null
+            }
+        }
+        (MOB_EFFECT_INSTANCE, "getDuration", []) => at(vm, o, "#duration")?,
+        (MOB_EFFECT_INSTANCE, "getAmplifier", []) => at(vm, o, "#amplifier")?,
+        (MOB_EFFECT_INSTANCE, "isAmbient", []) => at(vm, o, "#ambient")?,
+        (MOB_EFFECT_INSTANCE, "isVisible", []) => at(vm, o, "#visible")?,
+        (MOB_EFFECT_INSTANCE, "showIcon", []) => at(vm, o, "#showIcon")?,
+        (MOB_EFFECT, "getDescriptionId", []) => {
+            let text = vm.text(o).unwrap_or("minecraft:speed").to_owned();
+            vm.string(&text)?
+        }
+        (MOB_EFFECT, "value", []) => o,
+        (GAME_MODE, "getName" | "getSerializedName", []) => {
+            let text = vm.text(o)?.to_ascii_lowercase();
+            vm.string(&text)?
+        }
+        (GAME_MODE, "isCreative", []) => I((vm.text(o)? == "CREATIVE") as i32),
+        (GAME_MODE, "isSurvival", []) => I((vm.text(o)? == "SURVIVAL") as i32),
+        (SERVER_LEVEL, "playSound", args) if args.len() >= 5 => {
+            let dimension = vm.text(at(vm, o, "#dimension")?)?.to_owned();
+            let mut position = None;
+            let mut sound = None;
+            let mut source = "master".to_owned();
+            let mut volume = 1.0f32;
+            let mut pitch = 1.0f32;
+            let mut numbers = Vec::new();
+            for arg in args {
+                if let Ok(kind) = vm.kind(*arg) {
+                    if kind == "net/minecraft/sounds/SoundEvent" || kind == "net/minecraft/core/Holder$Reference" {
+                        sound = Some(sound_name(vm, *arg));
+                    } else if kind == "net/minecraft/sounds/SoundSource" {
+                        source = sound_source_name(vm, *arg);
+                    }
+                }
+                if let Ok(value) = arg.double() {
+                    numbers.push(value);
+                } else if let Ok(value) = arg.float() {
+                    numbers.push(value as f64);
+                } else if let Ok(value) = arg.int() {
+                    numbers.push(value as f64);
+                }
+            }
+            if numbers.len() >= 3 {
+                position = Some([numbers[0], numbers[1], numbers[2]]);
+            }
+            if numbers.len() >= 5 {
+                volume = numbers[numbers.len() - 2] as f32;
+                pitch = numbers[numbers.len() - 1] as f32;
+            }
+            let sound = sound.unwrap_or_else(|| "minecraft:ui.button.click".into());
+            let position = position.unwrap_or([0.0, 0.0, 0.0]);
+            if let Some(backend) = backend.as_deref_mut() {
+                let _ = backend.play_sound(&dimension, &sound, position, &source, volume, pitch);
+            }
+            Void
+        }
+        (SERVER_LEVEL, "sendParticles", args) if args.len() >= 8 => {
+            let dimension = vm.text(at(vm, o, "#dimension")?)?.to_owned();
+            let mut particle = None;
+            let mut numbers = Vec::new();
+            for arg in args {
+                if let Ok(kind) = vm.kind(*arg) {
+                    if kind.contains("Particle") || kind == "net/minecraft/core/particles/ParticleOptions" {
+                        particle = Some(particle_name(vm, *arg));
+                    }
+                }
+                if let Ok(value) = arg.double() {
+                    numbers.push(value);
+                } else if let Ok(value) = arg.float() {
+                    numbers.push(value as f64);
+                } else if let Ok(value) = arg.int() {
+                    numbers.push(value as f64);
+                }
+            }
+            let particle = particle.unwrap_or_else(|| "minecraft:smoke".into());
+            let position = if numbers.len() >= 3 {
+                [numbers[0], numbers[1], numbers[2]]
+            } else {
+                [0.0, 0.0, 0.0]
+            };
+            let count = numbers.get(3).copied().unwrap_or(1.0) as i32;
+            let spread = if numbers.len() >= 7 {
+                [numbers[4], numbers[5], numbers[6]]
+            } else {
+                [0.0, 0.0, 0.0]
+            };
+            let speed = numbers.get(7).copied().unwrap_or(0.0);
+            let sent = backend.as_deref_mut().is_some_and(|backend| {
+                backend.send_particles(&dimension, &particle, position, spread, speed, count)
+            });
+            I(sent as i32)
         }
         (VEC2, "x", []) => at(vm, o, "x")?,
         (VEC2, "y", []) => at(vm, o, "y")?,
@@ -2927,6 +6506,22 @@ pub(super) fn binding(
             vm.set(future, "#value", *state)?;
             future
         }
+        (class, "call", _) if class.ends_with("/Operation") => at(vm, o, "#result")?,
+        (class, "get", _) if class.ends_with("/Operation") => at(vm, o, "#result")?,
+        (class, "toString" | "value" | "getValue" | "id", [])
+            if h.server.argument_types.contains_key(class) || h.server.argument_type_classes.values().any(|c| c == class) =>
+        {
+            let value = vm.obj(o)?.get("#value").unwrap_or(Null);
+            if value == Null {
+                let text = vm.string("")?;
+                text
+            } else if vm.kind(value).ok() == Some("java/lang/String") {
+                value
+            } else {
+                let text = vm.text(value)?.to_owned();
+                vm.string(&text)?
+            }
+        }
         _ => {
             // ServerPlayer / ServerLevel share most of their API with the
             // client-side Player / Level bindings.
@@ -2936,21 +6531,28 @@ pub(super) fn binding(
                 Some(SERVER_LEVEL) => Some(LEVEL),
                 _ => None,
             };
+            let mut resolved = None;
             if let Some(owner) = mapped {
                 let mut method = m.clone();
                 method.owner = owner.to_owned();
                 if let Some(v) = game::binding(h, vm, &method, o, a)? {
-                    return Ok(Some(v));
-                }
-                if let Some(v) = block::binding(h, vm, &method, o, a)? {
-                    return Ok(Some(v));
-                }
-                if let Some(v) = misc::binding(h, vm, &method, o, a)? {
-                    return Ok(Some(v));
+                    resolved = Some(v);
+                } else if let Some(v) = block::binding(h, vm, &method, o, a)? {
+                    resolved = Some(v);
+                } else if let Some(v) = misc::binding(h, vm, &method, o, a)? {
+                    resolved = Some(v);
                 }
             }
-            return Ok(None);
+            match resolved {
+                Some(value) => value,
+                None => return Ok(None),
+            }
         }
+    };
+    let value = if !mixin_hooks.is_empty() {
+        mixin_after(vm, h, &mut backend, &mixin_hooks, o, a, value)?
+    } else {
+        value
     };
     Ok(Some(value))
 }

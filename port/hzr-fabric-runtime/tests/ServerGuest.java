@@ -24,6 +24,12 @@ import net.fabricmc.fabric.api.networking.v1.PacketSender;
 import net.fabricmc.fabric.api.networking.v1.PayloadTypeRegistry;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
+import net.fabricmc.fabric.api.networking.v1.ServerConfigurationNetworking;
+import net.fabricmc.fabric.api.networking.v1.ServerConfigurationConnectionEvents;
+import net.fabricmc.fabric.api.networking.v1.ServerLoginNetworking;
+import net.fabricmc.fabric.api.networking.v1.ServerLoginConnectionEvents;
+import net.minecraft.network.FriendlyByteBuf;
+import io.netty.buffer.Unpooled;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
 import net.minecraft.core.BlockPos;
@@ -45,6 +51,23 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.gamerules.GameRules;
+import net.minecraft.world.level.GameType;
+import net.minecraft.sounds.SoundEvents;
+import net.minecraft.sounds.SoundSource;
+import net.minecraft.core.particles.ParticleTypes;
+import net.minecraft.world.effect.MobEffectInstance;
+import net.minecraft.world.effect.MobEffects;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.EntityTypes;
+import net.minecraft.world.entity.EntitySpawnReason;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import java.util.List;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.EntityHitResult;
 import com.mojang.brigadier.arguments.IntegerArgumentType;
@@ -67,6 +90,28 @@ public final class ServerGuest implements net.fabricmc.api.ModInitializer, net.f
             new CustomPacketPayload.Type<>(Identifier.fromNamespaceAndPath("serverguest", "pong"));
         public static final StreamCodec<RegistryFriendlyByteBuf, Pong> CODEC =
             StreamCodec.composite(ByteBufCodecs.STRING_UTF8, Pong::text, Pong::new);
+        @Override
+        public CustomPacketPayload.Type<? extends CustomPacketPayload> type() {
+            return TYPE;
+        }
+    }
+
+    public record ConfigPing(String text) implements CustomPacketPayload {
+        public static final CustomPacketPayload.Type<ConfigPing> TYPE =
+            new CustomPacketPayload.Type<>(Identifier.fromNamespaceAndPath("serverguest", "config_ping"));
+        public static final StreamCodec<FriendlyByteBuf, ConfigPing> CODEC =
+            StreamCodec.composite(ByteBufCodecs.STRING_UTF8, ConfigPing::text, ConfigPing::new);
+        @Override
+        public CustomPacketPayload.Type<? extends CustomPacketPayload> type() {
+            return TYPE;
+        }
+    }
+
+    public record ConfigPong(String text) implements CustomPacketPayload {
+        public static final CustomPacketPayload.Type<ConfigPong> TYPE =
+            new CustomPacketPayload.Type<>(Identifier.fromNamespaceAndPath("serverguest", "config_pong"));
+        public static final StreamCodec<FriendlyByteBuf, ConfigPong> CODEC =
+            StreamCodec.composite(ByteBufCodecs.STRING_UTF8, ConfigPong::text, ConfigPong::new);
         @Override
         public CustomPacketPayload.Type<? extends CustomPacketPayload> type() {
             return TYPE;
@@ -130,6 +175,22 @@ public final class ServerGuest implements net.fabricmc.api.ModInitializer, net.f
     static int resourceLoaderListener;
     static int legacyWorldLoad;
     static int reloadFunctionListener;
+    static String probeReport = "";
+    static long probeTime;
+    static int canceledMessages;
+    static int overrideChecks;
+    static String suggestionReport = "";
+    static int configBefore;
+    static int configConfigure;
+    static int configDisconnect;
+    static int configPayloads;
+    static String configText = "";
+    static int configCanSend;
+    static int loginInit;
+    static int loginQuery;
+    static int loginDisconnect;
+    static int loginResponses;
+    static String loginResponseText = "";
 
     public static void mixinTick() {
         mixinTicks++;
@@ -137,6 +198,47 @@ public final class ServerGuest implements net.fabricmc.api.ModInitializer, net.f
 
     public static Object legacyWorldHandler() {
         return (java.util.function.BiConsumer<Object, Object>) (server, level) -> legacyWorldLoad++;
+    }
+
+    public static void cancelCi(CallbackInfo ci) {
+        canceledMessages++;
+        ci.cancel();
+    }
+
+    public static void overrideEffect(CallbackInfoReturnable<Boolean> cir) {
+        overrideChecks++;
+        cir.setReturnValue(false);
+    }
+
+    public static void probe(MinecraftServer server, ServerPlayer player, ServerLevel level) {
+        BlockPos pos = new BlockPos(4, 65, 4);
+        BlockState before = level.getBlockState(pos);
+        boolean set = level.setBlock(pos, Blocks.STONE.defaultBlockState(), 3);
+        BlockState after = level.getBlockState(pos);
+        BlockEntity be = level.getBlockEntity(pos);
+        String beId = "";
+        if (be != null) {
+            beId = be.saveWithFullMetadata((net.minecraft.core.HolderLookup.Provider) null).getString("id").orElse("");
+            be.setChanged();
+        }
+        boolean rule = level.getGameRules().get(GameRules.KEEP_INVENTORY);
+        level.getGameRules().set(GameRules.KEEP_INVENTORY, true, server);
+        probeTime = level.getGameTime();
+        level.playSound(null, 4.5, 65.0, 4.5, SoundEvents.NOTE_BLOCK_PLING, SoundSource.MASTER, 1.0f, 1.0f);
+        int particles = level.sendParticles(ParticleTypes.SMOKE, 4.5, 65.0, 4.5, 3, 0.1, 0.1, 0.1, 0.0);
+        player.sendSystemMessage(Component.literal("probe-msg"));
+        boolean teleported = player.teleportTo(level, 8.0, 66.0, 8.0, java.util.Set.of(), 90.0f, 10.0f, true);
+        player.setGameMode(GameType.SURVIVAL);
+        boolean mode = player.setGameMode(GameType.CREATIVE);
+        player.addEffect(new MobEffectInstance(MobEffects.SPEED, 100, 1));
+        boolean has = player.hasEffect(MobEffects.SPEED);
+        player.getInventory().setItem(0, new ItemStack(Items.DIAMOND, 2));
+        List<Entity> nearby = level.getEntities((Entity) null, new AABB(0, 60, 0, 16, 80, 16), e -> true);
+        Entity spawned = EntityTypes.PIG.spawn(level, pos, EntitySpawnReason.COMMAND);
+        boolean added = level.addFreshEntity(EntityTypes.COW.create(level, EntitySpawnReason.COMMAND));
+        probeReport = set + "," + before.getBlock().getName().getString() + "," + after.getBlock().getName().getString()
+            + "," + rule + "," + particles + "," + teleported + "," + mode + "," + has + "," + nearby.size()
+            + "," + (spawned != null) + "," + added + "," + probeTime + "," + canceledMessages + "," + overrideChecks + "," + beId;
     }
 
     public static String report() {
@@ -158,7 +260,10 @@ public final class ServerGuest implements net.fabricmc.api.ModInitializer, net.f
             + ";levels=" + levelLoad + "," + levelUnload
             + ";attackEntity=" + attackEntity
             + ";reload=" + startReload + "," + endReload + "," + syncContents + "," + tagsLoaded + "," + lootLoaded + "," + lootReplace + "," + lootModify + "," + reloadListener + "," + resourceLoaderListener + "," + reloadFunctionListener
-            + ";legacyWorld=" + legacyWorldLoad;
+            + ";legacyWorld=" + legacyWorldLoad
+            + ";probe=" + probeReport
+            + ";config=" + configBefore + "," + configConfigure + "," + configDisconnect + "," + configPayloads + "," + configText + "," + configCanSend
+            + ";login=" + loginInit + "," + loginQuery + "," + loginDisconnect + "," + loginResponses + "," + loginResponseText;
     }
 
     @Override
@@ -194,6 +299,35 @@ public final class ServerGuest implements net.fabricmc.api.ModInitializer, net.f
             payloadText = payload.text();
             context.responseSender().sendPacket(new Pong("echo:" + payloadText));
         });
+        PayloadTypeRegistry.serverboundConfiguration().register(ConfigPing.TYPE, ConfigPing.CODEC);
+        PayloadTypeRegistry.clientboundConfiguration().register(ConfigPong.TYPE, ConfigPong.CODEC);
+        ServerConfigurationNetworking.registerGlobalReceiver(ConfigPing.TYPE, (payload, context) -> {
+            configPayloads++;
+            configText = payload.text();
+            context.responseSender().sendPacket(new ConfigPong("config:" + configText));
+        });
+        ServerConfigurationConnectionEvents.BEFORE_CONFIGURE.register((handler, server) -> configBefore++);
+        ServerConfigurationConnectionEvents.CONFIGURE.register((handler, server) -> {
+            configConfigure++;
+            configCanSend = ServerConfigurationNetworking.canSend(handler, ConfigPong.TYPE) ? 1 : 0;
+        });
+        ServerConfigurationConnectionEvents.DISCONNECT.register((handler, server) -> configDisconnect++);
+        ServerLoginConnectionEvents.INIT.register((handler, server) -> loginInit++);
+        ServerLoginConnectionEvents.QUERY_START.register((handler, server, sender, synchronizer) -> {
+            loginQuery++;
+            FriendlyByteBuf buf = new FriendlyByteBuf(Unpooled.buffer());
+            buf.writeUtf("query");
+            sender.sendPacket(Identifier.fromNamespaceAndPath("serverguest", "login_query"), buf);
+        });
+        ServerLoginConnectionEvents.DISCONNECT.register((handler, server) -> loginDisconnect++);
+        ServerLoginNetworking.registerGlobalReceiver(
+            Identifier.fromNamespaceAndPath("serverguest", "login_query"),
+            (server, handler, understood, buf, synchronizer, sender) -> {
+                loginResponses++;
+                if (understood) {
+                    loginResponseText = buf.readUtf();
+                }
+            });
 
         UseBlockCallback.EVENT.register((player, world, hand, hit) -> {
             useBlock++;
@@ -328,6 +462,27 @@ public final class ServerGuest implements net.fabricmc.api.ModInitializer, net.f
                         int n = context.getArgument("n", Integer.class);
                         context.getSource().sendSuccess(() -> Component.literal("n=" + n), false);
                         return 1;
+                    })));
+            dispatcher.register(Commands.literal("fabricprobe")
+                .executes(context -> {
+                    try {
+                        probe(context.getSource().getServer(), context.getSource().getPlayerOrException(), context.getSource().getLevel());
+                    } catch (Exception error) {
+                        probeReport = "error:" + error;
+                    }
+                    return 1;
+                }));
+            dispatcher.register(Commands.literal("fabricpick")
+                .requires(source -> source.getPlayer() != null)
+                .then(Commands.argument("mode", StringArgumentType.word())
+                    .suggests((context, builder) -> {
+                        builder.suggest("alpha");
+                        builder.suggest("beta");
+                        return builder.buildFuture();
+                    })
+                    .executes(context -> {
+                        suggestionReport = "picked:" + StringArgumentType.getString(context, "mode");
+                        return 2;
                     })));
             commandsDone = true;
         });

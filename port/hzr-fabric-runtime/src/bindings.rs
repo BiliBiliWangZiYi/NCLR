@@ -536,339 +536,463 @@ impl Bindings for Host {
         r: Option<Value>,
         a: &[Value],
     ) -> Result<Option<Value>> {
-        let c = m.owner.as_str();
-        let n = m.name.as_str();
-        let o = r.unwrap_or(Null);
-        if let Some(v) = block::binding(self, vm, m, o, a)? {
-            return Ok(Some(v));
-        }
-        if let Some(v) = components::binding(self, vm, m, o, a)? {
-            return Ok(Some(v));
-        }
-        if let Some(v) = input::binding(self, vm, m, o, a)? {
-            return Ok(Some(v));
-        }
-        if let Some(v) = screen::binding(self, vm, m, o, a)? {
-            return Ok(Some(v));
-        }
-        if let Some(v) = tag::binding(vm, m, o, a)? {
-            return Ok(Some(v));
-        }
-        if let Some(v) = state::binding(self, vm, m, o, a)? {
-            return Ok(Some(v));
-        }
-        if let Some(v) = fluid::binding(self, vm, m, o, a)? {
-            return Ok(Some(v));
-        }
-        if let Some(v) = recipe::binding(self, vm, m, o, a)? {
-            return Ok(Some(v));
-        }
-        if let Some(v) = advancement::binding(self, vm, m, o, a)? {
-            return Ok(Some(v));
-        }
-        if let Some(v) = gson::binding(self, vm, m, o, a)? {
-            return Ok(Some(v));
-        }
-        if let Some(v) = serialization::binding(self, vm, m, o, a)? {
-            return Ok(Some(v));
-        }
-        if let Some(v) = misc::binding(self, vm, m, o, a)? {
-            return Ok(Some(v));
-        }
-        if let Some(v) = render::binding(vm, m, o, a)? {
-            return Ok(Some(v));
-        }
-        if let Some(v) = registry::binding(self, vm, m, o, a)? {
-            return Ok(Some(v));
-        }
-        if let Some(v) = game::binding(self, vm, m, o, a)? {
-            return Ok(Some(v));
-        }
-        if let Some(v) = codec::binding(vm, m, o, a)? {
-            return Ok(Some(v));
-        }
-        if let Some(v) = config::binding(self, vm, m, o, a)? {
-            return Ok(Some(v));
-        }
-        if let Some(v) = server::binding(self, vm, m, o, a)? {
-            return Ok(Some(v));
-        }
-        let result = match (c, n, a) {
-            (CALLBACK_INFO | CALLBACK_RETURNABLE, "<init>", [_, _]) => {
-                vm.set(o, "cancelled", I(0))?;
-                vm.set(o, "returnValue", Null)?;
-                Void
-            }
-            (CALLBACK_RETURNABLE, "<init>", [_, _, value]) => {
-                vm.set(o, "cancelled", I(0))?;
-                vm.set(o, "returnValue", *value)?;
-                Void
-            }
-            (CALLBACK_INFO | CALLBACK_RETURNABLE, "cancel", []) => {
-                vm.set(o, "cancelled", I(1))?;
-                Void
-            }
-            (CALLBACK_INFO | CALLBACK_RETURNABLE, "isCancelled", []) => {
-                let cancelled = vm.obj(o)?.get("cancelled").map_or(0, |v| v.int().unwrap_or(0));
-                I(cancelled)
-            }
-            (CALLBACK_RETURNABLE, "setReturnValue", [value]) => {
-                vm.set(o, "cancelled", I(1))?;
-                vm.set(o, "returnValue", *value)?;
-                Void
-            }
-            (CALLBACK_RETURNABLE, "getReturnValue", []) => {
-                vm.obj(o)?.get("returnValue").unwrap_or(Null)
-            }
-            (CALLBACK_RETURNABLE, "getReturnValueI", []) => {
-                let value = vm.obj(o)?.get("returnValue").unwrap_or(Null);
-                I(if value == Null { 0 } else { value.int().unwrap_or(0) })
-            }
-            (CALLBACK_RETURNABLE, "getReturnValueZ", []) => {
-                let value = vm.obj(o)?.get("returnValue").unwrap_or(Null);
-                I(i32::from(value != Null && value.boolean().unwrap_or(false)))
-            }
-            (CALLBACK_RETURNABLE, "getReturnValueB" | "getReturnValueC" | "getReturnValueS", []) => {
-                let value = vm.obj(o)?.get("returnValue").unwrap_or(Null);
-                I(if value == Null { 0 } else { value.int().unwrap_or(0) })
-            }
-            (CALLBACK_RETURNABLE, "getReturnValueJ", []) => {
-                let value = vm.obj(o)?.get("returnValue").unwrap_or(Null);
-                J(if value == Null { 0 } else { value.long().unwrap_or(0) })
-            }
-            (CALLBACK_RETURNABLE, "getReturnValueF", []) => {
-                let value = vm.obj(o)?.get("returnValue").unwrap_or(Null);
-                F(if value == Null { 0.0 } else { value.float().unwrap_or(0.0) })
-            }
-            (CALLBACK_RETURNABLE, "getReturnValueD", []) => {
-                let value = vm.obj(o)?.get("returnValue").unwrap_or(Null);
-                D(if value == Null { 0.0 } else { value.double().unwrap_or(0.0) })
-            }
-            ("net/minecraft/class_2960", "method_60655", [ns, path]) => {
-                vm.intern(c, &format!("{}:{}", vm.text(*ns)?, vm.text(*path)?))?
-            }
-            (ID, "fromNamespaceAndPath", [ns, path]) => {
-                vm.intern(ID, &format!("{}:{}", vm.text(*ns)?, vm.text(*path)?))?
-            }
-            (ID, "parse" | "tryParse" | "withDefaultNamespace", [path]) => {
-                let s = vm.text(*path)?;
-                let id = if s.contains(':') {
-                    s.into()
-                } else {
-                    format!("minecraft:{s}")
-                };
-                vm.intern(ID, &id)?
-            }
-            (ID, "getNamespace" | "getPath", []) => {
-                let (ns, path) = vm.text(o)?.split_once(':').ok_or("identifier")?;
-                vm.string(&if n == "getPath" { path } else { ns }.to_owned())?
-            }
-            (ID, "toString", []) => {
-                let text = vm.text(o)?.to_owned();
-                vm.string(&text)?
-            }
-            (ID, "equals", [other]) => I((vm.text(o)? == vm.text(*other)?) as i32),
-            (ID, "hashCode", []) => I(identifier_hash(vm, o)),
-            (ID, "compareTo", [other]) => I(java_string_compare(vm.text(o)?, vm.text(*other)?)),
-            (LOADER, "getInstance", []) => vm.intern(LOADER, "client")?,
-            (LOADER, "isModLoaded", [k]) => I(self.enabled.contains(vm.text(*k)?) as i32),
-            (LOADER, "isDevelopmentEnvironment", []) => I(0),
-            (LOADER, "getEnvironmentType", []) => vm.intern("net/fabricmc/api/EnvType", "CLIENT")?,
-            (LOADER, "getConfigDir", []) => vm.intern("java/nio/file/Path", "config")?,
-            (LOADER, "getGameDir", []) => vm.intern("java/nio/file/Path", "game")?,
-            ("org/apache/logging/log4j/LogManager" | "org/slf4j/LoggerFactory" | "com/mojang/logging/LogUtils", "getLogger", _) => {
-                vm.intern(class(m.signature()?.ret)?, "logger")?
-            }
-            (_, "info" | "debug" | "warn" | "error" | "trace", _)
-                if c == "org/slf4j/Logger" || c == "org/apache/logging/log4j/Logger" =>
-            {
-                Void
-            }
-            (_, "isDebugEnabled" | "isInfoEnabled" | "isTraceEnabled" | "isWarnEnabled" | "isErrorEnabled", [])
-                if c == "org/slf4j/Logger" || c == "org/apache/logging/log4j/Logger" =>
-            {
-                I(0)
-            }
-            (MENU, "<init>", [factory, codec]) => {
-                if vm.obj(*factory)?.lambda.is_none() {
-                    return Err("menu factory".into());
-                }
-                vm.set(o, "#factory", *factory)?;
-                vm.set(o, "#codec", *codec)?;
-                Void
-            }
-            (
-                "net/minecraft/core/Registry" | "net/minecraft/core/DefaultedRegistry",
-                "get" | "getValue" | "containsKey",
-                [id],
-            ) => {
-                let registry = vm.text(o)?.to_owned();
-                let key = vm.text(*id)?.to_owned();
-                let local = match registry.as_str() {
-                    "ITEM" => self.game.items.get(&key),
-                    "BLOCK" => self.game.blocks.get(&key),
-                    "DATA_COMPONENT_TYPE" => self.game.components.get(&key),
-                    _ => self.game.registered.get(&format!("{registry}/{key}")),
-                }
-                .copied();
-                let known = local.is_some()
-                    || self
-                        .game
-                        .registry
-                        .get(&registry)
-                        .is_some_and(|s| s.contains(&key));
-                if n == "containsKey" {
-                    I(known as i32)
-                } else {
-                    let value = if let Some(x) = local {
-                        x
-                    } else if known {
-                        let class = match registry.as_str() {
-                            "ITEM" => "net/minecraft/world/item/Item",
-                            "BLOCK" => "net/minecraft/world/level/block/Block",
-                            "FLUID" => "net/minecraft/world/level/material/Fluid",
-                            "ENTITY_TYPE" => "net/minecraft/world/entity/EntityType",
-                            _ => "java/lang/Object",
-                        };
-                        vm.intern(class, &key)?
-                    } else {
-                        Null
-                    };
-                    if n == "getValue" {
-                        value
-                    } else {
-                        let opt = vm.alloc("java/util/Optional")?;
-                        if known {
-                            let holder = vm.alloc("net/minecraft/core/Holder$Reference")?;
-                            vm.set(holder, "#value", value)?;
-                            vm.set(opt, "#some", holder)?;
-                        }
-                        opt
-                    }
-                }
-            }
-            ("net/minecraft/core/Registry", "register", [registry, key, value]) => {
-                let id = vm.text(*key)?.to_owned();
-                if !self.owns_id(&id) {
-                    return Err("foreign registration".into());
-                }
-                let registry = vm.text(*registry)?.to_owned();
-                match registry.as_str() {
-                    "ITEM" | "DATA_COMPONENT_TYPE" | "BLOCK" => {
-                        let map = match registry.as_str() {
-                            "ITEM" => &mut self.game.items,
-                            "BLOCK" => &mut self.game.blocks,
-                            _ => &mut self.game.components,
-                        };
-                        if map.len() >= 4096 {
-                            return Err("registry limit".into());
-                        }
-                        vm.set(*value, "#id", *key)?;
-                        map.insert(id, *value);
-                    }
-                    "ENTITY_TYPE" | "CREATIVE_MODE_TAB" | "SOUND_EVENT" | "BLOCK_ENTITY_TYPE" => {
-                        vm.set(*value, "#id", *key)?;
-                        put(
-                            &mut self.game.registered,
-                            &format!("{registry}/{id}"),
-                            *value,
-                        )?;
-                    }
-                    "MENU" if vm.kind(*value)? == MENU => {
-                        vm.set(*value, "#id", *key)?;
-                        put(&mut self.menus, &id, *value)?;
-                    }
-                    _ => return Ok(None),
-                }
-                *value
-            }
-            ("net/minecraft/client/gui/screens/MenuScreens", "register", [menu, factory]) => {
-                let id = vm.text(vm.obj(*menu)?.get("#id").ok_or("menu is unregistered")?)?;
-                if !self.owns_id(id) {
-                    return Err("foreign menu".into());
-                }
-                put(&mut self.screens, id, *factory)?;
-                Void
-            }
-            (TYPE, "<init>", [id]) => {
-                vm.set(o, "#id", *id)?;
-                Void
-            }
-            (TYPE, "id", []) => vm.obj(o)?.get("#id").ok_or("missing type id")?,
-            (PAYLOADS, "clientboundPlay" | "serverboundPlay", []) => vm.intern(PAYLOADS, n)?,
-            (PAYLOADS, "register", [ty, codec]) => {
-                let id = vm.text(vm.obj(*ty)?.get("#id").ok_or("payload type")?)?;
-                if !self.owns_id(id) {
-                    return Err("foreign payload".into());
-                }
-                let phase = vm.text(o)?;
-                let map = match (self.server_mode, phase) {
-                    (false, "clientboundPlay") | (true, "serverboundPlay") => &mut self.incoming,
-                    (false, "serverboundPlay") | (true, "clientboundPlay") => &mut self.outgoing,
-                    _ => return Err("payload phase".into()),
-                };
-                put(map, id, *codec)?;
-                vm.sequence(class(m.signature()?.ret)?, a)?
-            }
-            (CLIENT, "registerGlobalReceiver", [ty, handler]) => {
-                let id = vm.text(vm.obj(*ty)?.get("#id").ok_or("payload type")?)?;
-                if !self.owns_id(id) {
-                    return Err("foreign receiver".into());
-                }
-                put(&mut self.receivers, id, *handler)?;
-                I(1)
-            }
-            (
-                "net/fabricmc/fabric/api/networking/v1/ServerPlayNetworking",
-                "registerGlobalReceiver",
-                [ty, handler],
-            ) if self.server_mode => {
-                let id = vm.text(vm.obj(*ty)?.get("#id").ok_or("payload type")?)?;
-                if !self.owns_id(id) {
-                    return Err("foreign receiver".into());
-                }
-                put(&mut self.receivers, id, *handler)?;
-                I(1)
-            }
-            (
-                "net/fabricmc/fabric/api/networking/v1/ServerPlayNetworking",
-                "registerGlobalReceiver",
-                [_, _],
-            ) => I(0),
-            (EVENT, "addPhaseOrdering", [_, _]) => Void,
-            ("net/fabricmc/fabric/api/event/EventFactory", "createArrayBacked", _) => {
-                vm.intern(EVENT, "array_backed")?
-            }
-            (EVENT, "register", [handler] | [_, handler]) => {
-                let key = vm.text(o)?;
-                if self.events.len() >= 128 {
-                    return Err("event limit".into());
-                }
-                let list = self.events.entry(key.to_owned()).or_default();
-                if list.len() >= 128 {
-                    return Err("event limit".into());
-                }
-                list.push(*handler);
-                Void
-            }
-            ("net/fabricmc/fabric/api/client/model/loading/v1/ExtraModelKey", "create", [id]) => {
-                vm.sequence(c, &[*id])?
-            }
-            (
-                "net/minecraft/client/resources/model/sprite/Material"
-                | "net/minecraft/client/renderer/block/FluidModel$Unbaked",
-                "<init>",
-                _,
-            ) => {
-                vm.reserve(16 * a.len())?;
-                vm.obj_mut(o)?.elements = a.to_vec();
-                Void
-            }
-            _ => return Ok(None),
-        };
-        Ok(Some(result))
+        call_with_backend(self, None, vm, m, r, a)
     }
 }
+
+pub(super) struct ServerCall<'a> {
+    pub host: &'a mut Host,
+    pub backend: &'a mut dyn super::server::ServerHost,
+}
+impl std::ops::Deref for ServerCall<'_> {
+    type Target = Host;
+    fn deref(&self) -> &Host {
+        self.host
+    }
+}
+impl std::ops::DerefMut for ServerCall<'_> {
+    fn deref_mut(&mut self) -> &mut Host {
+        self.host
+    }
+}
+impl Bindings for ServerCall<'_> {
+    fn call(
+        &mut self,
+        vm: &mut Vm,
+        m: &Method,
+        r: Option<Value>,
+        a: &[Value],
+    ) -> Result<Option<Value>> {
+        call_with_backend(self.host, Some(self.backend), vm, m, r, a)
+    }
+    fn get_static(&mut self, vm: &mut Vm, f: &Method) -> Result<Option<Value>> {
+        Bindings::get_static(self.host, vm, f)
+    }
+    fn is_a(&self, class: &str, parent: &str) -> bool {
+        Bindings::is_a(self.host, class, parent)
+    }
+    fn call_guest(
+        &mut self,
+        vm: &mut Vm,
+        m: &Method,
+        r: Option<Value>,
+        a: &[Value],
+    ) -> Result<Option<Value>> {
+        Bindings::call_guest(self.host, vm, m, r, a)
+    }
+    fn call_override(
+        &mut self,
+        vm: &mut Vm,
+        m: &Method,
+        r: Option<Value>,
+        a: &[Value],
+    ) -> Result<Option<Value>> {
+        Bindings::call_override(self.host, vm, m, r, a)
+    }
+    fn resource(&self, name: &str) -> Option<Vec<u8>> {
+        self.host.resource(name)
+    }
+}
+
+pub(super) fn call_with_backend(
+    host: &mut Host,
+    backend: Option<&mut dyn super::server::ServerHost>,
+    vm: &mut Vm,
+    m: &Method,
+    r: Option<Value>,
+    a: &[Value],
+) -> Result<Option<Value>> {
+    let c = m.owner.as_str();
+    let n = m.name.as_str();
+    let o = r.unwrap_or(Null);
+    if let Some(v) = block::binding(host, vm, m, o, a)? {
+        return Ok(Some(v));
+    }
+    if let Some(v) = components::binding(host, vm, m, o, a)? {
+        return Ok(Some(v));
+    }
+    if let Some(v) = input::binding(host, vm, m, o, a)? {
+        return Ok(Some(v));
+    }
+    if let Some(v) = screen::binding(host, vm, m, o, a)? {
+        return Ok(Some(v));
+    }
+    if let Some(v) = tag::binding(vm, m, o, a)? {
+        return Ok(Some(v));
+    }
+    if let Some(v) = state::binding(host, vm, m, o, a)? {
+        return Ok(Some(v));
+    }
+    if let Some(v) = fluid::binding(host, vm, m, o, a)? {
+        return Ok(Some(v));
+    }
+    if let Some(v) = recipe::binding(host, vm, m, o, a)? {
+        return Ok(Some(v));
+    }
+    if let Some(v) = advancement::binding(host, vm, m, o, a)? {
+        return Ok(Some(v));
+    }
+    if let Some(v) = gson::binding(host, vm, m, o, a)? {
+        return Ok(Some(v));
+    }
+    if let Some(v) = serialization::binding(host, vm, m, o, a)? {
+        return Ok(Some(v));
+    }
+    if let Some(v) = misc::binding(host, vm, m, o, a)? {
+        return Ok(Some(v));
+    }
+    if let Some(v) = render::binding(vm, m, o, a)? {
+        return Ok(Some(v));
+    }
+    if let Some(v) = registry::binding(host, vm, m, o, a)? {
+        return Ok(Some(v));
+    }
+    if let Some(v) = game::binding(host, vm, m, o, a)? {
+        return Ok(Some(v));
+    }
+    if let Some(v) = codec::binding(vm, m, o, a)? {
+        return Ok(Some(v));
+    }
+    if let Some(v) = config::binding(host, vm, m, o, a)? {
+        return Ok(Some(v));
+    }
+    if let Some(v) = server::binding(host, backend, vm, m, o, a)? {
+        return Ok(Some(v));
+    }
+    let result = match (c, n, a) {
+        (CALLBACK_INFO | CALLBACK_RETURNABLE, "<init>", [_, _]) => {
+            vm.set(o, "cancelled", I(0))?;
+            vm.set(o, "returnValue", Null)?;
+            Void
+        }
+        (CALLBACK_RETURNABLE, "<init>", [_, _, value]) => {
+            vm.set(o, "cancelled", I(0))?;
+            vm.set(o, "returnValue", *value)?;
+            Void
+        }
+        (CALLBACK_INFO | CALLBACK_RETURNABLE, "cancel", []) => {
+            vm.set(o, "cancelled", I(1))?;
+            Void
+        }
+        (CALLBACK_INFO | CALLBACK_RETURNABLE, "isCancelled", []) => {
+            let cancelled = vm.obj(o)?.get("cancelled").map_or(0, |v| v.int().unwrap_or(0));
+            I(cancelled)
+        }
+        (CALLBACK_RETURNABLE, "setReturnValue", [value]) => {
+            vm.set(o, "cancelled", I(1))?;
+            vm.set(o, "returnValue", *value)?;
+            Void
+        }
+        (CALLBACK_RETURNABLE, "getReturnValue", []) => {
+            vm.obj(o)?.get("returnValue").unwrap_or(Null)
+        }
+        (CALLBACK_RETURNABLE, "getReturnValueI", []) => {
+            let value = vm.obj(o)?.get("returnValue").unwrap_or(Null);
+            I(if value == Null { 0 } else { value.int().unwrap_or(0) })
+        }
+        (CALLBACK_RETURNABLE, "getReturnValueZ", []) => {
+            let value = vm.obj(o)?.get("returnValue").unwrap_or(Null);
+            I(i32::from(value != Null && value.boolean().unwrap_or(false)))
+        }
+        (CALLBACK_RETURNABLE, "getReturnValueB" | "getReturnValueC" | "getReturnValueS", []) => {
+            let value = vm.obj(o)?.get("returnValue").unwrap_or(Null);
+            I(if value == Null { 0 } else { value.int().unwrap_or(0) })
+        }
+        (CALLBACK_RETURNABLE, "getReturnValueJ", []) => {
+            let value = vm.obj(o)?.get("returnValue").unwrap_or(Null);
+            J(if value == Null { 0 } else { value.long().unwrap_or(0) })
+        }
+        (CALLBACK_RETURNABLE, "getReturnValueF", []) => {
+            let value = vm.obj(o)?.get("returnValue").unwrap_or(Null);
+            F(if value == Null { 0.0 } else { value.float().unwrap_or(0.0) })
+        }
+        (CALLBACK_RETURNABLE, "getReturnValueD", []) => {
+            let value = vm.obj(o)?.get("returnValue").unwrap_or(Null);
+            D(if value == Null { 0.0 } else { value.double().unwrap_or(0.0) })
+        }
+        ("net/minecraft/class_2960", "method_60655", [ns, path]) => {
+            vm.intern(c, &format!("{}:{}", vm.text(*ns)?, vm.text(*path)?))?
+        }
+        (ID, "fromNamespaceAndPath", [ns, path]) => {
+            vm.intern(ID, &format!("{}:{}", vm.text(*ns)?, vm.text(*path)?))?
+        }
+        (ID, "parse" | "tryParse" | "withDefaultNamespace", [path]) => {
+            let s = vm.text(*path)?;
+            let id = if s.contains(':') {
+                s.into()
+            } else {
+                format!("minecraft:{s}")
+            };
+            vm.intern(ID, &id)?
+        }
+        (ID, "getNamespace" | "getPath", []) => {
+            let (ns, path) = vm.text(o)?.split_once(':').ok_or("identifier")?;
+            vm.string(&if n == "getPath" { path } else { ns }.to_owned())?
+        }
+        (ID, "toString", []) => {
+            let text = vm.text(o)?.to_owned();
+            vm.string(&text)?
+        }
+        (ID, "equals", [other]) => I((vm.text(o)? == vm.text(*other)?) as i32),
+        (ID, "hashCode", []) => I(identifier_hash(vm, o)),
+        (ID, "compareTo", [other]) => I(java_string_compare(vm.text(o)?, vm.text(*other)?)),
+        (LOADER, "getInstance", []) => vm.intern(LOADER, "client")?,
+        (LOADER, "isModLoaded", [k]) => I(host.enabled.contains(vm.text(*k)?) as i32),
+        (LOADER, "isDevelopmentEnvironment", []) => I(0),
+        (LOADER, "getEnvironmentType", []) => vm.intern("net/fabricmc/api/EnvType", "CLIENT")?,
+        (LOADER, "getConfigDir", []) => vm.intern("java/nio/file/Path", "config")?,
+        (LOADER, "getGameDir", []) => vm.intern("java/nio/file/Path", "game")?,
+        ("org/apache/logging/log4j/LogManager" | "org/slf4j/LoggerFactory" | "com/mojang/logging/LogUtils", "getLogger", _) => {
+            vm.intern(class(m.signature()?.ret)?, "logger")?
+        }
+        (_, "info" | "debug" | "warn" | "error" | "trace", _)
+            if c == "org/slf4j/Logger" || c == "org/apache/logging/log4j/Logger" =>
+        {
+            Void
+        }
+        (_, "isDebugEnabled" | "isInfoEnabled" | "isTraceEnabled" | "isWarnEnabled" | "isErrorEnabled", [])
+            if c == "org/slf4j/Logger" || c == "org/apache/logging/log4j/Logger" =>
+        {
+            I(0)
+        }
+        (MENU, "<init>", [factory, codec]) => {
+            if vm.obj(*factory)?.lambda.is_none() {
+                return Err("menu factory".into());
+            }
+            vm.set(o, "#factory", *factory)?;
+            vm.set(o, "#codec", *codec)?;
+            Void
+        }
+        (
+            "net/minecraft/core/Registry" | "net/minecraft/core/DefaultedRegistry",
+            "get" | "getValue" | "containsKey",
+            [id],
+        ) => {
+            let registry = vm.text(o)?.to_owned();
+            let key = vm.text(*id)?.to_owned();
+            let local = match registry.as_str() {
+                "ITEM" => host.game.items.get(&key),
+                "BLOCK" => host.game.blocks.get(&key),
+                "DATA_COMPONENT_TYPE" => host.game.components.get(&key),
+                _ => host.game.registered.get(&format!("{registry}/{key}")),
+            }
+            .copied();
+            let known = local.is_some()
+                || host
+                    .game
+                    .registry
+                    .get(&registry)
+                    .is_some_and(|s| s.contains(&key));
+            if n == "containsKey" {
+                I(known as i32)
+            } else {
+                let value = if let Some(x) = local {
+                    x
+                } else if known {
+                    let class = match registry.as_str() {
+                        "ITEM" => "net/minecraft/world/item/Item",
+                        "BLOCK" => "net/minecraft/world/level/block/Block",
+                        "FLUID" => "net/minecraft/world/level/material/Fluid",
+                        "ENTITY_TYPE" => "net/minecraft/world/entity/EntityType",
+                        _ => "java/lang/Object",
+                    };
+                    vm.intern(class, &key)?
+                } else {
+                    Null
+                };
+                if n == "getValue" {
+                    value
+                } else {
+                    let opt = vm.alloc("java/util/Optional")?;
+                    if known {
+                        let holder = vm.alloc("net/minecraft/core/Holder$Reference")?;
+                        vm.set(holder, "#value", value)?;
+                        vm.set(opt, "#some", holder)?;
+                    }
+                    opt
+                }
+            }
+        }
+        ("net/minecraft/core/Registry", "register", [registry, key, value]) => {
+            let id = vm.text(*key)?.to_owned();
+            if !host.owns_id(&id) {
+                return Err("foreign registration".into());
+            }
+            let registry = vm.text(*registry)?.to_owned();
+            match registry.as_str() {
+                "ITEM" | "DATA_COMPONENT_TYPE" | "BLOCK" => {
+                    let map = match registry.as_str() {
+                        "ITEM" => &mut host.game.items,
+                        "BLOCK" => &mut host.game.blocks,
+                        _ => &mut host.game.components,
+                    };
+                    if map.len() >= 4096 {
+                        return Err("registry limit".into());
+                    }
+                    vm.set(*value, "#id", *key)?;
+                    map.insert(id, *value);
+                }
+                "ENTITY_TYPE" | "CREATIVE_MODE_TAB" | "SOUND_EVENT" | "BLOCK_ENTITY_TYPE" => {
+                    vm.set(*value, "#id", *key)?;
+                    put(
+                        &mut host.game.registered,
+                        &format!("{registry}/{id}"),
+                        *value,
+                    )?;
+                }
+                "MENU" if vm.kind(*value)? == MENU => {
+                    vm.set(*value, "#id", *key)?;
+                    put(&mut host.menus, &id, *value)?;
+                }
+                _ => return Ok(None),
+            }
+            *value
+        }
+        ("net/minecraft/client/gui/screens/MenuScreens", "register", [menu, factory]) => {
+            let id = vm.text(vm.obj(*menu)?.get("#id").ok_or("menu is unregistered")?)?;
+            if !host.owns_id(id) {
+                return Err("foreign menu".into());
+            }
+            put(&mut host.screens, id, *factory)?;
+            Void
+        }
+        (TYPE, "<init>", [id]) => {
+            vm.set(o, "#id", *id)?;
+            Void
+        }
+        (TYPE, "id", []) => vm.obj(o)?.get("#id").ok_or("missing type id")?,
+        (
+            PAYLOADS,
+            "clientboundPlay" | "serverboundPlay" | "clientboundConfiguration" | "serverboundConfiguration",
+            [],
+        ) => vm.intern(PAYLOADS, n)?,
+        (PAYLOADS, "register", [ty, codec]) => {
+            let id = vm.text(vm.obj(*ty)?.get("#id").ok_or("payload type")?)?;
+            if !host.owns_id(id) {
+                return Err("foreign payload".into());
+            }
+            let phase = vm.text(o)?;
+            if host.server_mode && phase == "serverboundConfiguration" {
+                if host.server.config_incoming.len() >= 256 {
+                    return Err("registration count".into());
+                }
+                host.server.config_incoming.insert(id.to_owned(), *codec);
+                return Ok(Some(vm.sequence(class(m.signature()?.ret)?, a)?));
+            }
+            if host.server_mode && phase == "clientboundConfiguration" {
+                if host.server.config_outgoing.len() >= 256 {
+                    return Err("registration count".into());
+                }
+                host.server.config_outgoing.insert(id.to_owned(), *codec);
+                return Ok(Some(vm.sequence(class(m.signature()?.ret)?, a)?));
+            }
+            let map = match (host.server_mode, phase) {
+                (false, "clientboundPlay") | (true, "serverboundPlay") => &mut host.incoming,
+                (false, "serverboundPlay") | (true, "clientboundPlay") => &mut host.outgoing,
+                _ => return Err("payload phase".into()),
+            };
+            put(map, id, *codec)?;
+            vm.sequence(class(m.signature()?.ret)?, a)?
+        }
+        (CLIENT, "registerGlobalReceiver", [ty, handler]) => {
+            let id = vm.text(vm.obj(*ty)?.get("#id").ok_or("payload type")?)?;
+            if !host.owns_id(id) {
+                return Err("foreign receiver".into());
+            }
+            put(&mut host.receivers, id, *handler)?;
+            I(1)
+        }
+        (
+            "net/fabricmc/fabric/api/networking/v1/ServerConfigurationNetworking",
+            "registerGlobalReceiver",
+            [ty, handler],
+        ) if host.server_mode => {
+            let id = vm.text(vm.obj(*ty)?.get("#id").ok_or("payload type")?)?;
+            if !host.owns_id(id) {
+                return Err("foreign receiver".into());
+            }
+            if host.server.config_receivers.len() >= 256 {
+                return Err("registration count".into());
+            }
+            host.server.config_receivers.insert(id.to_owned(), *handler);
+            I(1)
+        }
+        (
+            "net/fabricmc/fabric/api/networking/v1/ServerConfigurationNetworking",
+            "registerGlobalReceiver",
+            [_, _],
+        ) => I(0),
+        (
+            "net/fabricmc/fabric/api/networking/v1/ServerLoginNetworking",
+            "registerGlobalReceiver",
+            [id, handler],
+        ) if host.server_mode => {
+            let id = vm.text(*id)?.to_owned();
+            if !host.owns_id(&id) {
+                return Err("foreign receiver".into());
+            }
+            if host.server.login_receivers.len() >= 256 {
+                return Err("registration count".into());
+            }
+            host.server.login_receivers.insert(id, *handler);
+            I(1)
+        }
+        (
+            "net/fabricmc/fabric/api/networking/v1/ServerLoginNetworking",
+            "registerGlobalReceiver",
+            [_, _],
+        ) => I(0),
+        (
+            "net/fabricmc/fabric/api/networking/v1/ServerPlayNetworking",
+            "registerGlobalReceiver",
+            [ty, handler],
+        ) if host.server_mode => {
+            let id = vm.text(vm.obj(*ty)?.get("#id").ok_or("payload type")?)?;
+            if !host.owns_id(id) {
+                return Err("foreign receiver".into());
+            }
+            put(&mut host.receivers, id, *handler)?;
+            I(1)
+        }
+        (
+            "net/fabricmc/fabric/api/networking/v1/ServerPlayNetworking",
+            "registerGlobalReceiver",
+            [_, _],
+        ) => I(0),
+        (EVENT, "addPhaseOrdering", [_, _]) => Void,
+        ("net/fabricmc/fabric/api/event/EventFactory", "createArrayBacked", _) => {
+            vm.intern(EVENT, "array_backed")?
+        }
+        (EVENT, "register", [handler] | [_, handler]) => {
+            let key = vm.text(o)?;
+            if host.events.len() >= 128 {
+                return Err("event limit".into());
+            }
+            let list = host.events.entry(key.to_owned()).or_default();
+            if list.len() >= 128 {
+                return Err("event limit".into());
+            }
+            list.push(*handler);
+            Void
+        }
+        ("net/fabricmc/fabric/api/client/model/loading/v1/ExtraModelKey", "create", [id]) => {
+            vm.sequence(c, &[*id])?
+        }
+        (
+            "net/minecraft/client/resources/model/sprite/Material"
+            | "net/minecraft/client/renderer/block/FluidModel$Unbaked",
+            "<init>",
+            _,
+        ) => {
+            vm.reserve(16 * a.len())?;
+            vm.obj_mut(o)?.elements = a.to_vec();
+            Void
+        }
+        _ => return Ok(None),
+    };
+    Ok(Some(result))
+}
+
 
 #[cfg(test)]
 mod tests {

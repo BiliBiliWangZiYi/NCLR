@@ -2261,6 +2261,7 @@ pub struct MixinConfig {
     pub set_source_file: bool,
     pub verbose: bool,
     pub plugin: Option<String>,
+    pub pre_launch: bool,
 }
 
 impl Default for MixinConfig {
@@ -2282,6 +2283,7 @@ impl Default for MixinConfig {
             set_source_file: false,
             verbose: false,
             plugin: None,
+            pre_launch: false,
         }
     }
 }
@@ -2383,6 +2385,10 @@ pub fn parse_config(name: &str, value: &Value) -> Result<MixinConfig, String> {
         .get("required")
         .and_then(Value::as_bool)
         .unwrap_or(true);
+    let pre_launch = value
+        .get("preLaunch")
+        .and_then(Value::as_bool)
+        .unwrap_or(false);
     Ok(MixinConfig {
         name: name.to_owned(),
         priority,
@@ -2400,6 +2406,7 @@ pub fn parse_config(name: &str, value: &Value) -> Result<MixinConfig, String> {
         set_source_file,
         verbose,
         plugin,
+        pre_launch,
     })
 }
 
@@ -4225,8 +4232,8 @@ pub fn target_names_with_refmap(
     Ok(targets)
 }
 
-/// One bounded server-side `@Inject` mapping to a Horizon native hook. Targets
-/// and selectors are already remapped through the config's refmap.
+/// One bounded server-side Mixin mapping to a Horizon native or binding hook.
+/// Targets and selectors are already remapped through the config's refmap.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct ServerMixinHook {
     pub target: String,
@@ -4235,43 +4242,395 @@ pub struct ServerMixinHook {
     pub handler: String,
     pub descriptor: String,
     pub static_handler: bool,
+    pub injector: String,
+    pub at_target: Option<String>,
+    pub member: Option<String>,
+    pub cancellable: bool,
+    pub priority: i32,
 }
 
-/// Read the simple `@Inject` handlers of a server mixin class. Only exact
-/// `HEAD`/`TAIL`/`RETURN` points on named methods are returned; descriptors,
-/// wildcards and other injectors remain outside this bounded mapping.
+fn server_selectors(methods: &[String], desc_targets: &[DescInfo]) -> Vec<String> {
+    if !methods.is_empty() {
+        return methods.to_vec();
+    }
+    let mut out: Vec<String> = Vec::new();
+    for desc in desc_targets {
+        if !out.iter().any(|name| name == &desc.name) {
+            out.push(desc.name.clone());
+        }
+    }
+    out
+}
+
+fn server_selector_name(selector: &str) -> String {
+    let selector = selector.split('(').next().unwrap_or(selector).trim();
+    selector
+        .rsplit(';')
+        .next()
+        .unwrap_or(selector)
+        .trim()
+        .to_owned()
+}
+
+fn server_at_target(at: &AtInfo) -> Option<String> {
+    at.target
+        .clone()
+        .or_else(|| at.desc.as_ref().map(|desc| desc.name.clone()))
+}
+
+/// Read the bounded server mixin mappings: injectors, overwrites, shadow methods,
+/// accessors and invokers on named targets. Method selectors, points and
+/// injector types are preserved; wildcards are kept as `*` for the runtime.
 pub fn server_mixin_hooks(bytes: &[u8], config: &MixinConfig) -> Result<Vec<ServerMixinHook>, String> {
     let class = ClassFile::parse(bytes)?;
     let name = class.this_name()?;
     let info = parse_mixin_info(name, config, class)?;
     let mut out = Vec::new();
+    let mut push = |hook: ServerMixinHook| -> Result<(), String> {
+        if out.len() >= 512 {
+            return Err("server mixin hook limit".into());
+        }
+        out.push(hook);
+        Ok(())
+    };
     for method in &info.methods {
+        let static_handler = method.access & 0x8 != 0;
         for inject in &method.injects {
-            for selector in &inject.methods {
-                let selector = selector.split('(').next().unwrap_or(selector).trim();
-                let method_name = selector.rsplit(';').next().unwrap_or(selector).trim();
-                if method_name.is_empty() || method_name.contains('*') || method_name.len() > 128 {
+            let selectors = server_selectors(&inject.methods, &inject.desc_targets);
+            for selector in &selectors {
+                let method_name = server_selector_name(selector);
+                if method_name.len() > 128 {
                     continue;
                 }
                 for at in &inject.ats {
                     let point = at.value.to_ascii_uppercase();
-                    if !matches!(point.as_str(), "HEAD" | "TAIL" | "RETURN") {
-                        continue;
-                    }
                     for target in &info.targets {
-                        if out.len() >= 128 {
-                            return Err("server mixin hook limit".into());
-                        }
-                        out.push(ServerMixinHook {
+                        push(ServerMixinHook {
                             target: target.clone(),
-                            method: method_name.to_owned(),
+                            method: method_name.clone(),
                             point: point.clone(),
                             handler: method.name.clone(),
                             descriptor: method.descriptor.clone(),
-                            static_handler: method.access & 0x8 != 0,
-                        });
+                            static_handler,
+                            injector: "inject".into(),
+                            at_target: server_at_target(at),
+                            member: None,
+                            cancellable: inject.cancellable,
+                            priority: inject.order,
+                        })?;
                     }
                 }
+            }
+        }
+        for redirect in &method.redirects {
+            let point = redirect
+                .ats
+                .first()
+                .map(|at| at.value.to_ascii_uppercase())
+                .unwrap_or_else(|| "INVOKE".into());
+            let at_target = redirect.ats.first().and_then(server_at_target);
+            let selectors = server_selectors(&redirect.methods, &redirect.desc_targets);
+            for selector in &selectors {
+                let method_name = server_selector_name(selector);
+                if method_name.len() > 128 {
+                    continue;
+                }
+                for target in &info.targets {
+                    push(ServerMixinHook {
+                        target: target.clone(),
+                        method: method_name.clone(),
+                        point: point.clone(),
+                        handler: method.name.clone(),
+                        descriptor: method.descriptor.clone(),
+                        static_handler,
+                        injector: "redirect".into(),
+                        at_target: at_target.clone(),
+                        member: None,
+                        cancellable: false,
+                        priority: redirect.order,
+                    })?;
+                }
+            }
+        }
+        for info_var in &method.modify_variables {
+            let point = info_var
+                .ats
+                .first()
+                .map(|at| at.value.to_ascii_uppercase())
+                .unwrap_or_else(|| "STORE".into());
+            let at_target = info_var.ats.first().and_then(server_at_target);
+            let selectors = server_selectors(&info_var.methods, &info_var.desc_targets);
+            for selector in &selectors {
+                let method_name = server_selector_name(selector);
+                if method_name.len() > 128 {
+                    continue;
+                }
+                for target in &info.targets {
+                    push(ServerMixinHook {
+                        target: target.clone(),
+                        method: method_name.clone(),
+                        point: point.clone(),
+                        handler: method.name.clone(),
+                        descriptor: method.descriptor.clone(),
+                        static_handler,
+                        injector: "modify_variable".into(),
+                        at_target: at_target.clone(),
+                        member: None,
+                        cancellable: false,
+                        priority: info_var.order,
+                    })?;
+                }
+            }
+        }
+        for info_arg in &method.modify_args {
+            let point = info_arg
+                .ats
+                .first()
+                .map(|at| at.value.to_ascii_uppercase())
+                .unwrap_or_else(|| "INVOKE".into());
+            let at_target = info_arg.ats.first().and_then(server_at_target);
+            let selectors = server_selectors(&info_arg.methods, &info_arg.desc_targets);
+            for selector in &selectors {
+                let method_name = server_selector_name(selector);
+                if method_name.len() > 128 {
+                    continue;
+                }
+                for target in &info.targets {
+                    push(ServerMixinHook {
+                        target: target.clone(),
+                        method: method_name.clone(),
+                        point: point.clone(),
+                        handler: method.name.clone(),
+                        descriptor: method.descriptor.clone(),
+                        static_handler,
+                        injector: "modify_arg".into(),
+                        at_target: at_target.clone(),
+                        member: None,
+                        cancellable: false,
+                        priority: info_arg.order,
+                    })?;
+                }
+            }
+        }
+        for info_args in &method.modify_args_all {
+            let point = info_args
+                .ats
+                .first()
+                .map(|at| at.value.to_ascii_uppercase())
+                .unwrap_or_else(|| "INVOKE".into());
+            let at_target = info_args.ats.first().and_then(server_at_target);
+            let selectors = server_selectors(&info_args.methods, &info_args.desc_targets);
+            for selector in &selectors {
+                let method_name = server_selector_name(selector);
+                if method_name.len() > 128 {
+                    continue;
+                }
+                for target in &info.targets {
+                    push(ServerMixinHook {
+                        target: target.clone(),
+                        method: method_name.clone(),
+                        point: point.clone(),
+                        handler: method.name.clone(),
+                        descriptor: method.descriptor.clone(),
+                        static_handler,
+                        injector: "modify_args".into(),
+                        at_target: at_target.clone(),
+                        member: None,
+                        cancellable: false,
+                        priority: info_args.order,
+                    })?;
+                }
+            }
+        }
+        for info_const in &method.modify_constants {
+            let point = info_const
+                .ats
+                .first()
+                .map(|at| at.value.to_ascii_uppercase())
+                .unwrap_or_else(|| "CONSTANT".into());
+            let at_target = info_const.ats.first().and_then(server_at_target);
+            let selectors = server_selectors(&info_const.methods, &info_const.desc_targets);
+            for selector in &selectors {
+                let method_name = server_selector_name(selector);
+                if method_name.len() > 128 {
+                    continue;
+                }
+                for target in &info.targets {
+                    push(ServerMixinHook {
+                        target: target.clone(),
+                        method: method_name.clone(),
+                        point: point.clone(),
+                        handler: method.name.clone(),
+                        descriptor: method.descriptor.clone(),
+                        static_handler,
+                        injector: "modify_constant".into(),
+                        at_target: at_target.clone(),
+                        member: None,
+                        cancellable: false,
+                        priority: info_const.order,
+                    })?;
+                }
+            }
+        }
+        for info_ret in &method.modify_returns {
+            let at_target = info_ret.ats.first().and_then(server_at_target);
+            let selectors = server_selectors(&info_ret.methods, &info_ret.desc_targets);
+            for selector in &selectors {
+                let method_name = server_selector_name(selector);
+                if method_name.len() > 128 {
+                    continue;
+                }
+                for target in &info.targets {
+                    push(ServerMixinHook {
+                        target: target.clone(),
+                        method: method_name.clone(),
+                        point: "RETURN".into(),
+                        handler: method.name.clone(),
+                        descriptor: method.descriptor.clone(),
+                        static_handler,
+                        injector: "modify_return".into(),
+                        at_target: at_target.clone(),
+                        member: None,
+                        cancellable: false,
+                        priority: info_ret.order,
+                    })?;
+                }
+            }
+        }
+        for info_op in &method.wrap_operations {
+            let point = info_op
+                .ats
+                .first()
+                .map(|at| at.value.to_ascii_uppercase())
+                .unwrap_or_else(|| "INVOKE".into());
+            let at_target = info_op.ats.first().and_then(server_at_target);
+            let selectors = server_selectors(&info_op.methods, &info_op.desc_targets);
+            for selector in &selectors {
+                let method_name = server_selector_name(selector);
+                if method_name.len() > 128 {
+                    continue;
+                }
+                for target in &info.targets {
+                    push(ServerMixinHook {
+                        target: target.clone(),
+                        method: method_name.clone(),
+                        point: point.clone(),
+                        handler: method.name.clone(),
+                        descriptor: method.descriptor.clone(),
+                        static_handler,
+                        injector: "wrap_operation".into(),
+                        at_target: at_target.clone(),
+                        member: None,
+                        cancellable: false,
+                        priority: info_op.order,
+                    })?;
+                }
+            }
+        }
+        for info_wrap in &method.wrap_methods {
+            let selectors = server_selectors(&info_wrap.methods, &info_wrap.desc_targets);
+            for selector in &selectors {
+                let method_name = server_selector_name(selector);
+                if method_name.len() > 128 {
+                    continue;
+                }
+                for target in &info.targets {
+                    push(ServerMixinHook {
+                        target: target.clone(),
+                        method: method_name.clone(),
+                        point: "HEAD".into(),
+                        handler: method.name.clone(),
+                        descriptor: method.descriptor.clone(),
+                        static_handler,
+                        injector: "wrap_method".into(),
+                        at_target: None,
+                        member: None,
+                        cancellable: false,
+                        priority: info_wrap.order,
+                    })?;
+                }
+            }
+        }
+        if let Some(shadow) = &method.shadow {
+            for target in &info.targets {
+                push(ServerMixinHook {
+                    target: target.clone(),
+                    method: shadow.clone(),
+                    point: "HEAD".into(),
+                    handler: method.name.clone(),
+                    descriptor: method.descriptor.clone(),
+                    static_handler,
+                    injector: "shadow".into(),
+                    at_target: None,
+                    member: Some(shadow.clone()),
+                    cancellable: false,
+                    priority: 0,
+                })?;
+            }
+        }
+        if let Some(accessor) = &method.accessor {
+            let member = if accessor.is_empty() {
+                method.name.clone()
+            } else {
+                accessor.clone()
+            };
+            for target in &info.targets {
+                push(ServerMixinHook {
+                    target: target.clone(),
+                    method: method.name.clone(),
+                    point: "HEAD".into(),
+                    handler: method.name.clone(),
+                    descriptor: method.descriptor.clone(),
+                    static_handler,
+                    injector: "accessor".into(),
+                    at_target: None,
+                    member: Some(member.clone()),
+                    cancellable: false,
+                    priority: 0,
+                })?;
+            }
+        }
+        if let Some(invoker) = &method.invoker {
+            let member = if invoker.is_empty() {
+                method.name.clone()
+            } else {
+                invoker.clone()
+            };
+            for target in &info.targets {
+                push(ServerMixinHook {
+                    target: target.clone(),
+                    method: method.name.clone(),
+                    point: "HEAD".into(),
+                    handler: method.name.clone(),
+                    descriptor: method.descriptor.clone(),
+                    static_handler,
+                    injector: "invoker".into(),
+                    at_target: None,
+                    member: Some(member.clone()),
+                    cancellable: false,
+                    priority: 0,
+                })?;
+            }
+        }
+        if method.overwrite {
+            let overwrite_name = method
+                .overwrite_target
+                .clone()
+                .unwrap_or_else(|| method.name.clone());
+            for target in &info.targets {
+                push(ServerMixinHook {
+                    target: target.clone(),
+                    method: overwrite_name.clone(),
+                    point: "HEAD".into(),
+                    handler: method.name.clone(),
+                    descriptor: method.descriptor.clone(),
+                    static_handler,
+                    injector: "overwrite".into(),
+                    at_target: None,
+                    member: None,
+                    cancellable: false,
+                    priority: 0,
+                })?;
             }
         }
     }

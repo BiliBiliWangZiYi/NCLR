@@ -24,7 +24,7 @@ pub use screen::{Draw, Screen};
 pub mod tag;
 mod wire;
 pub use game::{Game, INVENTORY_BYTES, Player, Slot, Stack, stack};
-pub use server::{ServerCommand, ServerCommandArg, ServerCommandSource, ServerEntityInfo, ServerFeedback, ServerInteractionResult, ServerOutgoing, ServerPlayerInfo, ServerStack, ServerValue, ServerDamage};
+pub use server::{NullServerHost, ServerCommand, ServerCommandArg, ServerCommandSource, ServerEntityInfo, ServerFeedback, ServerHost, ServerInteractionResult, ServerOutgoing, ServerPlayerInfo, ServerStack, ServerValue, ServerDamage};
 pub use wire::NativeWire;
 
 use hzr_java_runtime::{
