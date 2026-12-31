@@ -303,6 +303,7 @@ sources = [
     root / "patches/nclr-high-load-stability.patch",
     root / "patches/nclr-block-entity-quad-batch.patch",
     root / "patches/nclr-spear-swing.patch",
+    root / "patches/nclr-wasm-declarative-grid-biome-mapper.patch",
     root / "patches/nclr-legacy-world-compat.patch",
     root / "patches/nclr-shader-disk.patch",
     root / "patches/nclr-metal-archive.patch",

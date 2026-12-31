@@ -1,0 +1,551 @@
+diff --git a/abi/nclr-wire-contract.json b/abi/nclr-wire-contract.json
+--- a/abi/nclr-wire-contract.json
++++ b/abi/nclr-wire-contract.json
+@@ -58,7 +58,7 @@
+     "crates/horizon-mod-api-gen/src/surface/wire_forms.rs": "c657e56ec23889c4d1ecdcfd4aa2dbcf7a3319d140cca2b4482787056c062ae6",
+     "crates/horizon-mod-api-gen/src/wire/append.rs": "699b60fbf2231b7a182f0ee27b6a17ac7a1854d07403e321ef5aad1c0423d2d0",
+     "crates/horizon-mod-api-gen/src/wire/borrowed.rs": "886d570ad909aad2e890d4d52c82147e63919aeda2a0e142ac7b29bc0578fcca",
+-    "crates/horizon-mod-api-gen/src/wire/calls.rs": "c8f47583d8059396d7fe5604fb191d302907ef4551e66c1cd2ca4c25253122c8",
++    "crates/horizon-mod-api-gen/src/wire/calls.rs": "77e2d0f2c777c60081a697eeb5c4d0ef4bbf2db0f42df5e61742a69e71d8317e",
+     "crates/horizon-mod-api-gen/src/wire/host.rs": "fd6fb60befe682c5b31743396c633e551ee8d7806a46bf3dda5a25679197ddde",
+     "abi/nclr-call-adapters.json": "a9d95819358ee614850b090f82dbc6b3a811242f66584f728ab4fed8ec0e9fc7",
+     "crates/horizon-mod-wasm/src/calls.rs": "404649ff71e58c90d49179f3ce8d8735af12c50f8363e07c5a355ec82aede2ed",
+@@ -1473,7 +1473,7 @@
+     "crates/horizon-mod-vocab/src/host/items.rs": "6ca994b498357fb5463b5777d4d854a7a3bcac29292818b64080c93f032fc626",
+     "crates/horizon-mod-vocab/src/host/keys.rs": "e64e6d07b21c88a76fce9c634a630f959a9d24e29b2bde19952eac95d2b95b51",
+     "crates/horizon-mod-vocab/src/host/level_features.rs": "6030913bb1998725c84213778a5ae06b870e6b7cc51217c7966a77de07393ca4",
+-    "crates/horizon-mod-vocab/src/host/levels.rs": "b34dfc7f66184be83e1834d11b3bde9911ed971a24148025fdaecb0a0100e836",
++    "crates/horizon-mod-vocab/src/host/levels.rs": "9d39112efee55724e462089d896d71ed0e9ac1bcf0511ba5633976e470f7a0e1",
+     "crates/horizon-mod-vocab/src/host/living.rs": "1176153dba4f9bea7923a470ede65979669f0e5c4d3d7d7806efd4786d88c1db",
+     "crates/horizon-mod-vocab/src/host/math.rs": "08234b4cd61d1c418454d91c530d1f5e0acda00e750f6edc806048d8df2e3a5d",
+     "crates/horizon-mod-vocab/src/host/media.rs": "937afc39467e31f8a3386b89c76291c2f35a526912e137b35dc3b9d6c7854ad9",
+@@ -1768,7 +1768,7 @@
+     "crates/horizon-mod-vocab/src/hooks/screen_action_pre.rs": "c7999fc6a76547bde3d051dc3efe21213e9afed7bb87a810a110f732fdae7556",
+     "crates/horizon-mod-vocab/src/hooks/supports_enchantment.rs": "2f3f60ecba82da0070eca61b647fc3d9d163f22355f5442ce97a7981dfcf1f47"
+   },
+-  "generated_host_sha256": "9c22abe7d223861ce3c99a2c2c09e447137bdf18912777b68cdd8befc51036f5",
++  "generated_host_sha256": "8ba178060a976a461fbbfb2cb106329faf0300761c041e740c5668d97c141e52",
+   "imports": [
+     {
+       "id": 0,
+@@ -12364,6 +12364,11 @@
+       "id": 2118,
+       "owner": "BlockEntityDrawContext",
+       "method": "quads"
++    },
++    {
++      "id": 2119,
++      "owner": "Host",
++      "method": "register_declarative_biome_mapper"
+     }
+   ],
+   "exports": [
+diff --git a/crates/horizon-client/src/game/modding/native_level_refs.rs b/crates/horizon-client/src/game/modding/native_level_refs.rs
+--- a/crates/horizon-client/src/game/modding/native_level_refs.rs
++++ b/crates/horizon-client/src/game/modding/native_level_refs.rs
+@@ -60,6 +60,29 @@ impl Game<'_> {
+             std::sync::Arc::new(ty),
+         )
+     }
++    /// Register a wasm-usable declarative biome mapper type (`grid_fields`).
++    pub(super) fn register_declarative_biome_mapper(&self, name: &str, kind: &str) -> bool {
++        use horizon_world::worldgen::{
++            declarative_biome_mappers::{DeclarativeBiomeMapperType, DeclarativeMapperKind},
++            mod_biome_sources::install_runtime_mod_biome_mapper_type,
++        };
++        let Some(owner) = mod_api::content::crash::current_native_mod() else {
++            return false;
++        };
++        let Some((namespace, _)) = name.split_once(':') else {
++            return false;
++        };
++        if !mod_api::__private::owns_namespace(owner, namespace) {
++            return false;
++        }
++        let Some(kind) = DeclarativeMapperKind::parse(kind) else {
++            return false;
++        };
++        install_runtime_mod_biome_mapper_type(
++            name,
++            std::sync::Arc::new(DeclarativeBiomeMapperType::new(kind)),
++        )
++    }
+     /// Register a mod item as an enchanting-fuel replacement for lapis lazuli.
+     pub(super) fn register_enchanting_fuel(&self, item: &str, per_level: u32) -> bool {
+         if !item.contains(':') || item.starts_with("minecraft:")
+diff --git a/crates/horizon-mod-api-gen/src/wire/calls.rs b/crates/horizon-mod-api-gen/src/wire/calls.rs
+--- a/crates/horizon-mod-api-gen/src/wire/calls.rs
++++ b/crates/horizon-mod-api-gen/src/wire/calls.rs
+@@ -1670,6 +1670,7 @@ pub(super) const APPENDED_IMPORTS: &[(&str, &str)] = &[
+     ("ClientHost", "unix_millis"),
+     ("ClientHost", "utc_offset_at"),
+     ("BlockEntityDrawContext", "quads"),
++    ("Host", "register_declarative_biome_mapper"),
+ ];
+
+ // Upstream appends new host calls into the method list; NCLR's numeric wire contract
+diff --git a/crates/horizon-mod-vocab/src/host/levels.rs b/crates/horizon-mod-vocab/src/host/levels.rs
+--- a/crates/horizon-mod-vocab/src/host/levels.rs
++++ b/crates/horizon-mod-vocab/src/host/levels.rs
+@@ -45,6 +45,21 @@ pub trait LevelsHost {
+     #[access(WorldOnly)]
+     fn register_declarative_feature_type(&self, name: &str, kind: &str) -> bool;
+     /// Side: both.
++    /// Register a declarative biome mapper type usable by a wasm mod's mapped biome source
++    /// (`"type": "mymod:fields", "base": {...}, "config": {...}` in a dimension/biome-source
++    /// JSON). Supported kinds:
++    /// - `"grid_fields"`: a periodic grid of circular fields, matching a `FieldLayout` with
++    ///   cells of `cell_size` blocks (default 640), circular `radius` (default 96) and per-cell
++    ///   `jitter` (default 160). Config field `field_biome` (required) names the biome returned
++    ///   inside a field; positions outside every field keep the base source's biome. The cell
++    ///   containing the origin is always a field, centered on the origin.
++    ///
++    /// Register in `server_about_to_start` before the level's biome source is decoded.
++    /// World generation does not call the guest. Returns false for an invalid, unowned or
++    /// `minecraft:` id, an unknown kind, or a name already used by a source or mapper.
++    #[access(WorldOnly)]
++    fn register_declarative_biome_mapper(&self, name: &str, kind: &str) -> bool;
++    /// Side: both.
+     /// Register an item as an enchanting-table fuel replacing vanilla lapis lazuli.
+     /// `per_level` is how many of `item` one enchantment level costs (1..=64), so a level
+     /// costing `n` levels consumes `per_level * n`. The enchanting table then accepts the
+diff --git a/crates/horizon-world/src/worldgen.rs b/crates/horizon-world/src/worldgen.rs
+--- a/crates/horizon-world/src/worldgen.rs
++++ b/crates/horizon-world/src/worldgen.rs
+@@ -54,6 +54,7 @@ pub mod material_condition;
+ pub mod material_extensions;
+ pub mod material_stage;
+ pub mod material_surface;
++pub mod declarative_biome_mappers;
+ pub mod mod_biome_sources;
+ pub mod mod_density_functions;
+ pub mod mod_features;
+diff --git a/crates/horizon-world/src/worldgen/biome_source/codec.rs b/crates/horizon-world/src/worldgen/biome_source/codec.rs
+--- a/crates/horizon-world/src/worldgen/biome_source/codec.rs
++++ b/crates/horizon-world/src/worldgen/biome_source/codec.rs
+@@ -4,7 +4,7 @@ use crate::worldgen::{
+     climate::{ParameterPoint, decode_parameter_point, unquantize},
+     density::identifier,
+     int_range,
+-    mod_biome_sources::{LevelBiomeSource, mod_biome_mapper_types, mod_biome_sources},
++    mod_biome_sources::{LevelBiomeSource, lookup_mod_biome_mapper_type, mod_biome_sources},
+     optional, required,
+ };
+ use std::collections::{BTreeMap, BTreeSet};
+@@ -266,7 +266,7 @@ impl BiomeSourceCatalog {
+                     BiomeSourceDefinition::Preset { name, inline: true }
+                 }
+             }
+-            _ if mod_biome_mapper_types().contains_key(&kind) => {
++            _ if lookup_mod_biome_mapper_type(&kind).is_some() => {
+                 if !allow_mapper {
+                     return Err(DecodeError::Field("nested biome mapper"));
+                 }
+diff --git a/crates/horizon-world/src/worldgen/declarative_biome_mappers.rs b/crates/horizon-world/src/worldgen/declarative_biome_mappers.rs
+new file mode 100644
+--- /dev/null
++++ b/crates/horizon-world/src/worldgen/declarative_biome_mappers.rs
+@@ -0,0 +1,263 @@
++//! Declarative biome mapper types usable by wasm mods without calling back into the guest.
++//! `grid_fields` reproduces a periodic grid of circular fields with deterministic per-cell
++//! jitter, evaluated on worldgen workers from the mapped biome source's `config` JSON.
++use super::mod_biome_sources::{ModBiomeMapper, ModBiomeMapperType};
++use serde_json::Value;
++use std::sync::Arc;
++
++#[derive(Clone, Copy, Debug)]
++pub enum DeclarativeMapperKind {
++    GridFields,
++}
++
++impl DeclarativeMapperKind {
++    pub fn parse(name: &str) -> Option<Self> {
++        match name {
++            "grid_fields" => Some(Self::GridFields),
++            _ => None,
++        }
++    }
++}
++
++pub struct DeclarativeBiomeMapperType {
++    kind: DeclarativeMapperKind,
++}
++
++impl DeclarativeBiomeMapperType {
++    pub fn new(kind: DeclarativeMapperKind) -> Self {
++        Self { kind }
++    }
++}
++
++impl ModBiomeMapperType for DeclarativeBiomeMapperType {
++    fn decode(&self, config: &str) -> Result<Arc<dyn ModBiomeMapper>, String> {
++        let value: Value =
++            serde_json::from_str(config).map_err(|e| format!("mapper config: {e}"))?;
++        let object = value.as_object().ok_or("mapper config must be an object")?;
++        let field_biome = object
++            .get("field_biome")
++            .and_then(Value::as_str)
++            .filter(|s| !s.is_empty())
++            .ok_or("grid_fields needs a non-empty `field_biome`")?
++            .to_owned();
++        let integer = |key: &str, default: i64| -> Result<i64, String> {
++            object
++                .get(key)
++                .map(|v| {
++                    v.as_i64()
++                        .ok_or_else(|| format!("`{key}` must be an integer"))
++                })
++                .transpose()
++                .map(|v| v.unwrap_or(default))
++        };
++        let cell_size = integer("cell_size", 640)?;
++        let radius = integer("radius", 96)?;
++        let jitter = integer("jitter", 160)?;
++        if !(16..=1_048_576).contains(&cell_size) {
++            return Err(format!("cell_size {cell_size} is outside 16..=1048576"));
++        }
++        if radius < 1 || radius > cell_size / 2 {
++            return Err(format!("radius {radius} is outside 1..={}", cell_size / 2));
++        }
++        if jitter < 0 || jitter > cell_size / 2 {
++            return Err(format!("jitter {jitter} is outside 0..={}", cell_size / 2));
++        }
++        match self.kind {
++            DeclarativeMapperKind::GridFields => Ok(Arc::new(GridFieldsMapper {
++                field_biome,
++                cell_size: cell_size as i32,
++                radius_squared: radius * radius,
++                jitter: jitter as i32,
++            })),
++        }
++    }
++}
++
++struct GridFieldsMapper {
++    field_biome: String,
++    cell_size: i32,
++    radius_squared: i64,
++    jitter: i32,
++}
++
++impl GridFieldsMapper {
++    fn hash(x: i32, z: i32) -> i64 {
++        // FieldLayout.hash: exact constants from the reference layout, wrapping like Java.
++        let mut h = (i64::from(x).wrapping_mul(341_873_128_712))
++            .wrapping_add(i64::from(z).wrapping_mul(132_897_987_541))
++            .wrapping_add(25_214_903_917);
++        h = h.wrapping_mul(-4_658_895_280_553_007_687);
++        h.wrapping_mul(-7_723_592_293_110_705_685)
++    }
++
++    fn jitter(&self, hash: i64) -> i64 {
++        if self.jitter == 0 {
++            return 0;
++        }
++        let modulus = 2 * i64::from(self.jitter) + 1;
++        i64::from(self.jitter) - hash.rem_euclid(modulus)
++    }
++
++    fn cell_of(&self, coordinate: i32) -> i64 {
++        (i64::from(coordinate) + i64::from(self.cell_size) / 2)
++            .div_euclid(i64::from(self.cell_size))
++    }
++
++    fn center_x(&self, cell_x: i64, cell_z: i64) -> i64 {
++        if cell_x == 0 && cell_z == 0 {
++            return 0;
++        }
++        let hash = Self::hash(cell_x as i32, cell_z as i32);
++        cell_x * i64::from(self.cell_size) + self.jitter(hash)
++    }
++
++    fn center_z(&self, cell_x: i64, cell_z: i64) -> i64 {
++        if cell_x == 0 && cell_z == 0 {
++            return 0;
++        }
++        let hash = Self::hash(cell_x as i32, cell_z as i32);
++        let high = ((hash as u64) >> 32) as i64;
++        cell_z * i64::from(self.cell_size) + self.jitter(high)
++    }
++
++    fn is_field(&self, block_x: i32, block_z: i32) -> bool {
++        let cell_x = self.cell_of(block_x);
++        let cell_z = self.cell_of(block_z);
++        if cell_x == 0 && cell_z == 0 {
++            return true;
++        }
++        let dx = i64::from(block_x) - self.center_x(cell_x, cell_z);
++        let dz = i64::from(block_z) - self.center_z(cell_x, cell_z);
++        dx * dx + dz * dz <= self.radius_squared
++    }
++}
++
++impl ModBiomeMapper for GridFieldsMapper {
++    fn additional_biomes(&self) -> Vec<String> {
++        vec![self.field_biome.clone()]
++    }
++
++    fn map(&self, parent: &str, quart: [i32; 3], _seed: i64) -> Result<Option<u16>, String> {
++        if parent == self.field_biome {
++            return Ok(None);
++        }
++        let block_x = quart[0].saturating_mul(4);
++        let block_z = quart[2].saturating_mul(4);
++        Ok(self.is_field(block_x, block_z).then_some(0))
++    }
++}
++
++#[cfg(test)]
++mod tests {
++    use super::*;
++
++    fn decode(config: &str) -> Result<Arc<dyn ModBiomeMapper>, String> {
++        DeclarativeBiomeMapperType::new(DeclarativeMapperKind::GridFields).decode(config)
++    }
++
++    #[test]
++    fn grid_fields_places_fields_on_grid_centers() {
++        let mapper =
++            decode(r#"{"field_biome":"minecraft:wheat","cell_size":640,"radius":96,"jitter":0}"#)
++                .unwrap();
++        assert_eq!(mapper.additional_biomes(), ["minecraft:wheat"]);
++        // Origin cell is always a field.
++        assert_eq!(
++            mapper.map("minecraft:taiga", [0, 0, 0], 0).unwrap(),
++            Some(0)
++        );
++        // Cell (1, 0) is centered at block (640, 0).
++        assert_eq!(
++            mapper.map("minecraft:taiga", [160, 0, 0], 0).unwrap(),
++            Some(0)
++        );
++        assert_eq!(
++            mapper.map("minecraft:taiga", [159, 0, 0], 0).unwrap(),
++            Some(0)
++        );
++        // Block 800 is 160 blocks from the center, outside radius 96.
++        assert_eq!(mapper.map("minecraft:taiga", [200, 0, 0], 0).unwrap(), None);
++        // A parent already equal to the field biome is left unchanged.
++        assert_eq!(mapper.map("minecraft:wheat", [0, 0, 0], 0).unwrap(), None);
++    }
++
++    #[test]
++    fn grid_fields_defaults_match_the_reference_layout() {
++        let mapper = decode(r#"{"field_biome":"minecraft:wheat"}"#).unwrap();
++        assert_eq!(
++            mapper.map("minecraft:taiga", [0, 0, 0], 0).unwrap(),
++            Some(0)
++        );
++        // Far-away cells are mostly outside the small circular fields.
++        let mut hits = 0;
++        for qx in -500..500 {
++            if mapper
++                .map("minecraft:taiga", [qx, 0, 333], 0)
++                .unwrap()
++                .is_some()
++            {
++                hits += 1;
++            }
++        }
++        assert!(hits > 0 && hits < 1000, "unexpected field coverage: {hits}");
++    }
++
++    #[test]
++    fn grid_fields_decodes_before_the_first_tick_and_samples_on_a_worker() {
++        use crate::worldgen::{
++            biome_source::{BiomeSourceCatalog, ResolvedBiomeSource},
++            mod_biome_sources::install_runtime_mod_biome_mapper_type,
++        };
++        use std::collections::{BTreeMap, BTreeSet};
++
++        let biomes = ["test:taiga".to_owned(), "test:field".to_owned()].into();
++        let catalog = BiomeSourceCatalog::new(&biomes, &BTreeMap::new(), &BTreeSet::new()).unwrap();
++        let json = r#"{"type":"test:grid","base":{"type":"minecraft:fixed","biome":"test:taiga"},
++                       "config":{"field_biome":"test:field","jitter":0}}"#;
++        assert!(catalog.decode(json).is_err());
++        let kind = DeclarativeMapperKind::parse("grid_fields").unwrap();
++        assert!(install_runtime_mod_biome_mapper_type(
++            "test:grid",
++            Arc::new(DeclarativeBiomeMapperType::new(kind)),
++        ));
++        let definition = catalog.decode(json).unwrap();
++        assert_eq!(
++            catalog
++                .decode(&catalog.encode(&definition).unwrap())
++                .unwrap(),
++            definition
++        );
++        let source = definition.resolve(&BTreeMap::new(), 17).unwrap();
++        let ResolvedBiomeSource::Mapped(_, mapper) = source else {
++            panic!("expected mapped biome source");
++        };
++        std::thread::spawn(move || {
++            // Quart coordinates, including the origin cell edges and the next disk's radius.
++            for q in [-184, -160, -136, -80, 0, 79, 136, 160, 184] {
++                assert_eq!(
++                    mapper.sample("test:taiga", [q, 4, 0]).unwrap(),
++                    "test:field"
++                );
++            }
++            for q in [-185, -135, -81, 80, 135, 185] {
++                assert_eq!(
++                    mapper.sample("test:taiga", [q, -4, 0]).unwrap(),
++                    "test:taiga"
++                );
++            }
++        })
++        .join()
++        .unwrap();
++    }
++
++    #[test]
++    fn grid_fields_rejects_invalid_config() {
++        assert!(decode("[]").is_err());
++        assert!(decode(r#"{"jitter":0}"#).is_err());
++        assert!(decode(r#"{"field_biome":""}"#).is_err());
++        assert!(decode(r#"{"field_biome":"minecraft:wheat","cell_size":8}"#).is_err());
++        assert!(decode(r#"{"field_biome":"minecraft:wheat","radius":500}"#).is_err());
++        assert!(decode(r#"{"field_biome":"minecraft:wheat","jitter":-1}"#).is_err());
++        assert!(decode(r#"{"field_biome":"minecraft:wheat","radius":1.5}"#).is_err());
++    }
++}
+diff --git a/crates/horizon-world/src/worldgen/mod_biome_sources.rs b/crates/horizon-world/src/worldgen/mod_biome_sources.rs
+--- a/crates/horizon-world/src/worldgen/mod_biome_sources.rs
++++ b/crates/horizon-world/src/worldgen/mod_biome_sources.rs
+@@ -47,6 +47,8 @@ pub trait ModBiomeMapperType: Send + Sync {
+ pub type ModBiomeMapperTypes = BTreeMap<String, Arc<dyn ModBiomeMapperType>>;
+ static MOD_BIOME_MAPPER_TYPES: horizon_core::session::Published<ModBiomeMapperTypes> = horizon_core::session::Published::new();
+ static EMPTY_MAPPERS: ModBiomeMapperTypes = BTreeMap::new();
++static RUNTIME_MAPPER_TYPES: horizon_core::session::Slot<std::sync::Mutex<ModBiomeMapperTypes>> =
++    horizon_core::session::Slot::new();
+
+ /// Install the process-wide mapper factory table once.
+ pub fn install_mod_biome_mapper_types(
+@@ -59,6 +61,41 @@ pub(super) fn mod_biome_mapper_types() -> &'static ModBiomeMapperTypes {
+     MOD_BIOME_MAPPER_TYPES.get().unwrap_or(&EMPTY_MAPPERS)
+ }
+
++/// Runtime mappers share the namespace of startup sources and mapper factories.
++/// Never reinterpret an existing source's saved JSON as a mapped source.
++pub fn install_runtime_mod_biome_mapper_type(id: &str, ty: Arc<dyn ModBiomeMapperType>) -> bool {
++    if !horizon_core::level_id::valid_level_id(id)
++        || id.starts_with("minecraft:")
++        || mod_biome_sources().contains_key(id)
++        || mod_biome_mapper_types().contains_key(id)
++    {
++        return false;
++    }
++    let types = RUNTIME_MAPPER_TYPES.get_or_init(Default::default);
++    let Ok(mut map) = types.lock() else {
++        return false;
++    };
++    let std::collections::btree_map::Entry::Vacant(slot) = map.entry(id.to_owned()) else {
++        return false;
++    };
++    slot.insert(ty);
++    true
++}
++
++/// Both the codec and the level binder use the same precedence. Drop the
++/// registry lock before calling a factory or sampling on worldgen workers.
++pub(super) fn lookup_mod_biome_mapper_type(id: &str) -> Option<Arc<dyn ModBiomeMapperType>> {
++    if let Some(ty) = mod_biome_mapper_types().get(id) {
++        return Some(Arc::clone(ty));
++    }
++    if mod_biome_sources().contains_key(id) {
++        return None;
++    }
++    let types = RUNTIME_MAPPER_TYPES.get()?;
++    let map = types.lock().ok()?;
++    map.get(id).cloned()
++}
++
+ /// A mapper bound to the saved configuration of one level.
+ pub struct LevelBiomeMapper {
+     id: String,
+@@ -74,8 +111,7 @@ impl LevelBiomeMapper {
+         known_biomes: &BTreeSet<String>,
+         seed: i64,
+     ) -> Result<Self, String> {
+-        let factory = mod_biome_mapper_types()
+-            .get(id)
++        let factory = lookup_mod_biome_mapper_type(id)
+             .ok_or_else(|| format!("unknown biome mapper type {id}"))?;
+         let mapper = factory
+             .decode(config)
+@@ -224,4 +260,75 @@ mod tests {
+         let row: Vec<usize> = (-1..3).map(|x| *level.noise_biome([x, 7, 0])).collect();
+         assert_eq!(row, [1, 0, 1, 0]);
+     }
++
++    struct OneFieldType;
++    struct OneField;
++    impl ModBiomeMapperType for OneFieldType {
++        fn decode(&self, config: &str) -> Result<Arc<dyn ModBiomeMapper>, String> {
++            if config == r#"{"field_biome":"minecraft:desert"}"# {
++                Ok(Arc::new(OneField))
++            } else {
++                Err("bad config".into())
++            }
++        }
++    }
++    impl ModBiomeMapper for OneField {
++        fn additional_biomes(&self) -> Vec<String> {
++            vec!["minecraft:desert".into()]
++        }
++        fn map(&self, _parent: &str, quart: [i32; 3], _seed: i64) -> Result<Option<u16>, String> {
++            Ok((quart[0] == 5).then_some(0))
++        }
++    }
++
++    #[test]
++    fn runtime_mappers_preserve_startup_sources_and_mappers() {
++        use crate::worldgen::biome_source::{BiomeSourceCatalog, BiomeSourceDefinition};
++        let known = ["minecraft:plains".to_owned(), "minecraft:desert".to_owned()].into();
++        install_mod_biome_sources(sources(&["minecraft:plains", "minecraft:desert"]))
++            .map_err(drop)
++            .unwrap();
++        install_mod_biome_mapper_types(ModBiomeMapperTypes::from([(
++            "test:native".to_owned(),
++            Arc::new(OneFieldType) as _,
++        )]))
++        .map_err(drop)
++        .unwrap();
++        let catalog = BiomeSourceCatalog::new(&known, &BTreeMap::new(), &BTreeSet::new()).unwrap();
++        let saved = r#"{"type":"test:stripes"}"#;
++        let original = catalog.decode(saved).unwrap();
++        assert!(matches!(original, BiomeSourceDefinition::Registered(_)));
++        for id in ["test:stripes", "test:native"] {
++            assert!(!install_runtime_mod_biome_mapper_type(id, Arc::new(OneFieldType)));
++        }
++        assert_eq!(catalog.decode(saved).unwrap(), original);
++        let resolved = original.resolve(&BTreeMap::new(), 1).unwrap();
++        assert_eq!(resolved.possible_biomes(), ["minecraft:plains", "minecraft:desert"].into());
++    }
++
++    #[test]
++    fn a_runtime_mapper_type_binds_without_native_installation() {
++        let id = "test:runtime_mapper_bind";
++        assert!(install_runtime_mod_biome_mapper_type(id, Arc::new(OneFieldType)));
++        assert!(!install_runtime_mod_biome_mapper_type(id, Arc::new(OneFieldType)));
++        for invalid in [
++            "minecraft:bad", "missing_colon", ":field", "abc:", "BAD:id", "bad:a:b",
++            "mod:../x", "mod:empty//segment",
++        ] {
++            assert!(!install_runtime_mod_biome_mapper_type(invalid, Arc::new(OneFieldType)));
++        }
++        assert!(lookup_mod_biome_mapper_type(id).is_some());
++        let known = BTreeSet::from(["minecraft:desert".to_owned(), "minecraft:plains".to_owned()]);
++        let level = LevelBiomeMapper::bind(
++            id,
++            r#"{"field_biome":"minecraft:desert"}"#,
++            &known,
++            0,
++        )
++        .unwrap();
++        assert_eq!(level.additions(), ["minecraft:desert"]);
++        assert_eq!(level.sample("minecraft:plains", [5, 0, 0]).unwrap(), "minecraft:desert");
++        assert_eq!(level.sample("minecraft:plains", [6, 0, 0]).unwrap(), "minecraft:plains");
++        assert!(LevelBiomeMapper::bind(id, "{}", &known, 0).is_err());
++    }
+ }
