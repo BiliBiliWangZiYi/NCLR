@@ -48,6 +48,16 @@ bash scripts/prepare-horizon.sh
 )
 ```
 
+## 矛的连续刺击
+
+连接 1.21.11 至 26.2（协议 774–776）时，原版客户端在每次刺击后紧接着发送主手挥动包。适配器将 26.3 的 `STAB` 动作从 8 转为 7，随后发送一次 `Swing(MAIN_HAND)`。26.3 保留单个 `STAB`，更早的无矛版本丢弃该动作。客户端沿用原来的攻击冷却，突进附魔的触发和速度由服务端决定。
+
+在准备好的引擎目录运行以下回归。测试通过内存连接检查连续三次刺击、模拟速度回包和换手顺序。实服验收还需确认每次冷却完成后服务端是否触发附魔并返回位移。
+
+```bash
+cargo test -p horizon-protocol --lib -- repeated_spear_stabs spear_stab_is_forwarded
+```
+
 ## 运行
 
 仅在已接受 [Minecraft EULA](https://aka.ms/MinecraftEULA) 时使用 `--accept-eula`。指定 `JAVA8`、`JAVA21`、`JAVA26` 为各自的 java 可执行文件绝对路径。脚本只在单独的工作目录写入测试服配置，绑定 127.0.0.1，使用本机临时离线角色。默认端口为 34810，切换模式还使用下一端口。多次运行使用不同世界。禁止将这些离线测试服对外开放。

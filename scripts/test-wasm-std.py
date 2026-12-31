@@ -219,6 +219,8 @@ def check_preparation():
         # Compare every patched integration point as well as the copied modules.
         reverse_patches = (
             'fabric-server-runtime',
+            'nclr-spear-swing',
+            'nclr-block-entity-quad-batch',
             'nclr-high-load-stability',
             'nclr-multiversion-recovery',
             'nclr-shadow-metal',

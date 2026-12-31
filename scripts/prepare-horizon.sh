@@ -154,6 +154,8 @@ overlays=(
     nclr-shadow-metal
     nclr-multiversion-recovery
     nclr-high-load-stability
+    nclr-block-entity-quad-batch
+    nclr-spear-swing
     fabric-server-runtime
 )
 

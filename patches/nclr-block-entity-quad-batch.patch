@@ -1,0 +1,325 @@
+diff --git a/crates/horizon-mod-vocab/src/client/model_layers.rs b/crates/horizon-mod-vocab/src/client/model_layers.rs
+--- a/crates/horizon-mod-vocab/src/client/model_layers.rs
++++ b/crates/horizon-mod-vocab/src/client/model_layers.rs
+@@ -11,6 +11,34 @@
+ //! bakes one of them or a vanilla layer (`EntityModelSet.bakeLayer`).
+ 
+ use horizon_core::geometry::Direction;
++
++/// Maximum number of faces submitted by a single textured quad batch.
++pub const BLOCK_ENTITY_QUAD_BATCH_MAX: usize = 1024;
++/// Maximum number of distinct sprite names in one textured quad batch.
++pub const BLOCK_ENTITY_QUAD_SPRITES_MAX: usize = 32;
++
++/// One textured face, in the same coordinates, winding, UV units and tint
++/// as `BlockEntityDrawContext::quad`. The sprite is an index into the batch's
++/// sprite names, not an atlas handle, so resource reloads remain transparent.
++#[derive(Clone, Copy, Debug, PartialEq, horizon_mod_api_macros::Wire)]
++#[non_exhaustive]
++pub struct BlockEntityQuad {
++    /// Index of the sprite name in the submitted batch.
++    pub sprite: u32,
++    /// Four corners in block units, in draw order.
++    pub corners: [[f32; 3]; 4],
++    /// Texture bounds in the same 0..16 units as quad.
++    pub uv: [f32; 4],
++    /// RGB tint, identical to quad.
++    pub tint: u32,
++}
++impl BlockEntityQuad {
++    /// Create a textured face using the specified batch sprite index.
++    pub const fn new(sprite: u32, corners: [[f32; 3]; 4], uv: [f32; 4], tint: u32) -> Self {
++        Self { sprite, corners, uv, tint }
++    }
++}
++
+ 
+ /// `CubeDeformation`: how far a box grows past its size on each side, in
+ /// texels, with its texture unchanged: a hat or an armour layer over a head.
+diff --git a/crates/horizon-mod-vocab/src/exports/model_layers.rs b/crates/horizon-mod-vocab/src/exports/model_layers.rs
+--- a/crates/horizon-mod-vocab/src/exports/model_layers.rs
++++ b/crates/horizon-mod-vocab/src/exports/model_layers.rs
+@@ -1,4 +1,5 @@
+ pub use client::model_layers::{
++    BLOCK_ENTITY_QUAD_BATCH_MAX, BLOCK_ENTITY_QUAD_SPRITES_MAX, BlockEntityQuad,
+     CubeDefinition, CubeDeformation, CubeListBuilder, LayerDefinition, MeshDefinition, ModelPart,
+     ModelPolygon, ModelVertex, PartId, PartPose,
+ };
+diff --git a/crates/horizon-mod-vocab/src/host/draw.rs b/crates/horizon-mod-vocab/src/host/draw.rs
+--- a/crates/horizon-mod-vocab/src/host/draw.rs
++++ b/crates/horizon-mod-vocab/src/host/draw.rs
+@@ -552,6 +552,17 @@
+     fn quad(&mut self, sprite: &str, corners: [[f32; 3]; 4], uv: [f32; 4], tint: u32) -> bool {
+         unimplemented!("BlockEntityDrawContext::draw_quad")
+     }
++    /// Submit consecutive textured faces in one call, preserving submission
++    /// order and the current pose, light, glint and unlit state. Each face
++    /// uses the exact same units and shading as [`quad`](Self::quad). False,
++    /// with nothing drawn, for an unknown sprite, an invalid sprite index,
++    /// a non-finite input coordinate, more than BLOCK_ENTITY_QUAD_BATCH_MAX
++    /// faces or more than BLOCK_ENTITY_QUAD_SPRITES_MAX sprites. The ordinary
++    /// per-hook vertex budget still applies, as for repeated `quad` calls.
++    /// An empty batch is a no-op.
++    fn quads(&mut self, sprites: &[String], faces: &[BlockEntityQuad]) -> bool {
++        unimplemented!("BlockEntityDrawContext::draw_quads")
++    }
+     /// Draws a box from `from` to `to` (texels of 16 per block, as a block
+     /// model's element) under `draw`'s pose, with the faces given, by
+     /// `Direction` (down, up, north, south, west, east), baked as a model
+diff --git a/crates/horizon-client/src/game/host/draw.rs b/crates/horizon-client/src/game/host/draw.rs
+--- a/crates/horizon-client/src/game/host/draw.rs
++++ b/crates/horizon-client/src/game/host/draw.rs
+@@ -458,6 +458,9 @@
+         self.game
+             .native_draw_quad(&mut *self.surface, sprite, corners, uv, tint)
+     }
++    fn quads(&mut self, sprites: &[String], faces: &[BlockEntityQuad]) -> bool {
++        self.game.native_draw_quads(&mut *self.surface, sprites, faces)
++    }
+     fn cube(
+         &mut self,
+         from: [f32; 3],
+diff --git a/crates/horizon-client/src/game/modding/native_block_entity_draw.rs b/crates/horizon-client/src/game/modding/native_block_entity_draw.rs
+--- a/crates/horizon-client/src/game/modding/native_block_entity_draw.rs
++++ b/crates/horizon-client/src/game/modding/native_block_entity_draw.rs
+@@ -26,7 +26,10 @@
+ use horizon_world::registry::BlockStateId;
+ #[cfg(test)]
+ use mod_api::prelude::*;
+-use mod_api::{ArmSide, Identifier, ModelError, ModelPart, ModelRef, PartTransform};
++use mod_api::{
++    ArmSide, BLOCK_ENTITY_QUAD_BATCH_MAX, BLOCK_ENTITY_QUAD_SPRITES_MAX, BlockEntityQuad,
++    Identifier, ModelError, ModelPart, ModelRef, PartTransform,
++};
+ 
+ /// Atlas-resolved standalone geometry, indexed by model slot and resource generation.
+ pub(super) struct StandaloneGeometry {
+@@ -837,6 +840,33 @@
+             }
+         }
+     }
++    /// Emit the exact same vertices as sequential textured quad submissions.
++    /// Validate the entire batch first, so refusal never partially draws it.
++    fn textured_quad_batch(&mut self, rects: &[Rect], faces: &[BlockEntityQuad]) -> bool {
++        if faces.len() > BLOCK_ENTITY_QUAD_BATCH_MAX || rects.len() > BLOCK_ENTITY_QUAD_SPRITES_MAX {
++            return false;
++        }
++        if faces.iter().any(|face| {
++            face.sprite as usize >= rects.len()
++                || !face.corners.iter().flatten().chain(face.uv.iter()).all(|v| v.is_finite())
++        }) {
++            return false;
++        }
++        let start = self.vertices.len();
++        for face in faces {
++            let [u0, v0, u1, v1] = face.uv.map(|v| v / 16.0);
++            self.quad(
++                face.corners,
++                [[u0, v0], [u0, v1], [u1, v1], [u1, v0]],
++                rects[face.sprite as usize],
++                face.tint,
++            );
++        }
++        self.glint_from(start);
++        self.unlit_from(start);
++        true
++    }
++
+     /// A quad of `corners` (blocks, under the pose) with unit UVs, shaded as
+     /// vanilla's block entity models are (`Lighting`'s two lights), or by none when unlit.
+     pub(super) fn quad(
+@@ -1395,6 +1425,26 @@
+         draw.glint_from(start);
+         draw.unlit_from(start);
+         true
++    }
++
++    /// Resolve each sprite once for the whole batch, then use the same draw
++    /// path as native_draw_quad, with no extra retained geometry.
++    pub(super) fn native_draw_quads(
++        &self,
++        draw: &mut BlockEntityDraw,
++        sprites: &[String],
++        faces: &[BlockEntityQuad],
++    ) -> bool {
++        if faces.len() > BLOCK_ENTITY_QUAD_BATCH_MAX || sprites.len() > BLOCK_ENTITY_QUAD_SPRITES_MAX {
++            return false;
++        }
++        if faces.is_empty() {
++            return true;
++        }
++        let Some(rects) = sprites.iter().map(|name| self.gui.atlas.sprites.get(name.as_str()).copied()).collect::<Option<Vec<_>>>() else {
++            return false;
++        };
++        draw.textured_quad_batch(&rects, faces)
+     }
+ 
+     /// Draws `text` under `draw`'s pose as vanilla's `Font.drawInBatch` draws a
+@@ -1913,6 +1963,41 @@
+             v1: 0.5,
+             w: 16,
+             h: 16,
++        }
++    }
++
++    #[test]
++    fn textured_quad_batch_matches_sequential_vertices_and_refuses_invalid_input() {
++        let a = sprite();
++        let b = Rect { u0: 0.1, v0: 0.2, u1: 0.3, v1: 0.4, w: 32, h: 32 };
++        let rects = [a, b];
++        let corners = [[0.,1.,0.], [0.,0.,0.], [1.,0.,0.], [1.,1.,0.]];
++        let faces = [
++            BlockEntityQuad::new(1, corners, [16., 0., 0., 16.], 0xFF8080),
++            BlockEntityQuad::new(0, corners.map(|mut p| {p[2] += 0.25; p}), [2., 3., 12., 14.], 0xFFFFFF),
++            BlockEntityQuad::new(1, corners, [-1., 0., 17., 16.], 0x80FF80),
++        ];
++        let vertex_fields = |d: &BlockEntityDraw| {
++            d.vertices.iter().map(|v| (v.pos, v.uv, v.layer, v.color, v.light, v.normal, v.glint_uv)).collect::<Vec<_>>()
++        };
++        for unlit in [false, true] {
++            for glint in [false, true] {
++                let mut batch = draw(); batch.unlit = unlit; batch.glint = glint;
++                let mut old = draw(); old.unlit = unlit; old.glint = glint;
++                for face in faces {
++                    let start = old.vertices.len();
++                    let [u0,v0,u1,v1] = face.uv.map(|v| v / 16.0);
++                    old.quad(face.corners,[[u0,v0],[u0,v1],[u1,v1],[u1,v0]],rects[face.sprite as usize],face.tint);
++                    old.glint_from(start); old.unlit_from(start);
++                }
++                assert!(batch.textured_quad_batch(&rects, &faces));
++                assert_eq!(vertex_fields(&batch), vertex_fields(&old));
++                let before = vertex_fields(&batch);
++                assert!(!batch.textured_quad_batch(&rects,&[faces[0],BlockEntityQuad::new(99,corners,[0.;4],0)]));
++                assert!(!batch.textured_quad_batch(&rects,&[BlockEntityQuad::new(0,[[f32::NAN;3];4],[0.;4],0)]));
++                assert!(!batch.textured_quad_batch(&rects,&vec![faces[0];BLOCK_ENTITY_QUAD_BATCH_MAX+1]));
++                assert_eq!(vertex_fields(&batch),before);
++            }
+         }
+     }
+ 
+diff --git a/crates/horizon-mod-wasm/wire-loopback/tests/wire_loopback/quad_batches.rs b/crates/horizon-mod-wasm/wire-loopback/tests/wire_loopback/quad_batches.rs
+new file mode 100644
+--- /dev/null
++++ b/crates/horizon-mod-wasm/wire-loopback/tests/wire_loopback/quad_batches.rs
+@@ -0,0 +1,50 @@
++//! The actual generated guest proxy and host service, with a large animated model's
++//! representative number of quads. No real assets or protected model data.
++use super::*;
++use mod_api::{BlockEntityDrawContext, BlockEntityQuad, BLOCK_ENTITY_QUAD_BATCH_MAX};
++use std::cell::{Cell, RefCell};
++#[derive(Default)]
++struct QuadRecorder(Vec<(String, [[f32;3];4], [f32;4], u32)>);
++impl BlockEntityDrawContext for QuadRecorder {
++    fn quad(&mut self, sprite:&str, corners:[[f32;3];4], uv:[f32;4], tint:u32)->bool {
++        self.0.push((sprite.into(),corners,uv,tint));true
++    }
++    fn quads(&mut self, sprites:&[String], faces:&[BlockEntityQuad])->bool {
++        for face in faces { self.quad(&sprites[face.sprite as usize],face.corners,face.uv,face.tint); }
++        true
++    }
++}
++#[test]
++fn textured_quad_batch_reduces_wire_crossings_without_changing_payload() {
++    mod_api::__private::initialize().unwrap();
++    let _phase = mod_api::__private::PhaseOwner::scope(mod_api::__private::ModPhase::World);
++    let mut draw = QuadRecorder::default();
++    let mut frame = boundary::Frame::default();
++    frame.set_block_entity_draw_context_mut(&mut draw);
++    let mut cx = boundary::Cx::default(); cx.frames.push(frame);
++    let cx=RefCell::new(cx);
++    let calls=Rc::new(Cell::new(0usize));let count=calls.clone();
++    guest::set_transport(Some(Rc::new(move |id, bytes| {
++        count.set(count.get()+1);let mut out=Writer::new();
++        unsafe { boundary::serve(id, &mut *cx.borrow_mut(), bytes, &mut out) }.unwrap();
++        out.into_bytes()
++    })));
++    let sprites=vec!["ysm:model/texture".to_owned(),"ysm:model/mirror".to_owned()];
++    let faces=(0..11843).map(|i| {
++        let x=i as f32*0.0001;
++        BlockEntityQuad::new((i%2) as u32,[[x,1.,0.],[x,0.,0.],[x+1.,0.,0.],[x+1.,1.,0.]],[0.,1.,16.,15.],0xFFFFFF-i)
++    }).collect::<Vec<_>>();
++    let start=std::time::Instant::now();
++    for f in &faces { assert!(BlockEntityDrawContext::quad(&mut guest::Guest,&sprites[f.sprite as usize],f.corners,f.uv,f.tint)); }
++    let sequential=start.elapsed();
++    assert_eq!(calls.get(),faces.len());
++    let start=std::time::Instant::now();
++    for chunk in faces.chunks(BLOCK_ENTITY_QUAD_BATCH_MAX) { assert!(BlockEntityDrawContext::quads(&mut guest::Guest,&sprites,chunk)); }
++    let batched=start.elapsed();
++    let batches=calls.get()-faces.len();
++    guest::set_transport(None);
++    assert_eq!(batches,12);
++    assert_eq!(draw.0.len(),faces.len()*2);
++    assert_eq!(&draw.0[..faces.len()],&draw.0[faces.len()..]);
++    eprintln!("{} quads: {} individual calls vs {} batches; loopback {:?} -> {:?}",faces.len(),faces.len(),batches,sequential,batched);
++}
+diff --git a/crates/horizon-mod-api-gen/src/wire/calls.rs b/crates/horizon-mod-api-gen/src/wire/calls.rs
+--- a/crates/horizon-mod-api-gen/src/wire/calls.rs
++++ b/crates/horizon-mod-api-gen/src/wire/calls.rs
+@@ -1669,6 +1669,7 @@
+     ("BackendMut", "mob_shear_with_tool"),
+     ("ClientHost", "unix_millis"),
+     ("ClientHost", "utc_offset_at"),
++    ("BlockEntityDrawContext", "quads"),
+ ];
+ 
+ // Upstream appends new host calls into the method list; NCLR's numeric wire contract
+diff --git a/abi/nclr-wire-contract.json b/abi/nclr-wire-contract.json
+--- a/abi/nclr-wire-contract.json
++++ b/abi/nclr-wire-contract.json
+@@ -58,7 +58,7 @@
+     "crates/horizon-mod-api-gen/src/surface/wire_forms.rs": "c657e56ec23889c4d1ecdcfd4aa2dbcf7a3319d140cca2b4482787056c062ae6",
+     "crates/horizon-mod-api-gen/src/wire/append.rs": "699b60fbf2231b7a182f0ee27b6a17ac7a1854d07403e321ef5aad1c0423d2d0",
+     "crates/horizon-mod-api-gen/src/wire/borrowed.rs": "886d570ad909aad2e890d4d52c82147e63919aeda2a0e142ac7b29bc0578fcca",
+-    "crates/horizon-mod-api-gen/src/wire/calls.rs": "6b3524e7ea3801bf3a5060f6b629598971a977ae95b03a78cf9b5fcd77a8cca4",
++    "crates/horizon-mod-api-gen/src/wire/calls.rs": "c8f47583d8059396d7fe5604fb191d302907ef4551e66c1cd2ca4c25253122c8",
+     "crates/horizon-mod-api-gen/src/wire/host.rs": "fd6fb60befe682c5b31743396c633e551ee8d7806a46bf3dda5a25679197ddde",
+     "abi/nclr-call-adapters.json": "a9d95819358ee614850b090f82dbc6b3a811242f66584f728ab4fed8ec0e9fc7",
+     "crates/horizon-mod-wasm/src/calls.rs": "404649ff71e58c90d49179f3ce8d8735af12c50f8363e07c5a355ec82aede2ed",
+@@ -156,7 +156,7 @@
+     "crates/horizon-mod-vocab/src/client/mod.rs": "78292bcb37af0dbea4ca592d08e92a914b19b42714e5817414525b1db091ec91",
+     "crates/horizon-mod-vocab/src/client/mod_post_effect.rs": "ebba47dc53b0d8e2864e426c600ba81198f3f09dd800c4b707b747f1e661d6c2",
+     "crates/horizon-mod-vocab/src/client/model_instance.rs": "855d356e2011bc84969dc33dc39bdcb8ebf664755d6ed933b8bf9c18d3170a18",
+-    "crates/horizon-mod-vocab/src/client/model_layers.rs": "0212d6d8be2a5eaec932015abd752c5eb8eb7c67c0b5d52789fdad0993ac0e1b",
++    "crates/horizon-mod-vocab/src/client/model_layers.rs": "b0aabdb7bb9862620c11e01f2d91a7de10be4aac158850dc744d87ff82c76220",
+     "crates/horizon-mod-vocab/src/client/model_loader.rs": "78bc32407f7788911b17374b2da9764230f2323191265e4a1a1df66cc892186e",
+     "crates/horizon-mod-vocab/src/client/music.rs": "a2f2e62c6382bccb94f01cbafb972006859945e03d1d5a0bc7b603edf4530f3b",
+     "crates/horizon-mod-vocab/src/client/narration.rs": "e029d1dd1654caa544e44a8e74f151338f835edb16f8acdfbef0776e4ea78c19",
+@@ -418,7 +418,7 @@
+     "crates/horizon-mod-vocab/src/exports/mod_settings.rs": "ad10fa22addc2b6d83d1d1480e8184c20fbdbb91ebe60a51c420f8acecdb8191",
+     "crates/horizon-mod-vocab/src/exports/mod_touch.rs": "2ab8df09ebf9503cfd64de45d8dbe9a03e69739a12a3734f58e1472376ec4128",
+     "crates/horizon-mod-vocab/src/exports/model_instance.rs": "879f562fd78658f8bd84648a4d89ac62701631b90d442ea277b3be43fda1d1ba",
+-    "crates/horizon-mod-vocab/src/exports/model_layers.rs": "f43530efa9f40a3860fb7cf60b3b9de4b83527877da05ed882003b75fecbf006",
++    "crates/horizon-mod-vocab/src/exports/model_layers.rs": "3ccb0427f3a8339a82274b6c82a8e09c52695b44a2b84f1422682322df4d52e9",
+     "crates/horizon-mod-vocab/src/exports/model_loader.rs": "ca6a429200e1e3820b16fa9fb75884a2c151833cb16304c9486405e663dc6b05",
+     "crates/horizon-mod-vocab/src/exports/multiblock.rs": "4a578b325f0c5ca975811d5769f402afb847f337edc842f1dfdf29988819df40",
+     "crates/horizon-mod-vocab/src/exports/music.rs": "d68e5aba906540b261882d80d03834a6ca8fe210d5e1722698126935fb144b4f",
+@@ -1460,7 +1460,7 @@
+     "crates/horizon-mod-vocab/src/host/data_maps.rs": "c201c051b1e7fac305248a461b6600b0d061e24d9714fdf40aa7e9450e502afa",
+     "crates/horizon-mod-vocab/src/host/diagnostics.rs": "87ffa5d9bc175e62bb9f7852c046f13e07342a62613ea8a8a5b228c15a28987f",
+     "crates/horizon-mod-vocab/src/host/displays.rs": "bee84c3189a807ee5a630517d6a5254cd5d1b2a373640ad1a92bfd360c1f12c7",
+-    "crates/horizon-mod-vocab/src/host/draw.rs": "8b614a079db0d654a2caddb6a7ff4abb2931be5ddaced51b26fe4f2c0c98cb38",
++    "crates/horizon-mod-vocab/src/host/draw.rs": "1c93767092056ab81d7bc9e777af6814c21349a32859fcca73cc7b06331eece1",
+     "crates/horizon-mod-vocab/src/host/effects.rs": "64cac756e98523744a943ee5e6230b3cd971aedc5fa2ff419533b5224412baf0",
+     "crates/horizon-mod-vocab/src/host/entities.rs": "37a344efd915f4e1ec591071f9587cb9aaf95e38608e7d2b3f9c1ba5e7a75b79",
+     "crates/horizon-mod-vocab/src/host/export.rs": "df03283f7507bdbf609f0d5e3f6cfa5c2e68e837a092761bdc9b8ffea68b355b",
+@@ -1768,7 +1768,7 @@
+     "crates/horizon-mod-vocab/src/hooks/screen_action_pre.rs": "c7999fc6a76547bde3d051dc3efe21213e9afed7bb87a810a110f732fdae7556",
+     "crates/horizon-mod-vocab/src/hooks/supports_enchantment.rs": "2f3f60ecba82da0070eca61b647fc3d9d163f22355f5442ce97a7981dfcf1f47"
+   },
+-  "generated_host_sha256": "9d19ff882989676b325173455adf53e7cdb2e1c8bd8d4d95be624086b8b1e8b2",
++  "generated_host_sha256": "9c22abe7d223861ce3c99a2c2c09e447137bdf18912777b68cdd8befc51036f5",
+   "imports": [
+     {
+       "id": 0,
+@@ -12359,6 +12359,11 @@
+       "id": 2117,
+       "owner": "ClientHost",
+       "method": "utc_offset_at"
++    },
++    {
++      "id": 2118,
++      "owner": "BlockEntityDrawContext",
++      "method": "quads"
+     }
+   ],
+   "exports": [

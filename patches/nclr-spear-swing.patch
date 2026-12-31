@@ -1,0 +1,22 @@
+diff --git a/crates/horizon-protocol/src/adapter/translate.rs b/crates/horizon-protocol/src/adapter/translate.rs
+--- a/crates/horizon-protocol/src/adapter/translate.rs
++++ b/crates/horizon-protocol/src/adapter/translate.rs
+@@ -637,8 +637,17 @@
+             let action = match action {
+                 0 => 0,
+                 1 => return Ok(None),
+-                // STAB has ordinal 7 from 1.21.11 through 26.2.
+                 8 if session.version.at_most(ServerVersion::V1_21_10) => return Ok(None),
++                // 1.21.11–26.2 startAttack calls LocalPlayer.swing(MAIN_HAND)
++                // after piercingAttack. 26.3 animates locally without a Punch.
++                // Send the legacy swing immediately after each translated STAB.
++                8 => {
++                    let mut swing = Writer::new();
++                    swing.varint(swing_id(session.version));
++                    swing.varint(0); // MAIN_HAND
++                    session.outgoing.lock().unwrap().push(swing.data);
++                    7
++                }
+                 n => n - 1,
+             };
+             let mut w = Writer::new();
