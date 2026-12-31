@@ -1324,17 +1324,28 @@ private struct LauncherPage: View {
                     HomePlayer(model: model, player: player, size: size)
                 }
                 VStack(alignment: .trailing, spacing: 8) {
-                    VStack(spacing: 8) {
-                        HStack(spacing: 8) {
-                            stat("已启用模组", "puzzlepiece.fill", "modCount", 2, compactStats)
-                            stat("游戏实例", "square.stack.3d.up.fill", "versionCount", 1, compactStats)
+                    HStack(alignment: .top, spacing: 8) {
+                        VStack(spacing: 8) {
+                            HStack(spacing: 8) {
+                                stat("已启用模组", "puzzlepiece.fill", "modCount", 2, compactStats)
+                                stat("游戏实例", "square.stack.3d.up.fill", "versionCount", 1, compactStats)
+                            }
+                            HStack(spacing: 8) {
+                                stat("光影包", "sun.max.fill", "shaderCount", 3, compactStats)
+                                stat("资源包", "shippingbox.fill", "packCount", 4, compactStats)
+                            }
                         }
-                        HStack(spacing: 8) {
-                            stat("光影包", "sun.max.fill", "shaderCount", 3, compactStats)
-                            stat("资源包", "shippingbox.fill", "packCount", 4, compactStats)
+                        .frame(width: cardWidth * 2 + 8)
+                        if !model.flag("appearancePreview") {
+                            HomeNoticeButton(store: .shared)
+                                .frame(height: compactStats ? 46 : 56)
+                        } else {
+                            Color.clear.frame(width: 44, height: 44)
                         }
                     }
-                    .frame(width: cardWidth * 2 + 8)
+                    // Keep the lower controls inside the safe area. The bell occupies
+                    // the free corner beside the first row, above the camera cutout.
+                    .padding(.trailing, min(edge, 14) - trailing)
                     Spacer(minLength: 0)
                     if model.flag("progressVisible") || !model.text("status").isEmpty {
                         statusBar
@@ -2127,7 +2138,7 @@ private struct HomeGlass: ViewModifier {
     }
 }
 
-private extension View {
+extension View {
     func homeGlass(radius: CGFloat, primary: Bool = false, interactive: Bool = true) -> some View {
         modifier(HomeGlass(radius: radius, primary: primary, interactive: interactive))
     }

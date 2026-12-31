@@ -108,6 +108,7 @@ sources = [
     source, root / "ios/NCLRSidebar.swift", root / "ios/NCLRSidebar.h",
     root / "ios/NCLRSkyIsland.mm", root / "ios/NCLRSkyIsland.h",
     root / "ios/NCLRHomeAppearance.swift",
+    root / "ios/NCLRLauncherNotices.swift",
     root / "ios/NCLRLauncherPageContent.swift", root / "ios/NCLRLauncherPageContent.h",
     root / "ios/NCLRGameMenu.swift", *sorted((root / "ios").glob("NCLRMenu*.swift")),
     root / "ios/NCLRInstancePack.m", root / "ios/NCLRInstancePack.h",
