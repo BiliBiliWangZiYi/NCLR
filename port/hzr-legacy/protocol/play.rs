@@ -115,6 +115,14 @@ impl Bridge {
         };
         w.varint(self.teleport);
         let mut result = vec![];
+        // The 764 layout has no dismount bit. Apply it before the position:
+        // the client intentionally ignores movement while it is still riding.
+        if (755..=761).contains(&self.p)
+            && r.bool()?
+            && let Some(passengers) = self.dismount_player()
+        {
+            result.push(passengers);
+        }
         if self.p < 477 && flags & 5 == 0 {
             let (cx, cz) = ((x.floor() as i32) >> 4, (z.floor() as i32) >> 4);
             self.world.positioned = true;
@@ -137,6 +145,10 @@ impl Bridge {
             "advancements" => return self.advancements(&mut r),
             "keep_alive" => return Ok(vec![packet(name, self.heartbeat(&payload)?)]),
             "position" => return self.position(&mut r),
+            "set_passengers" if (755..=761).contains(&p) => {
+                self.track_ride(&mut r)?;
+                return Ok(vec![packet(name, payload)]);
+            }
             "map_chunk" => return self.map_chunk(&mut r),
             "map_chunk_bulk" => return self.bulk(&mut r),
             "update_light" => return self.light(&mut r),

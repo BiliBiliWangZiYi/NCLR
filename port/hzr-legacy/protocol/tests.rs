@@ -1273,3 +1273,6 @@ fn command_and_structure_edits_reach_the_selected_server() {
         }
     }
 }
+
+#[path = "recovery_tests.rs"]
+mod recovery_tests;

@@ -22,7 +22,7 @@ node tools/multiversion/generate.cjs --check
 bash scripts/prepare-horizon.sh
 (
   cd "$HORIZON_DIR"
-  cargo test -p horizon-protocol --lib adapter:: servers::
+  cargo test -p horizon-protocol --lib -- adapter:: servers::
   cargo build -p horizon-protocol --example nclr_acceptance
   cargo test -p horizon-client-lib --lib --no-run
   cargo test -p horizon-client --lib --no-run
@@ -30,6 +30,23 @@ bash scripts/prepare-horizon.sh
 ```
 
 最后两步控制台会分别输出 `Executable unittests` 的可执行文件路径。将它们依次设为 `CLIENT`、`ENGINE`。若只测试协议层，不需要这两步。将 `ASSETS` 指向自备的 26.3 资源目录。协议层需要 `registries.json`，真实游戏测试还需要 `facts.json`、语言和其他全量已准备资源。
+
+## 早到区块与下车恢复
+
+1.7.2 至 1.13.2（协议 4–404）不在传送前发送明确的视野中心。客户端现在暂存早到的完整区块列，并在绝对或相对传送解析出真实位置、视野中心改变或行走跨区时，优先恢复落点附近的列。单列或批量地形都适用。暂存只接受有完整地形的列，局部方块与光照更新必须随对应完整列按到达顺序回放；单独更新不会生成地面。重发完整列会覆盖旧列及其更新。
+
+暂存按连接和客户端世界隔离，最多 1024 列、4096 条增量，数据记账上限为 32 MiB（不含索引和分配器开销），最早插入的列满 30 秒后失效。溢出时整列连同更新一起丢弃，避免把半份历史写入世界。明确卸载、切换或重生客户端世界会清除对应暂存；清理驻留区块不会删除范围外仍等待传送的列。现代协议继续使用服务器明确发送的视野中心，不启用此恢复。
+
+1.17 至 1.19.3（协议 755–761）的位置包包含下车标志。桥接层在标志为真且本地玩家确实骑乘时，先发送移除本玩家的乘客表，再发送位置，保留同一载具上其他乘客的 IDs 与顺序。只跟踪本地玩家所在的载具；其他载具或无本玩家的列表不会清错座位，载具或乘客销毁、换乘与重生也会更新跟踪状态。
+
+只验证这些改动可运行：
+
+```bash
+(
+  cd "$HORIZON_DIR"
+  cargo test -p horizon-protocol --lib -- terrain::tests:: recovery_tests::
+)
+```
 
 ## 运行
 
