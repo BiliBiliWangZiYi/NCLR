@@ -1,0 +1,13 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "XXX"
+  ],
+  "key": {
+    "X": "mocreatures_horizon:mossy_cobbled_wyvstone"
+  },
+  "result": {
+    "id": "mocreatures_horizon:mossy_cobbled_wyvstone_slab",
+    "count": 6
+  }
+}

@@ -1,0 +1,48 @@
+{
+  "parent": "minecraft:block/cube",
+  "ambientocclusion": false,
+  "textures": {
+    "up": "minecraft:block/mossy_cobblestone",
+    "down": "minecraft:block/white_wool",
+    "north": "minecraft:block/white_wool",
+    "east": "minecraft:block/white_wool",
+    "south": "minecraft:block/white_wool",
+    "west": "minecraft:block/white_wool",
+    "particle": "minecraft:block/mossy_cobblestone"
+  },
+  "elements": [
+    {
+      "from": [
+        1,
+        0,
+        1
+      ],
+      "to": [
+        15,
+        1,
+        15
+      ],
+      "faces": {
+        "north": {
+          "texture": "#north"
+        },
+        "east": {
+          "texture": "#east"
+        },
+        "south": {
+          "texture": "#south"
+        },
+        "west": {
+          "texture": "#west"
+        },
+        "up": {
+          "texture": "#up"
+        },
+        "down": {
+          "texture": "#down",
+          "cullface": "down"
+        }
+      }
+    }
+  ]
+}

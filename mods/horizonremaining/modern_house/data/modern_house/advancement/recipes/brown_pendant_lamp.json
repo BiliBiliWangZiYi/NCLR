@@ -1,0 +1,1 @@
+{"parent":"minecraft:recipes/root","criteria":{"tem":{"trigger":"minecraft:inventory_changed","conditions":{"items":[{"items":"minecraft:iron_ingot"}]}}},"requirements":[["tem"]],"rewards":{"recipes":["modern_house:brown_pendant_lamp"]}}

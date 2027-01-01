@@ -1,0 +1,13 @@
+id = "buildedit"
+name = "BuildEdit"
+version = "0.1.0"
+description = "A building tool written in Rust, inspired by Axiom: select, copy, paint and shape your world, with undo for everything. Independent project, not affiliated with or endorsed by Axiom or Moulberry."
+authors = ["ItsTheLemon"]
+homepage = "https://github.com/ItsTheLemon/BuildEdit"
+issues = "https://github.com/ItsTheLemon/BuildEdit/issues"
+license = "LGPL-3.0-or-later AND LGPL-3.0-only AND MIT"
+license_url = "https://www.gnu.org/licenses/lgpl-3.0.html"
+credits = "Parts follow the Horizon port of Litematica (masa, sakura-ryoko) and Horizon itself; blueprint files after AxiomPaperPlugin (Moulberry, MIT). See NOTICE."
+api = "0.2"
+side = "client"
+capabilities = ["registries"]

@@ -1,0 +1,10 @@
+{
+  "model": {
+    "type": "minecraft:special",
+    "base": "framedblocks:item/framed_collapsible_block",
+    "model": {
+      "type": "framedblocks:camo",
+      "frame": "framedblocks:block/framed_cube"
+    }
+  }
+}

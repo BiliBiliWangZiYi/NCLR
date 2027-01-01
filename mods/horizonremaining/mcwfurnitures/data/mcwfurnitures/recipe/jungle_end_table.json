@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "group": "end_table",
+  "pattern": [
+    "A",
+    "B"
+  ],
+  "key": {
+    "A": "mcwfurnitures:jungle_table",
+    "B": "minecraft:jungle_log"
+  },
+  "result": {
+    "count": 1,
+    "id": "mcwfurnitures:jungle_end_table"
+  }
+}

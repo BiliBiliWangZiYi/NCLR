@@ -1,0 +1,33 @@
+{
+  "parent": "minecraft:block/block",
+  "textures": {
+    "bamboo_block": "minecraft:block/bamboo_block",
+    "brown_wool": "minecraft:block/brown_wool",
+    "stripped_oak_log": "minecraft:block/stripped_oak_log",
+    "particle": "minecraft:block/brown_wool"
+  },
+  "display": {
+    "gui": {
+      "rotation": [
+        25,
+        330,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "translation": [
+        0,
+        0,
+        0
+      ]
+    }
+  },
+  "elements": [
+    {"from":[5,9,8],"to":[7,15,10],"faces":{"north":{"texture":"#brown_wool"},"east":{"texture":"#brown_wool"},"south":{"texture":"#brown_wool"},"west":{"texture":"#brown_wool"},"up":{"texture":"#brown_wool"},"down":{"texture":"#brown_wool"}}},
+    {"from":[5.62,15,8.62],"to":[6.38,16,9.38],"faces":{"north":{"texture":"#stripped_oak_log"},"east":{"texture":"#stripped_oak_log"},"south":{"texture":"#stripped_oak_log"},"west":{"texture":"#stripped_oak_log"},"up":{"texture":"#stripped_oak_log"},"down":{"texture":"#stripped_oak_log"}}},
+    {"from":[5.6,1,8.6],"to":[6.4,9,9.4],"faces":{"north":{"texture":"#bamboo_block"},"east":{"texture":"#bamboo_block"},"south":{"texture":"#bamboo_block"},"west":{"texture":"#bamboo_block"},"up":{"texture":"#bamboo_block"},"down":{"texture":"#bamboo_block"}}}
+  ]
+}

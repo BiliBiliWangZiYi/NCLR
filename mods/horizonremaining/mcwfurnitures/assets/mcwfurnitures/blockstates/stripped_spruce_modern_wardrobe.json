@@ -1,0 +1,19 @@
+{
+  "variants": {
+    "facing=north": {
+      "model": "mcwfurnitures:block/stripped_spruce_modern_wardrobe"
+    },
+    "facing=east": {
+      "model": "mcwfurnitures:block/stripped_spruce_modern_wardrobe",
+      "y": 90
+    },
+    "facing=south": {
+      "model": "mcwfurnitures:block/stripped_spruce_modern_wardrobe",
+      "y": 180
+    },
+    "facing=west": {
+      "model": "mcwfurnitures:block/stripped_spruce_modern_wardrobe",
+      "y": 270
+    }
+  }
+}

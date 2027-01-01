@@ -1,0 +1,13 @@
+{
+  "variants": {
+    "type=bottom": {
+      "model": "mocreatures_horizon:block/cobbled_wyvstone_slab"
+    },
+    "type=double": {
+      "model": "mocreatures_horizon:block/cobbled_wyvstone"
+    },
+    "type=top": {
+      "model": "mocreatures_horizon:block/cobbled_wyvstone_slab_top"
+    }
+  }
+}

@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    "minecraft:glowstone_dust",
+    "minecraft:iron_nugget",
+    "minecraft:glass_pane",
+    "minecraft:blue_dye",
+    "minecraft:red_dye",
+    "minecraft:yellow_dye",
+    "minecraft:green_dye"
+  ],
+  "result": {
+    "count": 4,
+    "id": "merrymaking:multi_bulbs"
+  }
+}

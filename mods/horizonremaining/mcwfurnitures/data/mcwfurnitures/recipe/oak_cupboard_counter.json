@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "group": "cupboard_counter",
+  "pattern": [
+    "A",
+    "B"
+  ],
+  "key": {
+    "A": "minecraft:oak_slab",
+    "B": "mcwfurnitures:oak_wardrobe"
+  },
+  "result": {
+    "count": 1,
+    "id": "mcwfurnitures:oak_cupboard_counter"
+  }
+}

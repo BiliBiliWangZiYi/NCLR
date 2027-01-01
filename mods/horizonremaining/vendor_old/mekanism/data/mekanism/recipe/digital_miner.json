@@ -1,0 +1,20 @@
+{
+  "pattern": [
+    "ACA",
+    "SRS",
+    "TXT"
+  ],
+  "type": "minecraft:crafting_shaped",
+  "key": {
+    "A": "mekanism:alloy_atomic",
+    "C": "mekanism:basic_control_circuit",
+    "R": "minecraft:iron_block",
+    "S": "minecraft:hopper",
+    "T": "minecraft:ender_pearl",
+    "X": "minecraft:iron_block"
+  },
+  "result": {
+    "count": 1,
+    "id": "mekanism:digital_miner"
+  }
+}

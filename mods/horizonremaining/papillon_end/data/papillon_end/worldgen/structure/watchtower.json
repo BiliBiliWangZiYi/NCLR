@@ -1,0 +1,16 @@
+{
+  "type": "papillon_end:builder_structure",
+  "layout": "watchtower",
+  "biomes": [
+    "papillon_end:chorus_forest",
+    "papillon_end:crystal_fields",
+    "papillon_end:void_marsh",
+    "papillon_end:obsidian_desert",
+    "papillon_end:star_glacier",
+    "papillon_end:amber_grove",
+    "papillon_end:ember_wastes"
+  ],
+  "spawn_overrides": {},
+  "step": "surface_structures",
+  "terrain_adaptation": "none"
+}

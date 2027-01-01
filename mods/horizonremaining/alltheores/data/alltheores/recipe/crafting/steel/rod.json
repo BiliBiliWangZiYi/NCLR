@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "   ",
+    "  a",
+    "ha "
+  ],
+  "key": {
+    "a": "#c:ingots/steel",
+    "h": "#alltheores:ore_hammers"
+  },
+  "result": {
+    "id": "alltheores:steel_rod",
+    "count": 1
+  }
+}

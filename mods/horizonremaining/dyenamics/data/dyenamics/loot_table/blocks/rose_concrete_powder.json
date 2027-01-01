@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:block",
+  "pools": [
+    {
+      "rolls": 1,
+      "condition": {
+        "type": "minecraft:survives_explosion"
+      },
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "dyenamics:rose_concrete_powder"
+        }
+      ]
+    }
+  ],
+  "random_sequence": "dyenamics:blocks/rose_concrete_powder"
+}

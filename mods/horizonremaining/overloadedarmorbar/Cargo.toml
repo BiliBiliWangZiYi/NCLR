@@ -1,0 +1,14 @@
+[package]
+# Clean-room Rust rewrite of Overloaded Armor Bar 2 (Tfarcenim/OverloadedArmorBar,
+# CC0-1.0; original authors Jared / Tfarcenim) for Minecraft Java 26.4.1 at the
+# campaign pin ee172b7b26ebc080a62d0914363e5e3c4de68c84.
+name = "port-overloadedarmorbar"
+version = "0.1.4"
+edition = "2024"
+license = "CC0-1.0"
+description = "Overloaded Armor Bar for Horizon: a coloured, multi-scale armor HUD row for armor above diamond"
+publish = false
+
+[dependencies]
+# The pinned SDK's API crate, fetched into .horizon/sdk/ by any `cargo horizon-mod` command.
+horizon-mod-api = { path = "../../../crates/horizon-mod-api" }

@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "PPP",
+    "PNP",
+    "PIP"
+  ],
+  "key": {
+    "P": "minecraft:oak_planks",
+    "N": "minecraft:note_block",
+    "I": "minecraft:iron_ingot"
+  },
+  "result": {
+    "id": "supplementaries:speaker_block",
+    "count": 1
+  }
+}

@@ -1,0 +1,11 @@
+license = "LGPL-3.0-only"
+id = "epitaphs"
+name = "Epitaphs"
+version = "0.1.0-alpha.1"
+description = "Unofficial Horizon port of Epitaphs (LGPL3.0). Clean-room Rust rewrite matching ATM10 Aeronautics behavior."
+authors = ["Satherov", "Dawnforger (Horizon port)"]
+issues = "https://github.com/SathLabs/Epitaphs/issues"
+api = "0.2"
+side = "both"
+capabilities = ["registries"]
+namespaces = []

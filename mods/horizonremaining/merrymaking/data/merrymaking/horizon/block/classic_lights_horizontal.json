@@ -1,0 +1,35 @@
+{
+  "template": "minecraft:glass",
+  "item": true,
+  "properties": {
+    "hardness": 0.2,
+    "sounds": "minecraft:glass",
+    "occludes": false,
+    "light": 10
+  },
+  "state_properties": {
+    "facing": {
+      "type": "enum",
+      "values": [
+        "north",
+        "south",
+        "east",
+        "west"
+      ]
+    },
+    "type": {
+      "type": "enum",
+      "values": [
+        "default",
+        "left_corner",
+        "left_corner_inverted",
+        "right_corner",
+        "right_corner_inverted"
+      ]
+    }
+  },
+  "default_state": {
+    "facing": "north",
+    "type": "default"
+  }
+}

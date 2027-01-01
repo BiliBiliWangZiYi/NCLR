@@ -1,0 +1,7 @@
+{
+  "parent": "minecraft:block/cube_column",
+  "textures": {
+    "end": "papillon_end:block/amber_log_top",
+    "side": "papillon_end:block/amber_log"
+  }
+}

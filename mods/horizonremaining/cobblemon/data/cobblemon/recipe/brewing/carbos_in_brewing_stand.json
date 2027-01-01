@@ -1,0 +1,8 @@
+{
+  "type": "minecraft:brewing",
+  "input": "cobblemon:pp_up",
+  "reagent": "cobblemon:tamato_berry",
+  "output": {
+    "id": "cobblemon:carbos"
+  }
+}

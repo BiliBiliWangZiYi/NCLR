@@ -1,0 +1,48 @@
+{
+  "elements": [
+    {
+      "element": {
+        "element_type": "minecraft:single_pool_element",
+        "location": "betterdungeons:zombie_dungeon/big_stairs/big_stairs_0",
+        "processors": "betterdungeons:zombie_dungeon/zombie_dungeon",
+        "projection": "rigid"
+      },
+      "weight": 1
+    },
+    {
+      "element": {
+        "element_type": "yungsapi:yung_single_element",
+        "location": "betterdungeons:zombie_dungeon/big_stairs/big_stairs_crumbled_0",
+        "max_count": 2,
+        "name": "big_stairs_crumbled_0",
+        "processors": "betterdungeons:zombie_dungeon/zombie_dungeon",
+        "projection": "rigid"
+      },
+      "weight": 1
+    },
+    {
+      "element": {
+        "element_type": "yungsapi:yung_single_element",
+        "location": "betterdungeons:zombie_dungeon/big_stairs/big_stairs_crumbled_1",
+        "max_count": 1,
+        "name": "big_stairs_crumbled_1",
+        "processors": "betterdungeons:zombie_dungeon/zombie_dungeon",
+        "projection": "rigid"
+      },
+      "weight": 1
+    },
+    {
+      "element": {
+        "element_type": "yungsapi:yung_single_element",
+        "location": "betterdungeons:zombie_dungeon/big_stairs/big_stairs_crumbled_2",
+        "max_count": 1,
+        "name": "big_stairs_crumbled_2",
+        "processors": "betterdungeons:zombie_dungeon/zombie_dungeon",
+        "projection": "rigid"
+      },
+      "weight": 1
+    }
+  ],
+  "fallback": "betterdungeons:zombie_dungeon/terminators/big_stairs_terminators",
+  "name": "betterdungeons:big_stairs"
+}

@@ -1,0 +1,102 @@
+{
+  "attributes": {
+    "minecraft:gameplay/natural_mob_spawns": {
+      "argument": {
+        "spawn_costs": {},
+        "spawns_by_category": {
+          "monster": [
+            {
+              "type": "minecraft:enderman",
+              "count": 4,
+              "weight": 10
+            },
+            {
+              "type": "papillon_end:crystal_enderman",
+              "count": {
+                "type": "minecraft:uniform",
+                "min_inclusive": 1,
+                "max_inclusive": 3
+              },
+              "weight": 10
+            },
+            {
+              "type": "papillon_end:void_ray",
+              "count": {
+                "type": "minecraft:uniform",
+                "min_inclusive": 1,
+                "max_inclusive": 1
+              },
+              "weight": 3
+            }
+          ]
+        }
+      },
+      "modifier": "overlay"
+    },
+    "minecraft:visual/ambient_particles": {
+      "argument": [
+        {
+          "particle": {
+            "type": "minecraft:end_rod"
+          },
+          "probability": 0.004
+        },
+        {
+          "particle": {
+            "type": "minecraft:glow"
+          },
+          "probability": 0.003
+        }
+      ],
+      "modifier": "append"
+    },
+    "minecraft:visual/fog_color": "#0f3440",
+    "minecraft:audio/ambient_sounds": {
+      "loop": "papillon_end:ambient.crystal_fields.loop",
+      "additions": {
+        "sound": "papillon_end:ambient.crystal_fields.additions",
+        "tick_chance": 0.0111
+      },
+      "mood": {
+        "sound": "papillon_end:ambient.end.mood",
+        "tick_delay": 6000,
+        "block_search_extent": 8,
+        "offset": 2.0
+      }
+    }
+  },
+  "carvers": [],
+  "downfall": 0.5,
+  "effects": {
+    "water_color": "#3f76e4"
+  },
+  "features": [
+    [
+      "papillon_end:ground"
+    ],
+    [],
+    [],
+    [],
+    [
+      "minecraft:end_gateway_return",
+      "papillon_end:crystal_spike"
+    ],
+    [],
+    [
+      "papillon_end:ore_aurorite_rich",
+      "papillon_end:ore_ender_shard",
+      "papillon_end:ore_aurorite",
+      "papillon_end:veiled_obsidian_blob"
+    ],
+    [
+      "papillon_end:ore_voidite"
+    ],
+    [],
+    [
+      "papillon_end:aurorite_buds_patch"
+    ],
+    []
+  ],
+  "has_precipitation": false,
+  "temperature": 0.5
+}

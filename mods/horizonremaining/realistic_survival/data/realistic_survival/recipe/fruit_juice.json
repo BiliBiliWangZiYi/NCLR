@@ -1,0 +1,14 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    "#realistic_survival:fruits",
+    "#realistic_survival:fruits",
+    "#realistic_survival:fruits",
+    "minecraft:glass_bottle"
+  ],
+  "result": {
+    "id": "realistic_survival:fruit_juice",
+    "count": 1
+  }
+}

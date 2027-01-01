@@ -1,0 +1,13 @@
+license = "Apache-2.0"
+id = "ironfurnaces_foundry"
+namespaces = ["ironfurnaces"]
+name = "Iron Furnaces: Foundry Edition"
+version = "0.3.4"
+description = "Unofficial Rust port of Astryxion's Iron Furnaces: upgraded furnaces, electric factories, generators and wireless heating."
+authors = ["allenplay7"]
+api = "0.2"
+side = "both"
+capabilities = ["registries"]
+
+[incompatible]
+ironfurnaces = { version = "*", reason = "Install only one Iron Furnaces port. Both use the ironfurnaces namespace. Back up your world before switching." }

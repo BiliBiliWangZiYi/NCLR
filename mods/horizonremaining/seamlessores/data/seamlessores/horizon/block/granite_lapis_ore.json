@@ -1,0 +1,7 @@
+{
+  "template": "minecraft:lapis_ore",
+  "properties": {
+    "sounds": "minecraft:granite",
+    "map_color": 10
+  }
+}

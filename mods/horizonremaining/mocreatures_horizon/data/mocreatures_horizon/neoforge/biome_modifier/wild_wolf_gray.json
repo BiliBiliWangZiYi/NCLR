@@ -1,0 +1,10 @@
+{
+  "type": "neoforge:add_spawns",
+  "biomes": "#mocreatures_horizon:wild_wolf_habitat",
+  "spawners": {
+    "type": "mocreatures_horizon:wild_wolf_gray",
+    "weight": 3,
+    "minCount": 1,
+    "maxCount": 3
+  }
+}

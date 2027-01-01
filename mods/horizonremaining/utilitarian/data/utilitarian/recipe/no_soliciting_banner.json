@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "WWW",
+    "WLW",
+    " S "
+  ],
+  "key": {
+    "W": "#minecraft:wool",
+    "L": "minecraft:lead",
+    "S": "minecraft:stick"
+  },
+  "result": {
+    "id": "utilitarian:no_soliciting_banner",
+    "count": 1
+  }
+}

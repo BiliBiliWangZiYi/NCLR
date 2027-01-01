@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    " S ",
+    "DGD",
+    " D "
+  ],
+  "key": {
+    "S": "minecraft:string",
+    "D": "minecraft:diamond_block",
+    "G": "supplementaries:bomb"
+  },
+  "result": {
+    "id": "supplementaries:bomb_blue",
+    "count": 1
+  }
+}

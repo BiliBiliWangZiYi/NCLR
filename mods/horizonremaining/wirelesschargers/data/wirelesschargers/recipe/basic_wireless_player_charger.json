@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "redstone",
+  "pattern": [
+    " A ",
+    "BCB",
+    "BDB"
+  ],
+  "key": {
+    "A": "minecraft:gold_ingot",
+    "B": "minecraft:iron_ingot",
+    "C": "minecraft:ender_pearl",
+    "D": "minecraft:redstone_block"
+  },
+  "result": {
+    "id": "wirelesschargers:basic_wireless_player_charger"
+  }
+}

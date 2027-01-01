@@ -1,0 +1,29 @@
+{
+  "display": {
+    "icon": {
+      "id": "cobblemon:aprijuice_white"
+    },
+    "title": {
+      "translate": "advancements.cobblemon.max_ride_stats"
+    },
+    "description": {
+      "translate": "advancements.cobblemon.max_ride_stats.description"
+    },
+    "frame": "challenge"
+  },
+  "parent": "cobblemon:catching/ride_pokemon",
+  "criteria": {
+    "max_stats": {
+      "trigger": "minecraft:impossible"
+    }
+  },
+  "requirements": [
+    [
+      "max_stats"
+    ]
+  ],
+  "rewards": {
+    "experience": 100
+  },
+  "sends_telemetry_event": false
+}

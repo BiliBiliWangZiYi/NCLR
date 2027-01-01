@@ -1,0 +1,14 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "building",
+  "key": {
+    "#": "papillon_end:dawnstone_bricks"
+  },
+  "pattern": [
+    "###"
+  ],
+  "result": {
+    "id": "papillon_end:dawnstone_brick_slab",
+    "count": 6
+  }
+}

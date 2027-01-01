@@ -1,0 +1,8 @@
+{
+  "type": "civilization:rubble_outcrop",
+  "rock": "basalt",
+  "biomes": "#civilization:has_structure/basalt_outcrop",
+  "spawn_overrides": {},
+  "step": "surface_structures",
+  "terrain_adaptation": "none"
+}

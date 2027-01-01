@@ -1,0 +1,75 @@
+license = "LGPL-3.0-only"
+id = "the_bumblezone"
+name = "The Bumblezone"
+version = "0.1.18"
+description = """The Bumblezone's dimension, chunk generator and biome source for Horizon 26.3.
+The nine worldgen/biome definitions and the seven BzBiomeSource layer families were carried in
+0.1.1; 0.1.2 added those nine biomes' mob spawner lists as authored 26.3 natural_mob_spawns
+values. 0.1.3 re-cuts at pin 7ec3f5b and adds the biome feature-step contract: the carvers and
+the placed/configured feature ids each biome references, compiled from jar values and proved by
+a /the_bumblezone features <biome:id> readout in game. 0.1.4 adds the nine biomes' climate and
+effect colours and the spawn-cost overlay, proved by a /the_bumblezone biome <biome:id> readout.
+0.1.5 adds /the_bumblezone biome-decoded <biome:id>, which reads the game's own decoded biome
+table through LevelRef::biome_properties and LevelRef::biome_effects: the 26.3 decoder's view
+of the authored JSON, not the port's compiled mirror of the jar. 0.1.6 adds
+/the_bumblezone spawners-decoded <biome:id>, the same decoded table's spawner view through
+LevelRef::biome_spawners (category weights and every entry's weight and count range). 0.1.7
+carries the jar's eight biome tags as our own tag files and adds
+/the_bumblezone biome-tag <biome:id> <tag>, which asks the level's live tag tables through
+LevelRef::biome_in_tag (a member true, a non-member false, an unknown biome refused).
+0.1.8 registers the jar's structure type, carries the hive_temple structure declaration and
+its has_structure biome tag, and builds the port's own regenerated temple in pure Rust (the
+jar's .nbt template is ARR art and is not carried), proved in game by placing the structure
+and reading its blocks back. 0.1.9 carries the other ten structures of the tiny_structures
+set plus honey_cave_room (the one on a second Java type): every declaration, every
+has_structure tag and one regenerated layout per structure from its measured template
+census, proved in game by placing the ship and the cave room and reading their blocks back.
+0.1.10 completes the structure carry: the remaining 22 declarations and the remaining 17
+unique has_structure tags (33 declarations on 28 tags; the six sempiternal sanctums share
+one), the one uniform start height (pollinated_stream 52..=65) kept with both bounds, four
+new regenerated layout families (tower, maze, grove, arena), and an in-game cell_maze
+placement that reads a wall block back at the declaration's absolute start height 40.
+0.1.11 starts the chunk generator's terrain: the y-only skeleton of the jar's
+final_density (floor_final, ceiling_final, coast and the max of the floor and ceiling
+gradients, clamped as declared), writing the noise settings' default block up to the
+last solid y 41 in the Bumblezone level, with the two noises and the Java biome function
+still recorded as the next layers. 0.1.12 completes that skeleton's two solid runs: the
+ceiling slab (the run from y 231 to the top of the noise block, y 255) is written as
+well, proved in game by reading minecraft:honeycomb_block at y 250 and air at y 230.
+0.1.13 adds the two deferred noises of final_density (the_bumblezone:floor and
+:ceiling, vanilla NormalNoise octaves seeded from the level seed), so both solid-run
+boundaries move per column, proved in game by reading two columns' floor tops and
+ceiling bottoms. 0.1.14 adds the last deferred term, the Java biome_function: the
+5x5 weighted average of the carried biome depths (BzBiomeHeightRegistry values,
+blended toward the centre biome) divided by 60, added to final_density before the
+clamp, proved in game by a column the term fills, a column it turns into a cave band,
+a column it moves and a column whose small term keeps the noise-only boundary.
+0.1.15 carries the jar's surface_rule as the 26.3 material rule bz_surface_rule plus
+the noise settings that name it, so the vanilla surface stage paints the terrain:
+porous honeycomb in the hive biomes, carvable wax in crystal_canyon, beehive
+beeswax in bumbling_beepartments, dirt/grass in floral_meadow, honeycomb_block as
+the fallback; proved in game by the hive column's top block, a crystal column's
+top and the band's end ten blocks down.
+0.1.16 re-cuts at the campaign pin c666da0 (mixins 4b21053b, launcher 0.2.114)
+and completes the surface-rule probes: the depth-0 hive column's ceiling face
+is the plain honeycomb fallback (the porous condition is floor-typed, and a
+ceiling face's stone_above is its whole solid run), with the porous and filled
+variants asserted absent.
+0.1.17 registers the jar's beehive_beeswax_boundaries feature type (its
+configured feature is our own 26.3 worldgen data, and the placed feature uses
+only the game's placement modifiers) and carries that one placed feature into
+hive_pillar's first decoration step, proved in game by /place feature writing
+the level's boundary wax and by the /the_bumblezone features readout naming the
+carried placed id in its step.
+0.1.18 asks the level for the FEATURES status over the BZ terrain
+(VanillaStages.features), so hive_pillar's step 0 executes the carried
+placed feature during chunk generation, proved in game by reading the
+decorated bottom layer of a force-loaded hive_pillar chunk before any
+/place.
+The Java terrain and the other referenced feature types stay recorded as gaps
+(each needs unported mod content or a Java-specific algorithm); every art asset
+is regenerated (upstream art is All Rights Reserved)."""
+authors = ["TelepathicGrunt (upstream, LGPL-3.0 code)", "AdLf0208 (port)"]
+api = "0.2"
+side = "both"
+capabilities = ["registries"]

@@ -1,0 +1,19 @@
+{
+  "template": "minecraft:zombie",
+  "shadow_radius": 0.3,
+  "attributes": {
+    "minecraft:max_health": 40,
+    "minecraft:movement_speed": 0.325,
+    "minecraft:attack_damage": 4.5,
+    "minecraft:armor": 7,
+    "minecraft:follow_range": 16,
+    "minecraft:safe_fall_distance": 1024,
+    "minecraft:scale": 0.3871794871794872,
+    "minecraft:spawn_reinforcements": 0
+  },
+  "sounds": {
+    "ambient": "minecraft:entity.piglin.ambient",
+    "hurt": "minecraft:entity.rabbit.hurt",
+    "death": "minecraft:entity.rabbit.death"
+  }
+}

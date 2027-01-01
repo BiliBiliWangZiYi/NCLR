@@ -1,0 +1,13 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": ["  E", " L ", "R  "],
+  "key": {
+    "E": "minecraft:ender_eye",
+    "L": "mocreatures_horizon:essence_of_lightness",
+    "R": "minecraft:blaze_rod"
+  },
+  "result": {
+    "id": "mocreatures_horizon:wyvern_portal_staff",
+    "count": 1
+  }
+}

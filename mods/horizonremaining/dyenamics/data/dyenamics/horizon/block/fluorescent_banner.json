@@ -1,0 +1,8 @@
+{
+  "template": "minecraft:white_banner",
+  "item": true,
+  "wall_block": "dyenamics:fluorescent_wall_banner",
+  "properties": {
+    "light": 15
+  }
+}

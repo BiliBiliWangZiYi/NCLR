@@ -1,0 +1,19 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "redstone",
+  "pattern": [
+    " A ",
+    "BCB",
+    "DED"
+  ],
+  "key": {
+    "A": "minecraft:glowstone_dust",
+    "B": "minecraft:gold_ingot",
+    "C": "wirelesschargers:basic_wireless_player_charger",
+    "D": "minecraft:blaze_powder",
+    "E": "minecraft:redstone_block"
+  },
+  "result": {
+    "id": "wirelesschargers:advanced_wireless_player_charger"
+  }
+}

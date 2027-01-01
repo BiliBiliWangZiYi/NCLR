@@ -1,0 +1,11 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    "minecraft:spruce_slab"
+  ],
+  "result": {
+    "id": "herbsandharvest:board",
+    "count": 1
+  }
+}

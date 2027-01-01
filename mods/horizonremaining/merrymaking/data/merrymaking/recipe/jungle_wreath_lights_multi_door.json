@@ -1,0 +1,12 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    "minecraft:jungle_door",
+    "merrymaking:christmas_wreath_multi_lights"
+  ],
+  "result": {
+    "count": 1,
+    "id": "merrymaking:jungle_wreath_lights_multi_door"
+  }
+}

@@ -1,0 +1,28 @@
+{
+  "components": {
+    "minecraft:attribute_modifiers": [
+      {
+        "amount": 6.0,
+        "id": "minecraft:base_attack_damage",
+        "operation": "add_value",
+        "slot": "mainhand",
+        "type": "minecraft:attack_damage"
+      },
+      {
+        "amount": -2.4,
+        "id": "minecraft:base_attack_speed",
+        "operation": "add_value",
+        "slot": "mainhand",
+        "type": "minecraft:attack_speed"
+      }
+    ],
+    "minecraft:enchantable": {
+      "value": 16
+    },
+    "minecraft:max_damage": 500,
+    "minecraft:repairable": {
+      "items": "#c:ingots/steel"
+    }
+  },
+  "template": "minecraft:iron_sword"
+}

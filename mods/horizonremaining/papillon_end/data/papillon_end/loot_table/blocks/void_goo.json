@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:block",
+  "pools": [
+    {
+      "condition": {
+        "type": "minecraft:survives_explosion"
+      },
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "papillon_end:void_goo"
+        }
+      ],
+      "rolls": 1
+    }
+  ],
+  "random_sequence": "papillon_end:blocks/void_goo"
+}

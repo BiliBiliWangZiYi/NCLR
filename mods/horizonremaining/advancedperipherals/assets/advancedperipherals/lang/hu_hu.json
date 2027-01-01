@@ -1,0 +1,19 @@
+{
+  "block.advancedperipherals.block_reader": "Blokk olvasó",
+  "block.advancedperipherals.chat_box": "Csevegő doboz",
+  "block.advancedperipherals.energy_detector": "Energiadetektor",
+  "block.advancedperipherals.environment_detector": "Környezet detektor",
+  "block.advancedperipherals.geo_scanner": "Földtani szkenner",
+  "block.advancedperipherals.inventory_manager": "Raktárkezelő",
+  "block.advancedperipherals.nbt_storage": "NBT Tároló",
+  "block.advancedperipherals.peripheral_casing": "Periféria burkolat",
+  "block.advancedperipherals.player_detector": "Játékos detektor",
+  "item.advancedperipherals.chunk_controller": "Chunk vezérlő",
+  "item.advancedperipherals.end_automata_core": "End automata mag",
+  "item.advancedperipherals.husbandry_automata_core": "Tenyésztő automata mag",
+  "item.advancedperipherals.memory_card": "Memóriakártya",
+  "item.advancedperipherals.overpowered_end_automata_core": "Túlhajtott end automata mag",
+  "item.advancedperipherals.overpowered_husbandry_automata_core": "Túlhajtott tenyésztő automata mag",
+  "item.advancedperipherals.overpowered_weak_automata_core": "Túlhajtott gyenge automata mag",
+  "item.advancedperipherals.weak_automata_core": "Gyenge automata mag"
+}

@@ -1,0 +1,11 @@
+id = "extremesoundmuffler"
+name = "Extreme Sound Muffler"
+version = "4.6.0-horizon.5"
+authors = ["LeoBeliik (original)", "ItsTheLemon (Horizon port)"]
+license = "LGPL-3.0"
+api = "0.2"
+side = "client"
+capabilities = ["registries"]
+description = "Mute or lower almost any single sound, everywhere or only around a place. Unofficial Horizon port of Extreme Sound Muffler by LeoBeliik, https://github.com/LeoBeliik/ExtremeSoundMuffler."
+credits = "Original mod: Extreme Sound Muffler by LeoBeliik, https://modrinth.com/mod/extreme_sound_muffler"
+homepage = "https://github.com/ItsTheLemon/horizon-extreme-sound-muffler"

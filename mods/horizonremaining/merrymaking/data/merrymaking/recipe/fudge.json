@@ -1,0 +1,14 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    "minecraft:sugar",
+    "minecraft:milk_bucket",
+    "minecraft:cocoa_beans",
+    "merrymaking:icing"
+  ],
+  "result": {
+    "count": 4,
+    "id": "merrymaking:fudge"
+  }
+}

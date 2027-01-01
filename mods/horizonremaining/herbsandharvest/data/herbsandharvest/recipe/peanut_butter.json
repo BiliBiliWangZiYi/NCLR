@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    "herbsandharvest:spice_jar_item",
+    "herbsandharvest:peanuts",
+    "herbsandharvest:peanuts",
+    "herbsandharvest:peanuts",
+    "herbsandharvest:peanuts",
+    "herbsandharvest:salt"
+  ],
+  "result": {
+    "id": "herbsandharvest:peanut_butter",
+    "count": 1
+  }
+}

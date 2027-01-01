@@ -1,0 +1,19 @@
+{
+  "variants": {
+    "facing=north": {
+      "model": "mcwfurnitures:block/birch_striped_chair"
+    },
+    "facing=east": {
+      "model": "mcwfurnitures:block/birch_striped_chair",
+      "y": 90
+    },
+    "facing=south": {
+      "model": "mcwfurnitures:block/birch_striped_chair",
+      "y": 180
+    },
+    "facing=west": {
+      "model": "mcwfurnitures:block/birch_striped_chair",
+      "y": 270
+    }
+  }
+}

@@ -1,0 +1,9 @@
+[package]
+name = "port-pere_fouettard"
+version = "1.0.0"
+edition = "2024"
+license = "MIT"
+description = "Horizon mod: the Whip Father, a winter boss, and an Advent calendar."
+
+[dependencies]
+horizon-mod-api = { path = "../../../crates/horizon-mod-api" }

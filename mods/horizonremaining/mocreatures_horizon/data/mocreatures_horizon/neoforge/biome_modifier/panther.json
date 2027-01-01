@@ -1,0 +1,10 @@
+{
+  "type": "neoforge:add_spawns",
+  "biomes": "#mocreatures_horizon:big_cat_tiger",
+  "spawners": {
+    "type": "mocreatures_horizon:panther",
+    "weight": 6,
+    "minCount": 1,
+    "maxCount": 2
+  }
+}

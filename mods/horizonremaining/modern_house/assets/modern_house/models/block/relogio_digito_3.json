@@ -1,0 +1,1 @@
+{"parent":"minecraft:block/block","textures":{"particle":"modern_house:block/relogio_digito_3_furado","furado":"modern_house:block/relogio_digito_3_furado"},"elements":[{"from":[0.0,0.0,0.0],"to":[3.0,5.0,1.0],"faces":{"south":{"uv":[0.0,0.0,3.0,5.0],"texture":"#furado"}},"light_emission":15,"shade":false}]}

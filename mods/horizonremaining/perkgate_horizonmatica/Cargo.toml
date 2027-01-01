@@ -1,0 +1,12 @@
+[package]
+name = "port-perkgate_horizonmatica"
+version = "0.2.0"
+edition = "2024"
+publish = false
+license = "MIT"
+
+[lib]
+path = "src/lib.rs"
+
+[dependencies]
+horizon-mod-api = { path = "../../../crates/horizon-mod-api" }

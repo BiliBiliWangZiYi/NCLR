@@ -1,0 +1,12 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    "minecraft:red_sandstone_wall",
+    "merrymaking:garland_horizontal"
+  ],
+  "result": {
+    "count": 1,
+    "id": "merrymaking:red_sandstone_garland_wall"
+  }
+}

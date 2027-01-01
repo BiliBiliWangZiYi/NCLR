@@ -1,0 +1,12 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "group": "grounds",
+  "ingredients": [
+    "herbsandharvest:ginger_root"
+  ],
+  "result": {
+    "id": "herbsandharvest:ground_ginger",
+    "count": 4
+  }
+}

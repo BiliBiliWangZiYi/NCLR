@@ -1,0 +1,23 @@
+{
+  "display": {
+    "icon": {
+      "id": "civilization:hearth"
+    },
+    "title": {
+      "translate": "advancement.civilization.fire_pioneer"
+    },
+    "description": {
+      "translate": "advancement.civilization.fire_pioneer.desc"
+    },
+    "frame": "challenge",
+    "show_toast": true,
+    "announce_to_chat": true,
+    "hidden": true
+  },
+  "parent": "minecraft:adventure/root",
+  "criteria": {
+    "early": {
+      "trigger": "minecraft:impossible"
+    }
+  }
+}

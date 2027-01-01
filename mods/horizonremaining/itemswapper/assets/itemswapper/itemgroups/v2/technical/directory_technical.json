@@ -1,0 +1,55 @@
+{
+    "type": "palette",
+    "priority": 50,
+    "displayName": "text.itemswapper.directory.technical",
+    "disableAutoLink": true,
+    "icon": "minecraft:sticky_piston",
+    "items": [
+        "minecraft:redstone_block",
+        "minecraft:redstone",
+        "minecraft:redstone_torch",
+        "minecraft:comparator",
+        "minecraft:repeater",
+        "minecraft:observer",
+        "minecraft:note_block",
+        "minecraft:target",
+        "minecraft:dispenser",
+        "minecraft:dropper",
+        "minecraft:hopper",
+        "minecraft:piston",
+        "minecraft:sticky_piston",
+        "minecraft:slime_block",
+        "minecraft:honey_block",
+        "minecraft:waxed_copper_bulb",
+        "minecraft:redstone_lamp",
+        "minecraft:glass",
+        "minecraft:smooth_stone_slab",
+        "minecraft:smooth_stone"
+    ],
+    "shortcuts": [
+        {
+            "type": "link",
+            "target": "itemswapper:v2/technical/redstone"
+        },
+        {
+            "type": "link",
+            "target": "itemswapper:v2/technical/redstone_functional"
+        },
+        {
+            "type": "link",
+            "target": "itemswapper:v2/technical/triggers"
+        },
+        {
+            "type": "link",
+            "target": "itemswapper:v2/technical/rail"
+        },
+        {
+            "type": "link",
+            "target": "itemswapper:v2/technical/fluid"
+        },
+        {
+            "type": "link",
+            "target": "itemswapper:v2/technical/musical"
+        }
+    ]
+}

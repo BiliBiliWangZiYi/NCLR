@@ -1,0 +1,12 @@
+[package]
+name = "port-advancedperipherals"
+version = "0.1.0"
+edition = "2024"
+license = "Apache-2.0"
+description = "Advanced Peripherals for Mainframe's computers, on Horizon"
+publish = false
+
+[dependencies]
+horizon-mod-api = { path = "../../../crates/horizon-mod-api" }
+serde_json = "1"
+mainframe = { path = '../mainframe', package = 'port-mainframe' }

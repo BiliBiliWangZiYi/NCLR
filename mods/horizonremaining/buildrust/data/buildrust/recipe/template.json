@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "ppp",
+    "pip",
+    "ppp"
+  ],
+  "key": {
+    "p": "minecraft:paper",
+    "i": "minecraft:ink_sac"
+  },
+  "result": {
+    "id": "buildrust:template",
+    "count": 1
+  }
+}

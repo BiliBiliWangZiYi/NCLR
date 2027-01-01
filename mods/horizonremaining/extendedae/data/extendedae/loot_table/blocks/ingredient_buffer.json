@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:block",
+  "pools": [
+    {
+      "condition": {
+        "type": "minecraft:survives_explosion"
+      },
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "extendedae:ingredient_buffer"
+        }
+      ],
+      "rolls": 1
+    }
+  ],
+  "random_sequence": "extendedae:blocks/ingredient_buffer"
+}

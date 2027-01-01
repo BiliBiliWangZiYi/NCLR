@@ -1,0 +1,13 @@
+{
+  "variants": {
+    "type=bottom": {
+      "model": "papillon_end:block/dawnstone_brick_slab"
+    },
+    "type=double": {
+      "model": "papillon_end:block/dawnstone_bricks"
+    },
+    "type=top": {
+      "model": "papillon_end:block/dawnstone_brick_slab_top"
+    }
+  }
+}

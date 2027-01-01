@@ -1,0 +1,16 @@
+{
+  "variants": {
+    "stage=base": {
+      "model": "civilization:block/cattail_base",
+      "y": 0
+    },
+    "stage=ripe": {
+      "model": "civilization:block/cattail_ripe",
+      "y": 0
+    },
+    "stage=picked": {
+      "model": "civilization:block/cattail_picked",
+      "y": 0
+    }
+  }
+}

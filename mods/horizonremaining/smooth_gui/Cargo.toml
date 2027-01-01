@@ -1,0 +1,10 @@
+[package]
+name = "port-smooth_gui"
+version = "1.0.0"
+edition = "2024"
+license = "MIT"
+publish = false
+description = "Smooth GUI, a native mod: screens ease open instead of popping."
+
+[dependencies]
+horizon-mod-api = { path = "../../../crates/horizon-mod-api" }

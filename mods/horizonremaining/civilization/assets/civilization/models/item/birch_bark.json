@@ -1,0 +1,32 @@
+{
+  "parent": "minecraft:block/block",
+  "textures": {
+    "birch_log": "minecraft:block/birch_log",
+    "stripped_birch_log": "minecraft:block/stripped_birch_log",
+    "particle": "minecraft:block/birch_log"
+  },
+  "display": {
+    "gui": {
+      "rotation": [
+        25,
+        330,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "translation": [
+        0,
+        0,
+        0
+      ]
+    }
+  },
+  "elements": [
+    {"from":[2,4,4],"to":[14,6,12],"faces":{"north":{"texture":"#birch_log"},"east":{"texture":"#birch_log"},"south":{"texture":"#birch_log"},"west":{"texture":"#birch_log"},"up":{"texture":"#birch_log"},"down":{"texture":"#birch_log"}}},
+    {"from":[2,6,4],"to":[5,10,12],"faces":{"north":{"texture":"#birch_log"},"east":{"texture":"#birch_log"},"south":{"texture":"#birch_log"},"west":{"texture":"#birch_log"},"up":{"texture":"#birch_log"},"down":{"texture":"#birch_log"}},"rotation":{"axis":"z","angle":22.5,"origin":[3,6,8]}},
+    {"from":[10,6,4],"to":[14,8,12],"faces":{"north":{"texture":"#stripped_birch_log"},"east":{"texture":"#stripped_birch_log"},"south":{"texture":"#stripped_birch_log"},"west":{"texture":"#stripped_birch_log"},"up":{"texture":"#stripped_birch_log"},"down":{"texture":"#stripped_birch_log"}}}
+  ]
+}

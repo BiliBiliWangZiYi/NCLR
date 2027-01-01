@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "ipi",
+    "igi",
+    "iPi"
+  ],
+  "key": {
+    "i": "minecraft:iron_ingot",
+    "p": "minecraft:redstone",
+    "g": "buildrust:iron_gear",
+    "P": "minecraft:iron_pickaxe"
+  },
+  "result": {
+    "id": "buildrust:mining_well",
+    "count": 1
+  }
+}

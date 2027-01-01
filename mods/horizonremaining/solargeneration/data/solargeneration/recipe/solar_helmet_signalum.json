@@ -1,0 +1,12 @@
+{
+  "category": "misc",
+  "ingredients": [
+    "solargeneration:solar_panel_signalum",
+    "minecraft:diamond_helmet"
+  ],
+  "result": {
+    "count": 1,
+    "id": "solargeneration:solar_helmet_signalum"
+  },
+  "type": "minecraft:crafting_shapeless"
+}

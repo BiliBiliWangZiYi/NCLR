@@ -1,0 +1,14 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "AAA",
+    "AAA"
+  ],
+  "key": {
+    "A": "dyenamicsandfriends:connectedglass_borderless_glass_maroon"
+  },
+  "result": {
+    "id": "dyenamicsandfriends:connectedglass_borderless_glass_maroon_pane",
+    "count": 16
+  }
+}

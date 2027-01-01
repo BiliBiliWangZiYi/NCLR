@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "group": "feeding_trough",
+  "pattern": [
+    "# #",
+    "###"
+  ],
+  "key": {
+    "#": "minecraft:pale_oak_slab"
+  },
+  "result": {
+    "count": 1,
+    "id": "animal_feeding_trough:pale_oak_feeding_trough"
+  }
+}

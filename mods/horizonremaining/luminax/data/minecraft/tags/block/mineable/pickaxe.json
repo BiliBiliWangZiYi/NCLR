@@ -1,0 +1,14 @@
+{
+  "values": [
+    "#luminax:blocks",
+    "#luminax:dim_blocks",
+    "#luminax:slabs",
+    "#luminax:dim_slabs",
+    "#luminax:stairs",
+    "#luminax:dim_stairs",
+    "#luminax:walls",
+    "#luminax:dim_walls",
+    "#luminax:pressure_plates",
+    "#luminax:dim_pressure_plates"
+  ]
+}

@@ -1,0 +1,11 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    "papillon_end:solarite_block"
+  ],
+  "result": {
+    "id": "papillon_end:solarite",
+    "count": 9
+  }
+}

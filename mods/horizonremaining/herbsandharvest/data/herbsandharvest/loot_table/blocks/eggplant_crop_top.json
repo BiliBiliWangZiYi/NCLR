@@ -1,0 +1,22 @@
+{
+  "type": "minecraft:block",
+  "pools": [
+    {
+      "rolls": 1,
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "herbsandharvest:eggplant"
+        }
+      ],
+      "condition": {
+        "type": "minecraft:match_block",
+        "blocks": "herbsandharvest:eggplant_crop_top",
+        "state": {
+          "age": "4"
+        }
+      }
+    }
+  ],
+  "random_sequence": "herbsandharvest:blocks/eggplant_crop_top"
+}

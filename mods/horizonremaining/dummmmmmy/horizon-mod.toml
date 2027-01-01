@@ -1,0 +1,9 @@
+license = "MIT"
+id = "dummmmmmy"
+name = "MmmMmmMmmMmm"
+version = "0.1.0-alpha.1"
+description = "Unofficial Horizon port of MmmMmmMmmMmm (Supplementaries Team License v.1.5). Clean-room Rust rewrite matching ATM10 Aeronautics behavior."
+authors = ["Mehvahdjukaar, Bonusboni, Gooigipunch, Plantkillable", "Dawnforger (Horizon port)"]
+api = "0.2"
+side = "both"
+capabilities = ["registries"]

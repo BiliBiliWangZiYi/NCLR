@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "equipment",
+  "pattern": [
+    "XXX",
+    "X X",
+    "X X"
+  ],
+  "key": {
+    "X": "mocreatures_horizon:ancient_silver_ingot"
+  },
+  "result": {
+    "id": "mocreatures_horizon:ancient_silver_leggings",
+    "count": 1
+  }
+}

@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "Q Q",
+    " Q ",
+    "Q Q"
+  ],
+  "key": {
+    "Q": "minecraft:quartz"
+  },
+  "result": {
+    "id": "herbsandharvest:dinner_plate",
+    "count": 4
+  }
+}

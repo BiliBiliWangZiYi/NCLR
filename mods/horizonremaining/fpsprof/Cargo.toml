@@ -1,0 +1,10 @@
+[package]
+name = "port-fpsprof"
+version = "0.3.0"
+edition = "2024"
+publish = false
+license = "MIT"
+description = "FPS profiler for Horizon clients"
+
+[dependencies]
+horizon-mod-api = { path = "../../../crates/horizon-mod-api" }

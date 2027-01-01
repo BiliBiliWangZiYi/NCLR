@@ -1,0 +1,9 @@
+{
+  "values": [
+    {
+      "id": "#c:armors",
+      "required": false
+    },
+    "#minecraft:enchantable/armor"
+  ]
+}

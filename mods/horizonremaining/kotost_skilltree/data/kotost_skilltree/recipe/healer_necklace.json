@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "key": {
+    "#": "minecraft:ghast_tear",
+    "n": "minecraft:gold_nugget"
+  },
+  "pattern": [
+    "nnn",
+    "n n",
+    "n#n"
+  ],
+  "result": {
+    "id": "kotost_skilltree:healer_necklace"
+  }
+}

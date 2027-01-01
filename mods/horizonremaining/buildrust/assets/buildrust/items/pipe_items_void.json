@@ -1,0 +1,6 @@
+{
+  "model": {
+    "type": "minecraft:model",
+    "model": "buildrust:item/pipe_items_void"
+  }
+}

@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "   ",
+    "ha ",
+    "a  "
+  ],
+  "key": {
+    "a": "#c:ingots/lumium",
+    "h": "#alltheores:ore_hammers"
+  },
+  "result": {
+    "id": "alltheores:lumium_plate",
+    "count": 1
+  }
+}

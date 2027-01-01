@@ -1,0 +1,10 @@
+{
+  "type": "papillon_end:builder_structure",
+  "layout": "frost_temple",
+  "biomes": [
+    "papillon_end:star_glacier"
+  ],
+  "spawn_overrides": {},
+  "step": "surface_structures",
+  "terrain_adaptation": "none"
+}

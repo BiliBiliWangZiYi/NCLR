@@ -1,0 +1,19 @@
+{
+  "category": "misc",
+  "key": {
+    "A": "mekanism:alloy_infused",
+    "E": "mekanism:energy_tablet",
+    "I": "mekanism:ingot_osmium",
+    "P": "mekanism:basic_energy_cube"
+  },
+  "pattern": [
+    "AEA",
+    "IPI",
+    "AEA"
+  ],
+  "result": {
+    "count": 1,
+    "id": "mekanism:advanced_energy_cube"
+  },
+  "type": "minecraft:crafting_shaped"
+}

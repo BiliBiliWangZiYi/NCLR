@@ -1,0 +1,46 @@
+{
+  "variants": {
+    "active=false,pattern=none": {
+      "model": "buildrust:block/filler_none"
+    },
+    "active=true,pattern=none": {
+      "model": "buildrust:block/filler_none_on"
+    },
+    "active=false,pattern=fill": {
+      "model": "buildrust:block/filler_fill"
+    },
+    "active=true,pattern=fill": {
+      "model": "buildrust:block/filler_fill_on"
+    },
+    "active=false,pattern=clear": {
+      "model": "buildrust:block/filler_clear"
+    },
+    "active=true,pattern=clear": {
+      "model": "buildrust:block/filler_clear_on"
+    },
+    "active=false,pattern=flatten": {
+      "model": "buildrust:block/filler_flatten"
+    },
+    "active=true,pattern=flatten": {
+      "model": "buildrust:block/filler_flatten_on"
+    },
+    "active=false,pattern=walls": {
+      "model": "buildrust:block/filler_walls"
+    },
+    "active=true,pattern=walls": {
+      "model": "buildrust:block/filler_walls_on"
+    },
+    "active=false,pattern=pyramid": {
+      "model": "buildrust:block/filler_pyramid"
+    },
+    "active=true,pattern=pyramid": {
+      "model": "buildrust:block/filler_pyramid_on"
+    },
+    "active=false,pattern=stairs": {
+      "model": "buildrust:block/filler_stairs"
+    },
+    "active=true,pattern=stairs": {
+      "model": "buildrust:block/filler_stairs_on"
+    }
+  }
+}

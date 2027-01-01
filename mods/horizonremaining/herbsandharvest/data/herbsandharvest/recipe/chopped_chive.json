@@ -1,0 +1,12 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "group": "grounds",
+  "ingredients": [
+    "herbsandharvest:fresh_chive"
+  ],
+  "result": {
+    "id": "herbsandharvest:chopped_chive",
+    "count": 4
+  }
+}

@@ -1,0 +1,24 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    "herbsandharvest:empty_pot",
+    "minecraft:chicken",
+    "herbsandharvest:onion",
+    [
+      "herbsandharvest:barley",
+      "herbsandharvest:oats_item",
+      "herbsandharvest:rice_item",
+      "herbsandharvest:rye"
+    ],
+    "herbsandharvest:celery",
+    "minecraft:carrot",
+    "herbsandharvest:minced_garlic",
+    "herbsandharvest:chopped_parsley",
+    "herbsandharvest:chopped_bay_leaf"
+  ],
+  "result": {
+    "id": "herbsandharvest:chicken_noodle_pot",
+    "count": 1
+  }
+}

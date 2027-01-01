@@ -1,0 +1,13 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "equipment",
+  "ingredients": [
+    "civilization:raw_hide",
+    "civilization:tinder_nest",
+    "civilization:fiber_cord"
+  ],
+  "result": {
+    "id": "civilization:hide_mat",
+    "count": 1
+  }
+}

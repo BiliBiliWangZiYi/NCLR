@@ -1,0 +1,33 @@
+{
+  "template": "minecraft:iron_leggings",
+  "components": {
+    "minecraft:max_damage": 150,
+    "minecraft:enchantable": {
+      "value": 17
+    },
+    "minecraft:repairable": {
+      "items": "mocreatures_horizon:reptile_hide"
+    },
+    "minecraft:attribute_modifiers": [
+      {
+        "type": "minecraft:armor",
+        "amount": 3,
+        "id": "minecraft:armor.leggings",
+        "operation": "add_value",
+        "slot": "legs"
+      },
+      {
+        "type": "minecraft:armor_toughness",
+        "amount": 1,
+        "id": "minecraft:armor.leggings",
+        "operation": "add_value",
+        "slot": "legs"
+      }
+    ],
+    "minecraft:equippable": {
+      "asset_id": "mocreatures_horizon:reptile",
+      "equip_sound": "minecraft:item.armor.equip_leather",
+      "slot": "legs"
+    }
+  }
+}

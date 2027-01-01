@@ -1,0 +1,12 @@
+{
+  "type": "neoforge:add_spawns",
+  "biomes": "#mocreatures_horizon:duck_habitats",
+  "spawners": [
+    {
+      "type": "mocreatures_horizon:duck",
+      "weight": 5,
+      "minCount": 1,
+      "maxCount": 3
+    }
+  ]
+}

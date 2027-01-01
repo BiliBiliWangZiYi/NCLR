@@ -1,0 +1,15 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "l",
+    "r"
+  ],
+  "key": {
+    "l": "minecraft:lapis_lazuli",
+    "r": "minecraft:redstone_torch"
+  },
+  "result": {
+    "id": "buildrust:marker",
+    "count": 1
+  }
+}

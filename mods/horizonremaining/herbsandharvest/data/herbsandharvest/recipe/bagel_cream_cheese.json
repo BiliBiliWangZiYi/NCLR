@@ -1,0 +1,12 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    "herbsandharvest:bagel",
+    "herbsandharvest:cream_cheese"
+  ],
+  "result": {
+    "id": "herbsandharvest:bagel_cream_cheese",
+    "count": 1
+  }
+}

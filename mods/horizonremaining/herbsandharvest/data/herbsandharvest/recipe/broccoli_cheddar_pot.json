@@ -1,0 +1,19 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    "herbsandharvest:empty_pot",
+    "herbsandharvest:broccoli",
+    "herbsandharvest:cream_bucket",
+    "herbsandharvest:cheddar_wedge",
+    "minecraft:carrot",
+    "herbsandharvest:cauliflower",
+    "herbsandharvest:minced_garlic",
+    "herbsandharvest:chopped_thyme",
+    "herbsandharvest:chopped_parsley"
+  ],
+  "result": {
+    "id": "herbsandharvest:broccoli_cheddar_pot",
+    "count": 1
+  }
+}

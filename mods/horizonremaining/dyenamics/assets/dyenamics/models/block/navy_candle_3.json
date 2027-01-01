@@ -1,0 +1,195 @@
+{
+  "textures": {
+    "candle": "dyenamics:block/navy_candle",
+    "flame": "minecraft:block/glowstone",
+    "particle": "dyenamics:block/navy_candle"
+  },
+  "elements": [
+    {
+      "from": [
+        5.0,
+        0,
+        6.0
+      ],
+      "to": [
+        7.0,
+        6.0,
+        8.0
+      ],
+      "faces": {
+        "down": {
+          "texture": "#candle",
+          "cullface": "down"
+        },
+        "up": {
+          "texture": "#candle"
+        },
+        "north": {
+          "texture": "#candle"
+        },
+        "south": {
+          "texture": "#candle"
+        },
+        "west": {
+          "texture": "#candle"
+        },
+        "east": {
+          "texture": "#candle"
+        }
+      }
+    },
+    {
+      "from": [
+        5.75,
+        6.0,
+        6.75
+      ],
+      "to": [
+        6.25,
+        7.0,
+        7.25
+      ],
+      "faces": {
+        "up": {
+          "texture": "#candle"
+        },
+        "north": {
+          "texture": "#candle"
+        },
+        "south": {
+          "texture": "#candle"
+        },
+        "west": {
+          "texture": "#candle"
+        },
+        "east": {
+          "texture": "#candle"
+        }
+      }
+    },
+    {
+      "from": [
+        8.0,
+        0,
+        5.0
+      ],
+      "to": [
+        10.0,
+        5.0,
+        7.0
+      ],
+      "faces": {
+        "down": {
+          "texture": "#candle",
+          "cullface": "down"
+        },
+        "up": {
+          "texture": "#candle"
+        },
+        "north": {
+          "texture": "#candle"
+        },
+        "south": {
+          "texture": "#candle"
+        },
+        "west": {
+          "texture": "#candle"
+        },
+        "east": {
+          "texture": "#candle"
+        }
+      }
+    },
+    {
+      "from": [
+        8.75,
+        5.0,
+        5.75
+      ],
+      "to": [
+        9.25,
+        6.0,
+        6.25
+      ],
+      "faces": {
+        "up": {
+          "texture": "#candle"
+        },
+        "north": {
+          "texture": "#candle"
+        },
+        "south": {
+          "texture": "#candle"
+        },
+        "west": {
+          "texture": "#candle"
+        },
+        "east": {
+          "texture": "#candle"
+        }
+      }
+    },
+    {
+      "from": [
+        6.0,
+        0,
+        9.0
+      ],
+      "to": [
+        8.0,
+        3.0,
+        11.0
+      ],
+      "faces": {
+        "down": {
+          "texture": "#candle",
+          "cullface": "down"
+        },
+        "up": {
+          "texture": "#candle"
+        },
+        "north": {
+          "texture": "#candle"
+        },
+        "south": {
+          "texture": "#candle"
+        },
+        "west": {
+          "texture": "#candle"
+        },
+        "east": {
+          "texture": "#candle"
+        }
+      }
+    },
+    {
+      "from": [
+        6.75,
+        3.0,
+        9.75
+      ],
+      "to": [
+        7.25,
+        4.0,
+        10.25
+      ],
+      "faces": {
+        "up": {
+          "texture": "#candle"
+        },
+        "north": {
+          "texture": "#candle"
+        },
+        "south": {
+          "texture": "#candle"
+        },
+        "west": {
+          "texture": "#candle"
+        },
+        "east": {
+          "texture": "#candle"
+        }
+      }
+    }
+  ]
+}

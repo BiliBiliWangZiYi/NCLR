@@ -1,0 +1,50 @@
+{
+  "template": "minecraft:glass",
+  "item": true,
+  "properties": {
+    "hardness": 0.5,
+    "explosion_resistance": 0.5,
+    "sounds": "minecraft:iron_block",
+    "requires_tool": false,
+    "occludes": false
+  },
+  "state_light": {
+    "properties": [
+      "lit"
+    ],
+    "values": {
+      "false": 0,
+      "true": 14
+    }
+  },
+  "state_properties": {
+    "lit": {
+      "type": "enum",
+      "values": [
+        "false",
+        "true"
+      ]
+    },
+    "facing": {
+      "type": "enum",
+      "values": [
+        "north",
+        "east",
+        "south",
+        "west"
+      ]
+    },
+    "powered": {
+      "type": "enum",
+      "values": [
+        "false",
+        "true"
+      ]
+    }
+  },
+  "default_state": {
+    "lit": "true",
+    "facing": "north",
+    "powered": "false"
+  }
+}

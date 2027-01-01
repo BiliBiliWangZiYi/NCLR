@@ -1,0 +1,19 @@
+{
+  "variants": {
+    "facing=north": {
+      "model": "mcwfurnitures:block/birch_large_drawer"
+    },
+    "facing=east": {
+      "model": "mcwfurnitures:block/birch_large_drawer",
+      "y": 90
+    },
+    "facing=south": {
+      "model": "mcwfurnitures:block/birch_large_drawer",
+      "y": 180
+    },
+    "facing=west": {
+      "model": "mcwfurnitures:block/birch_large_drawer",
+      "y": 270
+    }
+  }
+}

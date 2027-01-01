@@ -1,0 +1,13 @@
+{
+  "replace": false,
+  "values": [
+    "papillon_end:voidite_helmet",
+    "papillon_end:voidite_chestplate",
+    "papillon_end:voidite_leggings",
+    "papillon_end:voidite_boots",
+    "papillon_end:dragon_scale_helmet",
+    "papillon_end:dragon_scale_chestplate",
+    "papillon_end:dragon_scale_leggings",
+    "papillon_end:dragon_scale_boots"
+  ]
+}

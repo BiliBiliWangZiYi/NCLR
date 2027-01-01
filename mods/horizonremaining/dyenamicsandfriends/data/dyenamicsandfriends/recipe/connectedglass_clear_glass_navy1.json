@@ -1,0 +1,14 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "AA",
+    "AA"
+  ],
+  "key": {
+    "A": "dyenamicsandfriends:connectedglass_borderless_glass_navy"
+  },
+  "result": {
+    "id": "dyenamicsandfriends:connectedglass_clear_glass_navy",
+    "count": 4
+  }
+}

@@ -1,0 +1,18 @@
+[package]
+name = "port-tweakeroo"
+description = "Tweakeroo's adapter to Horizon's native mod API"
+version = "0.30.2-horizon.2"
+edition = "2024"
+license = "LGPL-3.0-or-later"
+
+[lib]
+path = "src/lib.rs"
+
+[dependencies]
+# The SDK of the build pinned in horizon-mod.toml; `cargo horizon-mod` fetches
+# it into .horizon/sdk/ (never committed or packed). Registry dependencies are
+# pinned in this package's Cargo.lock at the game's own versions.
+horizon-mod-api = { path = "../../../crates/horizon-mod-api" }
+tweakeroo-core = { path = "src/core" }
+png = "0.18.1"
+serde_json = "1.0.151"

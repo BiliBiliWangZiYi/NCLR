@@ -1,0 +1,41 @@
+{
+    "type": "palette",
+    "priority": 45,
+    "displayName": "text.itemswapper.palette.copper.copper_grate",
+    "items": [
+        "minecraft:copper_grate",
+        "minecraft:exposed_copper_grate",
+        "minecraft:weathered_copper_grate",
+        "minecraft:oxidized_copper_grate",
+        "minecraft:waxed_copper_grate",
+        "minecraft:waxed_exposed_copper_grate",
+        "minecraft:waxed_weathered_copper_grate",
+        "minecraft:waxed_oxidized_copper_grate"
+    ],
+    "shortcuts": [
+        {
+            "type": "link",
+            "target": "itemswapper:v2/copper/copper_blocks"
+        },
+        {
+            "type": "link",
+            "target": "itemswapper:v2/copper/copper_cut"
+        },
+        {
+            "type": "link",
+            "target": "itemswapper:v2/copper/copper_stairs"
+        },
+        {
+            "type": "link",
+            "target": "itemswapper:v2/copper/copper_slabs"
+        },
+        {
+            "type": "link",
+            "target": "itemswapper:v2/copper/copper_chiseled"
+        },
+        {
+            "type": "link",
+            "target": "itemswapper:v2/copper/copper_grate"
+        }
+    ]
+}

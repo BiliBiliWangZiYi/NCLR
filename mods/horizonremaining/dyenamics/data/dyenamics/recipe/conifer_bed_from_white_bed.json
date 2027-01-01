@@ -1,0 +1,12 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "group": "dyed_bed",
+  "ingredients": [
+    "#minecraft:beds",
+    "dyenamics:conifer_dye"
+  ],
+  "result": {
+    "id": "dyenamics:conifer_bed",
+    "count": 1
+  }
+}

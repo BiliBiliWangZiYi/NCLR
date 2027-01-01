@@ -1,0 +1,97 @@
+{
+  "template": "minecraft:glass",
+  "properties": {
+    "hardness": 0,
+    "explosion_resistance": 0.0,
+    "sounds": "minecraft:oak_planks",
+    "requires_tool": false,
+    "light": 7
+  },
+  "item": true,
+  "state_properties": {
+    "facing": {
+      "type": "enum",
+      "values": [
+        "down",
+        "east",
+        "north",
+        "south",
+        "up",
+        "west"
+      ]
+    }
+  },
+  "default_state": {
+    "facing": "up"
+  },
+  "shapes": {
+    "properties": [
+      "facing"
+    ],
+    "values": {
+      "up": [
+        [
+          0.35,
+          0,
+          0.35,
+          0.65,
+          0.65,
+          0.65
+        ]
+      ],
+      "down": [
+        [
+          0.35,
+          0.35,
+          0.35,
+          0.65,
+          1,
+          0.65
+        ]
+      ],
+      "east": [
+        [
+          0,
+          0.35,
+          0.35,
+          0.65,
+          0.65,
+          0.65
+        ]
+      ],
+      "west": [
+        [
+          0.35,
+          0.35,
+          0.35,
+          1,
+          0.65,
+          0.65
+        ]
+      ],
+      "south": [
+        [
+          0.35,
+          0.35,
+          0,
+          0.65,
+          0.65,
+          0.65
+        ]
+      ],
+      "north": [
+        [
+          0.35,
+          0.35,
+          0.35,
+          0.65,
+          0.65,
+          1
+        ]
+      ]
+    }
+  },
+  "collision_shapes": {
+    "default": []
+  }
+}

@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "   ",
+    "  a",
+    "ha "
+  ],
+  "key": {
+    "a": "#c:ingots/enderium",
+    "h": "#alltheores:ore_hammers"
+  },
+  "result": {
+    "id": "alltheores:enderium_rod",
+    "count": 1
+  }
+}

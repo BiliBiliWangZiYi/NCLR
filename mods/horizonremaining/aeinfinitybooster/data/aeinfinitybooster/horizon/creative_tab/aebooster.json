@@ -1,0 +1,8 @@
+{
+  "title": "AE Infinity Booster",
+  "icon": "aeinfinitybooster:infinity_card",
+  "items": [
+    "aeinfinitybooster:infinity_card",
+    "aeinfinitybooster:dimension_card"
+  ]
+}

@@ -1,0 +1,11 @@
+license = "GPL-3.0-only AND CC-BY-SA-4.0"
+id = "realistic_survival"
+name = "Realistic Survival"
+version = "0.1.0-alpha.1"
+description = "Realistic Survival: body temperature, seasons, thirst and sickness, nutrition, farming, husbandry and shelter heat."
+authors = ["Kolann"]
+# A native mod: Rust in src/, compiled by the launcher against the game build [native] pins, beside data/ and assets/.
+api = "0.2"
+side = "both"
+# registries: "May add blocks, items, mob effects and entity types to your worlds".
+capabilities = ["registries"]

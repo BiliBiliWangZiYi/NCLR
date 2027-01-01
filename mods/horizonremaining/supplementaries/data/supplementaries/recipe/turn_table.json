@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "PPP",
+    "CRC",
+    "CCC"
+  ],
+  "key": {
+    "P": "minecraft:oak_planks",
+    "C": "minecraft:cobblestone",
+    "R": "minecraft:redstone"
+  },
+  "result": {
+    "id": "supplementaries:turn_table",
+    "count": 1
+  }
+}

@@ -1,0 +1,6 @@
+{
+  "parent": "minecraft:block/cube_all",
+  "textures": {
+    "all": "utilitarian:block/gray_trapped_soliciting_carpet"
+  }
+}

@@ -1,0 +1,8 @@
+{
+  "parent": "minecraft:block/cube_bottom_top",
+  "textures": {
+    "bottom": "dyenamicsandfriends:block/cr_ceramic_honey",
+    "top": "dyenamicsandfriends:block/cr_ceramic_honey",
+    "side": "dyenamicsandfriends:block/cr_ceramic_honey"
+  }
+}

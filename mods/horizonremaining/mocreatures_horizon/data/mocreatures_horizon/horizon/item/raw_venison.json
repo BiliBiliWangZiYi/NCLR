@@ -1,0 +1,29 @@
+{
+  "template": "minecraft:apple",
+  "max_stack_size": 64,
+  "components": {
+    "minecraft:food": {
+      "nutrition": 3,
+      "saturation": 2.4
+    },
+    "minecraft:consumable": {
+      "animation": "eat",
+      "consume_seconds": 1.6,
+      "has_consume_particles": true,
+      "sound": "minecraft:entity.generic.eat",
+      "on_consume_effects": [
+        {
+          "type": "minecraft:apply_effects",
+          "effects": [
+            {
+              "id": "minecraft:hunger",
+              "duration": 600,
+              "amplifier": 0
+            }
+          ],
+          "probability": 0.8
+        }
+      ]
+    }
+  }
+}

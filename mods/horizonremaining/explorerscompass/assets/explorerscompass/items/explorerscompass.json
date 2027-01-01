@@ -1,0 +1,139 @@
+{
+  "model": {
+    "type": "explorerscompass:angle",
+    "models": {
+      "00": {
+        "type": "minecraft:model",
+        "model": "explorerscompass:item/explorerscompass_00"
+      },
+      "01": {
+        "type": "minecraft:model",
+        "model": "explorerscompass:item/explorerscompass_01"
+      },
+      "02": {
+        "type": "minecraft:model",
+        "model": "explorerscompass:item/explorerscompass_02"
+      },
+      "03": {
+        "type": "minecraft:model",
+        "model": "explorerscompass:item/explorerscompass_03"
+      },
+      "04": {
+        "type": "minecraft:model",
+        "model": "explorerscompass:item/explorerscompass_04"
+      },
+      "05": {
+        "type": "minecraft:model",
+        "model": "explorerscompass:item/explorerscompass_05"
+      },
+      "06": {
+        "type": "minecraft:model",
+        "model": "explorerscompass:item/explorerscompass_06"
+      },
+      "07": {
+        "type": "minecraft:model",
+        "model": "explorerscompass:item/explorerscompass_07"
+      },
+      "08": {
+        "type": "minecraft:model",
+        "model": "explorerscompass:item/explorerscompass_08"
+      },
+      "09": {
+        "type": "minecraft:model",
+        "model": "explorerscompass:item/explorerscompass_09"
+      },
+      "10": {
+        "type": "minecraft:model",
+        "model": "explorerscompass:item/explorerscompass_10"
+      },
+      "11": {
+        "type": "minecraft:model",
+        "model": "explorerscompass:item/explorerscompass_11"
+      },
+      "12": {
+        "type": "minecraft:model",
+        "model": "explorerscompass:item/explorerscompass_12"
+      },
+      "13": {
+        "type": "minecraft:model",
+        "model": "explorerscompass:item/explorerscompass_13"
+      },
+      "14": {
+        "type": "minecraft:model",
+        "model": "explorerscompass:item/explorerscompass_14"
+      },
+      "15": {
+        "type": "minecraft:model",
+        "model": "explorerscompass:item/explorerscompass_15"
+      },
+      "16": {
+        "type": "minecraft:model",
+        "model": "explorerscompass:item/explorerscompass_16"
+      },
+      "17": {
+        "type": "minecraft:model",
+        "model": "explorerscompass:item/explorerscompass_17"
+      },
+      "18": {
+        "type": "minecraft:model",
+        "model": "explorerscompass:item/explorerscompass_18"
+      },
+      "19": {
+        "type": "minecraft:model",
+        "model": "explorerscompass:item/explorerscompass_19"
+      },
+      "20": {
+        "type": "minecraft:model",
+        "model": "explorerscompass:item/explorerscompass_20"
+      },
+      "21": {
+        "type": "minecraft:model",
+        "model": "explorerscompass:item/explorerscompass_21"
+      },
+      "22": {
+        "type": "minecraft:model",
+        "model": "explorerscompass:item/explorerscompass_22"
+      },
+      "23": {
+        "type": "minecraft:model",
+        "model": "explorerscompass:item/explorerscompass_23"
+      },
+      "24": {
+        "type": "minecraft:model",
+        "model": "explorerscompass:item/explorerscompass_24"
+      },
+      "25": {
+        "type": "minecraft:model",
+        "model": "explorerscompass:item/explorerscompass_25"
+      },
+      "26": {
+        "type": "minecraft:model",
+        "model": "explorerscompass:item/explorerscompass_26"
+      },
+      "27": {
+        "type": "minecraft:model",
+        "model": "explorerscompass:item/explorerscompass_27"
+      },
+      "28": {
+        "type": "minecraft:model",
+        "model": "explorerscompass:item/explorerscompass_28"
+      },
+      "29": {
+        "type": "minecraft:model",
+        "model": "explorerscompass:item/explorerscompass_29"
+      },
+      "30": {
+        "type": "minecraft:model",
+        "model": "explorerscompass:item/explorerscompass_30"
+      },
+      "31": {
+        "type": "minecraft:model",
+        "model": "explorerscompass:item/explorerscompass_31"
+      }
+    },
+    "fallback": {
+      "type": "minecraft:model",
+      "model": "explorerscompass:item/explorerscompass_16"
+    }
+  }
+}

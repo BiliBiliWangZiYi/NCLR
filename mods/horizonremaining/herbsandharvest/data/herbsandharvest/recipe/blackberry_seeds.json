@@ -1,0 +1,12 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "group": "seeds",
+  "ingredients": [
+    "herbsandharvest:blackberry"
+  ],
+  "result": {
+    "id": "herbsandharvest:blackberry_seeds",
+    "count": 1
+  }
+}

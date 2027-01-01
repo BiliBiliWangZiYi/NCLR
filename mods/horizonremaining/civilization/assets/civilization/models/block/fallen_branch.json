@@ -1,0 +1,31 @@
+{
+  "parent": "minecraft:block/block",
+  "textures": {
+    "oak_log": "minecraft:block/oak_log",
+    "spruce_log": "minecraft:block/spruce_log",
+    "particle": "minecraft:block/spruce_log"
+  },
+  "display": {
+    "gui": {
+      "rotation": [
+        25,
+        330,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "translation": [
+        0,
+        0,
+        0
+      ]
+    }
+  },
+  "elements": [
+    {"from":[1,0,6],"to":[15,2,8],"faces":{"north":{"texture":"#spruce_log"},"east":{"texture":"#spruce_log"},"south":{"texture":"#spruce_log"},"west":{"texture":"#spruce_log"},"up":{"texture":"#spruce_log"},"down":{"texture":"#spruce_log"}}},
+    {"from":[6,0.2,6],"to":[13,1.7,7.5],"faces":{"north":{"texture":"#oak_log"},"east":{"texture":"#oak_log"},"south":{"texture":"#oak_log"},"west":{"texture":"#oak_log"},"up":{"texture":"#oak_log"},"down":{"texture":"#oak_log"}},"rotation":{"axis":"y","angle":-45,"origin":[6,1,7]}}
+  ]
+}

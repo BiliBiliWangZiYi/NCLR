@@ -1,0 +1,15 @@
+{
+  "placement": {
+    "horizon:min_distance_from_world_origin": 250,
+    "salt": 669695487,
+    "separation": 69,
+    "spacing": 132,
+    "type": "minecraft:random_spread"
+  },
+  "structures": [
+    {
+      "structure": "mss:desert_pyramid",
+      "weight": 1
+    }
+  ]
+}

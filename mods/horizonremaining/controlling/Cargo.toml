@@ -1,0 +1,10 @@
+[package]
+name = "port-controlling"
+version = "26.3.4"
+license = "MIT"
+edition = "2024"
+
+[dependencies]
+horizon-mod-api = { path = "../../../crates/horizon-mod-api" }
+# Searchables for Horizon (MIT).
+searchables = { package = "controlling_searchables", path = "src/searchables" }

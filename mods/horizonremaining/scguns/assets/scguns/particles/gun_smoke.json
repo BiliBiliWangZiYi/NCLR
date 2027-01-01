@@ -1,0 +1,40 @@
+{
+  "textures": [
+    "minecraft:big_smoke_0",
+    "minecraft:big_smoke_1",
+    "minecraft:big_smoke_2",
+    "minecraft:big_smoke_3",
+    "minecraft:big_smoke_4",
+    "minecraft:big_smoke_5",
+    "minecraft:big_smoke_6",
+    "minecraft:big_smoke_7",
+    "minecraft:big_smoke_8",
+    "minecraft:big_smoke_9",
+    "minecraft:big_smoke_10",
+    "minecraft:big_smoke_11"
+  ],
+  "horizon:behaviour": {
+    "velocity": [
+      0.0,
+      0.01,
+      0.0
+    ],
+    "velocity_jitter": [
+      0.004,
+      0.002,
+      0.004
+    ],
+    "animation": "age",
+    "gravity": 0.0,
+    "friction": 0.95,
+    "lifetime": 80,
+    "size": [
+      0.25,
+      0.45
+    ],
+    "alpha": [
+      0.95,
+      0.0
+    ]
+  }
+}

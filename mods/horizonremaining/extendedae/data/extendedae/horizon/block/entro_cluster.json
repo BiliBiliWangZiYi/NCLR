@@ -1,0 +1,9 @@
+{
+  "template": "minecraft:amethyst_cluster",
+  "properties": {
+    "hardness": 1.5,
+    "light": 5,
+    "sounds": "minecraft:amethyst_cluster",
+    "occludes": false
+  }
+}

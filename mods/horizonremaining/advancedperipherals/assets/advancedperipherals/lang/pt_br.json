@@ -1,0 +1,19 @@
+{
+  "block.advancedperipherals.block_reader": "Leitor de Blocos",
+  "block.advancedperipherals.chat_box": "Caixa de Chat",
+  "block.advancedperipherals.energy_detector": "Detector de Energia",
+  "block.advancedperipherals.environment_detector": "Detector de Ambiente",
+  "block.advancedperipherals.geo_scanner": "Geo Scanner",
+  "block.advancedperipherals.inventory_manager": "Gerenciador de Inventário",
+  "block.advancedperipherals.nbt_storage": "Armazenamento NBT",
+  "block.advancedperipherals.peripheral_casing": "Carcaça de Periférico",
+  "block.advancedperipherals.player_detector": "Detector de Jogadores",
+  "item.advancedperipherals.chunk_controller": "Controlador de Chunk",
+  "item.advancedperipherals.end_automata_core": "Núcleo de Autômato do End",
+  "item.advancedperipherals.husbandry_automata_core": "Núcleo de Autômato de Pecuária",
+  "item.advancedperipherals.memory_card": "Cartão de Memória",
+  "item.advancedperipherals.overpowered_end_automata_core": "Núcleo de Autômato do End Superpoderoso",
+  "item.advancedperipherals.overpowered_husbandry_automata_core": "Núcleo de Autômato de Pecuária Superpoderoso",
+  "item.advancedperipherals.overpowered_weak_automata_core": "Núcleo de Autômato Fraco Superpoderoso",
+  "item.advancedperipherals.weak_automata_core": "Núcleo de Autômato Fraco"
+}

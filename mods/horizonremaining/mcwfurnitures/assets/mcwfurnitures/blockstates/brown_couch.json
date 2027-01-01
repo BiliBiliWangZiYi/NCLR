@@ -1,0 +1,19 @@
+{
+  "variants": {
+    "facing=north": {
+      "model": "mcwfurnitures:block/brown_couch"
+    },
+    "facing=east": {
+      "model": "mcwfurnitures:block/brown_couch",
+      "y": 90
+    },
+    "facing=south": {
+      "model": "mcwfurnitures:block/brown_couch",
+      "y": 180
+    },
+    "facing=west": {
+      "model": "mcwfurnitures:block/brown_couch",
+      "y": 270
+    }
+  }
+}

@@ -1,0 +1,22 @@
+{
+  "item.kotost_skilltree.copper_ring": "Медное кольцо",
+  "item.kotost_skilltree.iron_ring": "Железное кольцо",
+  "item.kotost_skilltree.golden_ring": "Золотое кольцо",
+  "item.kotost_skilltree.simple_necklace": "Ожерелье простоты",
+  "item.kotost_skilltree.arsonist_necklace": "Ожерелье поджигателя",
+  "item.kotost_skilltree.assassin_necklace": "Ожерелье убийцы",
+  "item.kotost_skilltree.fisherman_necklace": "Ожерелье рыбака",
+  "item.kotost_skilltree.healer_necklace": "Ожерелье целителя",
+  "item.kotost_skilltree.scholar_necklace": "Ожерелье учёного",
+  "item.kotost_skilltree.traveler_necklace": "Ожерелье путешественника",
+  "item.kotost_skilltree.quiver": "Колчан",
+  "item.kotost_skilltree.armored_quiver": "Бронированный колчан",
+  "item.kotost_skilltree.bone_quiver": "Костяной колчан",
+  "item.kotost_skilltree.diamond_quiver": "Алмазный колчан",
+  "item.kotost_skilltree.fiery_quiver": "Огненный колчан",
+  "item.kotost_skilltree.gilded_quiver": "Позолоченный колчан",
+  "item.kotost_skilltree.healing_quiver": "Исцеляющий колчан",
+  "item.kotost_skilltree.silent_quiver": "Бесшумный колчан",
+  "item.kotost_skilltree.toxic_quiver": "Токсичный колчан",
+  "itemGroup.kotost_skilltree.jewelry": "Бижутерия"
+}

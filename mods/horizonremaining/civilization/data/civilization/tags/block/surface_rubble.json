@@ -1,0 +1,11 @@
+{
+  "replace": false,
+  "values": [
+    "civilization:obsidian_rubble",
+    "civilization:flint_rubble",
+    "civilization:limestone_rubble",
+    "civilization:sandstone_rubble",
+    "civilization:quartzite_rubble",
+    "civilization:basalt_rubble"
+  ]
+}

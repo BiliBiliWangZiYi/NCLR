@@ -1,0 +1,158 @@
+{
+  "tracks": [
+    {
+      "id": "chill_lofi_inspired",
+      "file": "chill_lofi_inspired.ogg",
+      "title": "Chill lofi inspired",
+      "author": "omfgdude",
+      "licence": "CC0",
+      "credit": "opengameart.org/content/chill-lofi-inspired",
+      "scenes": ["room"]
+    },
+    {
+      "id": "lofi_hip_hop",
+      "file": "lofi_hip_hop.ogg",
+      "title": "lofi hip hop",
+      "author": "omfgdude",
+      "licence": "CC0",
+      "credit": "opengameart.org/content/lofi-hip-hop",
+      "scenes": ["room"]
+    },
+    {
+      "id": "hush_hamlet",
+      "file": "hush_hamlet.ogg",
+      "title": "Hush Hamlet",
+      "author": "Zane Little Music",
+      "licence": "CC0",
+      "credit": "opengameart.org/content/hush-hamlet",
+      "scenes": ["room", "snowy_glade"],
+      "loopStart": 0,
+      "loopEnd": 96.0
+    },
+    {
+      "id": "hot_springs_town",
+      "file": "hot_springs_town.ogg",
+      "title": "Hot Springs Town",
+      "author": "Kistol",
+      "licence": "CC0",
+      "credit": "opengameart.org/content/hot-springs-town",
+      "scenes": ["room"],
+      "loopStart": 0,
+      "loopEnd": 160.0
+    },
+    {
+      "id": "calm_piano_vaporware",
+      "file": "calm_piano_vaporware.ogg",
+      "title": "Calm Piano 1 (Vaporware)",
+      "author": "The Cynic Project (cynicmusic.com, pixelsphere.org)",
+      "licence": "CC0",
+      "credit": "opengameart.org/content/calm-piano-1-vaporware",
+      "scenes": ["room", "northern_lights"]
+    },
+    {
+      "id": "snowfall",
+      "file": "snowfall.ogg",
+      "title": "Snowfall",
+      "author": "Kistol",
+      "licence": "CC0",
+      "credit": "opengameart.org/content/snowfall",
+      "scenes": ["snowy_glade"],
+      "loopStart": 0,
+      "loopEnd": 49.5
+    },
+    {
+      "id": "wintery_loop",
+      "file": "wintery_loop.ogg",
+      "title": "Wintery loop",
+      "author": "Emma_MA",
+      "licence": "CC0",
+      "credit": "opengameart.org/content/wintery-loop",
+      "scenes": ["snowy_glade"],
+      "loopStart": 0,
+      "loopEnd": 44.3
+    },
+    {
+      "id": "winter_wind",
+      "file": "winter_wind.ogg",
+      "title": "Winter Wind",
+      "author": "wipics",
+      "licence": "CC0",
+      "credit": "opengameart.org/content/winter-wind",
+      "scenes": ["snowy_glade"],
+      "loopStart": 0,
+      "loopEnd": 81.78
+    },
+    {
+      "id": "first_light_particles",
+      "file": "first_light_particles.ogg",
+      "title": "First Light Particles",
+      "author": "Yoiyami",
+      "licence": "CC0",
+      "credit": "opengameart.org/content/first-light-particles-cc0-atmospheric-pianoambient-track",
+      "scenes": ["snowy_glade", "northern_lights"]
+    },
+    {
+      "id": "el_noi_de_la_mare",
+      "file": "el_noi_de_la_mare.ogg",
+      "title": "El Noi de la Mare (guitar)",
+      "author": "Jujutacular",
+      "licence": "Public domain",
+      "credit": "Wikimedia Commons, File:El_Noi_de_la_Mare_(guitar).ogg",
+      "scenes": ["campfire_night"]
+    },
+    {
+      "id": "calm_fireplace_guitar",
+      "file": "calm_fireplace_guitar.ogg",
+      "title": "Calm fireplace guitar song",
+      "author": "ShggothSlave",
+      "licence": "CC0",
+      "credit": "opengameart.org/content/calm-fireplace-guitar-song",
+      "scenes": ["campfire_night"]
+    },
+    {
+      "id": "a_warm_fireplace",
+      "file": "a_warm_fireplace.ogg",
+      "title": "A Warm Fireplace",
+      "author": "MouthlessGames",
+      "licence": "CC BY 3.0",
+      "credit": "\"A Warm Fireplace\" by MouthlessGames, CC BY 3.0, https://opengameart.org/content/snowy-cozyness-calm-pianoguitar",
+      "scenes": ["campfire_night"]
+    },
+    {
+      "id": "cicha_noc",
+      "file": "cicha_noc.ogg",
+      "title": "Cicha noc (Silent Night), instrumental",
+      "author": "Studio Accantus for Wikimedia Polska",
+      "licence": "CC BY 3.0",
+      "credit": "\"Cicha noc - instrumental\" by Studio Accantus / Stowarzyszenie Wikimedia Polska, CC BY 3.0, https://commons.wikimedia.org/wiki/File:Cicha_noc_-_instrumental.wav",
+      "scenes": ["campfire_night"]
+    },
+    {
+      "id": "november_snow",
+      "file": "november_snow.ogg",
+      "title": "November Snow",
+      "author": "The Cynic Project (cynicmusic.com, pixelsphere.org)",
+      "licence": "CC0",
+      "credit": "opengameart.org/content/november-snow",
+      "scenes": ["northern_lights"]
+    },
+    {
+      "id": "long_winter",
+      "file": "long_winter.ogg",
+      "title": "Long Winter",
+      "author": "Indieteur",
+      "licence": "CC0",
+      "credit": "opengameart.org/content/long-winter",
+      "scenes": ["northern_lights"]
+    },
+    {
+      "id": "meadow_thoughts",
+      "file": "meadow_thoughts.ogg",
+      "title": "Meadow Thoughts",
+      "author": "Ecrivain",
+      "licence": "CC0",
+      "credit": "opengameart.org/content/meadow-thoughts",
+      "scenes": ["northern_lights"]
+    }
+  ]
+}

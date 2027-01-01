@@ -1,0 +1,41 @@
+{
+    "type": "palette",
+    "priority": 45,
+    "displayName": "text.itemswapper.palette.copper.copper_door",
+    "items": [
+        "minecraft:copper_door",
+        "minecraft:exposed_copper_door",
+        "minecraft:weathered_copper_door",
+        "minecraft:oxidized_copper_door",
+        "minecraft:waxed_copper_door",
+        "minecraft:waxed_exposed_copper_door",
+        "minecraft:waxed_weathered_copper_door",
+        "minecraft:waxed_oxidized_copper_door"
+    ],
+    "shortcuts": [
+        {
+            "type": "link",
+            "target": "itemswapper:v2/copper/copper_door"
+        },
+        {
+            "type": "link",
+            "target": "itemswapper:v2/copper/copper_trapdoor"
+        },
+        {
+            "type": "link",
+            "target": "itemswapper:v2/copper/copper_chain"
+        },
+        {
+            "type": "link",
+            "target": "itemswapper:v2/copper/copper_bars"
+        },
+        {
+            "type": "link",
+            "target": "itemswapper:v2/copper/lightning_rod"
+        },
+        {
+            "type": "link",
+            "target": "itemswapper:v2/copper/copper_lantern"
+        }
+    ]
+}

@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "key": {
+    "p": "tconstruct:pattern",
+    "w": "#minecraft:logs"
+  },
+  "pattern": [
+    "p",
+    "w"
+  ],
+  "texture": "w",
+  "match_all": false,
+  "result": {
+    "id": "tconstruct:crafting_station"
+  }
+}

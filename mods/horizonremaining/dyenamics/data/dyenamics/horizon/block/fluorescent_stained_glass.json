@@ -1,0 +1,7 @@
+{
+  "template": "minecraft:white_stained_glass",
+  "item": true,
+  "properties": {
+    "light": 15
+  }
+}

@@ -1,0 +1,64 @@
+{
+  "sources": [
+    {
+      "type": "minecraft:single",
+      "resource": "refinedstorage_mekanism_integration:block/chemical_storage_block/1024b_chemical_storage_block"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "refinedstorage_mekanism_integration:block/chemical_storage_block/256b_chemical_storage_block"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "refinedstorage_mekanism_integration:block/chemical_storage_block/64b_chemical_storage_block"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "refinedstorage_mekanism_integration:block/chemical_storage_block/8192b_chemical_storage_block"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "refinedstorage_mekanism_integration:block/chemical_storage_block/creative_chemical_storage_block"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "refinedstorage_mekanism_integration:block/disk/chemical_disk"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "refinedstorage_mekanism_integration:item/1024b_chemical_storage_disk"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "refinedstorage_mekanism_integration:item/1024b_chemical_storage_part"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "refinedstorage_mekanism_integration:item/256b_chemical_storage_disk"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "refinedstorage_mekanism_integration:item/256b_chemical_storage_part"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "refinedstorage_mekanism_integration:item/64b_chemical_storage_disk"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "refinedstorage_mekanism_integration:item/64b_chemical_storage_part"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "refinedstorage_mekanism_integration:item/8192b_chemical_storage_disk"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "refinedstorage_mekanism_integration:item/8192b_chemical_storage_part"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "refinedstorage_mekanism_integration:item/creative_chemical_storage_disk"
+    }
+  ]
+}

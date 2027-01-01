@@ -1,0 +1,7 @@
+{
+  "key.categories.freecam_lite": "Freecam",
+  "key.freecam_lite.toggle": "开关 Freecam",
+  "key.freecam_lite.gamma": "开关 Gamma",
+  "freecam_lite.setting.speed": "速度（格/ tick）",
+  "freecam_lite.setting.gamma": "Gamma 亮度（1.0 = 原版上限 100%）"
+}

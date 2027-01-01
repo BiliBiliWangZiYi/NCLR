@@ -1,0 +1,15 @@
+{
+  "template": "minecraft:glass",
+  "properties": {
+    "hardness": -1.0,
+    "explosion_resistance": 3600000.0,
+    "light": 15,
+    "sounds": "minecraft:glass",
+    "occludes": false,
+    "push_reaction": "IMMOVEABLE"
+  },
+  "item": false,
+  "collision_shapes": {
+    "default": []
+  }
+}

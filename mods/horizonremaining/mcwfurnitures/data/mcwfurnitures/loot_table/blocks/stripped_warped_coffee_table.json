@@ -1,0 +1,14 @@
+{
+  "type": "minecraft:block",
+  "pools": [
+    {
+      "rolls": 1,
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "mcwfurnitures:stripped_warped_coffee_table"
+        }
+      ]
+    }
+  ]
+}

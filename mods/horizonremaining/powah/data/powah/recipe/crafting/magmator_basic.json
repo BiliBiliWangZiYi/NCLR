@@ -1,0 +1,19 @@
+{
+  "category": "misc",
+  "key": {
+    "c": "powah:capacitor_basic",
+    "d": "powah:dielectric_casing",
+    "f": "powah:magmator_starter",
+    "i": "minecraft:iron_ingot"
+  },
+  "pattern": [
+    "iii",
+    "cdc",
+    "ifi"
+  ],
+  "result": {
+    "count": 1,
+    "id": "powah:magmator_basic"
+  },
+  "type": "minecraft:crafting_shaped"
+}

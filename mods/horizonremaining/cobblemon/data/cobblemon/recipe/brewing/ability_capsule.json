@@ -1,0 +1,8 @@
+{
+  "type": "minecraft:brewing",
+  "input": "cobblemon:medicinal_brew",
+  "reagent": "minecraft:dragon_breath",
+  "output": {
+    "id": "cobblemon:ability_capsule"
+  }
+}

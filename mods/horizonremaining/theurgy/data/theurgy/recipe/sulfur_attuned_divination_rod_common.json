@@ -1,0 +1,18 @@
+{
+  "category": "misc",
+  "key": {
+    "G": "#c:glass_blocks",
+    "R": "#c:rods/wooden",
+    "S": "#theurgy:alchemical_sulfurs/common"
+  },
+  "pattern": [
+    " GS",
+    " RG",
+    "R  "
+  ],
+  "result": {
+    "count": 1,
+    "id": "theurgy:sulfur_attuned_divination_rod_common"
+  },
+  "type": "minecraft:crafting_shaped"
+}

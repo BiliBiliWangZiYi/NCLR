@@ -1,0 +1,14 @@
+id = "zoomify_port"
+name = "Zoomify"
+version = "2.17.2-horizon.2"
+authors = ["isXander (original)", "ItsTheLemon (Horizon port)"]
+license = "LGPL-3.0-or-later"
+api = "0.2"
+side = "client"
+capabilities = ["registries"]
+# YetAnotherConfigLib's textures and lang, vendored from the bundled yacl.
+namespaces = ["zoomify", "zoomify_yacl"]
+ported_from = { id = "zoomify", version = "2.17.2", license = "LGPL-3.0-or-later", url = "https://github.com/isXander/Zoomify" }
+description = "A smooth, adjustable zoom on the C key, with scroll to zoom further. Unofficial Horizon port of Zoomify by isXander, https://github.com/isXander/Zoomify."
+credits = "Original mod: Zoomify by isXander, https://modrinth.com/mod/zoomify"
+homepage = "https://github.com/ItsTheLemon/horizon-zoomify"

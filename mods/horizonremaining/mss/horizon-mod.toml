@@ -1,0 +1,9 @@
+license = "LGPL-3.0-only"
+id = "mss"
+name = "Moog's Soaring Structures"
+version = "0.1.0"
+description = """Moog's Soaring Structures 2.2.0 for Horizon: 35 floating-island jigsaw structures (arena, castle towers, houses, desert pyramid and well, volcano, nether portal and more) over the overworld, carried from the 1.21.1 jar by horizon-port-pack at the campaign pin. The jar's moogs_structures library types (generic jigsaw structure, advanced random spread, versioned pool elements and the spawner/trial-spawner/vault randomizing processors) are mapped by the pin's own worldgen carry to minecraft:jigsaw with horizon:start_checks/piece_limited, minecraft:random_spread, minecraft:single_pool_element and horizon:spawner_mobs / minecraft:rule processors, so the package is data at the package root behind an intentionally empty Hooks impl."""
+authors = ["FinnDog", "Phantax"]
+api = "0.2"
+side = "both"
+capabilities = ["registries"]

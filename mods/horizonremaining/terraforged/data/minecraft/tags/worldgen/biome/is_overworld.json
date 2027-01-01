@@ -1,0 +1,22 @@
+{
+  "replace": false,
+  "values": [
+    "reterraforged:bryce",
+    "reterraforged:cold_steppe",
+    "reterraforged:cold_marshland",
+    "reterraforged:fir_forest",
+    "reterraforged:flower_plains",
+    "reterraforged:frozen_lake",
+    "reterraforged:frozen_marsh",
+    "reterraforged:lake",
+    "reterraforged:marshland",
+    "reterraforged:savanna_scrub",
+    "reterraforged:shattered_savanna_scrub",
+    "reterraforged:snowy_fir_forest",
+    "reterraforged:snowy_taiga_scrub",
+    "reterraforged:steppe",
+    "reterraforged:stone_forest",
+    "reterraforged:taiga_scrub",
+    "reterraforged:warm_beach"
+  ]
+}

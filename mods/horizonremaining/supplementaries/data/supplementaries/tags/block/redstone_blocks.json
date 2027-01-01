@@ -1,0 +1,14 @@
+{
+  "replace": false,
+  "values": [
+    "supplementaries:bellows",
+    "supplementaries:spring_launcher",
+    "supplementaries:turn_table",
+    "supplementaries:speaker_block",
+    "supplementaries:crank",
+    "supplementaries:relayer",
+    "supplementaries:cog_block",
+    "supplementaries:redstone_illuminator",
+    "supplementaries:enderman_head"
+  ]
+}

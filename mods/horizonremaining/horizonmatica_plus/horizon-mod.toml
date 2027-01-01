@@ -1,0 +1,14 @@
+id = "horizonmatica_plus"
+name = "Horizonmatica+"
+version = "0.6.3"
+description = "Horizonmatica by keksi2k, rewritten to use only the public mod API so it runs on newer Horizon builds: .litematic ghost overlay, verify, save areas, material list and printer."
+authors = ["keksi2k", "roman25565"]
+license = "MIT"
+homepage = "https://github.com/roman25565/horizonmatica-plus"
+issues = "https://github.com/roman25565/horizonmatica-plus/issues"
+api = "0.2"
+side = "client"
+capabilities = ["registries"]
+
+# Only the public mod API is used, so the mod fits every later build that still has it; the pin is
+# the oldest one it is made for.

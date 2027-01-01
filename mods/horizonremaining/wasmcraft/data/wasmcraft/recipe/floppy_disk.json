@@ -1,0 +1,6 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "redstone",
+  "ingredients": ["minecraft:paper", "minecraft:redstone"],
+  "result": { "count": 1, "id": "wasmcraft:floppy_disk" }
+}

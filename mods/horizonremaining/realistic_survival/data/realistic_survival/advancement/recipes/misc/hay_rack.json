@@ -1,0 +1,32 @@
+{
+  "parent": "minecraft:recipes/root",
+  "criteria": {
+    "a_l_ingredient": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": {
+        "items": [
+          {
+            "items": "#minecraft:wooden_fences"
+          }
+        ]
+      }
+    },
+    "a_la_recette": {
+      "trigger": "minecraft:recipe_unlocked",
+      "conditions": {
+        "recipes": "realistic_survival:hay_rack"
+      }
+    }
+  },
+  "requirements": [
+    [
+      "a_l_ingredient",
+      "a_la_recette"
+    ]
+  ],
+  "rewards": {
+    "recipes": [
+      "realistic_survival:hay_rack"
+    ]
+  }
+}

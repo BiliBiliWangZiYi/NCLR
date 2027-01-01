@@ -1,0 +1,11 @@
+{
+  "setting.first_person_model.enabled_by_default": "Enabled by default",
+  "setting.first_person_model.x_offset": "X offset",
+  "setting.first_person_model.sneak_x_offset": "Sneak X offset",
+  "setting.first_person_model.sit_x_offset": "Sit X offset",
+  "setting.first_person_model.render_stuck_features": "Render stuck features",
+  "setting.first_person_model.vanilla_hands_mode": "Vanilla hands mode",
+  "setting.first_person_model.dynamic_mode": "Dynamic mode",
+  "setting.first_person_model.vanilla_hands_skip_swimming": "Vanilla hands skip swimming",
+  "key.firstperson.toggle": "Toggle first-person model"
+}

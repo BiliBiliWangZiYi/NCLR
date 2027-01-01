@@ -1,0 +1,13 @@
+{
+  "variants": {
+    "etat=vide": {
+      "model": "realistic_survival:block/drying_rack_vide"
+    },
+    "etat=frais": {
+      "model": "realistic_survival:block/drying_rack_frais"
+    },
+    "etat=sec": {
+      "model": "realistic_survival:block/drying_rack_sec"
+    }
+  }
+}

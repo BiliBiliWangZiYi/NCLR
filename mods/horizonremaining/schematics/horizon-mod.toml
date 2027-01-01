@@ -1,0 +1,11 @@
+id = "schematics"
+name = "Schematics"
+version = "2.0.0"
+description = "Schematics in the world: load .litematic, .schem, .schematic, .nbt, .mcstructure and .bp files, place, turn and mirror them as see-through ghosts, see what is missing or wrong, paste them and save areas."
+authors = ["Nirokx"]
+license = "MIT"
+homepage = "https://github.com/Nirokx/horizon-schematics"
+issues = "https://github.com/Nirokx/horizon-schematics/issues"
+api = "0.2"
+side = "client"
+capabilities = ["registries"]

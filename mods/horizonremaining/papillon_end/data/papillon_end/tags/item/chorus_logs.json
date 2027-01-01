@@ -1,0 +1,9 @@
+{
+  "replace": false,
+  "values": [
+    "papillon_end:chorus_log",
+    "papillon_end:chorus_wood",
+    "papillon_end:stripped_chorus_log",
+    "papillon_end:stripped_chorus_wood"
+  ]
+}

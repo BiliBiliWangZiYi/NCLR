@@ -1,0 +1,988 @@
+{
+  "sources": [
+    {
+      "type": "minecraft:single",
+      "resource": "cookingforblockheads:block/black_cabinet_front"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "cookingforblockheads:block/black_connector"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "cookingforblockheads:block/black_cooking_table_front"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "cookingforblockheads:block/black_cooking_table_top"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "cookingforblockheads:block/black_counter_front"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "cookingforblockheads:block/black_fridge_front"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "cookingforblockheads:block/black_fridge_side"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "cookingforblockheads:block/black_kitchen_floor"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "cookingforblockheads:block/black_oven_front"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "cookingforblockheads:block/black_oven_front_active"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "cookingforblockheads:block/black_oven_side"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "cookingforblockheads:block/black_oven_top"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "cookingforblockheads:block/black_sink_front"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "cookingforblockheads:block/black_sink_top"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "cookingforblockheads:block/blue_cabinet_front"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "cookingforblockheads:block/blue_connector"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "cookingforblockheads:block/blue_cooking_table_front"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "cookingforblockheads:block/blue_cooking_table_top"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "cookingforblockheads:block/blue_counter_front"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "cookingforblockheads:block/blue_fridge_front"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "cookingforblockheads:block/blue_fridge_side"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "cookingforblockheads:block/blue_kitchen_floor"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "cookingforblockheads:block/blue_oven_front"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "cookingforblockheads:block/blue_oven_front_active"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "cookingforblockheads:block/blue_oven_side"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "cookingforblockheads:block/blue_oven_top"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "cookingforblockheads:block/blue_sink_front"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "cookingforblockheads:block/blue_sink_top"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "cookingforblockheads:block/brown_cabinet_front"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "cookingforblockheads:block/brown_connector"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "cookingforblockheads:block/brown_cooking_table_front"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "cookingforblockheads:block/brown_cooking_table_top"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "cookingforblockheads:block/brown_counter_front"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "cookingforblockheads:block/brown_fridge_front"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "cookingforblockheads:block/brown_fridge_side"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "cookingforblockheads:block/brown_kitchen_floor"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "cookingforblockheads:block/brown_oven_front"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "cookingforblockheads:block/brown_oven_front_active"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "cookingforblockheads:block/brown_oven_side"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "cookingforblockheads:block/brown_oven_top"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "cookingforblockheads:block/brown_sink_front"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "cookingforblockheads:block/brown_sink_top"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "cookingforblockheads:block/cabinet_front"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "cookingforblockheads:block/connector"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "cookingforblockheads:block/cooking_table_front"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "cookingforblockheads:block/cooking_table_top"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "cookingforblockheads:block/counter_front"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "cookingforblockheads:block/cow_jar"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "cookingforblockheads:block/cutting_board"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "cookingforblockheads:block/cyan_cabinet_front"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "cookingforblockheads:block/cyan_connector"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "cookingforblockheads:block/cyan_cooking_table_front"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "cookingforblockheads:block/cyan_cooking_table_top"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "cookingforblockheads:block/cyan_counter_front"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "cookingforblockheads:block/cyan_fridge_front"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "cookingforblockheads:block/cyan_fridge_side"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "cookingforblockheads:block/cyan_kitchen_floor"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "cookingforblockheads:block/cyan_oven_front"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "cookingforblockheads:block/cyan_oven_front_active"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "cookingforblockheads:block/cyan_oven_side"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "cookingforblockheads:block/cyan_oven_top"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "cookingforblockheads:block/cyan_sink_front"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "cookingforblockheads:block/cyan_sink_top"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "cookingforblockheads:block/fruit_basket"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "cookingforblockheads:block/gray_cabinet_front"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "cookingforblockheads:block/gray_connector"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "cookingforblockheads:block/gray_cooking_table_front"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "cookingforblockheads:block/gray_cooking_table_top"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "cookingforblockheads:block/gray_counter_front"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "cookingforblockheads:block/gray_fridge_front"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "cookingforblockheads:block/gray_fridge_side"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "cookingforblockheads:block/gray_kitchen_floor"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "cookingforblockheads:block/gray_oven_front"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "cookingforblockheads:block/gray_oven_front_active"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "cookingforblockheads:block/gray_oven_side"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "cookingforblockheads:block/gray_oven_top"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "cookingforblockheads:block/gray_sink_front"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "cookingforblockheads:block/gray_sink_top"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "cookingforblockheads:block/green_cabinet_front"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "cookingforblockheads:block/green_connector"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "cookingforblockheads:block/green_cooking_table_front"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "cookingforblockheads:block/green_cooking_table_top"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "cookingforblockheads:block/green_counter_front"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "cookingforblockheads:block/green_fridge_front"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "cookingforblockheads:block/green_fridge_side"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "cookingforblockheads:block/green_kitchen_floor"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "cookingforblockheads:block/green_oven_front"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "cookingforblockheads:block/green_oven_front_active"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "cookingforblockheads:block/green_oven_side"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "cookingforblockheads:block/green_oven_top"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "cookingforblockheads:block/green_sink_front"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "cookingforblockheads:block/green_sink_top"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "cookingforblockheads:block/kitchen_counter_top"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "cookingforblockheads:block/kitchen_oak_side"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "cookingforblockheads:block/light_blue_cabinet_front"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "cookingforblockheads:block/light_blue_connector"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "cookingforblockheads:block/light_blue_cooking_table_front"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "cookingforblockheads:block/light_blue_cooking_table_top"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "cookingforblockheads:block/light_blue_counter_front"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "cookingforblockheads:block/light_blue_fridge_front"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "cookingforblockheads:block/light_blue_fridge_side"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "cookingforblockheads:block/light_blue_kitchen_floor"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "cookingforblockheads:block/light_blue_oven_front"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "cookingforblockheads:block/light_blue_oven_front_active"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "cookingforblockheads:block/light_blue_oven_side"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "cookingforblockheads:block/light_blue_oven_top"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "cookingforblockheads:block/light_blue_sink_front"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "cookingforblockheads:block/light_blue_sink_top"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "cookingforblockheads:block/light_gray_cabinet_front"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "cookingforblockheads:block/light_gray_connector"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "cookingforblockheads:block/light_gray_cooking_table_front"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "cookingforblockheads:block/light_gray_cooking_table_top"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "cookingforblockheads:block/light_gray_counter_front"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "cookingforblockheads:block/light_gray_fridge_front"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "cookingforblockheads:block/light_gray_fridge_side"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "cookingforblockheads:block/light_gray_kitchen_floor"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "cookingforblockheads:block/light_gray_oven_front"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "cookingforblockheads:block/light_gray_oven_front_active"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "cookingforblockheads:block/light_gray_oven_side"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "cookingforblockheads:block/light_gray_oven_top"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "cookingforblockheads:block/light_gray_sink_front"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "cookingforblockheads:block/light_gray_sink_top"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "cookingforblockheads:block/lime_cabinet_front"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "cookingforblockheads:block/lime_connector"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "cookingforblockheads:block/lime_cooking_table_front"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "cookingforblockheads:block/lime_cooking_table_top"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "cookingforblockheads:block/lime_counter_front"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "cookingforblockheads:block/lime_fridge_front"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "cookingforblockheads:block/lime_fridge_side"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "cookingforblockheads:block/lime_kitchen_floor"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "cookingforblockheads:block/lime_oven_front"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "cookingforblockheads:block/lime_oven_front_active"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "cookingforblockheads:block/lime_oven_side"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "cookingforblockheads:block/lime_oven_top"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "cookingforblockheads:block/lime_sink_front"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "cookingforblockheads:block/lime_sink_top"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "cookingforblockheads:block/magenta_cabinet_front"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "cookingforblockheads:block/magenta_connector"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "cookingforblockheads:block/magenta_cooking_table_front"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "cookingforblockheads:block/magenta_cooking_table_top"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "cookingforblockheads:block/magenta_counter_front"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "cookingforblockheads:block/magenta_fridge_front"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "cookingforblockheads:block/magenta_fridge_side"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "cookingforblockheads:block/magenta_kitchen_floor"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "cookingforblockheads:block/magenta_oven_front"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "cookingforblockheads:block/magenta_oven_front_active"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "cookingforblockheads:block/magenta_oven_side"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "cookingforblockheads:block/magenta_oven_top"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "cookingforblockheads:block/magenta_sink_front"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "cookingforblockheads:block/magenta_sink_top"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "cookingforblockheads:block/milk_jar"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "cookingforblockheads:block/orange_cabinet_front"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "cookingforblockheads:block/orange_connector"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "cookingforblockheads:block/orange_cooking_table_front"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "cookingforblockheads:block/orange_cooking_table_top"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "cookingforblockheads:block/orange_counter_front"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "cookingforblockheads:block/orange_fridge_front"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "cookingforblockheads:block/orange_fridge_side"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "cookingforblockheads:block/orange_kitchen_floor"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "cookingforblockheads:block/orange_oven_front"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "cookingforblockheads:block/orange_oven_front_active"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "cookingforblockheads:block/orange_oven_side"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "cookingforblockheads:block/orange_oven_top"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "cookingforblockheads:block/orange_sink_front"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "cookingforblockheads:block/orange_sink_top"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "cookingforblockheads:block/pink_cabinet_front"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "cookingforblockheads:block/pink_connector"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "cookingforblockheads:block/pink_cooking_table_front"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "cookingforblockheads:block/pink_cooking_table_top"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "cookingforblockheads:block/pink_counter_front"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "cookingforblockheads:block/pink_fridge_front"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "cookingforblockheads:block/pink_fridge_side"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "cookingforblockheads:block/pink_kitchen_floor"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "cookingforblockheads:block/pink_oven_front"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "cookingforblockheads:block/pink_oven_front_active"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "cookingforblockheads:block/pink_oven_side"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "cookingforblockheads:block/pink_oven_top"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "cookingforblockheads:block/pink_sink_front"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "cookingforblockheads:block/pink_sink_top"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "cookingforblockheads:block/purple_cabinet_front"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "cookingforblockheads:block/purple_connector"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "cookingforblockheads:block/purple_cooking_table_front"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "cookingforblockheads:block/purple_cooking_table_top"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "cookingforblockheads:block/purple_counter_front"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "cookingforblockheads:block/purple_fridge_front"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "cookingforblockheads:block/purple_fridge_side"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "cookingforblockheads:block/purple_kitchen_floor"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "cookingforblockheads:block/purple_oven_front"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "cookingforblockheads:block/purple_oven_front_active"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "cookingforblockheads:block/purple_oven_side"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "cookingforblockheads:block/purple_oven_top"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "cookingforblockheads:block/purple_sink_front"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "cookingforblockheads:block/purple_sink_top"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "cookingforblockheads:block/red_cabinet_front"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "cookingforblockheads:block/red_connector"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "cookingforblockheads:block/red_cooking_table_front"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "cookingforblockheads:block/red_cooking_table_top"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "cookingforblockheads:block/red_counter_front"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "cookingforblockheads:block/red_fridge_front"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "cookingforblockheads:block/red_fridge_side"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "cookingforblockheads:block/red_kitchen_floor"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "cookingforblockheads:block/red_oven_front"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "cookingforblockheads:block/red_oven_front_active"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "cookingforblockheads:block/red_oven_side"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "cookingforblockheads:block/red_oven_top"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "cookingforblockheads:block/red_sink_front"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "cookingforblockheads:block/red_sink_top"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "cookingforblockheads:block/sink_front"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "cookingforblockheads:block/sink_top"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "cookingforblockheads:block/spice_rack"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "cookingforblockheads:block/toaster"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "cookingforblockheads:block/tool_rack"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "cookingforblockheads:block/white_cabinet_front"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "cookingforblockheads:block/white_connector"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "cookingforblockheads:block/white_cooking_table_front"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "cookingforblockheads:block/white_cooking_table_top"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "cookingforblockheads:block/white_counter_front"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "cookingforblockheads:block/white_fridge_front"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "cookingforblockheads:block/white_fridge_side"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "cookingforblockheads:block/white_kitchen_floor"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "cookingforblockheads:block/white_oven_front"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "cookingforblockheads:block/white_oven_front_active"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "cookingforblockheads:block/white_oven_side"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "cookingforblockheads:block/white_oven_top"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "cookingforblockheads:block/white_sink_front"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "cookingforblockheads:block/white_sink_top"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "cookingforblockheads:block/yellow_cabinet_front"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "cookingforblockheads:block/yellow_connector"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "cookingforblockheads:block/yellow_cooking_table_front"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "cookingforblockheads:block/yellow_cooking_table_top"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "cookingforblockheads:block/yellow_counter_front"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "cookingforblockheads:block/yellow_fridge_front"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "cookingforblockheads:block/yellow_fridge_side"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "cookingforblockheads:block/yellow_kitchen_floor"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "cookingforblockheads:block/yellow_oven_front"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "cookingforblockheads:block/yellow_oven_front_active"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "cookingforblockheads:block/yellow_oven_side"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "cookingforblockheads:block/yellow_oven_top"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "cookingforblockheads:block/yellow_sink_front"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "cookingforblockheads:block/yellow_sink_top"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "cookingforblockheads:item/crafting_book"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "cookingforblockheads:item/heating_unit"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "cookingforblockheads:item/ice_unit"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "cookingforblockheads:item/no_filter_edition"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "cookingforblockheads:item/preservation_chamber"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "cookingforblockheads:item/recipe_book"
+    }
+  ]
+}

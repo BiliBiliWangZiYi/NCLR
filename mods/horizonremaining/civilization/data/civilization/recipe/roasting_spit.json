@@ -1,0 +1,13 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    "minecraft:stick",
+    "minecraft:stick",
+    "#civilization:cutting_tools"
+  ],
+  "result": {
+    "id": "civilization:roasting_spit",
+    "count": 2
+  }
+}

@@ -1,0 +1,6 @@
+{
+  "model": {
+    "type": "minecraft:model",
+    "model": "advancedperipherals:block/player_detector"
+  }
+}

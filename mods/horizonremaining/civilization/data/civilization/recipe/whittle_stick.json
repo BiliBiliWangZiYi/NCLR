@@ -1,0 +1,12 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    "civilization:firewood",
+    "#civilization:cutting_tools"
+  ],
+  "result": {
+    "id": "minecraft:stick",
+    "count": 1
+  }
+}

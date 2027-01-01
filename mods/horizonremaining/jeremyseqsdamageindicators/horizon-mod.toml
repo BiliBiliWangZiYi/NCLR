@@ -1,0 +1,11 @@
+id = "jeremyseqsdamageindicators"
+name = "JeremySeq's Damage Indicators"
+version = "2.3.1-h1"
+authors = ["JeremySeq (original)", "ItsTheLemon (Horizon port)"]
+license = "MIT"
+api = "0.2"
+side = "client"
+capabilities = ["registries"]
+description = "Damage numbers, a hit marker, and an arrow that shows where the damage came from. Unofficial Horizon port of JeremySeq's Damage Indicators by JeremySeq, https://github.com/JeremySeq/DamageIndicators."
+credits = "Original mod: JeremySeq's Damage Indicators by JeremySeq, https://github.com/JeremySeq/DamageIndicators"
+homepage = "https://github.com/ItsTheLemon/horizon-damage-indicators"

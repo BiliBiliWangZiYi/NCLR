@@ -1,0 +1,18 @@
+{
+  "type": "papillon_end:builder_structure",
+  "layout": "village",
+  "biomes": [
+    "papillon_end:chorus_forest",
+    "papillon_end:crystal_fields",
+    "papillon_end:void_marsh",
+    "papillon_end:obsidian_desert",
+    "papillon_end:star_glacier",
+    "papillon_end:amber_grove",
+    "papillon_end:ember_wastes",
+    "papillon_end:dawn_meadows",
+    "papillon_end:opal_forest"
+  ],
+  "spawn_overrides": {},
+  "step": "surface_structures",
+  "terrain_adaptation": "none"
+}

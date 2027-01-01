@@ -1,0 +1,8 @@
+{
+  "variants": {
+    "": {
+      "model": "civilization:block/straw_mat",
+      "y": 0
+    }
+  }
+}

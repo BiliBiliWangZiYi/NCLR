@@ -1,0 +1,7 @@
+{
+  "type": "civilization:surface_rubble_cluster",
+  "block": "civilization:pyrite_rubble",
+  "min_piles": 1,
+  "max_piles": 3,
+  "radius": 3
+}

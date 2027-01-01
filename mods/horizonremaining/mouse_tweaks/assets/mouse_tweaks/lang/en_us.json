@@ -1,0 +1,10 @@
+{
+  "mouse_tweaks.header": "Mouse Tweaks",
+  "mouse_tweaks.mouse_tweaks": "Mouse Tweaks controls",
+  "mouse_tweaks.mouse_tweaks.tooltip": "Right-drag places one per slot, left-drag gathers the held item, Shift + left-drag moves every slot.",
+  "mouse_tweaks.mouse_tweaks_wheel": "Scroll wheel moves items",
+  "mouse_tweaks.mouse_tweaks_wheel.tooltip": "Down sends one item of the slot to the other side, up brings one back.",
+  "mouse_tweaks.sort": "Sort buttons",
+  "mouse_tweaks.sort.tooltip": "Sorts the inventory, chests, barrels, ender chests and shulker boxes in creative tab order, merging stacks.",
+  "mouse_tweaks.sort_key": "Sort key"
+}

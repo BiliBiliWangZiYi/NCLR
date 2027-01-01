@@ -1,0 +1,14 @@
+{
+  "template": "minecraft:wolf",
+  "shadow_radius": 0.972,
+  "sounds": {
+    "ambient": "minecraft:entity.ender_dragon.ambient",
+    "hurt": "minecraft:entity.ender_dragon.hurt",
+    "death": "minecraft:entity.ender_dragon.death"
+  },
+  "passenger_attachments": [
+    0,
+    1.3175,
+    -0.3
+  ]
+}

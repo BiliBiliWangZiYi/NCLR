@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "group": "double_cabinet",
+  "pattern": [
+    "AA",
+    "CC",
+    "AA"
+  ],
+  "key": {
+    "A": "minecraft:dark_oak_log",
+    "C": "mcwfurnitures:cabinet_door"
+  },
+  "result": {
+    "count": 4,
+    "id": "mcwfurnitures:dark_oak_double_kitchen_cabinet"
+  }
+}

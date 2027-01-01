@@ -1,0 +1,5 @@
+{
+  "template": "minecraft:snowball",
+  "item": "papillon_end:crystal_shard",
+  "damage": 3.0
+}

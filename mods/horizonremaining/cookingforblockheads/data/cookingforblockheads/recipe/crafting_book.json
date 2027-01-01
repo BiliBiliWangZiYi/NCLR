@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    " D ",
+    "CBC",
+    " D "
+  ],
+  "key": {
+    "D": "minecraft:diamond_block",
+    "C": "minecraft:crafting_table",
+    "B": "cookingforblockheads:recipe_book"
+  },
+  "result": {
+    "id": "cookingforblockheads:crafting_book"
+  }
+}

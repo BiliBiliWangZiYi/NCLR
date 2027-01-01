@@ -1,0 +1,8 @@
+{
+  "replace": false,
+  "values": [
+    "mocreatures_horizon:cooked_venison",
+    "mocreatures_horizon:cooked_turkey",
+    "mocreatures_horizon:cooked_ostrich"
+  ]
+}

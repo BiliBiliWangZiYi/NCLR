@@ -1,0 +1,8 @@
+{
+  "type": "minecraft:stonecutting",
+  "ingredient": "papillon_end:polished_veiled_obsidian",
+  "result": {
+    "id": "papillon_end:builder_brick_slab",
+    "count": 2
+  }
+}

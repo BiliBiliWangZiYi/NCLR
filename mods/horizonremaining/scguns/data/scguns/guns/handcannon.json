@@ -1,0 +1,43 @@
+{
+  "type": "shotgun",
+  "smoke": 15,
+  "damage": 15.5,
+  "reload": 74,
+  "pellets": 18,
+  "spread": 6.0,
+  "life": 28,
+  "falloff": {
+    "start": 5.0,
+    "end": 15.0,
+    "min": 0.2
+  },
+  "sounds": {
+    "reload": [
+      [
+        0.2083,
+        "scguns:item.gun_rustle.gun_rustle"
+      ],
+      [
+        0.7083,
+        "scguns:item.slap.slap"
+      ],
+      [
+        1.5,
+        "scguns:item.rack.rack"
+      ],
+      [
+        2.375,
+        "scguns:item.rusty_gnat.copper_jam"
+      ],
+      [
+        2.7083,
+        "scguns:item.rack.rack"
+      ]
+    ]
+  },
+  "muzzle": [
+    0.27,
+    -0.08,
+    0.28
+  ]
+}

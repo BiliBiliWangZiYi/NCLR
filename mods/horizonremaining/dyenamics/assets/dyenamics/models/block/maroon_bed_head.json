@@ -1,0 +1,9 @@
+{
+  "parent": "minecraft:block/template_bed_head",
+  "textures": {
+    "particle": "dyenamics:block/maroon_wool",
+    "east": "dyenamics:block/maroon_wool",
+    "west": "dyenamics:block/maroon_wool",
+    "up": "dyenamics:block/maroon_wool"
+  }
+}

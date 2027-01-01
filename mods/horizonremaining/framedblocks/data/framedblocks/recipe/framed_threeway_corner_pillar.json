@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "building",
+  "key": {
+    "P": "framedblocks:framed_corner_pillar",
+    "E": "framedblocks:framed_slab_edge"
+  },
+  "pattern": [
+    "P",
+    "E"
+  ],
+  "result": {
+    "count": 1,
+    "id": "framedblocks:framed_threeway_corner_pillar"
+  }
+}

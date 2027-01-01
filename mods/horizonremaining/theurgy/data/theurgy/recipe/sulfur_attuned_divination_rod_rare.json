@@ -1,0 +1,19 @@
+{
+  "category": "misc",
+  "key": {
+    "A": "#c:gems/amethyst",
+    "G": "#c:glass_blocks",
+    "R": "#c:rods/wooden",
+    "S": "#theurgy:alchemical_sulfurs/rare"
+  },
+  "pattern": [
+    " GS",
+    " AG",
+    "R  "
+  ],
+  "result": {
+    "count": 1,
+    "id": "theurgy:sulfur_attuned_divination_rod_rare"
+  },
+  "type": "minecraft:crafting_shaped"
+}

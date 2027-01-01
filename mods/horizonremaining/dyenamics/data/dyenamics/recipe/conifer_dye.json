@@ -1,0 +1,13 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "group": "conifer_dye",
+  "ingredients": [
+    "minecraft:yellow_dye",
+    "minecraft:lime_dye",
+    "minecraft:light_gray_dye"
+  ],
+  "result": {
+    "id": "dyenamics:conifer_dye",
+    "count": 3
+  }
+}

@@ -1,0 +1,38 @@
+{
+  "template": "minecraft:iron_block",
+  "properties": {
+    "hardness": 2.2,
+    "explosion_resistance": 11.9,
+    "sounds": "minecraft:iron_block"
+  },
+  "state_properties": {
+    "facing": {
+      "type": "enum",
+      "values": [
+        "north",
+        "south",
+        "east",
+        "west",
+        "up",
+        "down"
+      ]
+    },
+    "spin": {
+      "type": "enum",
+      "values": [
+        "0",
+        "1",
+        "2",
+        "3"
+      ]
+    },
+    "powered": {
+      "type": "boolean"
+    }
+  },
+  "default_state": {
+    "facing": "north",
+    "spin": "0",
+    "powered": "false"
+  }
+}

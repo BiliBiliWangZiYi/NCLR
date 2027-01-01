@@ -1,0 +1,13 @@
+id = "modmenu_unofficial"
+namespaces = ["modmenu"]
+name = "Mod Menu - (Unofficial)"
+version = "1.0.1"
+description = "Unofficial Horizon port of Mod Menu: a searchable list of your mods, their details, links, updates and settings, in the colours of the Horizon launcher."
+authors = ["Kriby45"]
+credits = "Based on Mod Menu 21.0.3 by Prospector, haykam821, gniftygnome, TerraformersMC and its contributors. Translations from Mod Menu."
+license = "MIT"
+homepage = "https://modrinth.com/mod/modmenu"
+api = "0.2"
+side = "client"
+capabilities = ["registries"]
+ported_from = { id = "modmenu", version = "21.0.3", license = "MIT", url = "https://modrinth.com/mod/modmenu" }

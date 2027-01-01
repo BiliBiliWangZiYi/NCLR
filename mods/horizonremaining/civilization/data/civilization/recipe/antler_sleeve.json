@@ -1,0 +1,12 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "equipment",
+  "ingredients": [
+    "civilization:antler",
+    "#civilization:cutting_tools"
+  ],
+  "result": {
+    "id": "civilization:antler_sleeve",
+    "count": 1
+  }
+}

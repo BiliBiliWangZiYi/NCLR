@@ -1,0 +1,7 @@
+{
+  "template": "minecraft:stone_pressure_plate",
+  "item": true,
+  "properties": {
+    "light": 15
+  }
+}

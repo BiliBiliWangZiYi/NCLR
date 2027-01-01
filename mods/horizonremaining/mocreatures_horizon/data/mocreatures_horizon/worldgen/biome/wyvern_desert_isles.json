@@ -1,0 +1,41 @@
+{
+  "temperature": 0.4,
+  "downfall": 0.0,
+  "has_precipitation": false,
+  "carvers": [],
+  "attributes": {
+    "minecraft:gameplay/natural_mob_spawns": {
+      "argument": {
+        "spawn_costs": {},
+        "spawns_by_category": {}
+      },
+      "modifier": "overlay"
+    }
+  },
+  "effects": {
+    "water_color": "#775757"
+  },
+  "features": [
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [
+      "mocreatures_horizon:wyvern_iron_ore",
+      "mocreatures_horizon:wyvern_gold_ore",
+      "mocreatures_horizon:wyvern_diamond_ore",
+      "mocreatures_horizon:wyvern_lapis_ore",
+      "mocreatures_horizon:wyvern_emerald_ore"
+    ],
+    [],
+    [],
+    [
+      "minecraft:patch_dead_bush_2",
+      "minecraft:patch_cactus_desert",
+      "minecraft:patch_sugar_cane_desert"
+    ],
+    []
+  ]
+}

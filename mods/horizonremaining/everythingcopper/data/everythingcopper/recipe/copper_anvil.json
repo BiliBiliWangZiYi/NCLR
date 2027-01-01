@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "key": {
+    "B": "minecraft:copper_block",
+    "#": "minecraft:copper_ingot"
+  },
+  "pattern": [
+    "BBB",
+    " # ",
+    "###"
+  ],
+  "result": {
+    "id": "everythingcopper:copper_anvil",
+    "count": 1
+  }
+}

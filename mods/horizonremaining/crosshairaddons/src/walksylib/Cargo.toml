@@ -1,0 +1,10 @@
+[package]
+name = "crosshairaddons_walksylib"
+version = "0.1.0"
+edition = "2024"
+
+# Standalone check here. A mod vendors a copy (Cargo.toml and src/) as `src/walksylib/`,
+# points that copy at its own SDK, and copies assets/walksylib into its own assets.
+[dependencies]
+horizon-mod-api = { path = "../../../../../crates/horizon-mod-api" }
+

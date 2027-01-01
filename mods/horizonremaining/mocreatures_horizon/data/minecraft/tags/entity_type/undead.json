@@ -1,0 +1,18 @@
+{
+  "replace": false,
+  "values": [
+    "mocreatures_horizon:ghost_arctic_wyvern",
+    "mocreatures_horizon:ghost_cave_wyvern",
+    "mocreatures_horizon:ghost_dark_wyvern",
+    "mocreatures_horizon:ghost_jungle_wyvern",
+    "mocreatures_horizon:ghost_light_wyvern",
+    "mocreatures_horizon:ghost_mother_wyvern",
+    "mocreatures_horizon:ghost_mountain_wyvern",
+    "mocreatures_horizon:ghost_sand_wyvern",
+    "mocreatures_horizon:ghost_sea_wyvern",
+    "mocreatures_horizon:ghost_sun_wyvern",
+    "mocreatures_horizon:ghost_swamp_wyvern",
+    "mocreatures_horizon:ghost_undead_wyvern",
+    "mocreatures_horizon:undead_wyvern"
+  ]
+}

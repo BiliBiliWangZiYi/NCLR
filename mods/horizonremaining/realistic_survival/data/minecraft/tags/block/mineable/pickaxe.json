@@ -1,0 +1,29 @@
+{
+  "replace": false,
+  "values": [
+    {
+      "id": "realistic_survival:kettle",
+      "required": false
+    },
+    {
+      "id": "realistic_survival:rock_salt_ore",
+      "required": false
+    },
+    {
+      "id": "realistic_survival:fireplace",
+      "required": false
+    },
+    {
+      "id": "realistic_survival:stove",
+      "required": false
+    },
+    {
+      "id": "realistic_survival:air_pump",
+      "required": false
+    },
+    {
+      "id": "realistic_survival:millstone",
+      "required": false
+    }
+  ]
+}

@@ -1,0 +1,10 @@
+{
+  "model": {
+    "type": "minecraft:special",
+    "base": "framedblocks:item/framed_post",
+    "model": {
+      "type": "framedblocks:camo",
+      "frame": "framedblocks:framed_post"
+    }
+  }
+}

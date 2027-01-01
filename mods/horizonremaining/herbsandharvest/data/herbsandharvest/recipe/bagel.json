@@ -1,0 +1,19 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    [
+      "herbsandharvest:barley",
+      "herbsandharvest:oats_item",
+      "herbsandharvest:rice_item",
+      "herbsandharvest:rye"
+    ],
+    "minecraft:honey_bottle",
+    "herbsandharvest:barley",
+    "herbsandharvest:salt"
+  ],
+  "result": {
+    "id": "herbsandharvest:bagel",
+    "count": 4
+  }
+}

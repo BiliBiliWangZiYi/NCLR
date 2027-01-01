@@ -1,0 +1,19 @@
+CraftEngine Client (Horizon native port)
+Copyright (C) CraftEngine-Horizon contributors
+
+This program is free software: you can redistribute it and/or modify it under the
+terms of the GNU General Public License as published by the Free Software
+Foundation, version 3 of the License ONLY (GPL-3.0-only). This program comes with
+ABSOLUTELY NO WARRANTY. See the LICENSE file in this archive for the full text.
+
+Upstream attribution (GPL-3.0):
+- CraftEngine Client (`craft-engine-client-mod`, branch `fabric/26.3`):
+  jhqwqmc and CraftEngine contributors
+  https://github.com/Xiao-MoMi/craft-engine-client-mod
+- CraftEngine (server plugin and protocol, `craftengine:*` channels):
+  Xiao-MoMi and CraftEngine contributors
+  https://github.com/Xiao-MoMi/CraftEngine
+
+The original upstream Java / Fabric client implementation was ported to Rust for
+the Horizon native mod SDK (Minecraft 26.3). The `icon.png` icon and the upstream
+`en_us.json` / `zh_cn.json` language strings originate from the upstream project.

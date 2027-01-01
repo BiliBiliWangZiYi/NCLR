@@ -1,0 +1,10 @@
+{
+  "type": "neoforge:add_spawns",
+  "biomes": "#mocreatures_horizon:fox_red_habitat",
+  "spawners": {
+    "type": "mocreatures_horizon:fox_red",
+    "weight": 10,
+    "minCount": 1,
+    "maxCount": 1
+  }
+}

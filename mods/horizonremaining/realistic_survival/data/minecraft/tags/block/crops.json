@@ -1,0 +1,17 @@
+{
+  "replace": false,
+  "values": [
+    {
+      "id": "realistic_survival:flax",
+      "required": false
+    },
+    {
+      "id": "realistic_survival:barley",
+      "required": false
+    },
+    {
+      "id": "realistic_survival:rye",
+      "required": false
+    }
+  ]
+}

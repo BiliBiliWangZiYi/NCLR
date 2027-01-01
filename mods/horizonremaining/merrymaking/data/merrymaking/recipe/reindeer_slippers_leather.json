@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "equipment",
+  "key": {
+    "L": "minecraft:leather",
+    "W": "minecraft:red_wool"
+  },
+  "pattern": [
+    "L L",
+    "LWL"
+  ],
+  "result": {
+    "count": 1,
+    "id": "merrymaking:reindeer_slippers_leather"
+  }
+}

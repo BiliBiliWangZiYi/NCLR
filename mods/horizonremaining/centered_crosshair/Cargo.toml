@@ -1,0 +1,13 @@
+[package]
+name = "port-centered_crosshair"
+version = "1.0.0"
+edition = "2021"
+license = "MIT"
+publish = false
+description = "Centered Crosshair, a native mod: the HUD crosshair centred at the true window centre. 1:1 port of JustAlittleWolf/centered-crosshair (MIT)."
+
+[dependencies]
+horizon-mod-api = { path = "../../../crates/horizon-mod-api" }
+
+[lib]
+path = "src/lib.rs"

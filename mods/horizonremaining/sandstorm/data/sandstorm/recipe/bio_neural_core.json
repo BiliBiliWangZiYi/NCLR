@@ -1,0 +1,19 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    " N ",
+    "MDM",
+    " A "
+  ],
+  "key": {
+    "A": "sandstorm:nano_actuator",
+    "D": "sandstorm:tech_disc",
+    "M": "sandstorm:radioprotective_melanin",
+    "N": "sandstorm:neuroactive_alkaloids"
+  },
+  "result": {
+    "count": 1,
+    "id": "sandstorm:bio_neural_core"
+  }
+}

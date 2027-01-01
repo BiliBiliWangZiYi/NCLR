@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "group": "end_table",
+  "pattern": [
+    "A",
+    "B"
+  ],
+  "key": {
+    "A": "mcwfurnitures:cherry_table",
+    "B": "minecraft:cherry_log"
+  },
+  "result": {
+    "count": 1,
+    "id": "mcwfurnitures:cherry_end_table"
+  }
+}

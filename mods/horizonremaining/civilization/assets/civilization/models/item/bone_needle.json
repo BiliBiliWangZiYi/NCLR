@@ -1,0 +1,29 @@
+{
+  "parent": "minecraft:block/block",
+  "textures": {
+    "kernel": "civilization:block/forage_kernel",
+    "pith": "civilization:block/forage_pith",
+    "particle": "civilization:block/forage_pith"
+  },
+  "display": {
+    "gui": {
+      "rotation": [
+        25,
+        330,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ]
+    }
+  },
+  "elements": [
+    {"from":[7.575,2.0,7.575],"to":[8.425,12.0,8.425],"faces":{"west":{"texture":"#pith","uv":[8,1,9,16]},"east":{"texture":"#pith","uv":[8,1,9,16]},"down":{"texture":"#pith","uv":[8,8,9,9]},"up":{"texture":"#pith","uv":[8,8,9,9]},"north":{"texture":"#pith","uv":[8,1,9,16]},"south":{"texture":"#pith","uv":[8,1,9,16]}},"rotation":{"axis":"z","angle":0,"origin":[8,2,8]}},
+    {"from":[6.9,11.5,7.625],"to":[7.5,13.9,8.375],"faces":{"west":{"texture":"#kernel","uv":[8,0,9,4]},"east":{"texture":"#kernel","uv":[8,0,9,4]},"down":{"texture":"#kernel","uv":[6,8,7,9]},"up":{"texture":"#kernel","uv":[6,8,7,9]},"north":{"texture":"#kernel","uv":[6,0,7,4]},"south":{"texture":"#kernel","uv":[6,0,7,4]}}},
+    {"from":[8.5,11.5,7.625],"to":[9.1,13.9,8.375],"faces":{"west":{"texture":"#kernel","uv":[8,0,9,4]},"east":{"texture":"#kernel","uv":[8,0,9,4]},"down":{"texture":"#kernel","uv":[9,8,10,9]},"up":{"texture":"#kernel","uv":[9,8,10,9]},"north":{"texture":"#kernel","uv":[9,0,10,4]},"south":{"texture":"#kernel","uv":[9,0,10,4]}}},
+    {"from":[7.0,13.7,7.625],"to":[9.0,14.3,8.375],"faces":{"west":{"texture":"#pith","uv":[8,0,9,1]},"east":{"texture":"#pith","uv":[8,0,9,1]},"down":{"texture":"#pith","uv":[6,8,9,9]},"up":{"texture":"#pith","uv":[6,8,9,9]},"north":{"texture":"#pith","uv":[6,0,9,1]},"south":{"texture":"#pith","uv":[6,0,9,1]}}},
+    {"from":[7.79,1.05,7.775],"to":[8.21,2.55,8.225],"faces":{"west":{"texture":"#pith","uv":[8,14,9,16]},"east":{"texture":"#pith","uv":[8,14,9,16]},"down":{"texture":"#pith","uv":[8,8,9,9]},"up":{"texture":"#pith","uv":[8,8,9,9]},"north":{"texture":"#pith","uv":[8,14,9,16]},"south":{"texture":"#pith","uv":[8,14,9,16]}}}
+  ]
+}

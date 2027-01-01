@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "equipment",
+  "pattern": [
+    "SSS",
+    "HSH"
+  ],
+  "key": {
+    "S": "mocreatures_horizon:ancient_silver_ingot",
+    "H": "mocreatures_horizon:hide"
+  },
+  "result": {
+    "id": "mocreatures_horizon:ninja_sai",
+    "count": 1
+  }
+}

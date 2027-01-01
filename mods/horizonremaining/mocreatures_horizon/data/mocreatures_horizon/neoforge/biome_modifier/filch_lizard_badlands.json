@@ -1,0 +1,10 @@
+{
+  "type": "neoforge:add_spawns",
+  "biomes": "#mocreatures_horizon:filch_lizard_badlands",
+  "spawners": {
+    "type": "mocreatures_horizon:filch_lizard_badlands",
+    "weight": 6,
+    "minCount": 1,
+    "maxCount": 2
+  }
+}

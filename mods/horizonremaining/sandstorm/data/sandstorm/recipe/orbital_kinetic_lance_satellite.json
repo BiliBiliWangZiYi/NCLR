@@ -1,0 +1,19 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    " K ",
+    "TDT",
+    " M "
+  ],
+  "key": {
+    "D": "sandstorm:tech_disc",
+    "K": "sandstorm:kinetic_slug",
+    "M": "sandstorm:mantle_alloy_ingot",
+    "T": "sandstorm:superconductor_toroid"
+  },
+  "result": {
+    "count": 1,
+    "id": "sandstorm:orbital_kinetic_lance_satellite"
+  }
+}

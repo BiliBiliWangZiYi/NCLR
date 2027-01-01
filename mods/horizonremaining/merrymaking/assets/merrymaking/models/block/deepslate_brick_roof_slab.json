@@ -1,0 +1,8 @@
+{
+  "parent": "minecraft:block/slab",
+  "textures": {
+    "bottom": "merrymaking:block/mat_deepslate",
+    "top": "merrymaking:block/mat_deepslate",
+    "side": "merrymaking:block/mat_deepslate"
+  }
+}

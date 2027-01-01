@@ -1,0 +1,32 @@
+{
+  "parent": "minecraft:block/block",
+  "textures": {
+    "bamboo_block": "minecraft:block/bamboo_block",
+    "green_concrete": "minecraft:block/green_concrete",
+    "particle": "minecraft:block/bamboo_block"
+  },
+  "display": {
+    "gui": {
+      "rotation": [
+        25,
+        330,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "translation": [
+        0,
+        0,
+        0
+      ]
+    }
+  },
+  "elements": [
+    {"from":[5.4,0,8.4],"to":[6.6,16,9.6],"faces":{"north":{"texture":"#bamboo_block"},"east":{"texture":"#bamboo_block"},"south":{"texture":"#bamboo_block"},"west":{"texture":"#bamboo_block"},"up":{"texture":"#bamboo_block"},"down":{"texture":"#bamboo_block"}}},
+    {"from":[9.4,0,5.4],"to":[10.6,16,6.6],"faces":{"north":{"texture":"#bamboo_block"},"east":{"texture":"#bamboo_block"},"south":{"texture":"#bamboo_block"},"west":{"texture":"#bamboo_block"},"up":{"texture":"#bamboo_block"},"down":{"texture":"#bamboo_block"}}},
+    {"from":[7.4,0,6.6],"to":[8.6,16,7.4],"faces":{"north":{"texture":"#green_concrete"},"east":{"texture":"#green_concrete"},"south":{"texture":"#green_concrete"},"west":{"texture":"#green_concrete"},"up":{"texture":"#green_concrete"},"down":{"texture":"#green_concrete"}}}
+  ]
+}

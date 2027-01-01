@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "RSR",
+    "SBS",
+    "RSR"
+  ],
+  "key": {
+    "R": "minecraft:redstone",
+    "S": "minecraft:string",
+    "B": "sophisticatedbackpacks:upgrade_base"
+  },
+  "result": {
+    "id": "sophisticatedbackpacks:filter_upgrade",
+    "count": 1
+  }
+}

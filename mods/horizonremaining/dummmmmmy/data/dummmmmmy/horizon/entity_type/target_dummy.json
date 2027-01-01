@@ -1,0 +1,20 @@
+{
+  "template": "minecraft:husk",
+  "width": 0.6,
+  "height": 2.0,
+  "allowed_in_peaceful": true,
+  "attributes": {
+    "minecraft:max_health": 200.0,
+    "minecraft:movement_speed": 0.0,
+    "minecraft:follow_range": 16.0,
+    "minecraft:armor": 0.0,
+    "minecraft:attack_damage": 0.0,
+    "minecraft:knockback_resistance": 1.0
+  },
+  "sounds": {
+    "ambient": "none",
+    "hurt": "minecraft:entity.armor_stand.hit",
+    "death": "minecraft:entity.armor_stand.break",
+    "step": "none"
+  }
+}

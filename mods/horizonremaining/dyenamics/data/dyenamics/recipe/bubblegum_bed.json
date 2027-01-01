@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "group": "bed",
+  "pattern": [
+    "###",
+    "XXX"
+  ],
+  "key": {
+    "#": "dyenamics:bubblegum_wool",
+    "X": "#minecraft:planks"
+  },
+  "result": {
+    "id": "dyenamics:bubblegum_bed",
+    "count": 1
+  }
+}

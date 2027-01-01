@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    " I ",
+    "IGI",
+    " I "
+  ],
+  "key": {
+    "I": "minecraft:diamond",
+    "G": "buildrust:gold_gear"
+  },
+  "result": {
+    "id": "buildrust:diamond_gear",
+    "count": 1
+  }
+}

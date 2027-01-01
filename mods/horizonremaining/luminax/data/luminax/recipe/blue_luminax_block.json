@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "key": {
+    "a": "minecraft:stone",
+    "b": "#c:dyes/blue",
+    "g": "#c:dusts/glowstone"
+  },
+  "pattern": [
+    "aga",
+    "gbg",
+    "aga"
+  ],
+  "result": {
+    "count": 4,
+    "id": "luminax:blue_luminax_block"
+  }
+}

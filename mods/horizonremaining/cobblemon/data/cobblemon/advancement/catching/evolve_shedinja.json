@@ -1,0 +1,19 @@
+{
+  "display": {
+    "icon": {
+      "id": "cobblemon:pokemon_model"
+    },
+    "title": {
+      "translate": "advancements.cobblemon.evolve_shedinja"
+    },
+    "description": {
+      "translate": "advancements.cobblemon.evolve_shedinja.description"
+    }
+  },
+  "parent": "cobblemon:catching/first_evolution",
+  "criteria": {
+    "evolve_shedinja": {
+      "trigger": "minecraft:impossible"
+    }
+  }
+}

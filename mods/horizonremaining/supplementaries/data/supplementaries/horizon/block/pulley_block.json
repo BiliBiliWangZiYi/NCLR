@@ -1,0 +1,41 @@
+{
+  "template": "minecraft:oak_planks",
+  "item": true,
+  "properties": {
+    "hardness": 1.5,
+    "explosion_resistance": 2.5,
+    "sounds": "minecraft:oak_planks",
+    "requires_tool": false,
+    "occludes": true
+  },
+  "state_properties": {
+    "axis": {
+      "type": "enum",
+      "values": [
+        "x",
+        "y",
+        "z"
+      ]
+    },
+    "flipped": {
+      "type": "enum",
+      "values": [
+        "false",
+        "true"
+      ]
+    },
+    "winding": {
+      "type": "enum",
+      "values": [
+        "chain",
+        "none",
+        "rope"
+      ]
+    }
+  },
+  "default_state": {
+    "axis": "x",
+    "flipped": "false",
+    "winding": "none"
+  }
+}

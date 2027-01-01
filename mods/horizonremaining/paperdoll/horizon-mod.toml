@@ -1,0 +1,14 @@
+id = "paperdoll"
+name = "Paper Doll"
+version = "26.3.0-horizon.3"
+authors = ["Fuzss (original)", "ItsTheLemon (Horizon port)"]
+license = "MPL-2.0"
+# A native mod: Rust in src/, compiled by the launcher against the game build [native] pins.
+api = "0.2"
+side = "client"
+capabilities = ["registries"]
+namespaces = ["paperdoll_config"]
+ported_from = { id = "paperdoll", version = "26.3.x (0883044)", license = "MPL-2.0", url = "https://github.com/Fuzss/paperdoll" }
+description = "A small live model of your player on the HUD while you sprint, swim, crawl, crouch, fly or glide. Unofficial Horizon port of Paper Doll by Fuzss, https://github.com/Fuzss/paperdoll."
+credits = "Original mod: Paper Doll by Fuzss, https://modrinth.com/mod/paper-doll"
+homepage = "https://github.com/ItsTheLemon/horizon-paper-doll"

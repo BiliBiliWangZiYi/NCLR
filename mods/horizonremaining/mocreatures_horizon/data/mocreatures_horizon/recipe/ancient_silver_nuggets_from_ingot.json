@@ -1,0 +1,11 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    "mocreatures_horizon:ancient_silver_ingot"
+  ],
+  "result": {
+    "id": "mocreatures_horizon:ancient_silver_nugget",
+    "count": 9
+  }
+}

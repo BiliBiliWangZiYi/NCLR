@@ -1,0 +1,22 @@
+license = "CC0-1.0"
+id = "3dskinlayers"
+name = "skin_layers_3d"
+version = "1.0.0"
+description = """Behavioral clean-room port of [3D Skin Layers](https://modrinth.com/mod/3dskinlayers) by tr7zw for [Horizon](https://github.com/horizon-rust/horizon). Upstream is licensed under LicenseRef-tr7zw-Protective-License, so this port contains no upstream code or assets; it reimplements the observable behavior and is released under CC0-1.0. Ported by sparticle.
+
+## What 1.0.0 ships
+
+The logic upstream uses to render the skin's second layer as an extruded 3D shell instead of a flat billboard: the pixel volume model (the standard 64x64 skin overlay parsed into per-part shells: head 8x8x8, body 8x12x4, arms and legs 4x12x4, each face sampling its atlas region), greedy quad merging (adjacent opaque overlay pixels merge into the fewest quads), the per-part toggles, the first-person policy (the shell on the player's own head is hidden in first person by default, with an opt-in) and the wobble animation phase.
+
+## Honest status: nothing is visible in game yet
+
+1.0.0 ships the geometry and policy logic (tested) while the draw call stays stock, so no extruded shell is drawn. Horizon added player render layers (horizon-rust/horizon #6257, completed 2026-11-01): register_entity_layers can carry the shell's geometry over a player model and render_player_pre can hide the vanilla second layer. A faithful shell also needs the player's skin pixels to color its faces, and the client skin-read API is still open (horizon-rust/horizon #19506), so the port wires the layer when that lands.
+
+Pinned to Horizon f00125f and horizon-mixins e59da909; tested against those revisions.
+
+Upstream licence: LicenseRef-tr7zw-Protective-License (Modrinth); port licence as stated in the source repo: CC0-1.0. Source: https://github.com/Sparticle62ops/horizon-3dskinlayers
+"""
+authors = ["horizon-rust", "sparticle"]
+api = "0.2"
+side = "both"
+capabilities = ["registries"]

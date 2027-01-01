@@ -1,0 +1,10 @@
+[package]
+name = "port-fpvfreecam"
+version = "0.5.263"
+license = "MPL-2.0"
+edition = "2024"
+
+[dependencies]
+horizon-mod-api = { path = "../../../crates/horizon-mod-api" }
+yacl = { package = "fpvfreecam_yacl", path = "src/yacl" }
+serde_json = { version = "1", features = ["preserve_order"] }

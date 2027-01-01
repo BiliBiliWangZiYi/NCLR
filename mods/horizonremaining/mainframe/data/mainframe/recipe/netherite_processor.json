@@ -1,0 +1,6 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "redstone",
+  "ingredients": ["mainframe:diamond_processor", "minecraft:netherite_ingot"],
+  "result": { "count": 1, "id": "mainframe:netherite_processor" }
+}

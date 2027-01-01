@@ -1,0 +1,45 @@
+{
+  "template": "minecraft:iron_boots",
+  "components": {
+    "minecraft:max_damage": 234,
+    "minecraft:enchantable": {
+      "value": 16
+    },
+    "minecraft:repairable": {
+      "items": "mocreatures_horizon:frost_scorpion_chitin"
+    },
+    "minecraft:attribute_modifiers": [
+      {
+        "type": "minecraft:armor",
+        "amount": 2,
+        "id": "minecraft:armor.boots",
+        "operation": "add_value",
+        "slot": "feet"
+      },
+      {
+        "type": "minecraft:armor_toughness",
+        "amount": 2,
+        "id": "minecraft:armor.boots",
+        "operation": "add_value",
+        "slot": "feet"
+      }
+    ],
+    "minecraft:equippable": {
+      "asset_id": "mocreatures_horizon:frost_scorpion",
+      "equip_sound": "minecraft:item.armor.equip_gold",
+      "slot": "feet"
+    },
+    "minecraft:lore": [
+      {
+        "translate": "info.mocreatures_horizon.setbonus",
+        "color": "gray",
+        "italic": false
+      },
+      {
+        "translate": "info.mocreatures_horizon.setbonusscorp2",
+        "color": "blue",
+        "italic": false
+      }
+    ]
+  }
+}

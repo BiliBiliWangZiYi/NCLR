@@ -1,0 +1,9 @@
+id = "skinsrestorer"
+name = "SkinsRestorer"
+version = "1.0.3"
+description = "Changes players' skins on a Horizon server, before their login is accepted."
+authors = ["cakePhone"]
+license = "GPL-3.0-only"
+api = "0.2"
+side = "server"
+capabilities = ["registries"]

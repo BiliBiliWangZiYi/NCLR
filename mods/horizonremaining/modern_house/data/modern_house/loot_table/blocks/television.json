@@ -1,0 +1,1 @@
+{"type":"minecraft:block","pools":[{"rolls":1,"entries":[{"type":"minecraft:item","name":"modern_house:television"}],"condition":{"type":"minecraft:all_of","terms":[{"type":"minecraft:block_state_property","block":"modern_house:television","properties":{"part":"left"}},{"type":"minecraft:survives_explosion"}]}}]}

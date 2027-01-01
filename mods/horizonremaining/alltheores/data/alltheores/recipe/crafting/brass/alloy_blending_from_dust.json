@@ -1,0 +1,14 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    "alltheores:copper_dust",
+    "alltheores:copper_dust",
+    "alltheores:copper_dust",
+    "#c:dusts/zinc"
+  ],
+  "result": {
+    "id": "alltheores:brass_dust",
+    "count": 4
+  }
+}

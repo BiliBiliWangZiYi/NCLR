@@ -1,0 +1,47 @@
+{
+  "type": "papillon_end:builder_structure",
+  "layout": "city",
+  "biomes": [
+    "papillon_end:chorus_forest",
+    "papillon_end:crystal_fields",
+    "papillon_end:void_marsh",
+    "papillon_end:obsidian_desert",
+    "papillon_end:star_glacier",
+    "papillon_end:amber_grove",
+    "papillon_end:ember_wastes",
+    "minecraft:end_highlands",
+    "minecraft:end_midlands"
+  ],
+  "spawn_overrides": {
+    "monster": {
+      "bounding_box": "piece",
+      "spawns": [
+        {
+          "type": "papillon_end:builder_specter",
+          "count": {
+            "type": "minecraft:uniform",
+            "min_inclusive": 1,
+            "max_inclusive": 2
+          },
+          "weight": 10
+        },
+        {
+          "type": "papillon_end:builder_sentinel",
+          "count": {
+            "type": "minecraft:uniform",
+            "min_inclusive": 1,
+            "max_inclusive": 1
+          },
+          "weight": 2
+        },
+        {
+          "type": "minecraft:enderman",
+          "count": 2,
+          "weight": 3
+        }
+      ]
+    }
+  },
+  "step": "surface_structures",
+  "terrain_adaptation": "none"
+}

@@ -1,0 +1,29 @@
+# piccolo 0.3.3 by kyren (MIT, see LICENSE-piccolo), https://github.com/kyren/piccolo
+# One change, marked "BuildEdit:" in src/table/raw.rs: a table that had entries removed could panic
+# when it grew. Drop this folder once a release has a fix.
+[package]
+name = "piccolo"
+version = "0.3.3"
+edition = "2021"
+license = "MIT"
+description = "Stackless Lua VM implemented in pure Rust"
+
+[dependencies]
+ahash = "0.8"
+allocator-api2 = "0.2"
+anyhow = "1.0"
+gc-arena = { version = "0.5.3", features = ["allocator-api2", "hashbrown"] }
+hashbrown = { version = "0.14", features = ["raw"] }
+thiserror = "1.0"
+
+[target.'cfg(not(target_arch = "wasm32"))'.dependencies]
+rand = { version = "0.8", features = ["small_rng"] }
+
+[target.'cfg(target_arch = "wasm32")'.dependencies]
+# Horizon WASM has no getrandom host import; the VM seeds SmallRng from a
+# process-local counter instead (not cryptographic randomness).
+rand = { version = "0.8", default-features = false, features = ["small_rng"] }
+
+[lints.rust]
+warnings = "allow"
+dangerous_implicit_autorefs = "allow"

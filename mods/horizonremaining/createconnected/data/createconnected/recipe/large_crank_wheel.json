@@ -1,0 +1,7 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "ingredients": [ "create_reborn:hand_crank", "create_reborn:large_cogwheel" ],
+  "result": { "id": "createconnected:large_crank_wheel", "count": 1 },
+  "category": "misc",
+  "group": ""
+}

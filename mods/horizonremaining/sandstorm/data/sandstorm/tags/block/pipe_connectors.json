@@ -1,0 +1,17 @@
+{
+  "replace": false,
+  "values": [
+    "sandstorm:smart_fluid_pipe",
+    "sandstorm:fiberglass_chemical_pipe",
+    "sandstorm:dew_condenser",
+    "sandstorm:irrigation_pump",
+    "sandstorm:amniotic_incubator",
+    "sandstorm:deep_core_drill",
+    "sandstorm:synaptic_condenser",
+    "sandstorm:synaptic_repairer",
+    "sandstorm:xp_vacuum",
+    "minecraft:cauldron",
+    "minecraft:water_cauldron",
+    "minecraft:lava_cauldron"
+  ]
+}

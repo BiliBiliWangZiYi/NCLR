@@ -1,0 +1,5158 @@
+[
+  {
+    "group": "Generic",
+    "symbol": "ACCURATE_PLACEMENT_PROTOCOL_MODE",
+    "name": "accuratePlacementProtocolMode",
+    "kind": "OptionList",
+    "default": "auto",
+    "hotkey": null,
+    "choices": [
+      "auto",
+      "v3",
+      "v2",
+      "slabs_only",
+      "none"
+    ]
+  },
+  {
+    "group": "Generic",
+    "symbol": "ACCURATE_PLACEMENT_PROTOCOL",
+    "name": "accuratePlacementProtocol",
+    "kind": "Boolean",
+    "default": true,
+    "hotkey": null
+  },
+  {
+    "group": "Generic",
+    "symbol": "AFTER_CLICKER_CLICK_COUNT",
+    "name": "afterClickerClickCount",
+    "kind": "Integer",
+    "default": 1,
+    "hotkey": null,
+    "min": 1,
+    "max": 32
+  },
+  {
+    "group": "Generic",
+    "symbol": "ANGEL_BLOCK_PLACEMENT_DISTANCE",
+    "name": "angelBlockPlacementDistance",
+    "kind": "Double",
+    "default": 3,
+    "hotkey": null,
+    "min": 1,
+    "max": 5
+  },
+  {
+    "group": "Generic",
+    "symbol": "AREA_SELECTION_USE_ALL",
+    "name": "areaSelectionUseAll",
+    "kind": "Boolean",
+    "default": false,
+    "hotkey": null
+  },
+  {
+    "group": "Generic",
+    "symbol": "BLOCK_REACH_DISTANCE",
+    "name": "blockReachDistance",
+    "kind": "Double",
+    "default": 4.5,
+    "hotkey": null,
+    "min": 1,
+    "max": 64
+  },
+  {
+    "group": "Generic",
+    "symbol": "BLOCK_TYPE_BREAK_RESTRICTION_WARN",
+    "name": "blockTypeBreakRestrictionWarn",
+    "kind": "OptionList",
+    "default": "message",
+    "hotkey": null,
+    "choices": [
+      "none",
+      "actionbar",
+      "message"
+    ]
+  },
+  {
+    "group": "Generic",
+    "symbol": "BREAKING_GRID_SIZE",
+    "name": "breakingGridSize",
+    "kind": "Integer",
+    "default": 3,
+    "hotkey": null,
+    "min": 1,
+    "max": 1000
+  },
+  {
+    "group": "Generic",
+    "symbol": "RESTRICTION_LAYER_HEIGHT",
+    "name": "restrictionLayerHeight",
+    "kind": "Integer",
+    "default": 1,
+    "hotkey": null,
+    "min": -1000,
+    "max": 1000
+  },
+  {
+    "group": "Generic",
+    "symbol": "BREAKING_RESTRICTION_MODE",
+    "name": "breakingRestrictionMode",
+    "kind": "OptionList",
+    "default": "line",
+    "hotkey": null,
+    "choices": [
+      "plane",
+      "face",
+      "column",
+      "line",
+      "layer",
+      "diagonal"
+    ]
+  },
+  {
+    "group": "Generic",
+    "symbol": "BUNDLE_DISPLAY_BACKGROUND_COLOR",
+    "name": "bundleDisplayBgColor",
+    "kind": "Boolean",
+    "default": true,
+    "hotkey": null
+  },
+  {
+    "group": "Generic",
+    "symbol": "BUNDLE_DISPLAY_REQUIRE_SHIFT",
+    "name": "bundleDisplayRequireShift",
+    "kind": "Boolean",
+    "default": true,
+    "hotkey": null
+  },
+  {
+    "group": "Generic",
+    "symbol": "BUNDLE_DISPLAY_ROW_WIDTH",
+    "name": "bundleDisplayRowWidth",
+    "kind": "Integer",
+    "default": 9,
+    "hotkey": null,
+    "min": 6,
+    "max": 9
+  },
+  {
+    "group": "Generic",
+    "symbol": "CHAT_BACKGROUND_COLOR",
+    "name": "chatBackgroundColor",
+    "kind": "Color",
+    "default": "#80000000",
+    "hotkey": null
+  },
+  {
+    "group": "Generic",
+    "symbol": "CHAT_TIME_FORMAT",
+    "name": "chatTimeFormat",
+    "kind": "String",
+    "default": "[HH:mm:ss]",
+    "hotkey": null
+  },
+  {
+    "group": "Generic",
+    "symbol": "CLIENT_PLACEMENT_ROTATION",
+    "name": "clientPlacementRotation",
+    "kind": "Boolean",
+    "default": true,
+    "hotkey": null
+  },
+  {
+    "group": "Generic",
+    "symbol": "CLIENT_PLACEMENT_VALIDATION",
+    "name": "clientPlacementValidation",
+    "kind": "Boolean",
+    "default": true,
+    "hotkey": null
+  },
+  {
+    "group": "Generic",
+    "symbol": "CUSTOM_INVENTORY_GUI_SCALE",
+    "name": "customInventoryGuiScale",
+    "kind": "Integer",
+    "default": 2,
+    "hotkey": null,
+    "min": 1,
+    "max": 10
+  },
+  {
+    "group": "Generic",
+    "symbol": "DARKNESS_SCALE_OVERRIDE_VALUE",
+    "name": "darknessScaleOverrideValue",
+    "kind": "Double",
+    "default": 0.45,
+    "hotkey": null,
+    "min": 0.0,
+    "max": 1.0
+  },
+  {
+    "group": "Generic",
+    "symbol": "DEBUG_LOGGING",
+    "name": "debugLogging",
+    "kind": "Boolean",
+    "default": false,
+    "hotkey": null
+  },
+  {
+    "group": "Generic",
+    "symbol": "ELYTRA_CAMERA_INDICATOR",
+    "name": "elytraCameraIndicator",
+    "kind": "OptionList",
+    "default": "with_key",
+    "hotkey": null,
+    "choices": [
+      "never",
+      "with_key",
+      "always"
+    ]
+  },
+  {
+    "group": "Generic",
+    "symbol": "ENTITY_DATA_SYNC",
+    "name": "entityDataSync",
+    "kind": "Boolean",
+    "default": false,
+    "hotkey": "",
+    "key_defaults": {
+      "context": "INGAME",
+      "activate_on": "PRESS",
+      "allow_extra_keys": false,
+      "order_sensitive": true,
+      "exclusive": false,
+      "cancel": true,
+      "allow_empty": false
+    }
+  },
+  {
+    "group": "Generic",
+    "symbol": "ENTITY_DATA_SYNC_BACKUP",
+    "name": "entityDataSyncBackup",
+    "kind": "Boolean",
+    "default": false,
+    "hotkey": "",
+    "key_defaults": {
+      "context": "INGAME",
+      "activate_on": "PRESS",
+      "allow_extra_keys": false,
+      "order_sensitive": true,
+      "exclusive": false,
+      "cancel": true,
+      "allow_empty": false
+    }
+  },
+  {
+    "group": "Generic",
+    "symbol": "ENTITY_DATA_SYNC_CACHE_REFRESH",
+    "name": "entityDataSyncCacheRefresh",
+    "kind": "Boolean",
+    "default": 0.25,
+    "hotkey": null
+  },
+  {
+    "group": "Generic",
+    "symbol": "ENTITY_DATA_SYNC_CACHE_TIMEOUT",
+    "name": "entityDataSyncCacheTimeout",
+    "kind": "Boolean",
+    "default": 2.75,
+    "hotkey": null
+  },
+  {
+    "group": "Generic",
+    "symbol": "ENTITY_REACH_DISTANCE",
+    "name": "entityReachDistance",
+    "kind": "Double",
+    "default": 3.0,
+    "hotkey": null,
+    "min": 1,
+    "max": 64
+  },
+  {
+    "group": "Generic",
+    "symbol": "ENTITY_TYPE_ATTACK_RESTRICTION_WARN",
+    "name": "entityTypeAttackRestrictionWarn",
+    "kind": "OptionList",
+    "default": "message",
+    "hotkey": null,
+    "choices": [
+      "none",
+      "actionbar",
+      "message"
+    ]
+  },
+  {
+    "group": "Generic",
+    "symbol": "FAST_BLOCK_PLACEMENT_COUNT",
+    "name": "fastBlockPlacementCount",
+    "kind": "Integer",
+    "default": 2,
+    "hotkey": null,
+    "min": 1,
+    "max": 16
+  },
+  {
+    "group": "Generic",
+    "symbol": "FAST_LEFT_CLICK_ALLOW_TOOLS",
+    "name": "fastLeftClickAllowTools",
+    "kind": "Boolean",
+    "default": false,
+    "hotkey": null
+  },
+  {
+    "group": "Generic",
+    "symbol": "FAST_LEFT_CLICK_COUNT",
+    "name": "fastLeftClickCount",
+    "kind": "Integer",
+    "default": 10,
+    "hotkey": null,
+    "min": 1,
+    "max": 64
+  },
+  {
+    "group": "Generic",
+    "symbol": "FAST_PLACEMENT_REMEMBER_ALWAYS",
+    "name": "fastPlacementRememberOrientation",
+    "kind": "Boolean",
+    "default": true,
+    "hotkey": null
+  },
+  {
+    "group": "Generic",
+    "symbol": "FAST_RIGHT_CLICK_COUNT",
+    "name": "fastRightClickCount",
+    "kind": "Integer",
+    "default": 10,
+    "hotkey": null,
+    "min": 1,
+    "max": 64
+  },
+  {
+    "group": "Generic",
+    "symbol": "FILL_CLONE_LIMIT",
+    "name": "fillCloneLimit",
+    "kind": "Integer",
+    "default": 10000000,
+    "hotkey": null,
+    "min": 1,
+    "max": 1000000000
+  },
+  {
+    "group": "Generic",
+    "symbol": "FLEXIBLE_PLACEMENT_OVERLAY_COLOR",
+    "name": "flexibleBlockPlacementOverlayColor",
+    "kind": "Color",
+    "default": "#C03030F0",
+    "hotkey": null
+  },
+  {
+    "group": "Generic",
+    "symbol": "FLY_DECELERATION_FACTOR",
+    "name": "flyDecelerationFactor",
+    "kind": "Double",
+    "default": 0.4,
+    "hotkey": null,
+    "min": 0.0,
+    "max": 1.0
+  },
+  {
+    "group": "Generic",
+    "symbol": "FLY_SPEED_PRESET_1",
+    "name": "flySpeedPreset1",
+    "kind": "Double",
+    "default": 0.01,
+    "hotkey": null,
+    "min": 0,
+    "max": 4
+  },
+  {
+    "group": "Generic",
+    "symbol": "FLY_SPEED_PRESET_2",
+    "name": "flySpeedPreset2",
+    "kind": "Double",
+    "default": 0.064,
+    "hotkey": null,
+    "min": 0,
+    "max": 4
+  },
+  {
+    "group": "Generic",
+    "symbol": "FLY_SPEED_PRESET_3",
+    "name": "flySpeedPreset3",
+    "kind": "Double",
+    "default": 0.128,
+    "hotkey": null,
+    "min": 0,
+    "max": 4
+  },
+  {
+    "group": "Generic",
+    "symbol": "FLY_SPEED_PRESET_4",
+    "name": "flySpeedPreset4",
+    "kind": "Double",
+    "default": 0.32,
+    "hotkey": null,
+    "min": 0,
+    "max": 4
+  },
+  {
+    "group": "Generic",
+    "symbol": "FLY_SPEED_INCREMENT_1",
+    "name": "flySpeedIncrement1",
+    "kind": "Double",
+    "default": 0.128,
+    "hotkey": null,
+    "min": -4,
+    "max": 4
+  },
+  {
+    "group": "Generic",
+    "symbol": "FLY_SPEED_INCREMENT_2",
+    "name": "flySpeedIncrement2",
+    "kind": "Double",
+    "default": -0.128,
+    "hotkey": null,
+    "min": -4,
+    "max": 4
+  },
+  {
+    "group": "Generic",
+    "symbol": "FREE_CAMERA_PLAYER_INPUTS",
+    "name": "freeCameraPlayerInputs",
+    "kind": "Boolean",
+    "default": false,
+    "hotkey": "",
+    "key_defaults": {
+      "context": "INGAME",
+      "activate_on": "PRESS",
+      "allow_extra_keys": false,
+      "order_sensitive": true,
+      "exclusive": false,
+      "cancel": true,
+      "allow_empty": false
+    }
+  },
+  {
+    "group": "Generic",
+    "symbol": "FREE_CAMERA_PLAYER_MOVEMENT",
+    "name": "freeCameraPlayerMovement",
+    "kind": "Boolean",
+    "default": false,
+    "hotkey": "",
+    "key_defaults": {
+      "context": "INGAME",
+      "activate_on": "PRESS",
+      "allow_extra_keys": false,
+      "order_sensitive": true,
+      "exclusive": false,
+      "cancel": true,
+      "allow_empty": false
+    }
+  },
+  {
+    "group": "Generic",
+    "symbol": "FREE_CAMERA_SHOW_HANDS",
+    "name": "freeCameraShowHands",
+    "kind": "Boolean",
+    "default": false,
+    "hotkey": "",
+    "key_defaults": {
+      "context": "INGAME",
+      "activate_on": "PRESS",
+      "allow_extra_keys": false,
+      "order_sensitive": true,
+      "exclusive": false,
+      "cancel": true,
+      "allow_empty": false
+    }
+  },
+  {
+    "group": "Generic",
+    "symbol": "FREE_CAMERA_SHOW_HOTBAR",
+    "name": "freeCameraShowHotBar",
+    "kind": "Boolean",
+    "default": false,
+    "hotkey": "",
+    "key_defaults": {
+      "context": "INGAME",
+      "activate_on": "PRESS",
+      "allow_extra_keys": false,
+      "order_sensitive": true,
+      "exclusive": false,
+      "cancel": true,
+      "allow_empty": false
+    }
+  },
+  {
+    "group": "Generic",
+    "symbol": "FREE_CAMERA_SHOW_STATUS_BARS",
+    "name": "freeCameraShowStatusBars",
+    "kind": "Boolean",
+    "default": false,
+    "hotkey": "",
+    "key_defaults": {
+      "context": "INGAME",
+      "activate_on": "PRESS",
+      "allow_extra_keys": false,
+      "order_sensitive": true,
+      "exclusive": false,
+      "cancel": true,
+      "allow_empty": false
+    }
+  },
+  {
+    "group": "Generic",
+    "symbol": "GAMMA_OVERRIDE_VALUE",
+    "name": "gammaOverrideValue",
+    "kind": "Double",
+    "default": 16,
+    "hotkey": null,
+    "min": 0,
+    "max": 32
+  },
+  {
+    "group": "Generic",
+    "symbol": "HAND_RESTOCK_PRE",
+    "name": "handRestockPre",
+    "kind": "Boolean",
+    "default": true,
+    "hotkey": null
+  },
+  {
+    "group": "Generic",
+    "symbol": "HAND_RESTOCK_PRE_THRESHOLD",
+    "name": "handRestockPreThreshold",
+    "kind": "Integer",
+    "default": 6,
+    "hotkey": null,
+    "min": 1,
+    "max": 64
+  },
+  {
+    "group": "Generic",
+    "symbol": "HANGABLE_ENTITY_BYPASS_INVERSE",
+    "name": "hangableEntityBypassInverse",
+    "kind": "Boolean",
+    "default": false,
+    "hotkey": null
+  },
+  {
+    "group": "Generic",
+    "symbol": "HOTBAR_SLOT_CYCLE_MAX",
+    "name": "hotbarSlotCycleMax",
+    "kind": "Integer",
+    "default": 2,
+    "hotkey": null,
+    "min": 1,
+    "max": 9
+  },
+  {
+    "group": "Generic",
+    "symbol": "HOTBAR_SLOT_RANDOMIZER_MAX",
+    "name": "hotbarSlotRandomizerMax",
+    "kind": "Integer",
+    "default": 5,
+    "hotkey": null,
+    "min": 1,
+    "max": 9
+  },
+  {
+    "group": "Generic",
+    "symbol": "HOTBAR_SWAP_OVERLAY_ALIGNMENT",
+    "name": "hotbarSwapOverlayAlignment",
+    "kind": "OptionList",
+    "default": "bottom_right",
+    "hotkey": null,
+    "choices": [
+      "top_left",
+      "top_right",
+      "bottom_left",
+      "bottom_right",
+      "center"
+    ]
+  },
+  {
+    "group": "Generic",
+    "symbol": "HOTBAR_SWAP_OVERLAY_OFFSET_X",
+    "name": "hotbarSwapOverlayOffsetX",
+    "kind": "Integer",
+    "default": 4,
+    "hotkey": null,
+    "min": -2147483648,
+    "max": 2147483647
+  },
+  {
+    "group": "Generic",
+    "symbol": "HOTBAR_SWAP_OVERLAY_OFFSET_Y",
+    "name": "hotbarSwapOverlayOffsetY",
+    "kind": "Integer",
+    "default": 4,
+    "hotkey": null,
+    "min": -2147483648,
+    "max": 2147483647
+  },
+  {
+    "group": "Generic",
+    "symbol": "INVENTORY_PREVIEW_VILLAGER_BG_COLOR",
+    "name": "inventoryPreviewVillagerBGColor",
+    "kind": "Boolean",
+    "default": false,
+    "hotkey": null
+  },
+  {
+    "group": "Generic",
+    "symbol": "ITEM_SWAP_DURABILITY_THRESHOLD",
+    "name": "itemSwapDurabilityThreshold",
+    "kind": "Integer",
+    "default": 20,
+    "hotkey": null,
+    "min": 5,
+    "max": 10000
+  },
+  {
+    "group": "Generic",
+    "symbol": "ITEM_USE_PACKET_CHECK_BYPASS",
+    "name": "itemUsePacketCheckBypass",
+    "kind": "Boolean",
+    "default": true,
+    "hotkey": null
+  },
+  {
+    "group": "Generic",
+    "symbol": "MAP_PREVIEW_REQUIRE_SHIFT",
+    "name": "mapPreviewRequireShift",
+    "kind": "Boolean",
+    "default": true,
+    "hotkey": null
+  },
+  {
+    "group": "Generic",
+    "symbol": "MAP_PREVIEW_SIZE",
+    "name": "mapPreviewSize",
+    "kind": "Integer",
+    "default": 160,
+    "hotkey": null,
+    "min": 16,
+    "max": 512
+  },
+  {
+    "group": "Generic",
+    "symbol": "PERIODIC_ATTACK_INTERVAL",
+    "name": "periodicAttackInterval",
+    "kind": "Integer",
+    "default": 20,
+    "hotkey": null,
+    "min": 0,
+    "max": 2147483647
+  },
+  {
+    "group": "Generic",
+    "symbol": "PERIODIC_USE_INTERVAL",
+    "name": "periodicUseInterval",
+    "kind": "Integer",
+    "default": 20,
+    "hotkey": null,
+    "min": 0,
+    "max": 2147483647
+  },
+  {
+    "group": "Generic",
+    "symbol": "PERIODIC_HOLD_ATTACK_DURATION",
+    "name": "periodicHoldAttackDuration",
+    "kind": "Integer",
+    "default": 20,
+    "hotkey": null,
+    "min": 0,
+    "max": 2147483647
+  },
+  {
+    "group": "Generic",
+    "symbol": "PERIODIC_HOLD_ATTACK_INTERVAL",
+    "name": "periodicHoldAttackInterval",
+    "kind": "Integer",
+    "default": 20,
+    "hotkey": null,
+    "min": 0,
+    "max": 2147483647
+  },
+  {
+    "group": "Generic",
+    "symbol": "PERIODIC_HOLD_USE_DURATION",
+    "name": "periodicHoldUseDuration",
+    "kind": "Integer",
+    "default": 20,
+    "hotkey": null,
+    "min": 0,
+    "max": 2147483647
+  },
+  {
+    "group": "Generic",
+    "symbol": "PERIODIC_HOLD_USE_INTERVAL",
+    "name": "periodicHoldUseInterval",
+    "kind": "Integer",
+    "default": 20,
+    "hotkey": null,
+    "min": 0,
+    "max": 2147483647
+  },
+  {
+    "group": "Generic",
+    "symbol": "PERMANENT_SNEAK_ALLOW_IN_GUIS",
+    "name": "permanentSneakAllowInGUIs",
+    "kind": "Boolean",
+    "default": false,
+    "hotkey": null
+  },
+  {
+    "group": "Generic",
+    "symbol": "PLACEMENT_GRID_SIZE",
+    "name": "placementGridSize",
+    "kind": "Integer",
+    "default": 3,
+    "hotkey": null,
+    "min": 1,
+    "max": 1000
+  },
+  {
+    "group": "Generic",
+    "symbol": "PLACEMENT_LIMIT",
+    "name": "placementLimit",
+    "kind": "Integer",
+    "default": 3,
+    "hotkey": null,
+    "min": 1,
+    "max": 10000
+  },
+  {
+    "group": "Generic",
+    "symbol": "PLACEMENT_RESTRICTION_MODE",
+    "name": "placementRestrictionMode",
+    "kind": "OptionList",
+    "default": "face",
+    "hotkey": null,
+    "choices": [
+      "plane",
+      "face",
+      "column",
+      "line",
+      "layer",
+      "diagonal"
+    ]
+  },
+  {
+    "group": "Generic",
+    "symbol": "PLACEMENT_RESTRICTION_TIED_TO_FAST",
+    "name": "placementRestrictionTiedToFast",
+    "kind": "Boolean",
+    "default": true,
+    "hotkey": null
+  },
+  {
+    "group": "Generic",
+    "symbol": "POTION_WARNING_BENEFICIAL_ONLY",
+    "name": "potionWarningBeneficialOnly",
+    "kind": "Boolean",
+    "default": true,
+    "hotkey": null
+  },
+  {
+    "group": "Generic",
+    "symbol": "POTION_WARNING_THRESHOLD",
+    "name": "potionWarningThreshold",
+    "kind": "Integer",
+    "default": 600,
+    "hotkey": null,
+    "min": 1,
+    "max": 1000000
+  },
+  {
+    "group": "Generic",
+    "symbol": "REMEMBER_FLEXIBLE",
+    "name": "rememberFlexibleFromClick",
+    "kind": "Boolean",
+    "default": true,
+    "hotkey": null
+  },
+  {
+    "group": "Generic",
+    "symbol": "RENDER_LIMIT_ITEM",
+    "name": "renderLimitItem",
+    "kind": "Integer",
+    "default": -1,
+    "hotkey": null,
+    "min": -1,
+    "max": 10000
+  },
+  {
+    "group": "Generic",
+    "symbol": "RENDER_LIMIT_XP_ORB",
+    "name": "renderLimitXPOrb",
+    "kind": "Integer",
+    "default": -1,
+    "hotkey": null,
+    "min": -1,
+    "max": 10000
+  },
+  {
+    "group": "Generic",
+    "symbol": "ROCKET_SWAP_ALLOW_EXPLOSIONS",
+    "name": "rocketSwapAllowExplosions",
+    "kind": "Boolean",
+    "default": false,
+    "hotkey": "",
+    "key_defaults": {
+      "context": "INGAME",
+      "activate_on": "PRESS",
+      "allow_extra_keys": false,
+      "order_sensitive": true,
+      "exclusive": false,
+      "cancel": true,
+      "allow_empty": false
+    }
+  },
+  {
+    "group": "Generic",
+    "symbol": "SCAFFOLD_PLACE_DISTANCE",
+    "name": "scaffoldPlaceDistance",
+    "kind": "Integer",
+    "default": 5,
+    "hotkey": null,
+    "min": 1,
+    "max": 20
+  },
+  {
+    "group": "Generic",
+    "symbol": "SCAFFOLD_PLACE_VANILLA",
+    "name": "scaffoldPlaceVanilla",
+    "kind": "Boolean",
+    "default": false,
+    "hotkey": null
+  },
+  {
+    "group": "Generic",
+    "symbol": "SCULK_SENSOR_PULSE_LENGTH",
+    "name": "sculkSensorPulseLength",
+    "kind": "Integer",
+    "default": 40,
+    "hotkey": null,
+    "min": 0,
+    "max": 10000
+  },
+  {
+    "group": "Generic",
+    "symbol": "SELECTIVE_BLOCKS_TRACK_PISTONS",
+    "name": "selectiveBlocksTrackPistons",
+    "kind": "Boolean",
+    "default": false,
+    "hotkey": null
+  },
+  {
+    "group": "Generic",
+    "symbol": "SELECTIVE_BLOCKS_HIDE_PARTICLES",
+    "name": "selectiveBlocksHideParticles",
+    "kind": "Boolean",
+    "default": true,
+    "hotkey": null
+  },
+  {
+    "group": "Generic",
+    "symbol": "SELECTIVE_BLOCKS_HIDE_ENTITIES",
+    "name": "selectiveBlocksHideEntities",
+    "kind": "Boolean",
+    "default": false,
+    "hotkey": null
+  },
+  {
+    "group": "Generic",
+    "symbol": "SELECTIVE_BLOCKS_NO_HIT",
+    "name": "selectiveBlocksNoHit",
+    "kind": "Boolean",
+    "default": true,
+    "hotkey": null
+  },
+  {
+    "group": "Generic",
+    "symbol": "SERVER_NBT_REQUEST_RATE",
+    "name": "serverNbtRequestRate",
+    "kind": "Integer",
+    "default": 2,
+    "hotkey": null,
+    "min": 1,
+    "max": 8
+  },
+  {
+    "group": "Generic",
+    "symbol": "SHULKER_DISPLAY_BACKGROUND_COLOR",
+    "name": "shulkerDisplayBgColor",
+    "kind": "Boolean",
+    "default": true,
+    "hotkey": null
+  },
+  {
+    "group": "Generic",
+    "symbol": "SHULKER_DISPLAY_ENDER_CHEST",
+    "name": "shulkerDisplayEnderChest",
+    "kind": "Boolean",
+    "default": false,
+    "hotkey": "",
+    "key_defaults": {
+      "context": "INGAME",
+      "activate_on": "PRESS",
+      "allow_extra_keys": false,
+      "order_sensitive": true,
+      "exclusive": false,
+      "cancel": true,
+      "allow_empty": false
+    }
+  },
+  {
+    "group": "Generic",
+    "symbol": "SHULKER_DISPLAY_REQUIRE_SHIFT",
+    "name": "shulkerDisplayRequireShift",
+    "kind": "Boolean",
+    "default": true,
+    "hotkey": null
+  },
+  {
+    "group": "Generic",
+    "symbol": "SLOT_SYNC_WORKAROUND",
+    "name": "slotSyncWorkaround",
+    "kind": "Boolean",
+    "default": true,
+    "hotkey": null
+  },
+  {
+    "group": "Generic",
+    "symbol": "SLOT_SYNC_WORKAROUND_ALWAYS",
+    "name": "slotSyncWorkaroundAlways",
+    "kind": "Boolean",
+    "default": false,
+    "hotkey": null
+  },
+  {
+    "group": "Generic",
+    "symbol": "SNAP_AIM_INDICATOR",
+    "name": "snapAimIndicator",
+    "kind": "Boolean",
+    "default": true,
+    "hotkey": null
+  },
+  {
+    "group": "Generic",
+    "symbol": "SNAP_AIM_INDICATOR_COLOR",
+    "name": "snapAimIndicatorColor",
+    "kind": "Color",
+    "default": "#603030FF",
+    "hotkey": null
+  },
+  {
+    "group": "Generic",
+    "symbol": "SNAP_AIM_MODE",
+    "name": "snapAimMode",
+    "kind": "OptionList",
+    "default": "yaw",
+    "hotkey": null,
+    "choices": [
+      "yaw",
+      "pitch",
+      "both"
+    ]
+  },
+  {
+    "group": "Generic",
+    "symbol": "SNAP_AIM_ONLY_CLOSE_TO_ANGLE",
+    "name": "snapAimOnlyCloseToAngle",
+    "kind": "Boolean",
+    "default": true,
+    "hotkey": null
+  },
+  {
+    "group": "Generic",
+    "symbol": "SNAP_AIM_PITCH_OVERSHOOT",
+    "name": "snapAimPitchOvershoot",
+    "kind": "Boolean",
+    "default": false,
+    "hotkey": null
+  },
+  {
+    "group": "Generic",
+    "symbol": "SNAP_AIM_PITCH_STEP",
+    "name": "snapAimPitchStep",
+    "kind": "Double",
+    "default": 12.5,
+    "hotkey": null,
+    "min": 0,
+    "max": 90
+  },
+  {
+    "group": "Generic",
+    "symbol": "SNAP_AIM_THRESHOLD_PITCH",
+    "name": "snapAimThresholdPitch",
+    "kind": "Double",
+    "default": 1.5,
+    "hotkey": null,
+    "min": -1.7976931348623157e+308,
+    "max": 1.7976931348623157e+308
+  },
+  {
+    "group": "Generic",
+    "symbol": "SNAP_AIM_THRESHOLD_YAW",
+    "name": "snapAimThresholdYaw",
+    "kind": "Double",
+    "default": 5.0,
+    "hotkey": null,
+    "min": -1.7976931348623157e+308,
+    "max": 1.7976931348623157e+308
+  },
+  {
+    "group": "Generic",
+    "symbol": "SNAP_AIM_YAW_STEP",
+    "name": "snapAimYawStep",
+    "kind": "Double",
+    "default": 45,
+    "hotkey": null,
+    "min": 0,
+    "max": 360
+  },
+  {
+    "group": "Generic",
+    "symbol": "STRUCTURE_BLOCK_MAX_SIZE",
+    "name": "structureBlockMaxSize",
+    "kind": "Integer",
+    "default": 128,
+    "hotkey": null,
+    "min": 1,
+    "max": 256
+  },
+  {
+    "group": "Generic",
+    "symbol": "TOOL_SWITCHABLE_SLOTS",
+    "name": "toolSwitchableSlots",
+    "kind": "String",
+    "default": "1-9",
+    "hotkey": null
+  },
+  {
+    "group": "Generic",
+    "symbol": "TOOL_SWITCH_IGNORED_SLOTS",
+    "name": "toolSwitchIgnoredSlots",
+    "kind": "String",
+    "default": "",
+    "hotkey": null
+  },
+  {
+    "group": "Generic",
+    "symbol": "TOOL_SWAP_ALLOW_UNENCHANTED_TO_BREAK",
+    "name": "toolSwapAllowUnenchantedToBreak",
+    "kind": "Boolean",
+    "default": false,
+    "hotkey": "",
+    "key_defaults": {
+      "context": "INGAME",
+      "activate_on": "PRESS",
+      "allow_extra_keys": false,
+      "order_sensitive": true,
+      "exclusive": false,
+      "cancel": true,
+      "allow_empty": false
+    }
+  },
+  {
+    "group": "Generic",
+    "symbol": "TOOL_SWAP_BETTER_ENCHANTS",
+    "name": "toolSwapBetterEnchants",
+    "kind": "Boolean",
+    "default": true,
+    "hotkey": "",
+    "key_defaults": {
+      "context": "INGAME",
+      "activate_on": "PRESS",
+      "allow_extra_keys": false,
+      "order_sensitive": true,
+      "exclusive": false,
+      "cancel": true,
+      "allow_empty": false
+    }
+  },
+  {
+    "group": "Generic",
+    "symbol": "TOOL_SWAP_PREFER_FORTUNE_OVERRIDE",
+    "name": "toolSwapPreferFortuneOverride",
+    "kind": "Boolean",
+    "default": false,
+    "hotkey": "",
+    "key_defaults": {
+      "context": "INGAME",
+      "activate_on": "PRESS",
+      "allow_extra_keys": false,
+      "order_sensitive": true,
+      "exclusive": false,
+      "cancel": true,
+      "allow_empty": false
+    }
+  },
+  {
+    "group": "Generic",
+    "symbol": "TOOL_SWAP_PREFER_SILK_TOUCH",
+    "name": "toolSwapPreferSilkTouch",
+    "kind": "Boolean",
+    "default": true,
+    "hotkey": "",
+    "key_defaults": {
+      "context": "INGAME",
+      "activate_on": "PRESS",
+      "allow_extra_keys": false,
+      "order_sensitive": true,
+      "exclusive": false,
+      "cancel": true,
+      "allow_empty": false
+    }
+  },
+  {
+    "group": "Generic",
+    "symbol": "TOOL_SWAP_BAMBOO_USES_SWORD_FIRST",
+    "name": "toolSwapBambooUsesSwordFirst",
+    "kind": "Boolean",
+    "default": true,
+    "hotkey": "",
+    "key_defaults": {
+      "context": "INGAME",
+      "activate_on": "PRESS",
+      "allow_extra_keys": false,
+      "order_sensitive": true,
+      "exclusive": false,
+      "cancel": true,
+      "allow_empty": false
+    }
+  },
+  {
+    "group": "Generic",
+    "symbol": "TOOL_SWAP_LEAVES_USES_HOE_FIRST",
+    "name": "toolSwapLeavesUsesHoeFirst",
+    "kind": "Boolean",
+    "default": false,
+    "hotkey": "",
+    "key_defaults": {
+      "context": "INGAME",
+      "activate_on": "PRESS",
+      "allow_extra_keys": false,
+      "order_sensitive": true,
+      "exclusive": false,
+      "cancel": true,
+      "allow_empty": false
+    }
+  },
+  {
+    "group": "Generic",
+    "symbol": "TOOL_SWAP_NEEDS_SHEARS_FIRST",
+    "name": "toolSwapNeedsShearsFirst",
+    "kind": "Boolean",
+    "default": true,
+    "hotkey": "",
+    "key_defaults": {
+      "context": "INGAME",
+      "activate_on": "PRESS",
+      "allow_extra_keys": false,
+      "order_sensitive": true,
+      "exclusive": false,
+      "cancel": true,
+      "allow_empty": false
+    }
+  },
+  {
+    "group": "Generic",
+    "symbol": "TOOL_SWAP_NEEDS_PICKAXE_FIRST",
+    "name": "toolSwapNeedsPickaxeFirst",
+    "kind": "Boolean",
+    "default": false,
+    "hotkey": "",
+    "key_defaults": {
+      "context": "INGAME",
+      "activate_on": "PRESS",
+      "allow_extra_keys": false,
+      "order_sensitive": true,
+      "exclusive": false,
+      "cancel": true,
+      "allow_empty": false
+    }
+  },
+  {
+    "group": "Generic",
+    "symbol": "TOOL_SWAP_SILK_TOUCH_FIRST",
+    "name": "toolSwapSilkTouchFirst",
+    "kind": "Boolean",
+    "default": true,
+    "hotkey": "",
+    "key_defaults": {
+      "context": "INGAME",
+      "activate_on": "PRESS",
+      "allow_extra_keys": false,
+      "order_sensitive": true,
+      "exclusive": false,
+      "cancel": true,
+      "allow_empty": false
+    }
+  },
+  {
+    "group": "Generic",
+    "symbol": "TOOL_SWAP_SILK_TOUCH_ORES",
+    "name": "toolSwapSilkTouchOres",
+    "kind": "Boolean",
+    "default": false,
+    "hotkey": "",
+    "key_defaults": {
+      "context": "INGAME",
+      "activate_on": "PRESS",
+      "allow_extra_keys": false,
+      "order_sensitive": true,
+      "exclusive": false,
+      "cancel": true,
+      "allow_empty": false
+    }
+  },
+  {
+    "group": "Generic",
+    "symbol": "TOOL_SWAP_SILK_TOUCH_OVERRIDE",
+    "name": "toolSwapSilkTouchOverride",
+    "kind": "Boolean",
+    "default": false,
+    "hotkey": "",
+    "key_defaults": {
+      "context": "INGAME",
+      "activate_on": "PRESS",
+      "allow_extra_keys": false,
+      "order_sensitive": true,
+      "exclusive": false,
+      "cancel": true,
+      "allow_empty": false
+    }
+  },
+  {
+    "group": "Generic",
+    "symbol": "TOOL_SWAP_PICKAXE_OVERRIDE",
+    "name": "toolSwapPickaxeOverride",
+    "kind": "Boolean",
+    "default": false,
+    "hotkey": "",
+    "key_defaults": {
+      "context": "INGAME",
+      "activate_on": "PRESS",
+      "allow_extra_keys": false,
+      "order_sensitive": true,
+      "exclusive": false,
+      "cancel": true,
+      "allow_empty": false
+    }
+  },
+  {
+    "group": "Generic",
+    "symbol": "TRANSLATION_LANGUAGE",
+    "name": "translationLanguage",
+    "kind": "OptionList",
+    "default": "en_us",
+    "hotkey": null,
+    "choices": [
+      "en_us",
+      "es_es",
+      "fr_fr",
+      "ko_kr",
+      "lzh",
+      "pt_br",
+      "ru_ru",
+      "zh_cn",
+      "zh_tw"
+    ]
+  },
+  {
+    "group": "Generic",
+    "symbol": "TRANSLATION_MODE",
+    "name": "translationMode",
+    "kind": "OptionList",
+    "default": "vanilla",
+    "hotkey": null,
+    "choices": [
+      "vanilla",
+      "malilib",
+      "independent",
+      "off"
+    ]
+  },
+  {
+    "group": "Generic",
+    "symbol": "UTILITY_HAND_SLOT",
+    "name": "utilityHandSlot",
+    "kind": "OptionList",
+    "default": "main_hand",
+    "hotkey": null,
+    "choices": [
+      "any",
+      "main_hand",
+      "off_hand"
+    ]
+  },
+  {
+    "group": "Generic",
+    "symbol": "WEAPON_SWAP_BETTER_ENCHANTS",
+    "name": "weaponSwapBetterEnchants",
+    "kind": "Boolean",
+    "default": true,
+    "hotkey": "",
+    "key_defaults": {
+      "context": "INGAME",
+      "activate_on": "PRESS",
+      "allow_extra_keys": false,
+      "order_sensitive": true,
+      "exclusive": false,
+      "cancel": true,
+      "allow_empty": false
+    }
+  },
+  {
+    "group": "Generic",
+    "symbol": "ZOOM_ADJUST_MOUSE_SENSITIVITY",
+    "name": "zoomAdjustMouseSensitivity",
+    "kind": "Boolean",
+    "default": true,
+    "hotkey": null
+  },
+  {
+    "group": "Generic",
+    "symbol": "ZOOM_FOV",
+    "name": "zoomFov",
+    "kind": "Double",
+    "default": 30,
+    "hotkey": null,
+    "min": 0.01,
+    "max": 358.7
+  },
+  {
+    "group": "Generic",
+    "symbol": "ZOOM_FOV_DIFFERENCE",
+    "name": "zoomFovDifference",
+    "kind": "Double",
+    "default": 1,
+    "hotkey": null,
+    "min": 0.01,
+    "max": 359.99
+  },
+  {
+    "group": "Generic",
+    "symbol": "ZOOM_FOV_DIFFERENCE_CTRL",
+    "name": "zoomFovDifferenceCtrl",
+    "kind": "Double",
+    "default": 5,
+    "hotkey": null,
+    "min": 0,
+    "max": 359.99
+  },
+  {
+    "group": "Generic",
+    "symbol": "ZOOM_RESET_FOV_ON_ACTIVATE",
+    "name": "zoomResetFovOnActivate",
+    "kind": "Boolean",
+    "default": true,
+    "hotkey": null
+  },
+  {
+    "group": "Generic",
+    "symbol": "ZOOM_MINIMUM_FOV",
+    "name": "zoomMinimumFov",
+    "kind": "Double",
+    "default": 0,
+    "hotkey": null,
+    "min": 0,
+    "max": 360
+  },
+  {
+    "group": "Generic",
+    "symbol": "ZOOM_MAXIMUM_FOV",
+    "name": "zoomMaximumFov",
+    "kind": "Double",
+    "default": 360,
+    "hotkey": null,
+    "min": 0,
+    "max": 360
+  },
+  {
+    "group": "Fixes",
+    "symbol": "STACKABLE_SHULKERS_IN_HOPPER_FIX",
+    "name": "stackableShulkersInHopperFix",
+    "kind": "Boolean",
+    "default": true,
+    "hotkey": null
+  },
+  {
+    "group": "Fixes",
+    "symbol": "MAC_HORIZONTAL_SCROLL",
+    "name": "macHorizontalScroll",
+    "kind": "Boolean",
+    "default": false,
+    "hotkey": null
+  },
+  {
+    "group": "Fixes",
+    "symbol": "RAVAGER_CLIENT_BLOCK_BREAK_FIX",
+    "name": "ravagerClientBlockBreakFix",
+    "kind": "Boolean",
+    "default": false,
+    "hotkey": null
+  },
+  {
+    "group": "Lists",
+    "symbol": "BLOCK_TYPE_BREAK_RESTRICTION_LIST_TYPE",
+    "name": "blockTypeBreakRestrictionListType",
+    "kind": "OptionList",
+    "default": "blacklist",
+    "hotkey": null,
+    "choices": [
+      "none",
+      "blacklist",
+      "whitelist"
+    ]
+  },
+  {
+    "group": "Lists",
+    "symbol": "BLOCK_TYPE_BREAK_RESTRICTION_BLACKLIST",
+    "name": "blockTypeBreakRestrictionBlackList",
+    "kind": "StringList",
+    "default": [
+      "minecraft:budding_amethyst"
+    ],
+    "hotkey": null
+  },
+  {
+    "group": "Lists",
+    "symbol": "BLOCK_TYPE_BREAK_RESTRICTION_WHITELIST",
+    "name": "blockTypeBreakRestrictionWhiteList",
+    "kind": "StringList",
+    "default": [],
+    "hotkey": null
+  },
+  {
+    "group": "Lists",
+    "symbol": "ENTITY_TYPE_ATTACK_RESTRICTION_LIST_TYPE",
+    "name": "entityTypeAttackRestrictionListType",
+    "kind": "OptionList",
+    "default": "blacklist",
+    "hotkey": null,
+    "choices": [
+      "none",
+      "blacklist",
+      "whitelist"
+    ]
+  },
+  {
+    "group": "Lists",
+    "symbol": "ENTITY_TYPE_ATTACK_RESTRICTION_BLACKLIST",
+    "name": "entityTypeAttackRestrictionBlackList",
+    "kind": "StringList",
+    "default": [
+      "minecraft:villager"
+    ],
+    "hotkey": null
+  },
+  {
+    "group": "Lists",
+    "symbol": "ENTITY_TYPE_ATTACK_RESTRICTION_WHITELIST",
+    "name": "entityTypeAttackRestrictionWhiteList",
+    "kind": "StringList",
+    "default": [],
+    "hotkey": null
+  },
+  {
+    "group": "Lists",
+    "symbol": "ENTITY_WEAPON_MAPPING",
+    "name": "entityWeaponMapping",
+    "kind": "StringList",
+    "default": [
+      "<default> => minecraft:mace, minecraft:netherite_sword, minecraft:diamond_sword, minecraft:iron_sword, minecraft:copper_sword, minecraft:golden_sword, minecraft:stone_sword, minecraft:wooden_sword",
+      "minecraft:end_crystal, minecraft:item_frame, minecraft:glow_item_frame, minecraft:leash_knot => <ignore>",
+      "minecraft:minecart, minecraft:chest_minecart, minecraft:furnace_minecart, minecraft:hopper_minecart, minecraft:hopper_minecart, minecraft:spawner_minecart, minecraft:tnt_minecart, minecraft:oak_boat, minecraft:oak_chest_boat, minecraft:spruce_boat, minecraft:spruce_chest_boat, minecraft:birch_boat, minecraft:birch_chest_boat, minecraft:jungle_boat, minecraft:jungle_chest_boat, minecraft:acacia_boat, minecraft:acacia_chest_boat, minecraft:cherry_boat, minecraft:cherry_chest_boat, minecraft:dark_oak_boat, minecraft:dark_oak_chest_boat, minecraft:pale_oak_boat, minecraft:pale_oak_chest_boat, minecraft:mangrove_boat, minecraft:mangrove_chest_boat, minecraft:bamboo_raft, minecraft:bamboo_chest_raft=> minecraft:mace, minecraft:netherite_axe, minecraft:diamond_axe, minecraft:iron_axe, minecraft:copper_axe, minecraft:golden_axe, minecraft:stone_axe, minecraft:wooden_axe"
+    ],
+    "hotkey": null
+  },
+  {
+    "group": "Lists",
+    "symbol": "FAST_PLACEMENT_ITEM_LIST_TYPE",
+    "name": "fastPlacementItemListType",
+    "kind": "OptionList",
+    "default": "blacklist",
+    "hotkey": null,
+    "choices": [
+      "none",
+      "blacklist",
+      "whitelist"
+    ]
+  },
+  {
+    "group": "Lists",
+    "symbol": "FAST_PLACEMENT_ITEM_BLACKLIST",
+    "name": "fastPlacementItemBlackList",
+    "kind": "StringList",
+    "default": [
+      "minecraft:ender_chest",
+      "minecraft:white_shulker_box"
+    ],
+    "hotkey": null
+  },
+  {
+    "group": "Lists",
+    "symbol": "FAST_PLACEMENT_ITEM_WHITELIST",
+    "name": "fastPlacementItemWhiteList",
+    "kind": "StringList",
+    "default": [],
+    "hotkey": null
+  },
+  {
+    "group": "Lists",
+    "symbol": "FAST_RIGHT_CLICK_BLOCK_LIST_TYPE",
+    "name": "fastRightClickBlockListType",
+    "kind": "OptionList",
+    "default": "blacklist",
+    "hotkey": null,
+    "choices": [
+      "none",
+      "blacklist",
+      "whitelist"
+    ]
+  },
+  {
+    "group": "Lists",
+    "symbol": "FAST_RIGHT_CLICK_BLOCK_BLACKLIST",
+    "name": "fastRightClickBlockBlackList",
+    "kind": "StringList",
+    "default": [
+      "minecraft:chest",
+      "minecraft:ender_chest",
+      "minecraft:trapped_chest",
+      "minecraft:white_shulker_box"
+    ],
+    "hotkey": null
+  },
+  {
+    "group": "Lists",
+    "symbol": "FAST_RIGHT_CLICK_BLOCK_WHITELIST",
+    "name": "fastRightClickBlockWhiteList",
+    "kind": "StringList",
+    "default": [],
+    "hotkey": null
+  },
+  {
+    "group": "Lists",
+    "symbol": "FAST_RIGHT_CLICK_ITEM_LIST_TYPE",
+    "name": "fastRightClickListType",
+    "kind": "OptionList",
+    "default": "none",
+    "hotkey": null,
+    "choices": [
+      "none",
+      "blacklist",
+      "whitelist"
+    ]
+  },
+  {
+    "group": "Lists",
+    "symbol": "FAST_RIGHT_CLICK_ITEM_BLACKLIST",
+    "name": "fastRightClickBlackList",
+    "kind": "StringList",
+    "default": [
+      "minecraft:firework_rocket"
+    ],
+    "hotkey": null
+  },
+  {
+    "group": "Lists",
+    "symbol": "FAST_RIGHT_CLICK_ITEM_WHITELIST",
+    "name": "fastRightClickWhiteList",
+    "kind": "StringList",
+    "default": [
+      "minecraft:bucket",
+      "minecraft:water_bucket",
+      "minecraft:lava_bucket",
+      "minecraft:glass_bottle"
+    ],
+    "hotkey": null
+  },
+  {
+    "group": "Lists",
+    "symbol": "HAND_RESTOCK_LIST_TYPE",
+    "name": "handRestockListType",
+    "kind": "OptionList",
+    "default": "none",
+    "hotkey": null,
+    "choices": [
+      "none",
+      "blacklist",
+      "whitelist"
+    ]
+  },
+  {
+    "group": "Lists",
+    "symbol": "HAND_RESTOCK_BLACKLIST",
+    "name": "handRestockBlackList",
+    "kind": "StringList",
+    "default": [
+      "minecraft:bucket",
+      "minecraft:lava_bucket",
+      "minecraft:water_bucket"
+    ],
+    "hotkey": null
+  },
+  {
+    "group": "Lists",
+    "symbol": "HAND_RESTOCK_WHITELIST",
+    "name": "handRestockWhiteList",
+    "kind": "StringList",
+    "default": [],
+    "hotkey": null
+  },
+  {
+    "group": "Lists",
+    "symbol": "PICKAXE_OVERRIDE",
+    "name": "pickaxeOverride",
+    "kind": "StringList",
+    "default": [],
+    "hotkey": null
+  },
+  {
+    "group": "Lists",
+    "symbol": "POTION_WARNING_LIST_TYPE",
+    "name": "potionWarningListType",
+    "kind": "OptionList",
+    "default": "none",
+    "hotkey": null,
+    "choices": [
+      "none",
+      "blacklist",
+      "whitelist"
+    ]
+  },
+  {
+    "group": "Lists",
+    "symbol": "POTION_WARNING_BLACKLIST",
+    "name": "potionWarningBlackList",
+    "kind": "StringList",
+    "default": [
+      "minecraft:hunger",
+      "minecraft:mining_fatigue",
+      "minecraft:nausea",
+      "minecraft:poison",
+      "minecraft:slowness",
+      "minecraft:weakness"
+    ],
+    "hotkey": null
+  },
+  {
+    "group": "Lists",
+    "symbol": "POTION_WARNING_WHITELIST",
+    "name": "potionWarningWhiteList",
+    "kind": "StringList",
+    "default": [
+      "minecraft:fire_resistance",
+      "minecraft:invisibility",
+      "minecraft:water_breathing"
+    ],
+    "hotkey": null
+  },
+  {
+    "group": "Lists",
+    "symbol": "REPAIR_MODE_SLOTS",
+    "name": "repairModeSlots",
+    "kind": "StringList",
+    "default": [
+      "mainhand",
+      "offhand"
+    ],
+    "hotkey": null
+  },
+  {
+    "group": "Lists",
+    "symbol": "SELECTIVE_BLOCKS_LIST_TYPE",
+    "name": "selectiveBlocksListType",
+    "kind": "OptionList",
+    "default": "none",
+    "hotkey": null,
+    "choices": [
+      "none",
+      "blacklist",
+      "whitelist"
+    ]
+  },
+  {
+    "group": "Lists",
+    "symbol": "SELECTIVE_BLOCKS_WHITELIST",
+    "name": "selectiveBlocksWhitelist",
+    "kind": "String",
+    "default": "",
+    "hotkey": null
+  },
+  {
+    "group": "Lists",
+    "symbol": "SELECTIVE_BLOCKS_BLACKLIST",
+    "name": "selectiveBlocksBlacklist",
+    "kind": "String",
+    "default": "",
+    "hotkey": null
+  },
+  {
+    "group": "Lists",
+    "symbol": "SILK_TOUCH_OVERRIDE",
+    "name": "silkTouchOverride",
+    "kind": "StringList",
+    "default": [],
+    "hotkey": null
+  },
+  {
+    "group": "Lists",
+    "symbol": "UNSTACKING_ITEMS",
+    "name": "unstackingItems",
+    "kind": "StringList",
+    "default": [
+      "minecraft:bucket",
+      "minecraft:glass_bottle"
+    ],
+    "hotkey": null
+  },
+  {
+    "group": "Disable",
+    "symbol": "DISABLE_ALL_TERRAIN_FOG",
+    "name": "disableAllTerrainFog",
+    "kind": "Boolean",
+    "default": false,
+    "hotkey": "",
+    "key_defaults": {
+      "context": "INGAME",
+      "activate_on": "PRESS",
+      "allow_extra_keys": false,
+      "order_sensitive": true,
+      "exclusive": false,
+      "cancel": true,
+      "allow_empty": false
+    }
+  },
+  {
+    "group": "Disable",
+    "symbol": "DISABLE_ARMOR_STAND_RENDERING",
+    "name": "disableArmorStandRendering",
+    "kind": "Boolean",
+    "default": false,
+    "hotkey": "",
+    "key_defaults": {
+      "context": "INGAME",
+      "activate_on": "PRESS",
+      "allow_extra_keys": false,
+      "order_sensitive": true,
+      "exclusive": false,
+      "cancel": true,
+      "allow_empty": false
+    }
+  },
+  {
+    "group": "Disable",
+    "symbol": "DISABLE_ATMOSPHERIC_FOG",
+    "name": "disableAtmosphericFog",
+    "kind": "Boolean",
+    "default": false,
+    "hotkey": "",
+    "key_defaults": {
+      "context": "INGAME",
+      "activate_on": "PRESS",
+      "allow_extra_keys": false,
+      "order_sensitive": true,
+      "exclusive": false,
+      "cancel": true,
+      "allow_empty": false
+    }
+  },
+  {
+    "group": "Disable",
+    "symbol": "DISABLE_AXE_STRIPPING",
+    "name": "disableAxeStripping",
+    "kind": "Boolean",
+    "default": false,
+    "hotkey": "",
+    "key_defaults": {
+      "context": "INGAME",
+      "activate_on": "PRESS",
+      "allow_extra_keys": false,
+      "order_sensitive": true,
+      "exclusive": false,
+      "cancel": true,
+      "allow_empty": false
+    }
+  },
+  {
+    "group": "Disable",
+    "symbol": "DISABLE_BAT_SPAWNING",
+    "name": "disableBatSpawning",
+    "kind": "Boolean",
+    "default": false,
+    "hotkey": "",
+    "key_defaults": {
+      "context": "INGAME",
+      "activate_on": "PRESS",
+      "allow_extra_keys": false,
+      "order_sensitive": true,
+      "exclusive": false,
+      "cancel": true,
+      "allow_empty": false
+    }
+  },
+  {
+    "group": "Disable",
+    "symbol": "DISABLE_BEACON_BEAM_RENDERING",
+    "name": "disableBeaconBeamRendering",
+    "kind": "Boolean",
+    "default": false,
+    "hotkey": "",
+    "key_defaults": {
+      "context": "INGAME",
+      "activate_on": "PRESS",
+      "allow_extra_keys": false,
+      "order_sensitive": true,
+      "exclusive": false,
+      "cancel": true,
+      "allow_empty": false
+    }
+  },
+  {
+    "group": "Disable",
+    "symbol": "DISABLE_BLOCK_BREAK_PARTICLES",
+    "name": "disableBlockBreakingParticles",
+    "kind": "Boolean",
+    "default": false,
+    "hotkey": "",
+    "key_defaults": {
+      "context": "INGAME",
+      "activate_on": "PRESS",
+      "allow_extra_keys": false,
+      "order_sensitive": true,
+      "exclusive": false,
+      "cancel": true,
+      "allow_empty": false
+    }
+  },
+  {
+    "group": "Disable",
+    "symbol": "DISABLE_BLOCK_BREAK_COOLDOWN",
+    "name": "disableBlockBreakCooldown",
+    "kind": "Boolean",
+    "default": false,
+    "hotkey": "",
+    "key_defaults": {
+      "context": "INGAME",
+      "activate_on": "PRESS",
+      "allow_extra_keys": false,
+      "order_sensitive": true,
+      "exclusive": false,
+      "cancel": true,
+      "allow_empty": false
+    }
+  },
+  {
+    "group": "Disable",
+    "symbol": "DISABLE_CLIENT_BLOCK_EVENTS",
+    "name": "disableClientBlockEvents",
+    "kind": "Boolean",
+    "default": false,
+    "hotkey": "",
+    "key_defaults": {
+      "context": "INGAME",
+      "activate_on": "PRESS",
+      "allow_extra_keys": false,
+      "order_sensitive": true,
+      "exclusive": false,
+      "cancel": true,
+      "allow_empty": false
+    }
+  },
+  {
+    "group": "Disable",
+    "symbol": "DISABLE_DOUBLE_TAP_SPRINT",
+    "name": "disableDoubleTapSprint",
+    "kind": "Boolean",
+    "default": false,
+    "hotkey": "",
+    "key_defaults": {
+      "context": "INGAME",
+      "activate_on": "PRESS",
+      "allow_extra_keys": false,
+      "order_sensitive": true,
+      "exclusive": false,
+      "cancel": true,
+      "allow_empty": false
+    }
+  },
+  {
+    "group": "Disable",
+    "symbol": "DISABLE_BOSS_BAR",
+    "name": "disableBossBar",
+    "kind": "Boolean",
+    "default": false,
+    "hotkey": "",
+    "key_defaults": {
+      "context": "INGAME",
+      "activate_on": "PRESS",
+      "allow_extra_keys": false,
+      "order_sensitive": true,
+      "exclusive": false,
+      "cancel": true,
+      "allow_empty": false
+    }
+  },
+  {
+    "group": "Disable",
+    "symbol": "DISABLE_BOSS_FOG",
+    "name": "disableBossFog",
+    "kind": "Boolean",
+    "default": false,
+    "hotkey": "",
+    "key_defaults": {
+      "context": "INGAME",
+      "activate_on": "PRESS",
+      "allow_extra_keys": false,
+      "order_sensitive": true,
+      "exclusive": false,
+      "cancel": true,
+      "allow_empty": false
+    }
+  },
+  {
+    "group": "Disable",
+    "symbol": "DISABLE_CHUNK_RENDERING",
+    "name": "disableChunkRendering",
+    "kind": "Boolean",
+    "default": false,
+    "hotkey": "",
+    "key_defaults": {
+      "context": "INGAME",
+      "activate_on": "PRESS",
+      "allow_extra_keys": false,
+      "order_sensitive": true,
+      "exclusive": false,
+      "cancel": true,
+      "allow_empty": false
+    }
+  },
+  {
+    "group": "Disable",
+    "symbol": "DISABLE_CLIENT_ENTITY_UPDATES",
+    "name": "disableClientEntityUpdates",
+    "kind": "Boolean",
+    "default": false,
+    "hotkey": "",
+    "key_defaults": {
+      "context": "INGAME",
+      "activate_on": "PRESS",
+      "allow_extra_keys": false,
+      "order_sensitive": true,
+      "exclusive": false,
+      "cancel": true,
+      "allow_empty": false
+    }
+  },
+  {
+    "group": "Disable",
+    "symbol": "DISABLE_CLIENT_LIGHT_UPDATES",
+    "name": "disableClientLightUpdates",
+    "kind": "Boolean",
+    "default": false,
+    "hotkey": "",
+    "key_defaults": {
+      "context": "INGAME",
+      "activate_on": "PRESS",
+      "allow_extra_keys": false,
+      "order_sensitive": true,
+      "exclusive": false,
+      "cancel": true,
+      "allow_empty": false
+    }
+  },
+  {
+    "group": "Disable",
+    "symbol": "DISABLE_CONSTANT_CHUNK_SAVING",
+    "name": "disableConstantChunkSaving",
+    "kind": "Boolean",
+    "default": false,
+    "hotkey": "",
+    "key_defaults": {
+      "context": "INGAME",
+      "activate_on": "PRESS",
+      "allow_extra_keys": false,
+      "order_sensitive": true,
+      "exclusive": false,
+      "cancel": true,
+      "allow_empty": false
+    }
+  },
+  {
+    "group": "Disable",
+    "symbol": "DISABLE_CREATIVE_INFESTED_BLOCKS",
+    "name": "disableCreativeMenuInfestedBlocks",
+    "kind": "Boolean",
+    "default": false,
+    "hotkey": "",
+    "key_defaults": {
+      "context": "INGAME",
+      "activate_on": "PRESS",
+      "allow_extra_keys": false,
+      "order_sensitive": true,
+      "exclusive": false,
+      "cancel": true,
+      "allow_empty": false
+    }
+  },
+  {
+    "group": "Disable",
+    "symbol": "DISABLE_DEAD_MOB_RENDERING",
+    "name": "disableDeadMobRendering",
+    "kind": "Boolean",
+    "default": false,
+    "hotkey": "",
+    "key_defaults": {
+      "context": "INGAME",
+      "activate_on": "PRESS",
+      "allow_extra_keys": false,
+      "order_sensitive": true,
+      "exclusive": false,
+      "cancel": true,
+      "allow_empty": false
+    }
+  },
+  {
+    "group": "Disable",
+    "symbol": "DISABLE_DEAD_MOB_TARGETING",
+    "name": "disableDeadMobTargeting",
+    "kind": "Boolean",
+    "default": false,
+    "hotkey": "",
+    "key_defaults": {
+      "context": "INGAME",
+      "activate_on": "PRESS",
+      "allow_extra_keys": false,
+      "order_sensitive": true,
+      "exclusive": false,
+      "cancel": true,
+      "allow_empty": false
+    }
+  },
+  {
+    "group": "Disable",
+    "symbol": "DISABLE_ENTITY_RENDERING",
+    "name": "disableEntityRendering",
+    "kind": "Boolean",
+    "default": false,
+    "hotkey": "",
+    "key_defaults": {
+      "context": "INGAME",
+      "activate_on": "PRESS",
+      "allow_extra_keys": false,
+      "order_sensitive": true,
+      "exclusive": false,
+      "cancel": true,
+      "allow_empty": false
+    }
+  },
+  {
+    "group": "Disable",
+    "symbol": "DISABLE_ENTITY_TICKING",
+    "name": "disableEntityTicking",
+    "kind": "Boolean",
+    "default": false,
+    "hotkey": "",
+    "key_defaults": {
+      "context": "INGAME",
+      "activate_on": "PRESS",
+      "allow_extra_keys": false,
+      "order_sensitive": true,
+      "exclusive": false,
+      "cancel": true,
+      "allow_empty": false
+    }
+  },
+  {
+    "group": "Disable",
+    "symbol": "DISABLE_FALLING_BLOCK_RENDER",
+    "name": "disableFallingBlockEntityRendering",
+    "kind": "Boolean",
+    "default": false,
+    "hotkey": "",
+    "key_defaults": {
+      "context": "INGAME",
+      "activate_on": "PRESS",
+      "allow_extra_keys": false,
+      "order_sensitive": true,
+      "exclusive": false,
+      "cancel": true,
+      "allow_empty": false
+    }
+  },
+  {
+    "group": "Disable",
+    "symbol": "DISABLE_FIRE_OVERLAY",
+    "name": "disableFireOverlay",
+    "kind": "Boolean",
+    "default": false,
+    "hotkey": "",
+    "key_defaults": {
+      "context": "INGAME",
+      "activate_on": "PRESS",
+      "allow_extra_keys": false,
+      "order_sensitive": true,
+      "exclusive": false,
+      "cancel": true,
+      "allow_empty": false
+    }
+  },
+  {
+    "group": "Disable",
+    "symbol": "DISABLE_FP_EFFECT_PARTICLES",
+    "name": "disableFirstPersonEffectParticles",
+    "kind": "Boolean",
+    "default": false,
+    "hotkey": "",
+    "key_defaults": {
+      "context": "INGAME",
+      "activate_on": "PRESS",
+      "allow_extra_keys": false,
+      "order_sensitive": true,
+      "exclusive": false,
+      "cancel": true,
+      "allow_empty": false
+    }
+  },
+  {
+    "group": "Disable",
+    "symbol": "DISABLE_FREEZE_OVERLAY",
+    "name": "disableFreezeOverlay",
+    "kind": "Boolean",
+    "default": false,
+    "hotkey": "",
+    "key_defaults": {
+      "context": "INGAME",
+      "activate_on": "PRESS",
+      "allow_extra_keys": false,
+      "order_sensitive": true,
+      "exclusive": false,
+      "cancel": true,
+      "allow_empty": false
+    }
+  },
+  {
+    "group": "Disable",
+    "symbol": "DISABLE_INVENTORY_EFFECTS",
+    "name": "disableInventoryEffectRendering",
+    "kind": "Boolean",
+    "default": false,
+    "hotkey": "",
+    "key_defaults": {
+      "context": "INGAME",
+      "activate_on": "PRESS",
+      "allow_extra_keys": false,
+      "order_sensitive": true,
+      "exclusive": false,
+      "cancel": true,
+      "allow_empty": false
+    }
+  },
+  {
+    "group": "Disable",
+    "symbol": "DISABLE_ITEM_SWITCH_COOLDOWN",
+    "name": "disableItemSwitchRenderCooldown",
+    "kind": "Boolean",
+    "default": false,
+    "hotkey": "",
+    "key_defaults": {
+      "context": "INGAME",
+      "activate_on": "PRESS",
+      "allow_extra_keys": false,
+      "order_sensitive": true,
+      "exclusive": false,
+      "cancel": true,
+      "allow_empty": false
+    }
+  },
+  {
+    "group": "Disable",
+    "symbol": "DISABLE_MOB_SPAWNER_MOB_RENDER",
+    "name": "disableMobSpawnerMobRendering",
+    "kind": "Boolean",
+    "default": false,
+    "hotkey": "",
+    "key_defaults": {
+      "context": "INGAME",
+      "activate_on": "PRESS",
+      "allow_extra_keys": false,
+      "order_sensitive": true,
+      "exclusive": false,
+      "cancel": true,
+      "allow_empty": false
+    }
+  },
+  {
+    "group": "Disable",
+    "symbol": "DISABLE_NAUSEA_EFFECT",
+    "name": "disableNauseaEffect",
+    "kind": "Boolean",
+    "default": false,
+    "hotkey": "",
+    "key_defaults": {
+      "context": "INGAME",
+      "activate_on": "PRESS",
+      "allow_extra_keys": false,
+      "order_sensitive": true,
+      "exclusive": false,
+      "cancel": true,
+      "allow_empty": false
+    }
+  },
+  {
+    "group": "Disable",
+    "symbol": "DISABLE_NETHER_PORTAL_SOUND",
+    "name": "disableNetherPortalSound",
+    "kind": "Boolean",
+    "default": false,
+    "hotkey": "",
+    "key_defaults": {
+      "context": "INGAME",
+      "activate_on": "PRESS",
+      "allow_extra_keys": false,
+      "order_sensitive": true,
+      "exclusive": false,
+      "cancel": true,
+      "allow_empty": false
+    }
+  },
+  {
+    "group": "Disable",
+    "symbol": "DISABLE_OBSERVER",
+    "name": "disableObserver",
+    "kind": "Boolean",
+    "default": false,
+    "hotkey": "",
+    "key_defaults": {
+      "context": "INGAME",
+      "activate_on": "PRESS",
+      "allow_extra_keys": false,
+      "order_sensitive": true,
+      "exclusive": false,
+      "cancel": true,
+      "allow_empty": false
+    }
+  },
+  {
+    "group": "Disable",
+    "symbol": "DISABLE_OFFHAND_RENDERING",
+    "name": "disableOffhandRendering",
+    "kind": "Boolean",
+    "default": false,
+    "hotkey": "",
+    "key_defaults": {
+      "context": "INGAME",
+      "activate_on": "PRESS",
+      "allow_extra_keys": false,
+      "order_sensitive": true,
+      "exclusive": false,
+      "cancel": true,
+      "allow_empty": false
+    }
+  },
+  {
+    "group": "Disable",
+    "symbol": "DISABLE_PARTICLES",
+    "name": "disableParticles",
+    "kind": "Boolean",
+    "default": false,
+    "hotkey": "",
+    "key_defaults": {
+      "context": "INGAME",
+      "activate_on": "PRESS",
+      "allow_extra_keys": false,
+      "order_sensitive": true,
+      "exclusive": false,
+      "cancel": true,
+      "allow_empty": false
+    }
+  },
+  {
+    "group": "Disable",
+    "symbol": "DISABLE_PORTAL_GUI_CLOSING",
+    "name": "disablePortalGuiClosing",
+    "kind": "Boolean",
+    "default": false,
+    "hotkey": "",
+    "key_defaults": {
+      "context": "INGAME",
+      "activate_on": "PRESS",
+      "allow_extra_keys": false,
+      "order_sensitive": true,
+      "exclusive": false,
+      "cancel": true,
+      "allow_empty": false
+    }
+  },
+  {
+    "group": "Disable",
+    "symbol": "DISABLE_RAIN_EFFECTS",
+    "name": "disableRainEffects",
+    "kind": "Boolean",
+    "default": false,
+    "hotkey": "",
+    "key_defaults": {
+      "context": "INGAME",
+      "activate_on": "PRESS",
+      "allow_extra_keys": false,
+      "order_sensitive": true,
+      "exclusive": false,
+      "cancel": true,
+      "allow_empty": false
+    }
+  },
+  {
+    "group": "Disable",
+    "symbol": "DISABLE_RENDERING_SCAFFOLDING",
+    "name": "disableRenderingScaffolding",
+    "kind": "Boolean",
+    "default": false,
+    "hotkey": "",
+    "key_defaults": {
+      "context": "INGAME",
+      "activate_on": "PRESS",
+      "allow_extra_keys": false,
+      "order_sensitive": true,
+      "exclusive": false,
+      "cancel": true,
+      "allow_empty": false
+    }
+  },
+  {
+    "group": "Disable",
+    "symbol": "DISABLE_RENDER_DISTANCE_FOG",
+    "name": "disableRenderDistanceFog",
+    "kind": "Boolean",
+    "default": false,
+    "hotkey": "",
+    "key_defaults": {
+      "context": "INGAME",
+      "activate_on": "PRESS",
+      "allow_extra_keys": false,
+      "order_sensitive": true,
+      "exclusive": false,
+      "cancel": true,
+      "allow_empty": false
+    }
+  },
+  {
+    "group": "Disable",
+    "symbol": "DISABLE_SCOREBOARD_RENDERING",
+    "name": "disableScoreboardRendering",
+    "kind": "Boolean",
+    "default": false,
+    "hotkey": "",
+    "key_defaults": {
+      "context": "INGAME",
+      "activate_on": "PRESS",
+      "allow_extra_keys": false,
+      "order_sensitive": true,
+      "exclusive": false,
+      "cancel": true,
+      "allow_empty": false
+    }
+  },
+  {
+    "group": "Disable",
+    "symbol": "DISABLE_SHULKER_BOX_TOOLTIP",
+    "name": "disableShulkerBoxTooltip",
+    "kind": "Boolean",
+    "default": false,
+    "hotkey": "",
+    "key_defaults": {
+      "context": "INGAME",
+      "activate_on": "PRESS",
+      "allow_extra_keys": false,
+      "order_sensitive": true,
+      "exclusive": false,
+      "cancel": true,
+      "allow_empty": false
+    }
+  },
+  {
+    "group": "Disable",
+    "symbol": "DISABLE_SHOVEL_PATHING",
+    "name": "disableShovelPathing",
+    "kind": "Boolean",
+    "default": false,
+    "hotkey": "",
+    "key_defaults": {
+      "context": "INGAME",
+      "activate_on": "PRESS",
+      "allow_extra_keys": false,
+      "order_sensitive": true,
+      "exclusive": false,
+      "cancel": true,
+      "allow_empty": false
+    }
+  },
+  {
+    "group": "Disable",
+    "symbol": "DISABLE_SIGN_GUI",
+    "name": "disableSignGui",
+    "kind": "Boolean",
+    "default": false,
+    "hotkey": "",
+    "key_defaults": {
+      "context": "INGAME",
+      "activate_on": "PRESS",
+      "allow_extra_keys": false,
+      "order_sensitive": true,
+      "exclusive": false,
+      "cancel": true,
+      "allow_empty": false
+    }
+  },
+  {
+    "group": "Disable",
+    "symbol": "DISABLE_SKY_DARKNESS",
+    "name": "disableSkyDarkness",
+    "kind": "Boolean",
+    "default": false,
+    "hotkey": "",
+    "key_defaults": {
+      "context": "INGAME",
+      "activate_on": "PRESS",
+      "allow_extra_keys": false,
+      "order_sensitive": true,
+      "exclusive": false,
+      "cancel": true,
+      "allow_empty": false
+    }
+  },
+  {
+    "group": "Disable",
+    "symbol": "DISABLE_SLIME_BLOCK_SLOWDOWN",
+    "name": "disableSlimeBlockSlowdown",
+    "kind": "Boolean",
+    "default": false,
+    "hotkey": "",
+    "key_defaults": {
+      "context": "INGAME",
+      "activate_on": "PRESS",
+      "allow_extra_keys": false,
+      "order_sensitive": true,
+      "exclusive": false,
+      "cancel": true,
+      "allow_empty": false
+    }
+  },
+  {
+    "group": "Disable",
+    "symbol": "DISABLE_STATUS_EFFECT_HUD",
+    "name": "disableStatusEffectHud",
+    "kind": "Boolean",
+    "default": false,
+    "hotkey": "",
+    "key_defaults": {
+      "context": "INGAME",
+      "activate_on": "PRESS",
+      "allow_extra_keys": false,
+      "order_sensitive": true,
+      "exclusive": false,
+      "cancel": true,
+      "allow_empty": false
+    }
+  },
+  {
+    "group": "Disable",
+    "symbol": "DISABLE_TICKRATE_PLAYER_SLOWDOWN",
+    "name": "disableTickRatePlayerSlowdown",
+    "kind": "Boolean",
+    "default": false,
+    "hotkey": "",
+    "key_defaults": {
+      "context": "INGAME",
+      "activate_on": "PRESS",
+      "allow_extra_keys": false,
+      "order_sensitive": true,
+      "exclusive": false,
+      "cancel": true,
+      "allow_empty": false
+    }
+  },
+  {
+    "group": "Disable",
+    "symbol": "DISABLE_TILE_ENTITY_RENDERING",
+    "name": "disableTileEntityRendering",
+    "kind": "Boolean",
+    "default": false,
+    "hotkey": "",
+    "key_defaults": {
+      "context": "INGAME",
+      "activate_on": "PRESS",
+      "allow_extra_keys": false,
+      "order_sensitive": true,
+      "exclusive": false,
+      "cancel": true,
+      "allow_empty": false
+    }
+  },
+  {
+    "group": "Disable",
+    "symbol": "DISABLE_TILE_ENTITY_TICKING",
+    "name": "disableTileEntityTicking",
+    "kind": "Boolean",
+    "default": false,
+    "hotkey": "",
+    "key_defaults": {
+      "context": "INGAME",
+      "activate_on": "PRESS",
+      "allow_extra_keys": false,
+      "order_sensitive": true,
+      "exclusive": false,
+      "cancel": true,
+      "allow_empty": false
+    }
+  },
+  {
+    "group": "Disable",
+    "symbol": "DISABLE_VILLAGER_TRADE_LOCKING",
+    "name": "disableVillagerTradeLocking",
+    "kind": "Boolean",
+    "default": false,
+    "hotkey": "",
+    "key_defaults": {
+      "context": "INGAME",
+      "activate_on": "PRESS",
+      "allow_extra_keys": false,
+      "order_sensitive": true,
+      "exclusive": false,
+      "cancel": true,
+      "allow_empty": false
+    }
+  },
+  {
+    "group": "Disable",
+    "symbol": "DISABLE_WALL_UNSPRINT",
+    "name": "disableWallUnsprint",
+    "kind": "Boolean",
+    "default": false,
+    "hotkey": "",
+    "key_defaults": {
+      "context": "INGAME",
+      "activate_on": "PRESS",
+      "allow_extra_keys": false,
+      "order_sensitive": true,
+      "exclusive": false,
+      "cancel": true,
+      "allow_empty": false
+    }
+  },
+  {
+    "group": "Disable",
+    "symbol": "DISABLE_WORLD_VIEW_BOB",
+    "name": "disableWorldViewBob",
+    "kind": "Boolean",
+    "default": false,
+    "hotkey": "",
+    "key_defaults": {
+      "context": "INGAME",
+      "activate_on": "PRESS",
+      "allow_extra_keys": false,
+      "order_sensitive": true,
+      "exclusive": false,
+      "cancel": true,
+      "allow_empty": false
+    }
+  },
+  {
+    "group": "Tweaks",
+    "symbol": "TWEAK_ACCURATE_BLOCK_PLACEMENT",
+    "name": "tweakAccurateBlockPlacement",
+    "kind": "Boolean",
+    "default": false,
+    "hotkey": "",
+    "settings": "KeybindSettings.DEFAULT",
+    "key_defaults": {
+      "context": "INGAME",
+      "activate_on": "PRESS",
+      "allow_extra_keys": false,
+      "order_sensitive": true,
+      "exclusive": false,
+      "cancel": true,
+      "allow_empty": false
+    }
+  },
+  {
+    "group": "Tweaks",
+    "symbol": "TWEAK_AFTER_CLICKER",
+    "name": "tweakAfterClicker",
+    "kind": "Boolean",
+    "default": false,
+    "hotkey": "",
+    "settings": "KeybindSettings.INGAME_BOTH",
+    "key_defaults": {
+      "context": "INGAME",
+      "activate_on": "BOTH",
+      "allow_extra_keys": false,
+      "order_sensitive": true,
+      "exclusive": false,
+      "cancel": true,
+      "allow_empty": false
+    }
+  },
+  {
+    "group": "Tweaks",
+    "symbol": "TWEAK_AIM_LOCK",
+    "name": "tweakAimLock",
+    "kind": "Boolean",
+    "default": false,
+    "hotkey": "",
+    "settings": "KeybindSettings.DEFAULT",
+    "key_defaults": {
+      "context": "INGAME",
+      "activate_on": "PRESS",
+      "allow_extra_keys": false,
+      "order_sensitive": true,
+      "exclusive": false,
+      "cancel": true,
+      "allow_empty": false
+    }
+  },
+  {
+    "group": "Tweaks",
+    "symbol": "TWEAK_ANGEL_BLOCK",
+    "name": "tweakAngelBlock",
+    "kind": "Boolean",
+    "default": false,
+    "hotkey": "",
+    "settings": "KeybindSettings.DEFAULT",
+    "key_defaults": {
+      "context": "INGAME",
+      "activate_on": "PRESS",
+      "allow_extra_keys": false,
+      "order_sensitive": true,
+      "exclusive": false,
+      "cancel": true,
+      "allow_empty": false
+    }
+  },
+  {
+    "group": "Tweaks",
+    "symbol": "TWEAK_AREA_SELECTOR",
+    "name": "tweakAreaSelector",
+    "kind": "Boolean",
+    "default": false,
+    "hotkey": "",
+    "settings": "KeybindSettings.DEFAULT",
+    "key_defaults": {
+      "context": "INGAME",
+      "activate_on": "PRESS",
+      "allow_extra_keys": false,
+      "order_sensitive": true,
+      "exclusive": false,
+      "cancel": true,
+      "allow_empty": false
+    }
+  },
+  {
+    "group": "Tweaks",
+    "symbol": "TWEAK_AUTO_SWITCH_ELYTRA",
+    "name": "tweakAutoSwitchElytra",
+    "kind": "Boolean",
+    "default": false,
+    "hotkey": "",
+    "settings": "KeybindSettings.DEFAULT",
+    "key_defaults": {
+      "context": "INGAME",
+      "activate_on": "PRESS",
+      "allow_extra_keys": false,
+      "order_sensitive": true,
+      "exclusive": false,
+      "cancel": true,
+      "allow_empty": false
+    }
+  },
+  {
+    "group": "Tweaks",
+    "symbol": "TWEAK_AUTO_SWITCH_ROCKETS",
+    "name": "tweakAutoSwitchRockets",
+    "kind": "Boolean",
+    "default": false,
+    "hotkey": "",
+    "settings": "KeybindSettings.DEFAULT",
+    "key_defaults": {
+      "context": "INGAME",
+      "activate_on": "PRESS",
+      "allow_extra_keys": false,
+      "order_sensitive": true,
+      "exclusive": false,
+      "cancel": true,
+      "allow_empty": false
+    }
+  },
+  {
+    "group": "Tweaks",
+    "symbol": "TWEAK_BLOCK_REACH_OVERRIDE",
+    "name": "tweakBlockReachOverride",
+    "kind": "Boolean",
+    "default": false,
+    "hotkey": "",
+    "settings": "KeybindSettings.DEFAULT",
+    "key_defaults": {
+      "context": "INGAME",
+      "activate_on": "PRESS",
+      "allow_extra_keys": false,
+      "order_sensitive": true,
+      "exclusive": false,
+      "cancel": true,
+      "allow_empty": false
+    }
+  },
+  {
+    "group": "Tweaks",
+    "symbol": "TWEAK_BLOCK_TYPE_BREAK_RESTRICTION",
+    "name": "tweakBlockTypeBreakRestriction",
+    "kind": "Boolean",
+    "default": false,
+    "hotkey": "",
+    "settings": "KeybindSettings.DEFAULT",
+    "key_defaults": {
+      "context": "INGAME",
+      "activate_on": "PRESS",
+      "allow_extra_keys": false,
+      "order_sensitive": true,
+      "exclusive": false,
+      "cancel": true,
+      "allow_empty": false
+    }
+  },
+  {
+    "group": "Tweaks",
+    "symbol": "TWEAK_BREAKING_GRID",
+    "name": "tweakBreakingGrid",
+    "kind": "Boolean",
+    "default": false,
+    "hotkey": "",
+    "settings": "KeybindSettings.INGAME_BOTH",
+    "key_defaults": {
+      "context": "INGAME",
+      "activate_on": "BOTH",
+      "allow_extra_keys": false,
+      "order_sensitive": true,
+      "exclusive": false,
+      "cancel": true,
+      "allow_empty": false
+    }
+  },
+  {
+    "group": "Tweaks",
+    "symbol": "TWEAK_BREAKING_RESTRICTION",
+    "name": "tweakBreakingRestriction",
+    "kind": "Boolean",
+    "default": false,
+    "hotkey": "",
+    "settings": "KeybindSettings.DEFAULT",
+    "key_defaults": {
+      "context": "INGAME",
+      "activate_on": "PRESS",
+      "allow_extra_keys": false,
+      "order_sensitive": true,
+      "exclusive": false,
+      "cancel": true,
+      "allow_empty": false
+    }
+  },
+  {
+    "group": "Tweaks",
+    "symbol": "TWEAK_BREAK_REPLACE",
+    "name": "tweakBreakReplace",
+    "kind": "Boolean",
+    "default": false,
+    "hotkey": "",
+    "settings": "KeybindSettings.DEFAULT",
+    "key_defaults": {
+      "context": "INGAME",
+      "activate_on": "PRESS",
+      "allow_extra_keys": false,
+      "order_sensitive": true,
+      "exclusive": false,
+      "cancel": true,
+      "allow_empty": false
+    }
+  },
+  {
+    "group": "Tweaks",
+    "symbol": "TWEAK_BUNDLE_DISPLAY",
+    "name": "tweakBundleDisplay",
+    "kind": "Boolean",
+    "default": false,
+    "hotkey": "",
+    "settings": "KeybindSettings.DEFAULT",
+    "key_defaults": {
+      "context": "INGAME",
+      "activate_on": "PRESS",
+      "allow_extra_keys": false,
+      "order_sensitive": true,
+      "exclusive": false,
+      "cancel": true,
+      "allow_empty": false
+    }
+  },
+  {
+    "group": "Tweaks",
+    "symbol": "TWEAK_CHAT_BACKGROUND_COLOR",
+    "name": "tweakChatBackgroundColor",
+    "kind": "Boolean",
+    "default": false,
+    "hotkey": "",
+    "settings": "KeybindSettings.DEFAULT",
+    "key_defaults": {
+      "context": "INGAME",
+      "activate_on": "PRESS",
+      "allow_extra_keys": false,
+      "order_sensitive": true,
+      "exclusive": false,
+      "cancel": true,
+      "allow_empty": false
+    }
+  },
+  {
+    "group": "Tweaks",
+    "symbol": "TWEAK_CHAT_PERSISTENT_TEXT",
+    "name": "tweakChatPersistentText",
+    "kind": "Boolean",
+    "default": false,
+    "hotkey": "",
+    "settings": "KeybindSettings.DEFAULT",
+    "key_defaults": {
+      "context": "INGAME",
+      "activate_on": "PRESS",
+      "allow_extra_keys": false,
+      "order_sensitive": true,
+      "exclusive": false,
+      "cancel": true,
+      "allow_empty": false
+    }
+  },
+  {
+    "group": "Tweaks",
+    "symbol": "TWEAK_CHAT_TIMESTAMP",
+    "name": "tweakChatTimestamp",
+    "kind": "Boolean",
+    "default": false,
+    "hotkey": "",
+    "settings": "KeybindSettings.DEFAULT",
+    "key_defaults": {
+      "context": "INGAME",
+      "activate_on": "PRESS",
+      "allow_extra_keys": false,
+      "order_sensitive": true,
+      "exclusive": false,
+      "cancel": true,
+      "allow_empty": false
+    }
+  },
+  {
+    "group": "Tweaks",
+    "symbol": "TWEAK_COMMAND_BLOCK_EXTRA_FIELDS",
+    "name": "tweakCommandBlockExtraFields",
+    "kind": "Boolean",
+    "default": false,
+    "hotkey": "",
+    "settings": "KeybindSettings.DEFAULT",
+    "key_defaults": {
+      "context": "INGAME",
+      "activate_on": "PRESS",
+      "allow_extra_keys": false,
+      "order_sensitive": true,
+      "exclusive": false,
+      "cancel": true,
+      "allow_empty": false
+    }
+  },
+  {
+    "group": "Tweaks",
+    "symbol": "TWEAK_CUSTOM_FLY_DECELERATION",
+    "name": "tweakCustomFlyDeceleration",
+    "kind": "Boolean",
+    "default": false,
+    "hotkey": "",
+    "settings": "KeybindSettings.DEFAULT",
+    "key_defaults": {
+      "context": "INGAME",
+      "activate_on": "PRESS",
+      "allow_extra_keys": false,
+      "order_sensitive": true,
+      "exclusive": false,
+      "cancel": true,
+      "allow_empty": false
+    }
+  },
+  {
+    "group": "Tweaks",
+    "symbol": "TWEAK_CUSTOM_INVENTORY_GUI_SCALE",
+    "name": "tweakCustomInventoryScreenScale",
+    "kind": "Boolean",
+    "default": false,
+    "hotkey": "",
+    "settings": "KeybindSettings.DEFAULT",
+    "key_defaults": {
+      "context": "INGAME",
+      "activate_on": "PRESS",
+      "allow_extra_keys": false,
+      "order_sensitive": true,
+      "exclusive": false,
+      "cancel": true,
+      "allow_empty": false
+    }
+  },
+  {
+    "group": "Tweaks",
+    "symbol": "TWEAK_DARKNESS_VISIBILITY",
+    "name": "tweakDarknessVisibility",
+    "kind": "Boolean",
+    "default": false,
+    "hotkey": "",
+    "settings": "KeybindSettings.DEFAULT",
+    "key_defaults": {
+      "context": "INGAME",
+      "activate_on": "PRESS",
+      "allow_extra_keys": false,
+      "order_sensitive": true,
+      "exclusive": false,
+      "cancel": true,
+      "allow_empty": false
+    }
+  },
+  {
+    "group": "Tweaks",
+    "symbol": "TWEAK_ELYTRA_CAMERA",
+    "name": "tweakElytraCamera",
+    "kind": "Boolean",
+    "default": false,
+    "hotkey": "",
+    "settings": "KeybindSettings.DEFAULT",
+    "key_defaults": {
+      "context": "INGAME",
+      "activate_on": "PRESS",
+      "allow_extra_keys": false,
+      "order_sensitive": true,
+      "exclusive": false,
+      "cancel": true,
+      "allow_empty": false
+    }
+  },
+  {
+    "group": "Tweaks",
+    "symbol": "TWEAK_ENTITY_REACH_OVERRIDE",
+    "name": "tweakEntityReachOverride",
+    "kind": "Boolean",
+    "default": false,
+    "hotkey": "",
+    "settings": "KeybindSettings.DEFAULT",
+    "key_defaults": {
+      "context": "INGAME",
+      "activate_on": "PRESS",
+      "allow_extra_keys": false,
+      "order_sensitive": true,
+      "exclusive": false,
+      "cancel": true,
+      "allow_empty": false
+    }
+  },
+  {
+    "group": "Tweaks",
+    "symbol": "TWEAK_ENTITY_TYPE_ATTACK_RESTRICTION",
+    "name": "tweakEntityTypeAttackRestriction",
+    "kind": "Boolean",
+    "default": false,
+    "hotkey": "",
+    "settings": "KeybindSettings.DEFAULT",
+    "key_defaults": {
+      "context": "INGAME",
+      "activate_on": "PRESS",
+      "allow_extra_keys": false,
+      "order_sensitive": true,
+      "exclusive": false,
+      "cancel": true,
+      "allow_empty": false
+    }
+  },
+  {
+    "group": "Tweaks",
+    "symbol": "TWEAK_SHULKERBOX_STACKING",
+    "name": "tweakEmptyShulkerBoxesStack",
+    "kind": "Boolean",
+    "default": false,
+    "hotkey": "",
+    "settings": "KeybindSettings.DEFAULT",
+    "key_defaults": {
+      "context": "INGAME",
+      "activate_on": "PRESS",
+      "allow_extra_keys": false,
+      "order_sensitive": true,
+      "exclusive": false,
+      "cancel": true,
+      "allow_empty": false
+    }
+  },
+  {
+    "group": "Tweaks",
+    "symbol": "TWEAK_EXPLOSION_REDUCED_PARTICLES",
+    "name": "tweakExplosionReducedParticles",
+    "kind": "Boolean",
+    "default": false,
+    "hotkey": "",
+    "settings": "KeybindSettings.DEFAULT",
+    "key_defaults": {
+      "context": "INGAME",
+      "activate_on": "PRESS",
+      "allow_extra_keys": false,
+      "order_sensitive": true,
+      "exclusive": false,
+      "cancel": true,
+      "allow_empty": false
+    }
+  },
+  {
+    "group": "Tweaks",
+    "symbol": "TWEAK_F3_CURSOR",
+    "name": "tweakF3Cursor",
+    "kind": "Boolean",
+    "default": false,
+    "hotkey": "",
+    "settings": "KeybindSettings.DEFAULT",
+    "key_defaults": {
+      "context": "INGAME",
+      "activate_on": "PRESS",
+      "allow_extra_keys": false,
+      "order_sensitive": true,
+      "exclusive": false,
+      "cancel": true,
+      "allow_empty": false
+    }
+  },
+  {
+    "group": "Tweaks",
+    "symbol": "TWEAK_FAKE_SNEAKING",
+    "name": "tweakFakeSneaking",
+    "kind": "Boolean",
+    "default": false,
+    "hotkey": "",
+    "settings": "KeybindSettings.DEFAULT",
+    "key_defaults": {
+      "context": "INGAME",
+      "activate_on": "PRESS",
+      "allow_extra_keys": false,
+      "order_sensitive": true,
+      "exclusive": false,
+      "cancel": true,
+      "allow_empty": false
+    }
+  },
+  {
+    "group": "Tweaks",
+    "symbol": "TWEAK_FAKE_SNEAK_PLACEMENT",
+    "name": "tweakFakeSneakPlacement",
+    "kind": "Boolean",
+    "default": false,
+    "hotkey": "",
+    "settings": "KeybindSettings.DEFAULT",
+    "key_defaults": {
+      "context": "INGAME",
+      "activate_on": "PRESS",
+      "allow_extra_keys": false,
+      "order_sensitive": true,
+      "exclusive": false,
+      "cancel": true,
+      "allow_empty": false
+    }
+  },
+  {
+    "group": "Tweaks",
+    "symbol": "TWEAK_FAST_BLOCK_PLACEMENT",
+    "name": "tweakFastBlockPlacement",
+    "kind": "Boolean",
+    "default": false,
+    "hotkey": "",
+    "settings": "KeybindSettings.DEFAULT",
+    "key_defaults": {
+      "context": "INGAME",
+      "activate_on": "PRESS",
+      "allow_extra_keys": false,
+      "order_sensitive": true,
+      "exclusive": false,
+      "cancel": true,
+      "allow_empty": false
+    }
+  },
+  {
+    "group": "Tweaks",
+    "symbol": "TWEAK_FAST_LEFT_CLICK",
+    "name": "tweakFastLeftClick",
+    "kind": "Boolean",
+    "default": false,
+    "hotkey": "",
+    "settings": "KeybindSettings.DEFAULT",
+    "key_defaults": {
+      "context": "INGAME",
+      "activate_on": "PRESS",
+      "allow_extra_keys": false,
+      "order_sensitive": true,
+      "exclusive": false,
+      "cancel": true,
+      "allow_empty": false
+    }
+  },
+  {
+    "group": "Tweaks",
+    "symbol": "TWEAK_FAST_RIGHT_CLICK",
+    "name": "tweakFastRightClick",
+    "kind": "Boolean",
+    "default": false,
+    "hotkey": "",
+    "settings": "KeybindSettings.DEFAULT",
+    "key_defaults": {
+      "context": "INGAME",
+      "activate_on": "PRESS",
+      "allow_extra_keys": false,
+      "order_sensitive": true,
+      "exclusive": false,
+      "cancel": true,
+      "allow_empty": false
+    }
+  },
+  {
+    "group": "Tweaks",
+    "symbol": "TWEAK_FILL_CLONE_LIMIT",
+    "name": "tweakFillCloneLimit",
+    "kind": "Boolean",
+    "default": false,
+    "hotkey": "",
+    "settings": "KeybindSettings.DEFAULT",
+    "key_defaults": {
+      "context": "INGAME",
+      "activate_on": "PRESS",
+      "allow_extra_keys": false,
+      "order_sensitive": true,
+      "exclusive": false,
+      "cancel": true,
+      "allow_empty": false
+    }
+  },
+  {
+    "group": "Tweaks",
+    "symbol": "TWEAK_FLY_SPEED",
+    "name": "tweakFlySpeed",
+    "kind": "Boolean",
+    "default": false,
+    "hotkey": "",
+    "settings": "KeybindSettings.INGAME_BOTH",
+    "key_defaults": {
+      "context": "INGAME",
+      "activate_on": "BOTH",
+      "allow_extra_keys": false,
+      "order_sensitive": true,
+      "exclusive": false,
+      "cancel": true,
+      "allow_empty": false
+    }
+  },
+  {
+    "group": "Tweaks",
+    "symbol": "TWEAK_FLEXIBLE_BLOCK_PLACEMENT",
+    "name": "tweakFlexibleBlockPlacement",
+    "kind": "Boolean",
+    "default": false,
+    "hotkey": "",
+    "settings": "KeybindSettings.DEFAULT",
+    "key_defaults": {
+      "context": "INGAME",
+      "activate_on": "PRESS",
+      "allow_extra_keys": false,
+      "order_sensitive": true,
+      "exclusive": false,
+      "cancel": true,
+      "allow_empty": false
+    }
+  },
+  {
+    "group": "Tweaks",
+    "symbol": "TWEAK_FREE_CAMERA",
+    "name": "tweakFreeCamera",
+    "kind": "Boolean",
+    "default": false,
+    "hotkey": "",
+    "settings": "KeybindSettings.DEFAULT",
+    "key_defaults": {
+      "context": "INGAME",
+      "activate_on": "PRESS",
+      "allow_extra_keys": false,
+      "order_sensitive": true,
+      "exclusive": false,
+      "cancel": true,
+      "allow_empty": false
+    }
+  },
+  {
+    "group": "Tweaks",
+    "symbol": "TWEAK_GAMMA_OVERRIDE",
+    "name": "tweakGammaOverride",
+    "kind": "Boolean",
+    "default": false,
+    "hotkey": "",
+    "settings": "KeybindSettings.DEFAULT",
+    "key_defaults": {
+      "context": "INGAME",
+      "activate_on": "PRESS",
+      "allow_extra_keys": false,
+      "order_sensitive": true,
+      "exclusive": false,
+      "cancel": true,
+      "allow_empty": false
+    }
+  },
+  {
+    "group": "Tweaks",
+    "symbol": "TWEAK_HAND_RESTOCK",
+    "name": "tweakHandRestock",
+    "kind": "Boolean",
+    "default": false,
+    "hotkey": "",
+    "settings": "KeybindSettings.DEFAULT",
+    "key_defaults": {
+      "context": "INGAME",
+      "activate_on": "PRESS",
+      "allow_extra_keys": false,
+      "order_sensitive": true,
+      "exclusive": false,
+      "cancel": true,
+      "allow_empty": false
+    }
+  },
+  {
+    "group": "Tweaks",
+    "symbol": "TWEAK_HANGABLE_ENTITY_BYPASS",
+    "name": "tweakHangableEntityBypass",
+    "kind": "Boolean",
+    "default": false,
+    "hotkey": "",
+    "settings": "KeybindSettings.DEFAULT",
+    "key_defaults": {
+      "context": "INGAME",
+      "activate_on": "PRESS",
+      "allow_extra_keys": false,
+      "order_sensitive": true,
+      "exclusive": false,
+      "cancel": true,
+      "allow_empty": false
+    }
+  },
+  {
+    "group": "Tweaks",
+    "symbol": "TWEAK_HOLD_ATTACK",
+    "name": "tweakHoldAttack",
+    "kind": "Boolean",
+    "default": false,
+    "hotkey": "",
+    "settings": "KeybindSettings.DEFAULT",
+    "key_defaults": {
+      "context": "INGAME",
+      "activate_on": "PRESS",
+      "allow_extra_keys": false,
+      "order_sensitive": true,
+      "exclusive": false,
+      "cancel": true,
+      "allow_empty": false
+    }
+  },
+  {
+    "group": "Tweaks",
+    "symbol": "TWEAK_HOLD_USE",
+    "name": "tweakHoldUse",
+    "kind": "Boolean",
+    "default": false,
+    "hotkey": "",
+    "settings": "KeybindSettings.DEFAULT",
+    "key_defaults": {
+      "context": "INGAME",
+      "activate_on": "PRESS",
+      "allow_extra_keys": false,
+      "order_sensitive": true,
+      "exclusive": false,
+      "cancel": true,
+      "allow_empty": false
+    }
+  },
+  {
+    "group": "Tweaks",
+    "symbol": "TWEAK_HOTBAR_SCROLL",
+    "name": "tweakHotbarScroll",
+    "kind": "Boolean",
+    "default": false,
+    "hotkey": "",
+    "settings": "KeybindSettings.DEFAULT",
+    "key_defaults": {
+      "context": "INGAME",
+      "activate_on": "PRESS",
+      "allow_extra_keys": false,
+      "order_sensitive": true,
+      "exclusive": false,
+      "cancel": true,
+      "allow_empty": false
+    }
+  },
+  {
+    "group": "Tweaks",
+    "symbol": "TWEAK_HOTBAR_SLOT_CYCLE",
+    "name": "tweakHotbarSlotCycle",
+    "kind": "Boolean",
+    "default": false,
+    "hotkey": "",
+    "settings": "KeybindSettings.INGAME_BOTH",
+    "key_defaults": {
+      "context": "INGAME",
+      "activate_on": "BOTH",
+      "allow_extra_keys": false,
+      "order_sensitive": true,
+      "exclusive": false,
+      "cancel": true,
+      "allow_empty": false
+    }
+  },
+  {
+    "group": "Tweaks",
+    "symbol": "TWEAK_HOTBAR_SLOT_RANDOMIZER",
+    "name": "tweakHotbarSlotRandomizer",
+    "kind": "Boolean",
+    "default": false,
+    "hotkey": "",
+    "settings": "KeybindSettings.INGAME_BOTH",
+    "key_defaults": {
+      "context": "INGAME",
+      "activate_on": "BOTH",
+      "allow_extra_keys": false,
+      "order_sensitive": true,
+      "exclusive": false,
+      "cancel": true,
+      "allow_empty": false
+    }
+  },
+  {
+    "group": "Tweaks",
+    "symbol": "TWEAK_HOTBAR_SWAP",
+    "name": "tweakHotbarSwap",
+    "kind": "Boolean",
+    "default": false,
+    "hotkey": "",
+    "settings": "KeybindSettings.DEFAULT",
+    "key_defaults": {
+      "context": "INGAME",
+      "activate_on": "PRESS",
+      "allow_extra_keys": false,
+      "order_sensitive": true,
+      "exclusive": false,
+      "cancel": true,
+      "allow_empty": false
+    }
+  },
+  {
+    "group": "Tweaks",
+    "symbol": "TWEAK_INVENTORY_PREVIEW",
+    "name": "tweakInventoryPreview",
+    "kind": "Boolean",
+    "default": false,
+    "hotkey": "",
+    "settings": "KeybindSettings.DEFAULT",
+    "key_defaults": {
+      "context": "INGAME",
+      "activate_on": "PRESS",
+      "allow_extra_keys": false,
+      "order_sensitive": true,
+      "exclusive": false,
+      "cancel": true,
+      "allow_empty": false
+    }
+  },
+  {
+    "group": "Tweaks",
+    "symbol": "TWEAK_ITEM_UNSTACKING_PROTECTION",
+    "name": "tweakItemUnstackingProtection",
+    "kind": "Boolean",
+    "default": false,
+    "hotkey": "",
+    "settings": "KeybindSettings.DEFAULT",
+    "key_defaults": {
+      "context": "INGAME",
+      "activate_on": "PRESS",
+      "allow_extra_keys": false,
+      "order_sensitive": true,
+      "exclusive": false,
+      "cancel": true,
+      "allow_empty": false
+    }
+  },
+  {
+    "group": "Tweaks",
+    "symbol": "TWEAK_LAVA_VISIBILITY",
+    "name": "tweakLavaVisibility",
+    "kind": "Boolean",
+    "default": false,
+    "hotkey": "",
+    "settings": "KeybindSettings.DEFAULT",
+    "key_defaults": {
+      "context": "INGAME",
+      "activate_on": "PRESS",
+      "allow_extra_keys": false,
+      "order_sensitive": true,
+      "exclusive": false,
+      "cancel": true,
+      "allow_empty": false
+    }
+  },
+  {
+    "group": "Tweaks",
+    "symbol": "TWEAK_MAP_PREVIEW",
+    "name": "tweakMapPreview",
+    "kind": "Boolean",
+    "default": false,
+    "hotkey": "",
+    "settings": "KeybindSettings.DEFAULT",
+    "key_defaults": {
+      "context": "INGAME",
+      "activate_on": "PRESS",
+      "allow_extra_keys": false,
+      "order_sensitive": true,
+      "exclusive": false,
+      "cancel": true,
+      "allow_empty": false
+    }
+  },
+  {
+    "group": "Tweaks",
+    "symbol": "TWEAK_MOVEMENT_KEYS",
+    "name": "tweakMovementKeysLast",
+    "kind": "Boolean",
+    "default": false,
+    "hotkey": "",
+    "settings": "KeybindSettings.DEFAULT",
+    "key_defaults": {
+      "context": "INGAME",
+      "activate_on": "PRESS",
+      "allow_extra_keys": false,
+      "order_sensitive": true,
+      "exclusive": false,
+      "cancel": true,
+      "allow_empty": false
+    }
+  },
+  {
+    "group": "Tweaks",
+    "symbol": "TWEAK_PERIODIC_ATTACK",
+    "name": "tweakPeriodicAttack",
+    "kind": "Boolean",
+    "default": false,
+    "hotkey": "",
+    "settings": "KeybindSettings.DEFAULT",
+    "key_defaults": {
+      "context": "INGAME",
+      "activate_on": "PRESS",
+      "allow_extra_keys": false,
+      "order_sensitive": true,
+      "exclusive": false,
+      "cancel": true,
+      "allow_empty": false
+    }
+  },
+  {
+    "group": "Tweaks",
+    "symbol": "TWEAK_PERIODIC_USE",
+    "name": "tweakPeriodicUse",
+    "kind": "Boolean",
+    "default": false,
+    "hotkey": "",
+    "settings": "KeybindSettings.DEFAULT",
+    "key_defaults": {
+      "context": "INGAME",
+      "activate_on": "PRESS",
+      "allow_extra_keys": false,
+      "order_sensitive": true,
+      "exclusive": false,
+      "cancel": true,
+      "allow_empty": false
+    }
+  },
+  {
+    "group": "Tweaks",
+    "symbol": "TWEAK_PERIODIC_HOLD_ATTACK",
+    "name": "tweakPeriodicHoldAttack",
+    "kind": "Boolean",
+    "default": false,
+    "hotkey": "",
+    "settings": "KeybindSettings.DEFAULT",
+    "key_defaults": {
+      "context": "INGAME",
+      "activate_on": "PRESS",
+      "allow_extra_keys": false,
+      "order_sensitive": true,
+      "exclusive": false,
+      "cancel": true,
+      "allow_empty": false
+    }
+  },
+  {
+    "group": "Tweaks",
+    "symbol": "TWEAK_PERIODIC_HOLD_USE",
+    "name": "tweakPeriodicHoldUse",
+    "kind": "Boolean",
+    "default": false,
+    "hotkey": "",
+    "settings": "KeybindSettings.DEFAULT",
+    "key_defaults": {
+      "context": "INGAME",
+      "activate_on": "PRESS",
+      "allow_extra_keys": false,
+      "order_sensitive": true,
+      "exclusive": false,
+      "cancel": true,
+      "allow_empty": false
+    }
+  },
+  {
+    "group": "Tweaks",
+    "symbol": "TWEAK_PERMANENT_SNEAK",
+    "name": "tweakPermanentSneak",
+    "kind": "Boolean",
+    "default": false,
+    "hotkey": "",
+    "settings": "KeybindSettings.DEFAULT",
+    "key_defaults": {
+      "context": "INGAME",
+      "activate_on": "PRESS",
+      "allow_extra_keys": false,
+      "order_sensitive": true,
+      "exclusive": false,
+      "cancel": true,
+      "allow_empty": false
+    }
+  },
+  {
+    "group": "Tweaks",
+    "symbol": "TWEAK_PERMANENT_SPRINT",
+    "name": "tweakPermanentSprint",
+    "kind": "Boolean",
+    "default": false,
+    "hotkey": "",
+    "settings": "KeybindSettings.DEFAULT",
+    "key_defaults": {
+      "context": "INGAME",
+      "activate_on": "PRESS",
+      "allow_extra_keys": false,
+      "order_sensitive": true,
+      "exclusive": false,
+      "cancel": true,
+      "allow_empty": false
+    }
+  },
+  {
+    "group": "Tweaks",
+    "symbol": "TWEAK_PERMANENT_SWIM",
+    "name": "tweakPermanentSwim",
+    "kind": "Boolean",
+    "default": false,
+    "hotkey": "",
+    "settings": "KeybindSettings.DEFAULT",
+    "key_defaults": {
+      "context": "INGAME",
+      "activate_on": "PRESS",
+      "allow_extra_keys": false,
+      "order_sensitive": true,
+      "exclusive": false,
+      "cancel": true,
+      "allow_empty": false
+    }
+  },
+  {
+    "group": "Tweaks",
+    "symbol": "TWEAK_PLACEMENT_GRID",
+    "name": "tweakPlacementGrid",
+    "kind": "Boolean",
+    "default": false,
+    "hotkey": "",
+    "settings": "KeybindSettings.INGAME_BOTH",
+    "key_defaults": {
+      "context": "INGAME",
+      "activate_on": "BOTH",
+      "allow_extra_keys": false,
+      "order_sensitive": true,
+      "exclusive": false,
+      "cancel": true,
+      "allow_empty": false
+    }
+  },
+  {
+    "group": "Tweaks",
+    "symbol": "TWEAK_PLACEMENT_LIMIT",
+    "name": "tweakPlacementLimit",
+    "kind": "Boolean",
+    "default": false,
+    "hotkey": "",
+    "settings": "KeybindSettings.INGAME_BOTH",
+    "key_defaults": {
+      "context": "INGAME",
+      "activate_on": "BOTH",
+      "allow_extra_keys": false,
+      "order_sensitive": true,
+      "exclusive": false,
+      "cancel": true,
+      "allow_empty": false
+    }
+  },
+  {
+    "group": "Tweaks",
+    "symbol": "TWEAK_PLACEMENT_RESTRICTION",
+    "name": "tweakPlacementRestriction",
+    "kind": "Boolean",
+    "default": false,
+    "hotkey": "",
+    "settings": "KeybindSettings.DEFAULT",
+    "key_defaults": {
+      "context": "INGAME",
+      "activate_on": "PRESS",
+      "allow_extra_keys": false,
+      "order_sensitive": true,
+      "exclusive": false,
+      "cancel": true,
+      "allow_empty": false
+    }
+  },
+  {
+    "group": "Tweaks",
+    "symbol": "TWEAK_PLACEMENT_REST_FIRST",
+    "name": "tweakPlacementRestrictionFirst",
+    "kind": "Boolean",
+    "default": false,
+    "hotkey": "",
+    "settings": "KeybindSettings.DEFAULT",
+    "key_defaults": {
+      "context": "INGAME",
+      "activate_on": "PRESS",
+      "allow_extra_keys": false,
+      "order_sensitive": true,
+      "exclusive": false,
+      "cancel": true,
+      "allow_empty": false
+    }
+  },
+  {
+    "group": "Tweaks",
+    "symbol": "TWEAK_PLACEMENT_REST_HAND",
+    "name": "tweakPlacementRestrictionHand",
+    "kind": "Boolean",
+    "default": false,
+    "hotkey": "",
+    "settings": "KeybindSettings.DEFAULT",
+    "key_defaults": {
+      "context": "INGAME",
+      "activate_on": "PRESS",
+      "allow_extra_keys": false,
+      "order_sensitive": true,
+      "exclusive": false,
+      "cancel": true,
+      "allow_empty": false
+    }
+  },
+  {
+    "group": "Tweaks",
+    "symbol": "TWEAK_PLAYER_INVENTORY_PEEK",
+    "name": "tweakPlayerInventoryPeek",
+    "kind": "Boolean",
+    "default": false,
+    "hotkey": "",
+    "settings": "KeybindSettings.DEFAULT",
+    "key_defaults": {
+      "context": "INGAME",
+      "activate_on": "PRESS",
+      "allow_extra_keys": false,
+      "order_sensitive": true,
+      "exclusive": false,
+      "cancel": true,
+      "allow_empty": false
+    }
+  },
+  {
+    "group": "Tweaks",
+    "symbol": "TWEAK_POTION_WARNING",
+    "name": "tweakPotionWarning",
+    "kind": "Boolean",
+    "default": false,
+    "hotkey": "",
+    "settings": "KeybindSettings.DEFAULT",
+    "key_defaults": {
+      "context": "INGAME",
+      "activate_on": "PRESS",
+      "allow_extra_keys": false,
+      "order_sensitive": true,
+      "exclusive": false,
+      "cancel": true,
+      "allow_empty": false
+    }
+  },
+  {
+    "group": "Tweaks",
+    "symbol": "TWEAK_PRINT_DEATH_COORDINATES",
+    "name": "tweakPrintDeathCoordinates",
+    "kind": "Boolean",
+    "default": false,
+    "hotkey": "",
+    "settings": "KeybindSettings.DEFAULT",
+    "key_defaults": {
+      "context": "INGAME",
+      "activate_on": "PRESS",
+      "allow_extra_keys": false,
+      "order_sensitive": true,
+      "exclusive": false,
+      "cancel": true,
+      "allow_empty": false
+    }
+  },
+  {
+    "group": "Tweaks",
+    "symbol": "TWEAK_PICK_BEFORE_PLACE",
+    "name": "tweakPickBeforePlace",
+    "kind": "Boolean",
+    "default": false,
+    "hotkey": "",
+    "settings": "KeybindSettings.DEFAULT",
+    "key_defaults": {
+      "context": "INGAME",
+      "activate_on": "PRESS",
+      "allow_extra_keys": false,
+      "order_sensitive": true,
+      "exclusive": false,
+      "cancel": true,
+      "allow_empty": false
+    }
+  },
+  {
+    "group": "Tweaks",
+    "symbol": "TWEAK_PLAYER_LIST_ALWAYS_ON",
+    "name": "tweakPlayerListAlwaysVisible",
+    "kind": "Boolean",
+    "default": false,
+    "hotkey": "",
+    "settings": "KeybindSettings.DEFAULT",
+    "key_defaults": {
+      "context": "INGAME",
+      "activate_on": "PRESS",
+      "allow_extra_keys": false,
+      "order_sensitive": true,
+      "exclusive": false,
+      "cancel": true,
+      "allow_empty": false
+    }
+  },
+  {
+    "group": "Tweaks",
+    "symbol": "TWEAK_RENDER_EDGE_CHUNKS",
+    "name": "tweakRenderEdgeChunks",
+    "kind": "Boolean",
+    "default": false,
+    "hotkey": "",
+    "settings": "KeybindSettings.DEFAULT",
+    "key_defaults": {
+      "context": "INGAME",
+      "activate_on": "PRESS",
+      "allow_extra_keys": false,
+      "order_sensitive": true,
+      "exclusive": false,
+      "cancel": true,
+      "allow_empty": false
+    }
+  },
+  {
+    "group": "Tweaks",
+    "symbol": "TWEAK_RENDER_INVISIBLE_ENTITIES",
+    "name": "tweakRenderInvisibleEntities",
+    "kind": "Boolean",
+    "default": false,
+    "hotkey": "",
+    "settings": "KeybindSettings.DEFAULT",
+    "key_defaults": {
+      "context": "INGAME",
+      "activate_on": "PRESS",
+      "allow_extra_keys": false,
+      "order_sensitive": true,
+      "exclusive": false,
+      "cancel": true,
+      "allow_empty": false
+    }
+  },
+  {
+    "group": "Tweaks",
+    "symbol": "TWEAK_RENDER_LIMIT_ENTITIES",
+    "name": "tweakRenderLimitEntities",
+    "kind": "Boolean",
+    "default": false,
+    "hotkey": "",
+    "settings": "KeybindSettings.DEFAULT",
+    "key_defaults": {
+      "context": "INGAME",
+      "activate_on": "PRESS",
+      "allow_extra_keys": false,
+      "order_sensitive": true,
+      "exclusive": false,
+      "cancel": true,
+      "allow_empty": false
+    }
+  },
+  {
+    "group": "Tweaks",
+    "symbol": "TWEAK_REPAIR_MODE",
+    "name": "tweakRepairMode",
+    "kind": "Boolean",
+    "default": false,
+    "hotkey": "",
+    "settings": "KeybindSettings.DEFAULT",
+    "key_defaults": {
+      "context": "INGAME",
+      "activate_on": "PRESS",
+      "allow_extra_keys": false,
+      "order_sensitive": true,
+      "exclusive": false,
+      "cancel": true,
+      "allow_empty": false
+    }
+  },
+  {
+    "group": "Tweaks",
+    "symbol": "TWEAK_SCAFFOLD_PLACE",
+    "name": "tweakScaffoldPlace",
+    "kind": "Boolean",
+    "default": false,
+    "hotkey": "",
+    "settings": "KeybindSettings.DEFAULT",
+    "key_defaults": {
+      "context": "INGAME",
+      "activate_on": "PRESS",
+      "allow_extra_keys": false,
+      "order_sensitive": true,
+      "exclusive": false,
+      "cancel": true,
+      "allow_empty": false
+    }
+  },
+  {
+    "group": "Tweaks",
+    "symbol": "TWEAK_SCULK_PULSE_LENGTH",
+    "name": "tweakSculkPulseLength",
+    "kind": "Boolean",
+    "default": false,
+    "hotkey": "",
+    "settings": "KeybindSettings.DEFAULT",
+    "key_defaults": {
+      "context": "INGAME",
+      "activate_on": "PRESS",
+      "allow_extra_keys": false,
+      "order_sensitive": true,
+      "exclusive": false,
+      "cancel": true,
+      "allow_empty": false
+    }
+  },
+  {
+    "group": "Tweaks",
+    "symbol": "TWEAK_SELECTIVE_BLOCKS_RENDERING",
+    "name": "tweakSelectiveBlocksRendering",
+    "kind": "Boolean",
+    "default": false,
+    "hotkey": "",
+    "settings": "KeybindSettings.DEFAULT",
+    "key_defaults": {
+      "context": "INGAME",
+      "activate_on": "PRESS",
+      "allow_extra_keys": false,
+      "order_sensitive": true,
+      "exclusive": false,
+      "cancel": true,
+      "allow_empty": false
+    }
+  },
+  {
+    "group": "Tweaks",
+    "symbol": "TWEAK_SELECTIVE_BLOCKS_RENDER_OUTLINE",
+    "name": "tweakSelectiveBlocksRenderOutline",
+    "kind": "Boolean",
+    "default": false,
+    "hotkey": "",
+    "settings": "KeybindSettings.DEFAULT",
+    "key_defaults": {
+      "context": "INGAME",
+      "activate_on": "PRESS",
+      "allow_extra_keys": false,
+      "order_sensitive": true,
+      "exclusive": false,
+      "cancel": true,
+      "allow_empty": false
+    }
+  },
+  {
+    "group": "Tweaks",
+    "symbol": "TWEAK_SHULKERBOX_DISPLAY",
+    "name": "tweakShulkerBoxDisplay",
+    "kind": "Boolean",
+    "default": false,
+    "hotkey": "",
+    "settings": "KeybindSettings.DEFAULT",
+    "key_defaults": {
+      "context": "INGAME",
+      "activate_on": "PRESS",
+      "allow_extra_keys": false,
+      "order_sensitive": true,
+      "exclusive": false,
+      "cancel": true,
+      "allow_empty": false
+    }
+  },
+  {
+    "group": "Tweaks",
+    "symbol": "TWEAK_SIGN_COPY",
+    "name": "tweakSignCopy",
+    "kind": "Boolean",
+    "default": false,
+    "hotkey": "",
+    "settings": "KeybindSettings.DEFAULT",
+    "key_defaults": {
+      "context": "INGAME",
+      "activate_on": "PRESS",
+      "allow_extra_keys": false,
+      "order_sensitive": true,
+      "exclusive": false,
+      "cancel": true,
+      "allow_empty": false
+    }
+  },
+  {
+    "group": "Tweaks",
+    "symbol": "TWEAK_SNAP_AIM",
+    "name": "tweakSnapAim",
+    "kind": "Boolean",
+    "default": false,
+    "hotkey": "",
+    "settings": "KeybindSettings.INGAME_BOTH",
+    "key_defaults": {
+      "context": "INGAME",
+      "activate_on": "BOTH",
+      "allow_extra_keys": false,
+      "order_sensitive": true,
+      "exclusive": false,
+      "cancel": true,
+      "allow_empty": false
+    }
+  },
+  {
+    "group": "Tweaks",
+    "symbol": "TWEAK_SNAP_AIM_LOCK",
+    "name": "tweakSnapAimLock",
+    "kind": "Boolean",
+    "default": false,
+    "hotkey": "",
+    "settings": "KeybindSettings.DEFAULT",
+    "key_defaults": {
+      "context": "INGAME",
+      "activate_on": "PRESS",
+      "allow_extra_keys": false,
+      "order_sensitive": true,
+      "exclusive": false,
+      "cancel": true,
+      "allow_empty": false
+    }
+  },
+  {
+    "group": "Tweaks",
+    "symbol": "TWEAK_SNEAK_1_15_2",
+    "name": "tweakSneak_1.15.2",
+    "kind": "Boolean",
+    "default": false,
+    "hotkey": "",
+    "settings": "KeybindSettings.DEFAULT",
+    "key_defaults": {
+      "context": "INGAME",
+      "activate_on": "PRESS",
+      "allow_extra_keys": false,
+      "order_sensitive": true,
+      "exclusive": false,
+      "cancel": true,
+      "allow_empty": false
+    }
+  },
+  {
+    "group": "Tweaks",
+    "symbol": "TWEAK_SPECTATOR_TELEPORT",
+    "name": "tweakSpectatorTeleport",
+    "kind": "Boolean",
+    "default": false,
+    "hotkey": "",
+    "settings": "KeybindSettings.DEFAULT",
+    "key_defaults": {
+      "context": "INGAME",
+      "activate_on": "PRESS",
+      "allow_extra_keys": false,
+      "order_sensitive": true,
+      "exclusive": false,
+      "cancel": true,
+      "allow_empty": false
+    }
+  },
+  {
+    "group": "Tweaks",
+    "symbol": "TWEAK_SPYGLASS_USES_TWEAK_ZOOM",
+    "name": "tweakSpyglassUsesTweakZoom",
+    "kind": "Boolean",
+    "default": false,
+    "hotkey": "",
+    "settings": "KeybindSettings.DEFAULT",
+    "key_defaults": {
+      "context": "INGAME",
+      "activate_on": "PRESS",
+      "allow_extra_keys": false,
+      "order_sensitive": true,
+      "exclusive": false,
+      "cancel": true,
+      "allow_empty": false
+    }
+  },
+  {
+    "group": "Tweaks",
+    "symbol": "TWEAK_STRUCTURE_BLOCK_LIMIT",
+    "name": "tweakStructureBlockLimit",
+    "kind": "Boolean",
+    "default": false,
+    "hotkey": "",
+    "settings": "KeybindSettings.DEFAULT",
+    "key_defaults": {
+      "context": "INGAME",
+      "activate_on": "PRESS",
+      "allow_extra_keys": false,
+      "order_sensitive": true,
+      "exclusive": false,
+      "cancel": true,
+      "allow_empty": false
+    }
+  },
+  {
+    "group": "Tweaks",
+    "symbol": "TWEAK_SWAP_ALMOST_BROKEN_TOOLS",
+    "name": "tweakSwapAlmostBrokenTools",
+    "kind": "Boolean",
+    "default": false,
+    "hotkey": "",
+    "settings": "KeybindSettings.DEFAULT",
+    "key_defaults": {
+      "context": "INGAME",
+      "activate_on": "PRESS",
+      "allow_extra_keys": false,
+      "order_sensitive": true,
+      "exclusive": false,
+      "cancel": true,
+      "allow_empty": false
+    }
+  },
+  {
+    "group": "Tweaks",
+    "symbol": "TWEAK_TAB_COMPLETE_COORDINATE",
+    "name": "tweakTabCompleteCoordinate",
+    "kind": "Boolean",
+    "default": false,
+    "hotkey": "",
+    "settings": "KeybindSettings.DEFAULT",
+    "key_defaults": {
+      "context": "INGAME",
+      "activate_on": "PRESS",
+      "allow_extra_keys": false,
+      "order_sensitive": true,
+      "exclusive": false,
+      "cancel": true,
+      "allow_empty": false
+    }
+  },
+  {
+    "group": "Tweaks",
+    "symbol": "TWEAK_TOOL_SWITCH",
+    "name": "tweakToolSwitch",
+    "kind": "Boolean",
+    "default": false,
+    "hotkey": "",
+    "settings": "KeybindSettings.DEFAULT",
+    "key_defaults": {
+      "context": "INGAME",
+      "activate_on": "PRESS",
+      "allow_extra_keys": false,
+      "order_sensitive": true,
+      "exclusive": false,
+      "cancel": true,
+      "allow_empty": false
+    }
+  },
+  {
+    "group": "Tweaks",
+    "symbol": "TWEAK_WATER_VISIBILITY",
+    "name": "tweakWaterVisibility",
+    "kind": "Boolean",
+    "default": false,
+    "hotkey": "",
+    "settings": "KeybindSettings.DEFAULT",
+    "key_defaults": {
+      "context": "INGAME",
+      "activate_on": "PRESS",
+      "allow_extra_keys": false,
+      "order_sensitive": true,
+      "exclusive": false,
+      "cancel": true,
+      "allow_empty": false
+    }
+  },
+  {
+    "group": "Tweaks",
+    "symbol": "TWEAK_WEAPON_SWITCH",
+    "name": "tweakWeaponSwitch",
+    "kind": "Boolean",
+    "default": false,
+    "hotkey": "",
+    "settings": "KeybindSettings.DEFAULT",
+    "key_defaults": {
+      "context": "INGAME",
+      "activate_on": "PRESS",
+      "allow_extra_keys": false,
+      "order_sensitive": true,
+      "exclusive": false,
+      "cancel": true,
+      "allow_empty": false
+    }
+  },
+  {
+    "group": "Tweaks",
+    "symbol": "TWEAK_Y_MIRROR",
+    "name": "tweakYMirror",
+    "kind": "Boolean",
+    "default": false,
+    "hotkey": "",
+    "settings": "KeybindSettings.DEFAULT",
+    "key_defaults": {
+      "context": "INGAME",
+      "activate_on": "PRESS",
+      "allow_extra_keys": false,
+      "order_sensitive": true,
+      "exclusive": false,
+      "cancel": true,
+      "allow_empty": false
+    }
+  },
+  {
+    "group": "Tweaks",
+    "symbol": "TWEAK_ZOOM",
+    "name": "tweakZoom",
+    "kind": "Boolean",
+    "default": false,
+    "hotkey": "",
+    "settings": "KeybindSettings.INGAME_BOTH",
+    "key_defaults": {
+      "context": "INGAME",
+      "activate_on": "BOTH",
+      "allow_extra_keys": false,
+      "order_sensitive": true,
+      "exclusive": false,
+      "cancel": true,
+      "allow_empty": false
+    }
+  },
+  {
+    "group": "Hotkeys",
+    "symbol": "ACCURATE_BLOCK_PLACEMENT_IN",
+    "name": "accurateBlockPlacementInto",
+    "kind": "Hotkey",
+    "default": "",
+    "hotkey": "",
+    "settings": "KeybindSettings.PRESS_ALLOWEXTRA",
+    "key_defaults": {
+      "context": "INGAME",
+      "activate_on": "PRESS",
+      "allow_extra_keys": true,
+      "order_sensitive": true,
+      "exclusive": false,
+      "cancel": true,
+      "allow_empty": false
+    }
+  },
+  {
+    "group": "Hotkeys",
+    "symbol": "ACCURATE_BLOCK_PLACEMENT_REVERSE",
+    "name": "accurateBlockPlacementReverse",
+    "kind": "Hotkey",
+    "default": "",
+    "hotkey": "",
+    "settings": "KeybindSettings.PRESS_ALLOWEXTRA",
+    "key_defaults": {
+      "context": "INGAME",
+      "activate_on": "PRESS",
+      "allow_extra_keys": true,
+      "order_sensitive": true,
+      "exclusive": false,
+      "cancel": true,
+      "allow_empty": false
+    }
+  },
+  {
+    "group": "Hotkeys",
+    "symbol": "AREA_SELECTION_OFFSET",
+    "name": "areaSelectionOffset",
+    "kind": "Hotkey",
+    "default": "LEFT_SHIFT",
+    "hotkey": "LEFT_SHIFT",
+    "settings": "KeybindSettings.PRESS_ALLOWEXTRA",
+    "key_defaults": {
+      "context": "INGAME",
+      "activate_on": "PRESS",
+      "allow_extra_keys": true,
+      "order_sensitive": true,
+      "exclusive": false,
+      "cancel": true,
+      "allow_empty": false
+    }
+  },
+  {
+    "group": "Hotkeys",
+    "symbol": "AREA_SELECTION_ADD_TO_LIST",
+    "name": "areaSelectionAddToList",
+    "kind": "Hotkey",
+    "default": "",
+    "hotkey": "",
+    "settings": "KeybindSettings.PRESS_ALLOWEXTRA",
+    "key_defaults": {
+      "context": "INGAME",
+      "activate_on": "PRESS",
+      "allow_extra_keys": true,
+      "order_sensitive": true,
+      "exclusive": false,
+      "cancel": true,
+      "allow_empty": false
+    }
+  },
+  {
+    "group": "Hotkeys",
+    "symbol": "AREA_SELECTION_REMOVE_FROM_LIST",
+    "name": "areaSelectionRemoveFromList",
+    "kind": "Hotkey",
+    "default": "",
+    "hotkey": "",
+    "settings": "KeybindSettings.PRESS_ALLOWEXTRA",
+    "key_defaults": {
+      "context": "INGAME",
+      "activate_on": "PRESS",
+      "allow_extra_keys": true,
+      "order_sensitive": true,
+      "exclusive": false,
+      "cancel": true,
+      "allow_empty": false
+    }
+  },
+  {
+    "group": "Hotkeys",
+    "symbol": "BREAKING_RESTRICTION_MODE_COLUMN",
+    "name": "breakingRestrictionModeColumn",
+    "kind": "Hotkey",
+    "default": "",
+    "hotkey": "",
+    "settings": "KeybindSettings.DEFAULT",
+    "key_defaults": {
+      "context": "INGAME",
+      "activate_on": "PRESS",
+      "allow_extra_keys": false,
+      "order_sensitive": true,
+      "exclusive": false,
+      "cancel": true,
+      "allow_empty": false
+    }
+  },
+  {
+    "group": "Hotkeys",
+    "symbol": "BREAKING_RESTRICTION_MODE_DIAGONAL",
+    "name": "breakingRestrictionModeDiagonal",
+    "kind": "Hotkey",
+    "default": "",
+    "hotkey": "",
+    "settings": "KeybindSettings.DEFAULT",
+    "key_defaults": {
+      "context": "INGAME",
+      "activate_on": "PRESS",
+      "allow_extra_keys": false,
+      "order_sensitive": true,
+      "exclusive": false,
+      "cancel": true,
+      "allow_empty": false
+    }
+  },
+  {
+    "group": "Hotkeys",
+    "symbol": "BREAKING_RESTRICTION_MODE_FACE",
+    "name": "breakingRestrictionModeFace",
+    "kind": "Hotkey",
+    "default": "",
+    "hotkey": "",
+    "settings": "KeybindSettings.DEFAULT",
+    "key_defaults": {
+      "context": "INGAME",
+      "activate_on": "PRESS",
+      "allow_extra_keys": false,
+      "order_sensitive": true,
+      "exclusive": false,
+      "cancel": true,
+      "allow_empty": false
+    }
+  },
+  {
+    "group": "Hotkeys",
+    "symbol": "BREAKING_RESTRICTION_MODE_LAYER",
+    "name": "breakingRestrictionModeLayer",
+    "kind": "Hotkey",
+    "default": "",
+    "hotkey": "",
+    "settings": "KeybindSettings.DEFAULT",
+    "key_defaults": {
+      "context": "INGAME",
+      "activate_on": "PRESS",
+      "allow_extra_keys": false,
+      "order_sensitive": true,
+      "exclusive": false,
+      "cancel": true,
+      "allow_empty": false
+    }
+  },
+  {
+    "group": "Hotkeys",
+    "symbol": "BREAKING_RESTRICTION_MODE_LINE",
+    "name": "breakingRestrictionModeLine",
+    "kind": "Hotkey",
+    "default": "",
+    "hotkey": "",
+    "settings": "KeybindSettings.DEFAULT",
+    "key_defaults": {
+      "context": "INGAME",
+      "activate_on": "PRESS",
+      "allow_extra_keys": false,
+      "order_sensitive": true,
+      "exclusive": false,
+      "cancel": true,
+      "allow_empty": false
+    }
+  },
+  {
+    "group": "Hotkeys",
+    "symbol": "BREAKING_RESTRICTION_MODE_PLANE",
+    "name": "breakingRestrictionModePlane",
+    "kind": "Hotkey",
+    "default": "",
+    "hotkey": "",
+    "settings": "KeybindSettings.DEFAULT",
+    "key_defaults": {
+      "context": "INGAME",
+      "activate_on": "PRESS",
+      "allow_extra_keys": false,
+      "order_sensitive": true,
+      "exclusive": false,
+      "cancel": true,
+      "allow_empty": false
+    }
+  },
+  {
+    "group": "Hotkeys",
+    "symbol": "COPY_SIGN_TEXT",
+    "name": "copySignText",
+    "kind": "Hotkey",
+    "default": "",
+    "hotkey": "",
+    "settings": "KeybindSettings.DEFAULT",
+    "key_defaults": {
+      "context": "INGAME",
+      "activate_on": "PRESS",
+      "allow_extra_keys": false,
+      "order_sensitive": true,
+      "exclusive": false,
+      "cancel": true,
+      "allow_empty": false
+    }
+  },
+  {
+    "group": "Hotkeys",
+    "symbol": "ELYTRA_CAMERA",
+    "name": "elytraCamera",
+    "kind": "Hotkey",
+    "default": "",
+    "hotkey": "",
+    "settings": "KeybindSettings.DEFAULT",
+    "key_defaults": {
+      "context": "INGAME",
+      "activate_on": "PRESS",
+      "allow_extra_keys": false,
+      "order_sensitive": true,
+      "exclusive": false,
+      "cancel": true,
+      "allow_empty": false
+    }
+  },
+  {
+    "group": "Hotkeys",
+    "symbol": "FLEXIBLE_BLOCK_PLACEMENT_ADJACENT",
+    "name": "flexibleBlockPlacementAdjacent",
+    "kind": "Hotkey",
+    "default": "",
+    "hotkey": "",
+    "settings": "KeybindSettings.PRESS_ALLOWEXTRA",
+    "key_defaults": {
+      "context": "INGAME",
+      "activate_on": "PRESS",
+      "allow_extra_keys": true,
+      "order_sensitive": true,
+      "exclusive": false,
+      "cancel": true,
+      "allow_empty": false
+    }
+  },
+  {
+    "group": "Hotkeys",
+    "symbol": "FLEXIBLE_BLOCK_PLACEMENT_OFFSET",
+    "name": "flexibleBlockPlacementOffset",
+    "kind": "Hotkey",
+    "default": "LEFT_CONTROL",
+    "hotkey": "LEFT_CONTROL",
+    "settings": "KeybindSettings.PRESS_ALLOWEXTRA",
+    "key_defaults": {
+      "context": "INGAME",
+      "activate_on": "PRESS",
+      "allow_extra_keys": true,
+      "order_sensitive": true,
+      "exclusive": false,
+      "cancel": true,
+      "allow_empty": false
+    }
+  },
+  {
+    "group": "Hotkeys",
+    "symbol": "FLEXIBLE_BLOCK_PLACEMENT_ROTATION",
+    "name": "flexibleBlockPlacementRotation",
+    "kind": "Hotkey",
+    "default": "LEFT_ALT",
+    "hotkey": "LEFT_ALT",
+    "settings": "KeybindSettings.PRESS_ALLOWEXTRA",
+    "key_defaults": {
+      "context": "INGAME",
+      "activate_on": "PRESS",
+      "allow_extra_keys": true,
+      "order_sensitive": true,
+      "exclusive": false,
+      "cancel": true,
+      "allow_empty": false
+    }
+  },
+  {
+    "group": "Hotkeys",
+    "symbol": "FLY_PRESET_1",
+    "name": "flyPreset1",
+    "kind": "Hotkey",
+    "default": "",
+    "hotkey": "",
+    "settings": "KeybindSettings.DEFAULT",
+    "key_defaults": {
+      "context": "INGAME",
+      "activate_on": "PRESS",
+      "allow_extra_keys": false,
+      "order_sensitive": true,
+      "exclusive": false,
+      "cancel": true,
+      "allow_empty": false
+    }
+  },
+  {
+    "group": "Hotkeys",
+    "symbol": "FLY_PRESET_2",
+    "name": "flyPreset2",
+    "kind": "Hotkey",
+    "default": "",
+    "hotkey": "",
+    "settings": "KeybindSettings.DEFAULT",
+    "key_defaults": {
+      "context": "INGAME",
+      "activate_on": "PRESS",
+      "allow_extra_keys": false,
+      "order_sensitive": true,
+      "exclusive": false,
+      "cancel": true,
+      "allow_empty": false
+    }
+  },
+  {
+    "group": "Hotkeys",
+    "symbol": "FLY_PRESET_3",
+    "name": "flyPreset3",
+    "kind": "Hotkey",
+    "default": "",
+    "hotkey": "",
+    "settings": "KeybindSettings.DEFAULT",
+    "key_defaults": {
+      "context": "INGAME",
+      "activate_on": "PRESS",
+      "allow_extra_keys": false,
+      "order_sensitive": true,
+      "exclusive": false,
+      "cancel": true,
+      "allow_empty": false
+    }
+  },
+  {
+    "group": "Hotkeys",
+    "symbol": "FLY_PRESET_4",
+    "name": "flyPreset4",
+    "kind": "Hotkey",
+    "default": "",
+    "hotkey": "",
+    "settings": "KeybindSettings.DEFAULT",
+    "key_defaults": {
+      "context": "INGAME",
+      "activate_on": "PRESS",
+      "allow_extra_keys": false,
+      "order_sensitive": true,
+      "exclusive": false,
+      "cancel": true,
+      "allow_empty": false
+    }
+  },
+  {
+    "group": "Hotkeys",
+    "symbol": "FLY_INCREMENT_1",
+    "name": "flyIncrement1",
+    "kind": "Hotkey",
+    "default": "",
+    "hotkey": "",
+    "settings": "KeybindSettings.DEFAULT",
+    "key_defaults": {
+      "context": "INGAME",
+      "activate_on": "PRESS",
+      "allow_extra_keys": false,
+      "order_sensitive": true,
+      "exclusive": false,
+      "cancel": true,
+      "allow_empty": false
+    }
+  },
+  {
+    "group": "Hotkeys",
+    "symbol": "FLY_INCREMENT_2",
+    "name": "flyIncrement2",
+    "kind": "Hotkey",
+    "default": "",
+    "hotkey": "",
+    "settings": "KeybindSettings.DEFAULT",
+    "key_defaults": {
+      "context": "INGAME",
+      "activate_on": "PRESS",
+      "allow_extra_keys": false,
+      "order_sensitive": true,
+      "exclusive": false,
+      "cancel": true,
+      "allow_empty": false
+    }
+  },
+  {
+    "group": "Hotkeys",
+    "symbol": "FREE_CAMERA_PLAYER_INPUTS",
+    "name": "freeCameraPlayerInputs",
+    "kind": "Hotkey",
+    "default": "",
+    "hotkey": "",
+    "settings": "KeybindSettings.DEFAULT",
+    "key_defaults": {
+      "context": "INGAME",
+      "activate_on": "PRESS",
+      "allow_extra_keys": false,
+      "order_sensitive": true,
+      "exclusive": false,
+      "cancel": true,
+      "allow_empty": false
+    }
+  },
+  {
+    "group": "Hotkeys",
+    "symbol": "FREE_CAMERA_PLAYER_MOVEMENT",
+    "name": "freeCameraPlayerMovement",
+    "kind": "Hotkey",
+    "default": "",
+    "hotkey": "",
+    "settings": "KeybindSettings.DEFAULT",
+    "key_defaults": {
+      "context": "INGAME",
+      "activate_on": "PRESS",
+      "allow_extra_keys": false,
+      "order_sensitive": true,
+      "exclusive": false,
+      "cancel": true,
+      "allow_empty": false
+    }
+  },
+  {
+    "group": "Hotkeys",
+    "symbol": "FREE_CAMERA_PRESET_ADD",
+    "name": "freeCameraPresetAdd",
+    "kind": "Hotkey",
+    "default": "",
+    "hotkey": "",
+    "settings": "KeybindSettings.DEFAULT",
+    "key_defaults": {
+      "context": "INGAME",
+      "activate_on": "PRESS",
+      "allow_extra_keys": false,
+      "order_sensitive": true,
+      "exclusive": false,
+      "cancel": true,
+      "allow_empty": false
+    }
+  },
+  {
+    "group": "Hotkeys",
+    "symbol": "FREE_CAMERA_PRESET_CYCLE",
+    "name": "freeCameraPresetCycle",
+    "kind": "Hotkey",
+    "default": "",
+    "hotkey": "",
+    "settings": "KeybindSettings.DEFAULT",
+    "key_defaults": {
+      "context": "INGAME",
+      "activate_on": "PRESS",
+      "allow_extra_keys": false,
+      "order_sensitive": true,
+      "exclusive": false,
+      "cancel": true,
+      "allow_empty": false
+    }
+  },
+  {
+    "group": "Hotkeys",
+    "symbol": "FREE_CAMERA_PRESET_DELETE",
+    "name": "freeCameraPresetDelete",
+    "kind": "Hotkey",
+    "default": "",
+    "hotkey": "",
+    "settings": "KeybindSettings.DEFAULT",
+    "key_defaults": {
+      "context": "INGAME",
+      "activate_on": "PRESS",
+      "allow_extra_keys": false,
+      "order_sensitive": true,
+      "exclusive": false,
+      "cancel": true,
+      "allow_empty": false
+    }
+  },
+  {
+    "group": "Hotkeys",
+    "symbol": "FREE_CAMERA_PRESET_DELETE_ALL",
+    "name": "freeCameraPresetDeleteAll",
+    "kind": "Hotkey",
+    "default": "",
+    "hotkey": "",
+    "settings": "KeybindSettings.DEFAULT",
+    "key_defaults": {
+      "context": "INGAME",
+      "activate_on": "PRESS",
+      "allow_extra_keys": false,
+      "order_sensitive": true,
+      "exclusive": false,
+      "cancel": true,
+      "allow_empty": false
+    }
+  },
+  {
+    "group": "Hotkeys",
+    "symbol": "HOTBAR_SCROLL",
+    "name": "hotbarScroll",
+    "kind": "Hotkey",
+    "default": "",
+    "hotkey": "",
+    "settings": "KeybindSettings.RELEASE_ALLOW_EXTRA",
+    "key_defaults": {
+      "context": "INGAME",
+      "activate_on": "RELEASE",
+      "allow_extra_keys": true,
+      "order_sensitive": true,
+      "exclusive": false,
+      "cancel": false,
+      "allow_empty": false
+    }
+  },
+  {
+    "group": "Hotkeys",
+    "symbol": "HOTBAR_SWAP_BASE",
+    "name": "hotbarSwapBase",
+    "kind": "Hotkey",
+    "default": "",
+    "hotkey": "",
+    "settings": "KeybindSettings.PRESS_ALLOWEXTRA",
+    "key_defaults": {
+      "context": "INGAME",
+      "activate_on": "PRESS",
+      "allow_extra_keys": true,
+      "order_sensitive": true,
+      "exclusive": false,
+      "cancel": true,
+      "allow_empty": false
+    }
+  },
+  {
+    "group": "Hotkeys",
+    "symbol": "HOTBAR_SWAP_1",
+    "name": "hotbarSwap1",
+    "kind": "Hotkey",
+    "default": "",
+    "hotkey": "",
+    "settings": "KeybindSettings.DEFAULT",
+    "key_defaults": {
+      "context": "INGAME",
+      "activate_on": "PRESS",
+      "allow_extra_keys": false,
+      "order_sensitive": true,
+      "exclusive": false,
+      "cancel": true,
+      "allow_empty": false
+    }
+  },
+  {
+    "group": "Hotkeys",
+    "symbol": "HOTBAR_SWAP_2",
+    "name": "hotbarSwap2",
+    "kind": "Hotkey",
+    "default": "",
+    "hotkey": "",
+    "settings": "KeybindSettings.DEFAULT",
+    "key_defaults": {
+      "context": "INGAME",
+      "activate_on": "PRESS",
+      "allow_extra_keys": false,
+      "order_sensitive": true,
+      "exclusive": false,
+      "cancel": true,
+      "allow_empty": false
+    }
+  },
+  {
+    "group": "Hotkeys",
+    "symbol": "HOTBAR_SWAP_3",
+    "name": "hotbarSwap3",
+    "kind": "Hotkey",
+    "default": "",
+    "hotkey": "",
+    "settings": "KeybindSettings.DEFAULT",
+    "key_defaults": {
+      "context": "INGAME",
+      "activate_on": "PRESS",
+      "allow_extra_keys": false,
+      "order_sensitive": true,
+      "exclusive": false,
+      "cancel": true,
+      "allow_empty": false
+    }
+  },
+  {
+    "group": "Hotkeys",
+    "symbol": "INVENTORY_PREVIEW",
+    "name": "inventoryPreview",
+    "kind": "Hotkey",
+    "default": "LEFT_ALT",
+    "hotkey": "LEFT_ALT",
+    "settings": "KeybindSettings.PRESS_ALLOWEXTRA",
+    "key_defaults": {
+      "context": "INGAME",
+      "activate_on": "PRESS",
+      "allow_extra_keys": true,
+      "order_sensitive": true,
+      "exclusive": false,
+      "cancel": true,
+      "allow_empty": false
+    }
+  },
+  {
+    "group": "Hotkeys",
+    "symbol": "INVENTORY_PREVIEW_TOGGLE_SCREEN",
+    "name": "inventoryPreviewToggleScreen",
+    "kind": "Hotkey",
+    "default": "",
+    "hotkey": "",
+    "settings": "KeybindSettings.create(KeybindSettings.Context.ANY, KeyAction.PRESS, true, true, false, true)",
+    "key_defaults": {
+      "context": "ANY",
+      "activate_on": "PRESS",
+      "allow_extra_keys": true,
+      "order_sensitive": true,
+      "exclusive": false,
+      "cancel": true,
+      "allow_empty": false
+    }
+  },
+  {
+    "group": "Hotkeys",
+    "symbol": "OPEN_CONFIG_GUI",
+    "name": "openConfigGui",
+    "kind": "Hotkey",
+    "default": "X,C",
+    "hotkey": "X,C",
+    "settings": "KeybindSettings.DEFAULT",
+    "key_defaults": {
+      "context": "INGAME",
+      "activate_on": "PRESS",
+      "allow_extra_keys": false,
+      "order_sensitive": true,
+      "exclusive": false,
+      "cancel": true,
+      "allow_empty": false
+    }
+  },
+  {
+    "group": "Hotkeys",
+    "symbol": "OPEN_CAMERA_PRESET_EDITOR_GUI",
+    "name": "openCameraPresetEditorGui",
+    "kind": "Hotkey",
+    "default": "X,P",
+    "hotkey": "X,P",
+    "settings": "KeybindSettings.DEFAULT",
+    "key_defaults": {
+      "context": "INGAME",
+      "activate_on": "PRESS",
+      "allow_extra_keys": false,
+      "order_sensitive": true,
+      "exclusive": false,
+      "cancel": true,
+      "allow_empty": false
+    }
+  },
+  {
+    "group": "Hotkeys",
+    "symbol": "PLACEMENT_Y_MIRROR",
+    "name": "placementYMirror",
+    "kind": "Hotkey",
+    "default": "",
+    "hotkey": "",
+    "settings": "KeybindSettings.PRESS_ALLOWEXTRA",
+    "key_defaults": {
+      "context": "INGAME",
+      "activate_on": "PRESS",
+      "allow_extra_keys": true,
+      "order_sensitive": true,
+      "exclusive": false,
+      "cancel": true,
+      "allow_empty": false
+    }
+  },
+  {
+    "group": "Hotkeys",
+    "symbol": "PLAYER_INVENTORY_PEEK",
+    "name": "playerInventoryPeek",
+    "kind": "Hotkey",
+    "default": "",
+    "hotkey": "",
+    "settings": "KeybindSettings.PRESS_ALLOWEXTRA",
+    "key_defaults": {
+      "context": "INGAME",
+      "activate_on": "PRESS",
+      "allow_extra_keys": true,
+      "order_sensitive": true,
+      "exclusive": false,
+      "cancel": true,
+      "allow_empty": false
+    }
+  },
+  {
+    "group": "Hotkeys",
+    "symbol": "PLACEMENT_RESTRICTION_MODE_COLUMN",
+    "name": "placementRestrictionModeColumn",
+    "kind": "Hotkey",
+    "default": "Z,3",
+    "hotkey": "Z,3",
+    "settings": "KeybindSettings.DEFAULT",
+    "key_defaults": {
+      "context": "INGAME",
+      "activate_on": "PRESS",
+      "allow_extra_keys": false,
+      "order_sensitive": true,
+      "exclusive": false,
+      "cancel": true,
+      "allow_empty": false
+    }
+  },
+  {
+    "group": "Hotkeys",
+    "symbol": "PLACEMENT_RESTRICTION_MODE_DIAGONAL",
+    "name": "placementRestrictionModeDiagonal",
+    "kind": "Hotkey",
+    "default": "Z,5",
+    "hotkey": "Z,5",
+    "settings": "KeybindSettings.DEFAULT",
+    "key_defaults": {
+      "context": "INGAME",
+      "activate_on": "PRESS",
+      "allow_extra_keys": false,
+      "order_sensitive": true,
+      "exclusive": false,
+      "cancel": true,
+      "allow_empty": false
+    }
+  },
+  {
+    "group": "Hotkeys",
+    "symbol": "PLACEMENT_RESTRICTION_MODE_FACE",
+    "name": "placementRestrictionModeFace",
+    "kind": "Hotkey",
+    "default": "Z,2",
+    "hotkey": "Z,2",
+    "settings": "KeybindSettings.DEFAULT",
+    "key_defaults": {
+      "context": "INGAME",
+      "activate_on": "PRESS",
+      "allow_extra_keys": false,
+      "order_sensitive": true,
+      "exclusive": false,
+      "cancel": true,
+      "allow_empty": false
+    }
+  },
+  {
+    "group": "Hotkeys",
+    "symbol": "PLACEMENT_RESTRICTION_MODE_LAYER",
+    "name": "placementRestrictionModeLayer",
+    "kind": "Hotkey",
+    "default": "Z,6",
+    "hotkey": "Z,6",
+    "settings": "KeybindSettings.DEFAULT",
+    "key_defaults": {
+      "context": "INGAME",
+      "activate_on": "PRESS",
+      "allow_extra_keys": false,
+      "order_sensitive": true,
+      "exclusive": false,
+      "cancel": true,
+      "allow_empty": false
+    }
+  },
+  {
+    "group": "Hotkeys",
+    "symbol": "PLACEMENT_RESTRICTION_MODE_LINE",
+    "name": "placementRestrictionModeLine",
+    "kind": "Hotkey",
+    "default": "Z,4",
+    "hotkey": "Z,4",
+    "settings": "KeybindSettings.DEFAULT",
+    "key_defaults": {
+      "context": "INGAME",
+      "activate_on": "PRESS",
+      "allow_extra_keys": false,
+      "order_sensitive": true,
+      "exclusive": false,
+      "cancel": true,
+      "allow_empty": false
+    }
+  },
+  {
+    "group": "Hotkeys",
+    "symbol": "PLACEMENT_RESTRICTION_MODE_PLANE",
+    "name": "placementRestrictionModePlane",
+    "kind": "Hotkey",
+    "default": "Z,1",
+    "hotkey": "Z,1",
+    "settings": "KeybindSettings.DEFAULT",
+    "key_defaults": {
+      "context": "INGAME",
+      "activate_on": "PRESS",
+      "allow_extra_keys": false,
+      "order_sensitive": true,
+      "exclusive": false,
+      "cancel": true,
+      "allow_empty": false
+    }
+  },
+  {
+    "group": "Hotkeys",
+    "symbol": "SIT_DOWN_NEARBY_PETS",
+    "name": "sitDownNearbyPets",
+    "kind": "Hotkey",
+    "default": "",
+    "hotkey": "",
+    "settings": "KeybindSettings.DEFAULT",
+    "key_defaults": {
+      "context": "INGAME",
+      "activate_on": "PRESS",
+      "allow_extra_keys": false,
+      "order_sensitive": true,
+      "exclusive": false,
+      "cancel": true,
+      "allow_empty": false
+    }
+  },
+  {
+    "group": "Hotkeys",
+    "symbol": "SKIP_WORLD_RENDERING",
+    "name": "skipWorldRendering",
+    "kind": "Hotkey",
+    "default": "",
+    "hotkey": "",
+    "settings": "KeybindSettings.DEFAULT",
+    "key_defaults": {
+      "context": "INGAME",
+      "activate_on": "PRESS",
+      "allow_extra_keys": false,
+      "order_sensitive": true,
+      "exclusive": false,
+      "cancel": true,
+      "allow_empty": false
+    }
+  },
+  {
+    "group": "Hotkeys",
+    "symbol": "STAND_UP_NEARBY_PETS",
+    "name": "standUpNearbyPets",
+    "kind": "Hotkey",
+    "default": "",
+    "hotkey": "",
+    "settings": "KeybindSettings.DEFAULT",
+    "key_defaults": {
+      "context": "INGAME",
+      "activate_on": "PRESS",
+      "allow_extra_keys": false,
+      "order_sensitive": true,
+      "exclusive": false,
+      "cancel": true,
+      "allow_empty": false
+    }
+  },
+  {
+    "group": "Hotkeys",
+    "symbol": "SWAP_ELYTRA_CHESTPLATE",
+    "name": "swapElytraChestplate",
+    "kind": "Hotkey",
+    "default": "",
+    "hotkey": "",
+    "settings": "KeybindSettings.DEFAULT",
+    "key_defaults": {
+      "context": "INGAME",
+      "activate_on": "PRESS",
+      "allow_extra_keys": false,
+      "order_sensitive": true,
+      "exclusive": false,
+      "cancel": true,
+      "allow_empty": false
+    }
+  },
+  {
+    "group": "Hotkeys",
+    "symbol": "SWAP_SPYGLASS_AND_ACTIVATE",
+    "name": "swapSpyglassAndActivate",
+    "kind": "Hotkey",
+    "default": "",
+    "hotkey": "",
+    "settings": "KeybindSettings.create(Context.INGAME, KeyAction.BOTH, true, false, false, false, false)",
+    "key_defaults": {
+      "context": "INGAME",
+      "activate_on": "BOTH",
+      "allow_extra_keys": true,
+      "order_sensitive": false,
+      "exclusive": false,
+      "cancel": false,
+      "allow_empty": false
+    }
+  },
+  {
+    "group": "Hotkeys",
+    "symbol": "TOGGLE_AP_PROTOCOL",
+    "name": "toggleAccuratePlacementProtocol",
+    "kind": "Hotkey",
+    "default": "",
+    "hotkey": "",
+    "settings": "KeybindSettings.DEFAULT",
+    "key_defaults": {
+      "context": "INGAME",
+      "activate_on": "PRESS",
+      "allow_extra_keys": false,
+      "order_sensitive": true,
+      "exclusive": false,
+      "cancel": true,
+      "allow_empty": false
+    }
+  },
+  {
+    "group": "Hotkeys",
+    "symbol": "TOGGLE_GRAB_CURSOR",
+    "name": "toggleGrabCursor",
+    "kind": "Hotkey",
+    "default": "",
+    "hotkey": "",
+    "settings": "KeybindSettings.DEFAULT",
+    "key_defaults": {
+      "context": "INGAME",
+      "activate_on": "PRESS",
+      "allow_extra_keys": false,
+      "order_sensitive": true,
+      "exclusive": false,
+      "cancel": true,
+      "allow_empty": false
+    }
+  },
+  {
+    "group": "Hotkeys",
+    "symbol": "TOOL_PICK",
+    "name": "toolPick",
+    "kind": "Hotkey",
+    "default": "",
+    "hotkey": "",
+    "settings": "KeybindSettings.DEFAULT",
+    "key_defaults": {
+      "context": "INGAME",
+      "activate_on": "PRESS",
+      "allow_extra_keys": false,
+      "order_sensitive": true,
+      "exclusive": false,
+      "cancel": true,
+      "allow_empty": false
+    }
+  },
+  {
+    "group": "Hotkeys",
+    "symbol": "WRITE_MAPS_AS_IMAGES",
+    "name": "writeMapsAsImages",
+    "kind": "Hotkey",
+    "default": "",
+    "hotkey": "",
+    "settings": "KeybindSettings.DEFAULT",
+    "key_defaults": {
+      "context": "INGAME",
+      "activate_on": "PRESS",
+      "allow_extra_keys": false,
+      "order_sensitive": true,
+      "exclusive": false,
+      "cancel": true,
+      "allow_empty": false
+    }
+  },
+  {
+    "group": "Hotkeys",
+    "symbol": "ZOOM_ACTIVATE",
+    "name": "zoomActivate",
+    "kind": "Hotkey",
+    "default": "",
+    "hotkey": "",
+    "settings": "KeybindSettings.create(Context.INGAME, KeyAction.BOTH, true, false, false, false, false)",
+    "key_defaults": {
+      "context": "INGAME",
+      "activate_on": "BOTH",
+      "allow_extra_keys": true,
+      "order_sensitive": false,
+      "exclusive": false,
+      "cancel": false,
+      "allow_empty": false
+    }
+  }
+]

@@ -1,0 +1,7 @@
+{
+  "feature": "civilization:forest_floor",
+  "placement": [
+    {"type":"minecraft:heightmap","heightmap":"MOTION_BLOCKING_NO_LEAVES"},
+    {"type":"minecraft:biome"}
+  ]
+}

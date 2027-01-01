@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "GPG",
+    "GMG",
+    "GGG"
+  ],
+  "key": {
+    "G": "minecraft:glass",
+    "P": "#minecraft:planks",
+    "M": "minecraft:milk_bucket"
+  },
+  "result": {
+    "id": "cookingforblockheads:milk_jar"
+  }
+}

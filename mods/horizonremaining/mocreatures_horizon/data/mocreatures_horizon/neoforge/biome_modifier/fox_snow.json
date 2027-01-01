@@ -1,0 +1,10 @@
+{
+  "type": "neoforge:add_spawns",
+  "biomes": "#mocreatures_horizon:fox_snow_habitat",
+  "spawners": {
+    "type": "mocreatures_horizon:fox_snow",
+    "weight": 10,
+    "minCount": 1,
+    "maxCount": 1
+  }
+}

@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "group": "double_wardrobe",
+  "pattern": [
+    "AAA",
+    "BAB",
+    "AAA"
+  ],
+  "key": {
+    "A": "minecraft:stripped_oak_log",
+    "B": "mcwfurnitures:cabinet_door"
+  },
+  "result": {
+    "count": 4,
+    "id": "mcwfurnitures:stripped_oak_double_wardrobe"
+  }
+}

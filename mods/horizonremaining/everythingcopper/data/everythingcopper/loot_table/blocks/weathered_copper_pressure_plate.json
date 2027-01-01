@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:block",
+  "pools": [
+    {
+      "rolls": 1,
+      "condition": {
+        "type": "minecraft:survives_explosion"
+      },
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "everythingcopper:weathered_copper_pressure_plate"
+        }
+      ]
+    }
+  ],
+  "random_sequence": "everythingcopper:blocks/weathered_copper_pressure_plate"
+}

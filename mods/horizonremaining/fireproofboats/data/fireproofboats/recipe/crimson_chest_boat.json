@@ -1,0 +1,13 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "group": "chest_boat",
+  "ingredients": [
+    "minecraft:chest",
+    "fireproofboats:crimson_boat"
+  ],
+  "result": {
+    "id": "fireproofboats:crimson_chest_boat",
+    "count": 1
+  }
+}

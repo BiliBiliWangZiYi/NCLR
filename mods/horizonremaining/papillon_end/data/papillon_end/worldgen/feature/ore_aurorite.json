@@ -1,0 +1,14 @@
+{
+  "type": "minecraft:ore",
+  "discard_chance_on_air_exposure": 0.3,
+  "size": 5,
+  "targets": [
+    {
+      "state": "papillon_end:aurorite_ore",
+      "target": {
+        "predicate_type": "minecraft:tag_match",
+        "tag": "papillon_end:end_stones"
+      }
+    }
+  ]
+}

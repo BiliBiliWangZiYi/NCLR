@@ -1,0 +1,9 @@
+license = "MIT"
+id = "shield_statuses"
+name = "shield_statuses"
+version = "1.0.0"
+description = "shield-statuses (Horizon Rust port): 1:1 port of Walksy's Shield Statuses (MIT, https://github.com/Walksy/ShieldStatus, port by sparticle). Tints players' shields by whether the shield is disabled: an enabled shield shows the enabled color, a disabled one the disabled color, and with interpolation on the disabled color gradually transitions back as the shield's cooldown runs out. The shown-players setting (self only, others only, all) gates whose shields are tinted, upstream's keybind toggle cycles it, and with the mod off no tint anywhere.\n\nThe state logic (config, per-player shield-cooldown tracker, tint and interpolation math, shown-players gating) lives in src/runtime.rs. The cooldown facts would arrive through the client packet hook (API 408, read-only clientbound play packets) and the tint would ride a held-item render surface.\n\nHonest status: the tint is NOT visible in game yet. Horizon's client mod API has no held-item render hook (native_mob_submit covers mobs, native_render_item_in_frame covers item frames only), and upstream's server-assisted other-player path (WalksyLib payload) has no Horizon equivalent, so the packet feed is not registered and nothing renders the tint. The logic is complete and ready to drive the render the day the surface lands; both seams are filed on horizon-rust/horizon per standing policy and tracked until patched.\n\nThe package ships the full module tree (src/runtime.rs + the mod API entry), matching source revision on main.\n\nPinned to Horizon f00125f and horizon-mixins e59da909; exact 1:1 Rust port tested against those revisions.\n\nLicence: MIT. Source: https://github.com/Sparticle62ops/horizon-shield-statuses\n"
+authors = ["Walksy", "sparticle"]
+api = "0.2"
+side = "both"
+capabilities = ["registries"]

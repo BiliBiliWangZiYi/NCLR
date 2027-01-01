@@ -1,0 +1,11 @@
+id = "simpleblood"
+name = "Simple Blood"
+version = "1.4.0-h1"
+authors = ["Lythroo (original)", "ItsTheLemon (Horizon port)"]
+license = "LicenseRef-Simple-Blood"
+api = "0.2"
+side = "client"
+capabilities = ["registries"]
+description = "Pixel blood that sprays, lands on blocks, runs down walls, leaves footprints and clouds up under water. Unofficial Horizon port of Simple Blood by Lythroo, https://github.com/Lythroo/Simple-Blood."
+credits = "Original mod: Simple Blood by Lythroo, https://modrinth.com/mod/simple-blood"
+homepage = "https://github.com/ItsTheLemon/horizon-simple-blood"

@@ -1,0 +1,19 @@
+{
+  "category": "misc",
+  "key": {
+    "a": "minecraft:obsidian",
+    "b": "dimstorage:solid_dim_core",
+    "c": "minecraft:iron_ingot",
+    "d": "#c:glass_panes"
+  },
+  "pattern": [
+    "cdc",
+    "cdc",
+    "aba"
+  ],
+  "result": {
+    "count": 1,
+    "id": "dimstorage:dimensional_tablet"
+  },
+  "type": "minecraft:crafting_shaped"
+}

@@ -1,0 +1,14 @@
+id = "big_nukes_native"
+name = "Big Nukes"
+version = "0.4.1"
+description = "Bombs whose shockwave rolls across the land: craters, fallout, sirens and bunkers."
+authors = ["bioneisme"]
+license = "MIT"
+api = "0.2"
+side = "both"
+# registries: "May add blocks, items, mob effects and entity types to your worlds".
+capabilities = ["registries"]
+# The blocks, items, effects and files are in the namespace the mod has always used, so saved worlds keep them.
+namespaces = ["big_nukes"]
+
+# Built by the launcher against this Horizon commit's prebuilt game.

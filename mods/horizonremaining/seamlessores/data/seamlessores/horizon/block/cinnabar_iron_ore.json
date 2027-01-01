@@ -1,0 +1,7 @@
+{
+  "template": "minecraft:iron_ore",
+  "properties": {
+    "sounds": "minecraft:cinnabar",
+    "map_color": 28
+  }
+}

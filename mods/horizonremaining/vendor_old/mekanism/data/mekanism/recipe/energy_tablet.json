@@ -1,0 +1,18 @@
+{
+  "category": "misc",
+  "key": {
+    "A": "mekanism:alloy_infused",
+    "I": "minecraft:gold_ingot",
+    "R": "minecraft:redstone"
+  },
+  "pattern": [
+    "RIR",
+    "AIA",
+    "RIR"
+  ],
+  "result": {
+    "count": 1,
+    "id": "mekanism:energy_tablet"
+  },
+  "type": "minecraft:crafting_shaped"
+}

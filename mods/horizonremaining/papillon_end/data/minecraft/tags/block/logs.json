@@ -1,0 +1,9 @@
+{
+  "replace": false,
+  "values": [
+    "papillon_end:amber_log",
+    "papillon_end:opal_log",
+    "papillon_end:charred_log",
+    "#papillon_end:chorus_logs"
+  ]
+}

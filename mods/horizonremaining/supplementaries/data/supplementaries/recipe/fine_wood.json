@@ -1,0 +1,14 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "SS",
+    "SS"
+  ],
+  "key": {
+    "S": "minecraft:oak_planks"
+  },
+  "result": {
+    "id": "supplementaries:fine_wood",
+    "count": 4
+  }
+}

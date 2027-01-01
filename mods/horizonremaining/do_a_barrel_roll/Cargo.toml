@@ -1,0 +1,10 @@
+[package]
+name = "port-do_a_barrel_roll"
+version = "3.8.5"
+license = "GPL-3.0-only"
+edition = "2024"
+
+[dependencies]
+horizon-mod-api = { path = "../../../crates/horizon-mod-api" }
+yacl = { package = "do_a_barrel_roll_yacl", path = "src/yacl" }
+serde_json = { version = "1", features = ["preserve_order"] }

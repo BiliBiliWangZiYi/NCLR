@@ -1,0 +1,15 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    "herbsandharvest:squash",
+    "herbsandharvest:zucchini",
+    "herbsandharvest:turnip",
+    "minecraft:carrot",
+    "minecraft:bowl"
+  ],
+  "result": {
+    "id": "herbsandharvest:vegetable_medley",
+    "count": 1
+  }
+}

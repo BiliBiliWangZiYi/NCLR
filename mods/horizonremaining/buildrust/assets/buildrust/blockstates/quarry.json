@@ -1,0 +1,19 @@
+{
+  "variants": {
+    "facing=north": {
+      "model": "buildrust:block/quarry"
+    },
+    "facing=east": {
+      "model": "buildrust:block/quarry",
+      "y": 90
+    },
+    "facing=south": {
+      "model": "buildrust:block/quarry",
+      "y": 180
+    },
+    "facing=west": {
+      "model": "buildrust:block/quarry",
+      "y": 270
+    }
+  }
+}

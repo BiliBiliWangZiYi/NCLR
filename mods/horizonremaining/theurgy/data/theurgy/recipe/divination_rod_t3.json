@@ -1,0 +1,19 @@
+{
+  "category": "misc",
+  "key": {
+    "A": "#c:gems/amethyst",
+    "D": "#c:gems/diamond",
+    "G": "#c:glass_blocks",
+    "Q": "#c:gems/quartz"
+  },
+  "pattern": [
+    " GD",
+    " QG",
+    "A  "
+  ],
+  "result": {
+    "count": 1,
+    "id": "theurgy:divination_rod_t3"
+  },
+  "type": "minecraft:crafting_shaped"
+}

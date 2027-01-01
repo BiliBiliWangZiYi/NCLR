@@ -1,0 +1,12 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    "everythingcopper:weathered_copper_pressure_plate",
+    "minecraft:honeycomb"
+  ],
+  "result": {
+    "id": "everythingcopper:waxed_weathered_copper_pressure_plate",
+    "count": 1
+  }
+}

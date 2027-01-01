@@ -1,0 +1,9 @@
+{
+  "template": "minecraft:bow",
+  "components": {
+    "minecraft:max_damage": 720,
+    "minecraft:repairable": {
+      "items": "mocreatures_horizon:ancient_silver_ingot"
+    }
+  }
+}

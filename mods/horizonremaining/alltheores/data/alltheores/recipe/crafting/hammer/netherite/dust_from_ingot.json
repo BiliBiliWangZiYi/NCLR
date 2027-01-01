@@ -1,0 +1,12 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    "#alltheores:ore_hammers",
+    "minecraft:netherite_ingot"
+  ],
+  "result": {
+    "id": "alltheores:netherite_dust",
+    "count": 1
+  }
+}

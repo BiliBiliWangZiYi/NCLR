@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "key": {
+    "N": "everythingcopper:copper_nugget",
+    "T": "minecraft:torch"
+  },
+  "pattern": [
+    "NNN",
+    "NTN",
+    "NNN"
+  ],
+  "result": {
+    "id": "everythingcopper:copper_lantern",
+    "count": 1
+  }
+}

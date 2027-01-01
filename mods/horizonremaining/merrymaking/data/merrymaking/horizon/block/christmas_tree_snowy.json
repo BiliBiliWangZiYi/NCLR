@@ -1,0 +1,50 @@
+{
+  "template": "minecraft:oak_planks",
+  "item": true,
+  "properties": {
+    "hardness": 0.5,
+    "sounds": "minecraft:spruce_leaves",
+    "occludes": false
+  },
+  "state_properties": {
+    "deco": {
+      "type": "enum",
+      "values": [
+        "0",
+        "1",
+        "2",
+        "3"
+      ]
+    },
+    "garland": {
+      "type": "boolean"
+    },
+    "lights": {
+      "type": "enum",
+      "values": [
+        "0",
+        "1",
+        "2",
+        "3"
+      ]
+    },
+    "lit": {
+      "type": "boolean"
+    },
+    "section": {
+      "type": "enum",
+      "values": [
+        "0",
+        "1",
+        "2"
+      ]
+    }
+  },
+  "default_state": {
+    "deco": "0",
+    "garland": "false",
+    "lights": "0",
+    "lit": "false",
+    "section": "0"
+  }
+}

@@ -1,0 +1,7 @@
+{
+  "type": "civilization:surface_rubble_cluster",
+  "block": "civilization:basalt_rubble",
+  "min_piles": 2,
+  "max_piles": 6,
+  "radius": 3
+}

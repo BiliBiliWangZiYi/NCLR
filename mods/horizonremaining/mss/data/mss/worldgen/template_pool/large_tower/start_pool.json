@@ -1,0 +1,20 @@
+{
+  "elements": [
+    {
+      "element": {
+        "element_type": "minecraft:single_pool_element",
+        "location": "mss:1_21_9/large_tower",
+        "locations": {
+          "1.21-1.21.4": "mss:1_21_0/large_tower",
+          "1.21.5-1.21.8": "mss:1_21_5/large_tower",
+          "1.21.9-26.3": "mss:1_21_9/large_tower"
+        },
+        "processors": "mss:spawners/large_tower",
+        "projection": "rigid"
+      },
+      "weight": 1
+    }
+  ],
+  "fallback": "minecraft:empty",
+  "name": "start_pool"
+}

@@ -1,0 +1,7 @@
+{
+  "type": "civilization:surface_rubble_cluster",
+  "block": "civilization:quartzite_rubble",
+  "min_piles": 2,
+  "max_piles": 4,
+  "radius": 5
+}

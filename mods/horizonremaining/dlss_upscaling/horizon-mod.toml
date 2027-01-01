@@ -1,0 +1,9 @@
+id = "dlss_upscaling"
+name = "Upscaling with NVIDIA DLSS (unofficial)"
+version = "0.1.0"
+description = "NVIDIA DLSS in place of the game's own upscaler, for NVIDIA RTX graphics cards on Windows. Off until you turn it on in Options > Mods; it then fetches NVIDIA's library from NVIDIA."
+authors = ["Evan-lhm"]
+license = "MIT"
+api = "0.2"
+side = "client"
+capabilities = ["registries"]

@@ -1,0 +1,10 @@
+{
+  "variants": {
+    "joined=false": {
+      "model": "buildrust:block/tank"
+    },
+    "joined=true": {
+      "model": "buildrust:block/tank_joined"
+    }
+  }
+}

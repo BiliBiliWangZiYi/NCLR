@@ -1,0 +1,14 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    "civilization:firewood",
+    "civilization:firewood",
+    "civilization:firewood",
+    "civilization:firewood"
+  ],
+  "result": {
+    "id": "civilization:hearth",
+    "count": 1
+  }
+}

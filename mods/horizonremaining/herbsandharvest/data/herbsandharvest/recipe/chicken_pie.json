@@ -1,0 +1,27 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    [
+      "minecraft:cooked_chicken",
+      "herbsandharvest:cooked_chicken_cutlet"
+    ],
+    [
+      "herbsandharvest:barley",
+      "herbsandharvest:oats_item",
+      "herbsandharvest:rice_item",
+      "herbsandharvest:rye"
+    ],
+    "herbsandharvest:onion",
+    "herbsandharvest:celery",
+    "minecraft:carrot",
+    "herbsandharvest:minced_garlic",
+    "herbsandharvest:chopped_parsley",
+    "herbsandharvest:chopped_thyme",
+    "herbsandharvest:salt"
+  ],
+  "result": {
+    "id": "herbsandharvest:chicken_pie",
+    "count": 1
+  }
+}

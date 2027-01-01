@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "key": {
+    "g": "minecraft:gold_ingot",
+    "i": "minecraft:mushroom_stew",
+    "s": "minecraft:amethyst_shard"
+  },
+  "pattern": [
+    " s ",
+    "gig",
+    " s "
+  ],
+  "result": {
+    "count": 1,
+    "id": "ars_nouveau:mycelial_sourcelink"
+  }
+}

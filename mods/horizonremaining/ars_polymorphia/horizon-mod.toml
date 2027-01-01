@@ -1,0 +1,9 @@
+license = "LGPL-3.0-only"
+id = "ars_polymorphia"
+name = "Ars Polymorphia"
+version = "0.1.0-alpha.1"
+description = "Unofficial Horizon port of Ars Polymorphia (GNU LGPL 3.0). Clean-room Rust rewrite matching ATM10 Aeronautics behavior."
+authors = ["Qther", "Dawnforger (Horizon port)"]
+api = "0.2"
+side = "both"
+capabilities = ["registries"]

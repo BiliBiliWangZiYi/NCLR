@@ -1,0 +1,41 @@
+{
+  "template": "minecraft:netherite_chestplate",
+  "rarity": "epic",
+  "components": {
+    "minecraft:max_damage": 800,
+    "minecraft:enchantable": {
+      "value": 22
+    },
+    "minecraft:repairable": {
+      "items": "#papillon_end:repairs_dragon_scale_armor"
+    },
+    "minecraft:equippable": {
+      "slot": "chest",
+      "asset_id": "papillon_end:dragon_scale",
+      "equip_sound": "minecraft:item.armor.equip_netherite"
+    },
+    "minecraft:attribute_modifiers": [
+      {
+        "type": "minecraft:armor",
+        "amount": 10,
+        "operation": "add_value",
+        "slot": "chest",
+        "id": "minecraft:armor.chestplate"
+      },
+      {
+        "type": "minecraft:armor_toughness",
+        "amount": 4.5,
+        "operation": "add_value",
+        "slot": "chest",
+        "id": "minecraft:armor.chestplate"
+      },
+      {
+        "type": "minecraft:knockback_resistance",
+        "amount": 0.2,
+        "operation": "add_value",
+        "slot": "chest",
+        "id": "minecraft:armor.chestplate"
+      }
+    ]
+  }
+}

@@ -1,0 +1,24 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    "herbsandharvest:pan",
+    "minecraft:beef",
+    "herbsandharvest:tomato",
+    [
+      "herbsandharvest:barley",
+      "herbsandharvest:oats_item",
+      "herbsandharvest:rice_item",
+      "herbsandharvest:rye"
+    ],
+    "herbsandharvest:ricotta_wedge",
+    "minecraft:egg",
+    "herbsandharvest:minced_garlic",
+    "herbsandharvest:chopped_oregano",
+    "herbsandharvest:chopped_basil"
+  ],
+  "result": {
+    "id": "herbsandharvest:unbaked_lasagna_meal",
+    "count": 1
+  }
+}

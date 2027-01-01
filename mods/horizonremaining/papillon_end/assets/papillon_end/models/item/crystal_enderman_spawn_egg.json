@@ -1,0 +1,6 @@
+{
+  "parent": "minecraft:item/generated",
+  "textures": {
+    "layer0": "papillon_end:item/crystal_enderman_spawn_egg"
+  }
+}

@@ -1,0 +1,1 @@
+{"type":"minecraft:crafting_shaped","category":"misc","pattern":["III","IRI","SBS"],"key":{"I":"minecraft:iron_ingot","R":"minecraft:redstone","S":"minecraft:smooth_stone","B":"minecraft:glass_bottle"},"result":{"id":"modern_house:coffee_maker"}}

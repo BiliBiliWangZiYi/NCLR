@@ -1,0 +1,9 @@
+license = "MIT"
+id = "wirelesschargers"
+name = "Wireless Chargers"
+version = "0.1.0-alpha.1"
+description = "Unofficial clean-room Horizon port of Wireless Chargers (All rights reserved): basic & advanced wireless block and player chargers with native Horizon energy buffers, range scanning, redstone modes, and procedural clean-room assets."
+authors = ["SuperMartijn642", "Dawnforger (Horizon port)"]
+api = "0.2"
+side = "both"
+capabilities = ["registries"]

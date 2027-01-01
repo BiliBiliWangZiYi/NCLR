@@ -1,0 +1,9 @@
+license = "MIT"
+id = "vasttweaks"
+name = "Vast Tweaks"
+version = "1.2.3"
+description = "Change recipes and tags with small scripts in config/vasttweaks/, read when a world opens and on /reload."
+authors = ["voltzz900"]
+api = "0.2"
+side = "both"
+capabilities = ["registries"]

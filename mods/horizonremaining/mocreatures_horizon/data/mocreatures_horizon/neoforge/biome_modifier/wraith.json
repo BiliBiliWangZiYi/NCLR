@@ -1,0 +1,10 @@
+{
+  "type": "neoforge:add_spawns",
+  "biomes": "#mocreatures_horizon:wraith_habitat",
+  "spawners": {
+    "type": "mocreatures_horizon:wraith",
+    "weight": 6,
+    "minCount": 1,
+    "maxCount": 4
+  }
+}

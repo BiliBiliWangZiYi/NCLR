@@ -1,0 +1,10 @@
+{
+  "values": [
+    "minecraft:lush_caves",
+    "minecraft:mushroom_fields",
+    {
+      "id": "#c:is_mushroom",
+      "required": false
+    }
+  ]
+}

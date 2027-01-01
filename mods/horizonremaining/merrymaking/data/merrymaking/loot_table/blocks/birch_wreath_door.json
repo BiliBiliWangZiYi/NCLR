@@ -1,0 +1,25 @@
+{
+  "type": "minecraft:block",
+  "pools": [
+    {
+      "condition": {
+        "type": "minecraft:survives_explosion"
+      },
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "condition": {
+            "type": "minecraft:match_block",
+            "blocks": "merrymaking:birch_wreath_door",
+            "state": {
+              "half": "lower"
+            }
+          },
+          "name": "merrymaking:birch_wreath_door"
+        }
+      ],
+      "rolls": 1
+    }
+  ],
+  "random_sequence": "merrymaking:blocks/birch_wreath_door"
+}

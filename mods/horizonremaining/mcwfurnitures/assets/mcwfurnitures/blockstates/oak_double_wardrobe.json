@@ -1,0 +1,19 @@
+{
+  "variants": {
+    "facing=north": {
+      "model": "mcwfurnitures:block/oak_double_wardrobe"
+    },
+    "facing=east": {
+      "model": "mcwfurnitures:block/oak_double_wardrobe",
+      "y": 90
+    },
+    "facing=south": {
+      "model": "mcwfurnitures:block/oak_double_wardrobe",
+      "y": 180
+    },
+    "facing=west": {
+      "model": "mcwfurnitures:block/oak_double_wardrobe",
+      "y": 270
+    }
+  }
+}

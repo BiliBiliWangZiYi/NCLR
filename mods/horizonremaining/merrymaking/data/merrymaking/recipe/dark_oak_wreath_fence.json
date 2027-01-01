@@ -1,0 +1,12 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    "merrymaking:dark_oak_picket_fence",
+    "merrymaking:garland_horizontal"
+  ],
+  "result": {
+    "count": 1,
+    "id": "merrymaking:dark_oak_wreath_fence"
+  }
+}

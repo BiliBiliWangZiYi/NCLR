@@ -1,0 +1,14 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "CIC"
+  ],
+  "key": {
+    "C": "minecraft:copper_ingot",
+    "I": "minecraft:iron_block"
+  },
+  "result": {
+    "id": "utilitarian:magnet",
+    "count": 1
+  }
+}

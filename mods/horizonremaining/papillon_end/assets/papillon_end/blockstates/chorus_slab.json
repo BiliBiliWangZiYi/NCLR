@@ -1,0 +1,13 @@
+{
+  "variants": {
+    "type=bottom": {
+      "model": "papillon_end:block/chorus_slab"
+    },
+    "type=double": {
+      "model": "papillon_end:block/chorus_planks"
+    },
+    "type=top": {
+      "model": "papillon_end:block/chorus_slab_top"
+    }
+  }
+}

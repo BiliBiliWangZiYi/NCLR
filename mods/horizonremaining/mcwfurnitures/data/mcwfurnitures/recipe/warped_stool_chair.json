@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "group": "stool_chair",
+  "pattern": [
+    "A",
+    "A",
+    "B"
+  ],
+  "key": {
+    "A": "minecraft:warped_stem",
+    "B": "minecraft:warped_fence"
+  },
+  "result": {
+    "count": 1,
+    "id": "mcwfurnitures:warped_stool_chair"
+  }
+}

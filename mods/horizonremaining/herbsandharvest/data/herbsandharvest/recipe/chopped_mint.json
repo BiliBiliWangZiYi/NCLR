@@ -1,0 +1,12 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "group": "grounds",
+  "ingredients": [
+    "herbsandharvest:fresh_mint"
+  ],
+  "result": {
+    "id": "herbsandharvest:chopped_mint",
+    "count": 4
+  }
+}

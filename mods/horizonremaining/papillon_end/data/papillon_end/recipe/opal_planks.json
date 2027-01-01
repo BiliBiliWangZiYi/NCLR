@@ -1,0 +1,11 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "building",
+  "ingredients": [
+    "papillon_end:opal_log"
+  ],
+  "result": {
+    "id": "papillon_end:opal_planks",
+    "count": 4
+  }
+}

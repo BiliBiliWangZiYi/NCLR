@@ -1,0 +1,119 @@
+{
+  "type": "minecraft:block",
+  "pools": [
+    {
+      "condition": {
+        "type": "minecraft:survives_explosion"
+      },
+      "entries": [
+        {
+          "type": "minecraft:alternatives",
+          "children": [
+            {
+              "type": "minecraft:item",
+              "name": "merrymaking:lamp_post"
+            }
+          ]
+        }
+      ],
+      "rolls": 1
+    },
+    {
+      "condition": {
+        "type": "minecraft:survives_explosion"
+      },
+      "entries": [
+        {
+          "type": "minecraft:alternatives",
+          "children": [
+            {
+              "type": "minecraft:item",
+              "name": "minecraft:torch",
+              "condition": {
+                "type": "minecraft:match_block",
+                "blocks": "merrymaking:lamp_post",
+                "state": {
+                  "lit": "true"
+                }
+              }
+            }
+          ]
+        }
+      ],
+      "rolls": 1
+    },
+    {
+      "condition": {
+        "type": "minecraft:survives_explosion"
+      },
+      "entries": [
+        {
+          "type": "minecraft:alternatives",
+          "children": [
+            {
+              "type": "minecraft:item",
+              "name": "merrymaking:bow",
+              "condition": {
+                "type": "minecraft:match_block",
+                "blocks": "merrymaking:lamp_post",
+                "state": {
+                  "deco": "1"
+                }
+              }
+            }
+          ]
+        },
+        {
+          "type": "minecraft:alternatives",
+          "children": [
+            {
+              "type": "minecraft:item",
+              "name": "merrymaking:christmas_wreath",
+              "condition": {
+                "type": "minecraft:match_block",
+                "blocks": "merrymaking:lamp_post",
+                "state": {
+                  "deco": "2"
+                }
+              }
+            }
+          ]
+        },
+        {
+          "type": "minecraft:alternatives",
+          "children": [
+            {
+              "type": "minecraft:item",
+              "name": "merrymaking:christmas_wreath_white_lights",
+              "condition": {
+                "type": "minecraft:match_block",
+                "blocks": "merrymaking:lamp_post",
+                "state": {
+                  "deco": "3"
+                }
+              }
+            }
+          ]
+        },
+        {
+          "type": "minecraft:alternatives",
+          "children": [
+            {
+              "type": "minecraft:item",
+              "name": "merrymaking:christmas_wreath_multi_lights",
+              "condition": {
+                "type": "minecraft:match_block",
+                "blocks": "merrymaking:lamp_post",
+                "state": {
+                  "deco": "4"
+                }
+              }
+            }
+          ]
+        }
+      ],
+      "rolls": 1
+    }
+  ],
+  "random_sequence": "merrymaking:blocks/lamp_post"
+}

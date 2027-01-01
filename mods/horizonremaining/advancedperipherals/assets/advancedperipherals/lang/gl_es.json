@@ -1,0 +1,19 @@
+{
+  "block.advancedperipherals.block_reader": "Block Reader",
+  "block.advancedperipherals.chat_box": "Chat Box",
+  "block.advancedperipherals.energy_detector": "Energy Detector",
+  "block.advancedperipherals.environment_detector": "Environment Detector",
+  "block.advancedperipherals.geo_scanner": "Geo Scanner",
+  "block.advancedperipherals.inventory_manager": "Inventory Manager",
+  "block.advancedperipherals.nbt_storage": "NBT Storage",
+  "block.advancedperipherals.peripheral_casing": "Peripheral Casing",
+  "block.advancedperipherals.player_detector": "Player Detector",
+  "item.advancedperipherals.chunk_controller": "Chunk Controller",
+  "item.advancedperipherals.end_automata_core": "End Automata Core",
+  "item.advancedperipherals.husbandry_automata_core": "Husbandry Automata Core",
+  "item.advancedperipherals.memory_card": "Memory Card",
+  "item.advancedperipherals.overpowered_end_automata_core": "Overpowered End Automata Core",
+  "item.advancedperipherals.overpowered_husbandry_automata_core": "Overpowered Husbandry Automata Core",
+  "item.advancedperipherals.overpowered_weak_automata_core": "Overpowered Weak Automata Core",
+  "item.advancedperipherals.weak_automata_core": "Weak Automata Core"
+}

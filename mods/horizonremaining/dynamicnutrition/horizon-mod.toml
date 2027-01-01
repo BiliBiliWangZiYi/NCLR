@@ -1,0 +1,9 @@
+id = "dynamicnutrition"
+name = "Dynamic Nutrition"
+version = "0.1.0"
+description = "Five nutrients, tracked from everything you eat, with values modelled on real food."
+authors = ["ChillPavz"]
+license = "All Rights Reserved"
+api = "0.2"
+side = "both"
+capabilities = ["registries"]

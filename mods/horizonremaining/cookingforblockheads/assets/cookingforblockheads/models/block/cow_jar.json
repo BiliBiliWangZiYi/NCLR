@@ -1,0 +1,6 @@
+{
+  "parent": "minecraft:block/cross",
+  "textures": {
+    "cross": "cookingforblockheads:block/cow_jar"
+  }
+}

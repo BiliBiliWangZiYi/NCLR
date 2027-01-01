@@ -1,0 +1,7 @@
+{
+  "parent": "mcwfurnitures:block/tpl_cabinet",
+  "textures": {
+    "mat": "mcwfurnitures:block/mat_warped",
+    "particle": "mcwfurnitures:block/mat_warped"
+  }
+}

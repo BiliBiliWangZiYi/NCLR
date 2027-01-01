@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "key": {
+    "S": "papillon_end:solarite",
+    "A": "minecraft:golden_apple"
+  },
+  "pattern": [
+    " S ",
+    "SAS",
+    " S "
+  ],
+  "result": {
+    "id": "papillon_end:solar_apple",
+    "count": 1
+  }
+}

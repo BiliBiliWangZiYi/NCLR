@@ -1,0 +1,11 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    "#c:ingots/constantan"
+  ],
+  "result": {
+    "id": "alltheores:constantan_nugget",
+    "count": 9
+  }
+}

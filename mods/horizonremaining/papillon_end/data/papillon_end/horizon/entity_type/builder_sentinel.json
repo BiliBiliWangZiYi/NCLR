@@ -1,0 +1,21 @@
+{
+  "template": "minecraft:ravager",
+  "width": 1.4,
+  "height": 2.7,
+  "attributes": {
+    "minecraft:max_health": 90.0,
+    "minecraft:attack_damage": 11.0,
+    "minecraft:armor": 8.0,
+    "minecraft:movement_speed": 0.26,
+    "minecraft:follow_range": 24.0,
+    "minecraft:knockback_resistance": 1.0,
+    "minecraft:attack_knockback": 0.0
+  },
+  "allowed_in_peaceful": false,
+  "sounds": {
+    "ambient": "none",
+    "hurt": "minecraft:entity.iron_golem.hurt",
+    "death": "minecraft:entity.iron_golem.death",
+    "step": "minecraft:entity.iron_golem.step"
+  }
+}

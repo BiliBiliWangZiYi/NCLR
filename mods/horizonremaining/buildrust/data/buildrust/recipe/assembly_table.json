@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "ORO",
+    "ODO",
+    "OGO"
+  ],
+  "key": {
+    "O": "minecraft:obsidian",
+    "R": "minecraft:redstone",
+    "D": "minecraft:diamond",
+    "G": "buildrust:diamond_gear"
+  },
+  "result": {
+    "id": "buildrust:assembly_table",
+    "count": 1
+  }
+}

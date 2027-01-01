@@ -1,0 +1,14 @@
+{
+  "template": "minecraft:wolf",
+  "shadow_radius": 0.48,
+  "attributes": {
+    "minecraft:max_health": 20.0,
+    "minecraft:attack_damage": 4.0,
+    "minecraft:scale": 1.8470588
+  },
+  "sounds": {
+    "ambient": "minecraft:entity.polar_bear.ambient",
+    "hurt": "minecraft:entity.polar_bear.hurt",
+    "death": "minecraft:entity.polar_bear.death"
+  }
+}

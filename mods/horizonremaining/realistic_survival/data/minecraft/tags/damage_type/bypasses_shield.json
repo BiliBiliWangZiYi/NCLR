@@ -1,0 +1,13 @@
+{
+  "replace": false,
+  "values": [
+    {
+      "id": "realistic_survival:asphyxie",
+      "required": false
+    },
+    {
+      "id": "realistic_survival:tempete",
+      "required": false
+    }
+  ]
+}

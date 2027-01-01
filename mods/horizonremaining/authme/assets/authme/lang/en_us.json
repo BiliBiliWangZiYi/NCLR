@@ -1,0 +1,6 @@
+{
+  "setting.authme.auth_button_draggable": "Auth button: draggable",
+  "setting.authme.auth_button_x": "Auth button: X position",
+  "setting.authme.auth_button_y": "Auth button: Y position",
+  "setting.authme.microsoft_port": "Microsoft login: OAuth callback port"
+}

@@ -1,0 +1,534 @@
+//! In-world game tests (docs/E2E.md), registered only when the game runs with `--game-tests`.
+//!
+//! Horizon's runner places each test's structure (data/mekanism/structure/test/, written by
+//! tools/gen_test_structures.py), lets the world run for the test's setup ticks, then calls its
+//! function once: so a test here is a setup in a structure plus the checks below. Each result is
+//! also printed as `[mekanism-e2e] <id> PASS|FAIL <why>` for tools/e2e/vm_e2e.ps1.
+
+use mod_api::{GameTestContext, GameTestDefinition, GameTestFunction, GameTestResult, Host, ServerHost, Tag};
+use std::sync::{
+    Arc,
+    atomic::{AtomicBool, Ordering},
+};
+
+static ENABLED: AtomicBool = AtomicBool::new(false);
+
+/// Called from `register` with `RegistrationContext::game_tests_enabled`.
+pub fn set_enabled(on: bool) {
+    ENABLED.store(on, Ordering::Relaxed);
+}
+
+/// One thing a test expects once its setup ticks have run, at a structure-relative position.
+pub enum Check {
+    /// The block entity's slot holds at least `min` of `item`.
+    Item { pos: [i32; 3], slot: u32, item: &'static str, min: u32 },
+    /// The block entity's `energy` is at least `min`.
+    EnergyAtLeast { pos: [i32; 3], min: i64 },
+    /// The block entity's `energy` is below `max` (it gave energy away).
+    EnergyBelow { pos: [i32; 3], max: i64 },
+    /// Some slot of the first 27 holds at least `min` of `item` (a chest).
+    AnyItem { pos: [i32; 3], item: &'static str, min: u32 },
+    /// No slot of the first 27 holds `item`, and nothing is in transit there (a transporter):
+    /// everything moved on. The failure says what is left, and where a transporter's stacks head.
+    NoItem { pos: [i32; 3], item: &'static str },
+    /// The block entity's first fluid tank holds at least `min` mB.
+    Fluid { pos: [i32; 3], min: u32 },
+    /// The block entity's first chemical tank holds at least `min` mB.
+    Chemical { pos: [i32; 3], min: u64 },
+    /// The block at `pos` is part of a formed multiblock.
+    Formed { pos: [i32; 3], kind: Multiblock },
+    /// The block at `pos` has `property` set to `value` (its `active` state reaching clients).
+    State { pos: [i32; 3], property: &'static str, value: &'static str },
+    /// The module item (MekaSuit piece, Meka-Tool) in `slot` has at least `min` of `module`.
+    Module { pos: [i32; 3], slot: u32, module: &'static str, min: u8 },
+    /// The block entity's `slot` is empty.
+    Empty { pos: [i32; 3], slot: u32 },
+    /// The block entity's first upgrade slot has `count` upgrades installed (`upgrade_install.rs`).
+    Installed { pos: [i32; 3], count: u32 },
+    /// The chest's first nine slots, as a 3×3 crafting grid, craft `result` through the game's
+    /// recipes (`minecraft:crafting`), and the result kept at least `min` of `item` in its saved
+    /// slots (`mekanism:saved_data`; `item` "" for none) and `energy` joules.
+    Craft { pos: [i32; 3], result: &'static str, item: &'static str, min: u32, energy: i64 },
+    /// The chest's grid crafts `result` with its `component` set to `value` (a typed upgrade or
+    /// module, `mekanism:shaped_with_components`), the same stack the structures give machines
+    /// and stations; an upgrade must also fit `fits`' upgrade slots, a module be one the
+    /// modification station takes.
+    CraftTyped { pos: [i32; 3], result: &'static str, component: &'static str, value: &'static str, fits: &'static str },
+}
+
+#[derive(Clone, Copy, Debug)]
+pub enum Multiblock {
+    DynamicTank,
+    InductionMatrix,
+    FissionReactor,
+}
+
+pub struct Test {
+    /// `mekanism:<id>`, its structure `mekanism:test/<structure>`.
+    pub id: &'static str,
+    pub structure: &'static str,
+    /// Ticks the world runs before the checks (the solar tests rely on the e2e script's
+    /// `time set day`).
+    pub setup_ticks: i32,
+    pub checks: &'static [Check],
+    /// Why a known failure is accepted for now: the test still runs, is optional for the
+    /// runner and reports `XFAIL` (docs/E2E.md, Known failures).
+    pub known_failure: Option<&'static str>,
+}
+
+const M: [i32; 3] = [1, 0, 0];
+const OPERATION: i32 = 200 + 40;
+
+const fn out(slot: u32, item: &'static str, min: u32) -> Check {
+    Check::Item { pos: M, slot, item, min }
+}
+
+pub const TESTS: &[Test] = &[
+    Test { id: "machine/enrichment_chamber", structure: "enrichment_chamber", setup_ticks: OPERATION, checks: &[out(1, "mekanism:dust_iron", 2)], known_failure: None },
+    Test { id: "machine/crusher", structure: "crusher", setup_ticks: OPERATION, checks: &[out(1, "mekanism:dust_osmium", 1)], known_failure: None },
+    Test { id: "machine/energized_smelter", structure: "energized_smelter", setup_ticks: OPERATION, checks: &[out(1, "minecraft:stone", 1)], known_failure: None },
+    Test { id: "machine/metallurgic_infuser", structure: "metallurgic_infuser", setup_ticks: OPERATION, checks: &[out(2, "mekanism:enriched_iron", 1)], known_failure: None },
+    Test { id: "machine/osmium_compressor", structure: "osmium_compressor", setup_ticks: OPERATION, checks: &[out(2, "mekanism:ingot_refined_obsidian", 1)], known_failure: None },
+    Test { id: "machine/combiner", structure: "combiner", setup_ticks: OPERATION, checks: &[out(2, "minecraft:deepslate_iron_ore", 1)], known_failure: None },
+    Test { id: "machine/purification_chamber", structure: "purification_chamber", setup_ticks: OPERATION, checks: &[out(2, "mekanism:clump_iron", 3)], known_failure: None },
+    Test { id: "machine/chemical_injection_chamber", structure: "chemical_injection_chamber", setup_ticks: OPERATION, checks: &[out(2, "mekanism:shard_iron", 1)], known_failure: None },
+    Test { id: "machine/precision_sawmill", structure: "precision_sawmill", setup_ticks: OPERATION, checks: &[out(1, "minecraft:oak_planks", 6)], known_failure: None },
+    Test {
+        id: "factory/basic_smelting_factory",
+        structure: "basic_smelting_factory",
+        setup_ticks: OPERATION,
+        checks: &[out(3, "minecraft:stone", 1), out(4, "minecraft:stone", 1), out(5, "minecraft:stone", 1)], known_failure: None
+    },
+    // Auto-sort: 8 iron ores in input 1 only spread 3/3/2 over the processes (`factory_sort.rs`),
+    // and with 8 speed upgrades (20 ticks an operation) all of them are enriched: 16 dust, which
+    // only a spread makes in outputs 3 and 5.
+    Test {
+        id: "factory/auto_sort",
+        structure: "factory_auto_sort",
+        setup_ticks: 120,
+        checks: &[out(3, "mekanism:dust_iron", 6), out(4, "mekanism:dust_iron", 6), out(5, "mekanism:dust_iron", 4)],
+        known_failure: None,
+    },
+    // Redstone control: HIGH waits for a signal, LOW stops on one (`canFunction`).
+    Test { id: "redstone/high_unpowered", structure: "redstone_high_unpowered", setup_ticks: OPERATION, checks: &[Check::NoItem { pos: M, item: "mekanism:dust_iron" }], known_failure: None },
+    Test { id: "redstone/high_powered", structure: "redstone_high_powered", setup_ticks: OPERATION, checks: &[out(1, "mekanism:dust_iron", 2)], known_failure: None },
+    Test { id: "redstone/low_powered", structure: "redstone_low_powered", setup_ticks: OPERATION, checks: &[Check::NoItem { pos: M, item: "mekanism:dust_iron" }], known_failure: None },
+    // 8 speed upgrades: 20 ticks an operation, so 60 ticks make at least two (an unupgraded
+    // chamber makes none).
+    Test { id: "upgrade/speed", structure: "speed_upgrade", setup_ticks: 60, checks: &[out(1, "mekanism:dust_iron", 4)], known_failure: None },
+    // Upgrades put in count only after 20 ticks (`TileComponentUpgrade.UPGRADE_TICKS_REQUIRED`).
+    Test { id: "upgrade/install_waits", structure: "upgrade_install", setup_ticks: 10, checks: &[Check::Installed { pos: M, count: 0 }], known_failure: None },
+    Test { id: "upgrade/install_done", structure: "upgrade_install", setup_ticks: 30, checks: &[Check::Installed { pos: M, count: 8 }], known_failure: None },
+    // 8 energy upgrades: 1 J a tick instead of 5, so the 200 J the chamber starts with (and no
+    // power) last one whole operation (an unupgraded chamber stops after 40 ticks).
+    Test { id: "upgrade/energy", structure: "energy_upgrade", setup_ticks: OPERATION, checks: &[out(1, "mekanism:dust_iron", 2)], known_failure: None },
+    // Crafting gives the typed upgrade and module (task #105: the creative tab had only plain
+    // ones): the speed upgrade the `upgrade/speed` structure installs, fitting the chamber, and
+    // the energy unit the station installs.
+    Test {
+        id: "craft/speed_upgrade",
+        structure: "craft_speed_upgrade",
+        setup_ticks: 1,
+        checks: &[Check::CraftTyped { pos: [0, 0, 0], result: "mekanism:upgrade", component: "mekanism:upgrade_type", value: "mekanism:speed", fits: "mekanism:enrichment_chamber" }],
+        known_failure: None,
+    },
+    Test {
+        id: "craft/energy_unit",
+        structure: "craft_energy_unit",
+        setup_ticks: 1,
+        checks: &[Check::CraftTyped { pos: [0, 0, 0], result: "mekanism:module", component: "mekanism:module_type", value: "mekanism:energy_unit", fits: "" }],
+        known_failure: None,
+    },
+    // A panel making energy shows it (`setActive(lastProductionAmount > 0)`), which is how its
+    // clients hear it.
+    Test {
+        id: "generator/solar",
+        structure: "solar_generator",
+        setup_ticks: 40,
+        checks: &[Check::EnergyAtLeast { pos: [0, 0, 0], min: 1 }, Check::State { pos: [0, 0, 0], property: "active", value: "true" }],
+        known_failure: None,
+    },
+    Test { id: "generator/advanced_solar", structure: "advanced_solar_generator", setup_ticks: 40, checks: &[Check::EnergyAtLeast { pos: [0, 0, 0], min: 1 }], known_failure: None },
+    // In rain (the `rain` environment) a basic panel makes 0.4 a tick, which once rounded to none.
+    Test { id: "generator/solar_in_rain", structure: "solar_generator_rain", setup_ticks: 60, checks: &[Check::EnergyAtLeast { pos: [0, 0, 0], min: 1 }], known_failure: None },
+    Test { id: "generator/heat", structure: "heat_generator", setup_ticks: 60, checks: &[Check::EnergyAtLeast { pos: M, min: 1 }], known_failure: None },
+    // `ResistiveHeater`: energy only on its left and right, buffering four ticks of its usage.
+    Test { id: "heater/resistive_side", structure: "resistive_heater_side", setup_ticks: 20, checks: &[Check::EnergyAtLeast { pos: [1, 0, 0], min: 100 }], known_failure: None },
+    Test { id: "heater/resistive_front", structure: "resistive_heater_front", setup_ticks: 20, checks: &[Check::EnergyBelow { pos: [1, 0, 0], max: 1 }], known_failure: None },
+    Test { id: "energy_cube/charges", structure: "energy_cube_charges", setup_ticks: 20, checks: &[Check::EnergyAtLeast { pos: M, min: 1 }], known_failure: None },
+    Test {
+        id: "energy_cube/discharges",
+        structure: "energy_cube_discharges",
+        setup_ticks: OPERATION,
+        checks: &[Check::EnergyBelow { pos: [0, 0, 0], max: 1_000_000 }, out(1, "mekanism:dust_iron", 2)], known_failure: None
+    },
+    // Systems: what the transmitters carry, and multiblocks forming.
+    Test { id: "system/universal_cable", structure: "universal_cable", setup_ticks: OPERATION, checks: &[Check::Item { pos: [3, 0, 0], slot: 1, item: "mekanism:dust_iron", min: 2 }], known_failure: None },
+    Test { id: "system/mechanical_pipe", structure: "mechanical_pipe", setup_ticks: 60, checks: &[Check::Fluid { pos: [0, 0, 0], min: 1 }], known_failure: None },
+    Test { id: "system/fluid_tank_bucket", structure: "fluid_tank_bucket", setup_ticks: 20, checks: &[Check::Item { pos: [0, 0, 0], slot: 1, item: "minecraft:water_bucket", min: 1 }], known_failure: None },
+    Test { id: "system/pressurized_tube", structure: "pressurized_tube", setup_ticks: 60, checks: &[Check::Chemical { pos: [2, 0, 0], min: 1 }], known_failure: None },
+    // Ten basic cables share one buffer: the far cube gets the first cable's 8,000 J a tick
+    // within a tick or two (hop by hop, a few ticks would bring it next to nothing).
+    Test { id: "system/cable_network", structure: "cable_network", setup_ticks: 12, checks: &[Check::EnergyAtLeast { pos: [11, 0, 0], min: 40_000 }], known_failure: None },
+    Test { id: "system/cable_none_side", structure: "cable_none_side", setup_ticks: 20, checks: &[Check::EnergyBelow { pos: [3, 0, 0], max: 1 }], known_failure: None },
+    Test { id: "system/cable_push_side", structure: "cable_push_side", setup_ticks: 20, checks: &[Check::EnergyBelow { pos: [2, 0, 0], max: 1 }], known_failure: None },
+    Test { id: "system/fluid_tank_item", structure: "fluid_tank_item", setup_ticks: 20, checks: &[Check::Fluid { pos: [0, 0, 0], min: 1_000 }], known_failure: None },
+    Test { id: "system/pipe_pull", structure: "pipe_pull", setup_ticks: 40, checks: &[Check::Fluid { pos: [3, 0, 0], min: 1 }], known_failure: None },
+    Test {
+        id: "system/logistical_transporter",
+        structure: "logistical_transporter",
+        setup_ticks: 160,
+        // A vanilla chest's slots are read through its items capability: `item_slot` found none
+        // there, which made this test fail although the line delivered.
+        checks: &[
+            Check::NoItem { pos: [0, 0, 0], item: "minecraft:cobblestone" },
+            Check::NoItem { pos: [1, 0, 0], item: "minecraft:cobblestone" },
+            Check::AnyItem { pos: [2, 0, 0], item: "minecraft:cobblestone", min: 4 },
+        ],
+        known_failure: None,
+    },
+    Test { id: "multiblock/dynamic_tank", structure: "dynamic_tank", setup_ticks: 20, checks: &[Check::Formed { pos: [0, 0, 0], kind: Multiblock::DynamicTank }], known_failure: None },
+    Test { id: "multiblock/induction_matrix", structure: "induction_matrix", setup_ticks: 20, checks: &[Check::Formed { pos: [0, 0, 0], kind: Multiblock::InductionMatrix }], known_failure: None },
+    Test { id: "multiblock/fission_reactor", structure: "fission_reactor", setup_ticks: 20, checks: &[Check::Formed { pos: [0, 0, 0], kind: Multiblock::FissionReactor }], known_failure: None },
+    // The modification station installs a module from its module slot into the Meka-Tool in its
+    // container slot after 10 ticks: a bare tool (as crafted and put in by hand), and a charged
+    // one already holding modules (as the showcase world's, whose write-back Horizon refused).
+    Test {
+        id: "station/install",
+        structure: "station_install",
+        setup_ticks: 40,
+        checks: &[Check::Module { pos: M, slot: 1, module: "mekanism:excavation_escalation_unit", min: 1 }, Check::Empty { pos: M, slot: 0 }],
+        known_failure: None,
+    },
+    Test {
+        id: "station/install_charged",
+        structure: "station_install_charged",
+        setup_ticks: 40,
+        checks: &[Check::Module { pos: M, slot: 1, module: "mekanism:silk_touch_unit", min: 1 }, Check::Empty { pos: M, slot: 0 }],
+        known_failure: None,
+    },
+    // An energy unit, as crafted, into a MekaSuit bodyarmor.
+    Test {
+        id: "station/install_energy_unit",
+        structure: "station_install_energy_unit",
+        setup_ticks: 40,
+        checks: &[Check::Module { pos: M, slot: 1, module: "mekanism:energy_unit", min: 1 }, Check::Empty { pos: M, slot: 0 }],
+        known_failure: None,
+    },
+    // Tier-up crafting (`mek_data`, `RecipeUpgradeData`): an energized smelter holding five raw
+    // iron becomes a basic smelting factory holding them in an input; a charged basic energy
+    // cube becomes an advanced one keeping its energy.
+    Test {
+        id: "craft/tier_up_keeps_items",
+        structure: "craft_smelting_factory",
+        setup_ticks: 1,
+        checks: &[Check::Craft { pos: [0, 0, 0], result: "mekanism:basic_smelting_factory", item: "minecraft:raw_iron", min: 5, energy: 0 }],
+        known_failure: None,
+    },
+    Test {
+        id: "craft/tier_up_keeps_energy",
+        structure: "craft_energy_cube",
+        setup_ticks: 1,
+        checks: &[Check::Craft { pos: [0, 0, 0], result: "mekanism:advanced_energy_cube", item: "", min: 0, energy: 4_000 }],
+        known_failure: None,
+    },
+];
+
+/// The chest's grid at `rel` crafted through the game's recipes, which must make `result`.
+fn craft_grid(host: &mut dyn ServerHost, context: &GameTestContext, rel: [i32; 3], result: &str) -> Result<mod_api::ItemStack, String> {
+    let pos = context.absolute_pos(rel);
+    let cap = context.level.capability(host, &mod_api::ITEMS, pos, None).ok_or_else(|| format!("no items at {rel:?}"))?;
+    let slots: Vec<Option<mod_api::ItemStack>> = (0..9)
+        .map(|slot| {
+            let n = cap.amount(host, slot);
+            cap.resource(host, slot).filter(|_| n > 0).and_then(|r| r.to_stack(1))
+        })
+        .collect();
+    let id = mod_api::Identifier::parse("minecraft:crafting").map_err(|e| format!("{e:?}"))?;
+    let found = context
+        .level
+        .recipe_for(&*host, &id, &mod_api::RecipeInput::Crafting { width: 3, height: 3, slots: slots.clone() })
+        .map_err(|e| format!("recipe lookup failed: {e:?}"))?;
+    let Some(found) = found else {
+        let grid: Vec<String> = slots.iter().map(|s| s.as_ref().map_or("-".into(), |s| s.item().id(&*host))).collect();
+        return Err(format!("no recipe for {grid:?}"));
+    };
+    let out = found.output;
+    let out_id = out.item().id(&*host);
+    if out_id != result {
+        return Err(format!("crafted {out_id}, expected {result}"));
+    }
+    Ok(out)
+}
+
+/// [`Check::CraftTyped`].
+fn craft_typed(host: &mut dyn ServerHost, context: &GameTestContext, rel: [i32; 3], result: &str, component: &str, value: &str, fits: &str) -> Result<(), String> {
+    let out = craft_grid(host, context, rel, result)?;
+    let comps = out.components().map(|c| c.as_nbt().clone()).unwrap_or_default();
+    match comps.get(&component.into()) {
+        Some(Tag::String(v)) if v.to_string_lossy() == value => {}
+        other => return Err(format!("crafted {result} has {component} {other:?}, expected {value} (components {comps:?})")),
+    }
+    if result == crate::modules::MODULE_ITEM {
+        if crate::modules::module_type(&out).as_deref() != Some(value) {
+            return Err(format!("crafted module reads as {:?}, expected {value}", crate::modules::module_type(&out)));
+        }
+    } else if crate::machines::upgrade_type(&*host, &out).as_deref() != Some(value) {
+        return Err(format!("crafted upgrade reads as {:?}, expected {value}", crate::machines::upgrade_type(&*host, &out)));
+    } else if !fits.is_empty() && !crate::machines::upgrade_fits(&*host, fits, &out) {
+        return Err(format!("crafted {value} upgrade doesn't fit {fits}"));
+    }
+    Ok(())
+}
+
+/// [`Check::Craft`]: crafts the chest's grid and reads what the result kept.
+fn craft(host: &mut dyn ServerHost, context: &GameTestContext, rel: [i32; 3], result: &str, item: &str, min: u32, energy: i64) -> Result<(), String> {
+    let out = craft_grid(host, context, rel, result)?;
+    let comps = out.components().map(|c| c.as_nbt().clone()).unwrap_or_default();
+    if !item.is_empty() {
+        let saved = match comps.get(&crate::keep::COMPONENT.into()) {
+            Some(Tag::Compound(c)) => c.clone(),
+            _ => mod_api::Compound::new(),
+        };
+        let kept: u32 = match saved.get(&"items".into()) {
+            Some(Tag::List(list)) => list
+                .iter()
+                .filter_map(|e| match e {
+                    Tag::Compound(c) => match c.get(&"item".into()) {
+                        Some(Tag::Compound(i)) if i.get(&"id".into()) == Some(&Tag::String(item.into())) => match i.get(&"count".into()) {
+                            Some(Tag::Int(n)) => Some((*n).max(0) as u32),
+                            _ => Some(1),
+                        },
+                        _ => None,
+                    },
+                    _ => None,
+                })
+                .sum(),
+            _ => 0,
+        };
+        if kept < min {
+            return Err(format!("{result} kept {kept}x {item}, expected {min} (components {comps:?})"));
+        }
+    }
+    let joules = crate::energy_items::stored(&out).unwrap_or(0);
+    if joules < energy {
+        return Err(format!("{result} kept {joules} J, expected at least {energy}"));
+    }
+    Ok(())
+}
+
+struct Run(&'static Test);
+
+impl GameTestFunction for Run {
+    fn run(&self, host: &mut dyn ServerHost, context: &GameTestContext) -> GameTestResult {
+        let failures: Vec<String> = self
+            .0
+            .checks
+            .iter()
+            .filter_map(|c| {
+                if let Check::Craft { pos, result, item, min, energy } = c {
+                    return craft(host, context, *pos, result, item, *min, *energy).err();
+                }
+                if let Check::CraftTyped { pos, result, component, value, fits } = c {
+                    return craft_typed(host, context, *pos, result, component, value, fits).err();
+                }
+                let via_items = match c {
+                    Check::AnyItem { pos, item, .. } | Check::NoItem { pos, item } => held(host, context, *pos, item),
+                    _ => None,
+                };
+                check(&*host, context, c, via_items).err()
+            })
+            .collect();
+        let id = format!("mekanism:{}", self.0.id);
+        if failures.is_empty() {
+            eprintln!("[mekanism-e2e] {id} PASS");
+            GameTestResult::Pass
+        } else {
+            let why = failures.join("; ");
+            let status = if self.0.known_failure.is_some() { "XFAIL" } else { "FAIL" };
+            eprintln!("[mekanism-e2e] {id} {status} {why}");
+            GameTestResult::Fail(why)
+        }
+    }
+}
+
+fn energy(nbt: &mod_api::Compound) -> i64 {
+    crate::power::energy_of(nbt)
+}
+
+/// How much of `item` the block at `rel` holds through its items capability (unsided): a
+/// vanilla container's slots as the game keeps them, which `item_slot` may not reach.
+fn held(host: &mut dyn ServerHost, context: &GameTestContext, rel: [i32; 3], item: &str) -> Option<u32> {
+    let pos = context.absolute_pos(rel);
+    let cap = context.level.capability(host, &mod_api::ITEMS, pos, None)?;
+    let mut count = 0;
+    for slot in 0..cap.size(host) {
+        let Some(resource) = cap.resource(host, slot) else { continue };
+        let id = resource.as_stack().to_nbt(&*host).and_then(|n| match n.get(&"id".into()) {
+            Some(Tag::String(id)) => Some(id.to_string_lossy()),
+            _ => None,
+        });
+        if id.as_deref() == Some(item) {
+            count += cap.amount(host, slot);
+        }
+    }
+    Some(count)
+}
+
+/// `via_items`: what [`held`] found for an item check, counted besides `item_slot`.
+fn check(host: &dyn Host, context: &GameTestContext, check: &Check, via_items: Option<u32>) -> Result<(), String> {
+    let rel = match check {
+        Check::Item { pos, .. }
+        | Check::EnergyAtLeast { pos, .. }
+        | Check::EnergyBelow { pos, .. }
+        | Check::AnyItem { pos, .. }
+        | Check::NoItem { pos, .. }
+        | Check::Fluid { pos, .. }
+        | Check::Chemical { pos, .. }
+        | Check::Formed { pos, .. }
+        | Check::State { pos, .. }
+        | Check::Module { pos, .. }
+        | Check::Empty { pos, .. }
+        | Check::Installed { pos, .. }
+        | Check::Craft { pos, .. }
+        | Check::CraftTyped { pos, .. } => *pos,
+    };
+    let pos = context.absolute_pos(rel);
+    if let Check::State { property, value, .. } = check {
+        let found = context.level.block_property(host, pos, property);
+        return if found.as_deref() == Some(*value) { Ok(()) } else { Err(format!("{property} at {rel:?} is {found:?}, expected {value}")) };
+    }
+    if let Check::Formed { kind, .. } = check {
+        let level = context.level;
+        let formed = match kind {
+            Multiblock::DynamicTank => crate::dynamic_tank::tank_at(host, level, pos).is_some(),
+            Multiblock::InductionMatrix => crate::induction::matrix_at(host, level, pos).is_some(),
+            Multiblock::FissionReactor => crate::fission::reactor_at(host, level, pos).is_some(),
+        };
+        return if formed { Ok(()) } else { Err(format!("{kind:?} at {rel:?} did not form")) };
+    }
+    let entity = host.block_entity(context.level, pos).ok_or_else(|| format!("no block entity at {rel:?}"))?;
+    let slot_of = |slot: u32| -> (String, u32) {
+        entity
+            .item_slot(host, slot)
+            .ok()
+            .flatten()
+            .and_then(|s| s.to_nbt(host).map(|n| (n, s.count())))
+            .map(|(n, c)| (if let Some(Tag::String(id)) = n.get(&"id".into()) { id.to_string_lossy() } else { String::new() }, c))
+            .unwrap_or_default()
+    };
+    match check {
+        Check::Formed { .. } | Check::State { .. } | Check::Craft { .. } | Check::CraftTyped { .. } => unreachable!(),
+        Check::AnyItem { item, min, .. } => {
+            let slots: u32 = (0..27).map(slot_of).filter(|(id, _)| id == item).map(|(_, c)| c).sum();
+            let count = slots.max(via_items.unwrap_or(0));
+            if count >= *min { Ok(()) } else { Err(format!("{rel:?} holds {slots}x {item} (items capability: {via_items:?}), expected at least {min}")) }
+        }
+        Check::NoItem { item, .. } => {
+            let count: u32 = (0..27).map(slot_of).filter(|(id, _)| id == item).map(|(_, c)| c).sum::<u32>().max(via_items.unwrap_or(0));
+            let transit = entity.data(host).map(|n| crate::transporters::read_transit(&n)).unwrap_or_default();
+            if count == 0 && transit.is_empty() {
+                return Ok(());
+            }
+            let moving: Vec<String> = transit.iter().map(|s| format!("{}x {:?} at {} via {:?}", s.count, s.heading, s.progress, s.path)).collect();
+            Err(format!("{rel:?} still holds {count}x {item}, in transit {moving:?}"))
+        }
+        Check::Fluid { min, .. } => {
+            let amount = entity.data(host).map_or(0, |n| crate::tanks::read_fluids(&n, &[u32::MAX]).remove(0).amount);
+            if amount >= *min { Ok(()) } else { Err(format!("fluid at {rel:?} is {amount} mB, expected at least {min}")) }
+        }
+        Check::Chemical { min, .. } => {
+            let amount = entity.data(host).map_or(0, |n| crate::tanks::read_chemicals(&n, &[u64::MAX]).remove(0).amount);
+            if amount >= *min { Ok(()) } else { Err(format!("chemical at {rel:?} is {amount} mB, expected at least {min}")) }
+        }
+        Check::Item { slot, item, min, .. } => {
+            let (id, count) = slot_of(*slot);
+            if id == *item && count >= *min {
+                Ok(())
+            } else {
+                Err(format!("slot {slot} at {rel:?}: expected {min}x {item}, found {count}x {id}"))
+            }
+        }
+        Check::EnergyAtLeast { min, .. } => {
+            let e = entity.data(host).map_or(0, |n| energy(&n));
+            if e >= *min {
+                return Ok(());
+            }
+            // What a generator sees, to tell a missing sun from a broken generator.
+            let level = context.level;
+            let sky: Vec<_> = (1..=4).map(|dy| level.can_see_sky(host, [pos[0], pos[1] + dy, pos[2]])).collect();
+            Err(format!(
+                "energy at {rel:?} is {e}, expected at least {min} (sky above +1..+4: {sky:?}, day time {:?}, raining {:?})",
+                level.day_time(host),
+                level.is_raining(host)
+            ))
+        }
+        Check::EnergyBelow { max, .. } => {
+            let e = entity.data(host).map_or(i64::MAX, |n| energy(&n));
+            if e < *max { Ok(()) } else { Err(format!("energy at {rel:?} is {e}, expected below {max}")) }
+        }
+        Check::Module { slot, module, min, .. } => {
+            let stack = entity.item_slot(host, *slot).ok().flatten();
+            let c = stack.as_ref().map(crate::modules::Container::of).unwrap_or_default();
+            if c.count(module) >= *min {
+                return Ok(());
+            }
+            let have: Vec<String> = c.modules.iter().map(|m| format!("{}x{}", m.id, m.amount)).collect();
+            Err(format!("slot {slot} at {rel:?} ({:?}) has modules {have:?}, expected {min}x {module}", stack.and_then(|s| s.to_nbt(host))))
+        }
+        Check::Empty { slot, .. } => {
+            let (id, count) = slot_of(*slot);
+            if count == 0 { Ok(()) } else { Err(format!("slot {slot} at {rel:?} still holds {count}x {id}")) }
+        }
+        Check::Installed { count, .. } => {
+            let st = entity.data(host).and_then(|n| crate::upgrade_install::Install::read(&n));
+            let n = st.as_ref().map_or(0, |s| s.slots[0].1);
+            if n == *count { Ok(()) } else { Err(format!("{rel:?} has {n} installed ({st:?}), expected {count}")) }
+        }
+    }
+}
+
+/// The `register_game_tests` hook: nothing at all unless the game runs with game tests on.
+pub fn register(event: &mut mod_api::RegisterGameTestsEvent<'_>) {
+    if !ENABLED.load(Ordering::Relaxed) {
+        return;
+    }
+    for test in TESTS {
+        let function = format!("mekanism:e2e/{}", test.id);
+        if let Err(e) = event.functions.register(&function, Arc::new(Run(test))) {
+            eprintln!("[mekanism-e2e] mekanism:{} FAIL function refused: {e}", test.id);
+            continue;
+        }
+        let mut def = GameTestDefinition::new(format!("mekanism:test/{}", test.structure), function);
+        def.setup_ticks = test.setup_ticks;
+        def.max_ticks = test.setup_ticks + 20;
+        def.required = test.known_failure.is_none();
+        if test.structure.ends_with("_rain") {
+            def.environment = "mekanism:rain".into();
+        }
+        if let Err(e) = event.functions.register_test(&format!("mekanism:{}", test.id), def) {
+            eprintln!("[mekanism-e2e] mekanism:{} FAIL test refused: {e}", test.id);
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn every_test_has_its_structure() {
+        let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("data/mekanism/structure/test");
+        for t in TESTS {
+            assert!(dir.join(format!("{}.nbt", t.structure)).exists(), "{} has no structure; run tools/gen_test_structures.py", t.id);
+        }
+    }
+
+    #[test]
+    fn test_ids_are_unique() {
+        let mut ids: Vec<_> = TESTS.iter().map(|t| t.id).collect();
+        ids.sort();
+        ids.dedup();
+        assert_eq!(ids.len(), TESTS.len());
+    }
+}

@@ -1,0 +1,8 @@
+{
+  "type": "minecraft:brewing",
+  "input": "cobblemon:potion",
+  "reagent": "cobblemon:petaya_berry",
+  "output": {
+    "id": "cobblemon:throat_spray"
+  }
+}

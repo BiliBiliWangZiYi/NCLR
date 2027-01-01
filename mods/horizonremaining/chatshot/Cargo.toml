@@ -1,0 +1,15 @@
+[package]
+name = "port-chatshot"
+version = "1.0.11"
+license = "LGPL-3.0"
+edition = "2024"
+
+[dependencies]
+horizon-mod-api = { path = "../../../crates/horizon-mod-api" }
+yacl = { package = "chatshot_yacl", path = "src/yacl" }
+serde_json = { version = "1", features = ["preserve_order"] }
+png = "0.18.1"
+
+[lib]
+path = "src/lib.rs"
+

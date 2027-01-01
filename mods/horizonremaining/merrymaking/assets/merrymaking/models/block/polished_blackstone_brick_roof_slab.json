@@ -1,0 +1,8 @@
+{
+  "parent": "minecraft:block/slab",
+  "textures": {
+    "bottom": "merrymaking:block/mat_blackstone",
+    "top": "merrymaking:block/mat_blackstone",
+    "side": "merrymaking:block/mat_blackstone"
+  }
+}

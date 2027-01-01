@@ -1,0 +1,52 @@
+{
+    "type": "palette",
+    "priority": 90,
+    "displayName": "text.itemswapper.palette.precious_materials.precious",
+    "icon": "minecraft:diamond",
+    "items": [
+        "minecraft:coal",
+        "minecraft:charcoal",
+        "minecraft:coal_block",
+        "minecraft:redstone",
+        "minecraft:redstone_block",
+        "minecraft:gold_nugget",
+        "minecraft:gold_ingot",
+        "minecraft:gold_block",
+        "minecraft:copper_nugget",
+        "minecraft:copper_ingot",
+        "minecraft:copper_block",
+        "minecraft:iron_nugget",
+        "minecraft:iron_ingot",
+        "minecraft:iron_block",
+        "minecraft:diamond",
+        "minecraft:diamond_block",
+        "minecraft:emerald",
+        "minecraft:emerald_block",
+        "minecraft:lapis_lazuli",
+        "minecraft:lapis_block",
+        "minecraft:netherite_block",
+        "minecraft:netherite_ingot",
+        "minecraft:netherite_scrap",
+        "minecraft:nether_star",
+        "minecraft:heart_of_the_sea",
+        "minecraft:dragon_egg",
+        "minecraft:heavy_core"
+    ],
+    "ignoreItems": [
+        "minecraft:copper_block"
+    ],
+    "shortcuts": [
+        {
+            "type": "link",
+            "target": "itemswapper:v2/precious_materials/ores"
+        },
+        {
+            "type": "link",
+            "target": "itemswapper:v2/precious_materials/precious"
+        },
+        {
+            "type": "link",
+            "target": "itemswapper:v2/crafting/potion_brewing"
+        }
+    ]
+}

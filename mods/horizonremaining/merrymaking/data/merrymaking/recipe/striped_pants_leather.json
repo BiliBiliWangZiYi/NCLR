@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "equipment",
+  "key": {
+    "L": "minecraft:leather",
+    "W": "minecraft:green_wool"
+  },
+  "pattern": [
+    "LLL",
+    "L L",
+    "LWL"
+  ],
+  "result": {
+    "count": 1,
+    "id": "merrymaking:striped_pajama_pants_leather"
+  }
+}

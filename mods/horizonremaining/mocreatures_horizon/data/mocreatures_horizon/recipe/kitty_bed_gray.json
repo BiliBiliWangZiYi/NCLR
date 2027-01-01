@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "WPW",
+    "P P",
+    "W I"
+  ],
+  "key": {
+    "W": "minecraft:gray_wool",
+    "P": "#minecraft:planks",
+    "I": "minecraft:iron_ingot"
+  },
+  "result": {
+    "id": "mocreatures_horizon:kitty_bed_gray"
+  }
+}

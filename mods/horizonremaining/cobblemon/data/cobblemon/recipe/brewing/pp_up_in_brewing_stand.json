@@ -1,0 +1,8 @@
+{
+  "type": "minecraft:brewing",
+  "input": "cobblemon:medicinal_brew",
+  "reagent": "cobblemon:vivichoke",
+  "output": {
+    "id": "cobblemon:pp_up"
+  }
+}

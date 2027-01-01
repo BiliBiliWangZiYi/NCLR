@@ -1,0 +1,21 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    [
+      "herbsandharvest:barley",
+      "herbsandharvest:oats_item",
+      "herbsandharvest:rice_item",
+      "herbsandharvest:rye"
+    ],
+    "minecraft:egg",
+    "minecraft:sugar",
+    "herbsandharvest:butter",
+    "herbsandharvest:salt",
+    "herbsandharvest:peanut_butter"
+  ],
+  "result": {
+    "id": "herbsandharvest:peanut_butter_cookie",
+    "count": 8
+  }
+}

@@ -1,0 +1,18 @@
+{
+  "category": "misc",
+  "key": {
+    "S": "#theurgy:alchemical_sulfurs",
+    "g": "#c:ingots/gold",
+    "s": "minecraft:blackstone"
+  },
+  "pattern": [
+    "ggg",
+    "gSg",
+    "sss"
+  ],
+  "result": {
+    "count": 1,
+    "id": "theurgy:reformation_result_pedestal"
+  },
+  "type": "minecraft:crafting_shaped"
+}

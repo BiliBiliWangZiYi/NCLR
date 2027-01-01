@@ -1,0 +1,12 @@
+[package]
+name = "port-capes"
+version = "1.0.0"
+edition = "2021"
+license = "LGPL-2.1"
+description = "Capes, a native mod: cape providers (OptiFine, LabyMod, MinecraftCapes, Cosmetica, Cloaks+), the cape selector with the live player preview, and the elytra texture toggle. 1:1 port of CaelTheColher/Capes (LGPL-2.1)."
+
+[lib]
+path = "src/lib.rs"
+
+[dependencies]
+horizon-mod-api = { path = "../../../crates/horizon-mod-api" }

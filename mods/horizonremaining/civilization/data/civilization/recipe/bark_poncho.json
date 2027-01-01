@@ -1,0 +1,13 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "equipment",
+  "ingredients": [
+    "civilization:birch_bark",
+    "civilization:fiber_cord",
+    "civilization:tinder_nest"
+  ],
+  "result": {
+    "id": "civilization:bark_poncho",
+    "count": 1
+  }
+}

@@ -1,0 +1,14 @@
+{
+  "components": {
+    "minecraft:consumable": {
+      "animation": "bow",
+      "consume_seconds": 2.0,
+      "has_consume_particles": false,
+      "on_consume_effects": [],
+      "sound": "minecraft:item.spyglass.use"
+    },
+    "minecraft:max_damage": 32
+  },
+  "max_stack_size": 1,
+  "template": "minecraft:stick"
+}

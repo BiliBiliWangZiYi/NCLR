@@ -1,0 +1,10 @@
+{
+  "template": "minecraft:oak_fence_gate",
+  "item": true,
+  "properties": {
+    "hardness": 2.0,
+    "explosion_resistance": 3.0,
+    "sounds": "minecraft:oak_planks",
+    "occludes": false
+  }
+}

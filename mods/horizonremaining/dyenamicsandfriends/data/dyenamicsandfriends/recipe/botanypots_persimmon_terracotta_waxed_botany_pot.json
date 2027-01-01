@@ -1,0 +1,10 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "ingredients": [
+    "dyenamicsandfriends:botanypots_persimmon_terracotta_botany_pot",
+    "minecraft:honeycomb"
+  ],
+  "result": {
+    "id": "dyenamicsandfriends:botanypots_persimmon_terracotta_waxed_botany_pot"
+  }
+}

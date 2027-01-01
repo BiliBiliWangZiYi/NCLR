@@ -1,0 +1,18 @@
+{
+  "category": "misc",
+  "key": {
+    "G": "#c:glass_blocks",
+    "P": "#c:dyes/purple",
+    "R": "#c:rods/wooden"
+  },
+  "pattern": [
+    " GP",
+    " RG",
+    "R  "
+  ],
+  "result": {
+    "count": 1,
+    "id": "theurgy:amethyst_divination_rod"
+  },
+  "type": "minecraft:crafting_shaped"
+}

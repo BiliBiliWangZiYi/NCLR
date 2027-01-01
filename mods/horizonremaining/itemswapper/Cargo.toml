@@ -1,0 +1,16 @@
+[package]
+name = "port-itemswapper"
+version = "0.1.0"
+edition = "2024"
+
+[dependencies]
+# The pinned SDK's API crate, fetched into .horizon/sdk/ by any `cargo horizon-mod` command (the
+# launcher builds against its own copy of the same build). Any other registry dependency must be
+# pinned with `horizon-launcher native-lock .` before building.
+horizon-mod-api = { path = "../../../crates/horizon-mod-api" }
+serde_json = { version = "1", features = ["preserve_order"] }
+log = "0.4"
+
+# The SDK build this mod is made for: `cargo horizon-mod update` moves it.
+[package.metadata.horizon]
+sdk = "0342a42bd8279d6d5ba4b06ef6f3271b797f5667"

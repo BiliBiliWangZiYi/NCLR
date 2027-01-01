@@ -1,0 +1,14 @@
+id = "bobby"
+name = "Bobby"
+version = "5.2.17-h1"
+authors = ["Johni0702 and contributors (original)", "ItsTheLemon (Horizon port)"]
+license = "LGPL-3.0-or-later"
+ported_from = { id = "bobby", version = "5.2.17+mc26.3", license = "LGPL-3.0-or-later", url = "https://github.com/Johni0702/bobby" }
+# Cloth Config's textures and language files (LGPL-3.0, src/cloth).
+namespaces = ["bobby_cloth"]
+api = "0.2"
+side = "client"
+capabilities = ["registries"]
+description = "See farther than the server allows: chunks you have visited are saved and shown again beyond its view distance. Unofficial Horizon port of Bobby by Johni0702, https://github.com/Johni0702/bobby."
+credits = "Original mod: Bobby by Johni0702, https://modrinth.com/mod/bobby"
+homepage = "https://github.com/ItsTheLemon/horizon-bobby"

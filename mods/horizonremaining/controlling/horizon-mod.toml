@@ -1,0 +1,13 @@
+id = "controlling"
+name = "Controlling"
+version = "26.3.4-h1"
+authors = ["Jaredlll08 (original)", "ItsTheLemon (Horizon port)"]
+license = "MIT"
+# Searchables' language files.
+namespaces = ["controlling_searchables"]
+api = "0.2"
+side = "client"
+capabilities = ["registries"]
+description = "Search, sort and filter your key binds, and find keys that clash. Unofficial Horizon port of Controlling by Jaredlll08, https://github.com/jaredlll08/Controlling."
+credits = "Original mod: Controlling by Jaredlll08, https://modrinth.com/mod/controlling"
+homepage = "https://github.com/ItsTheLemon/horizon-controlling"

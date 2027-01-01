@@ -1,0 +1,15 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "key": {
+    "L": "merrymaking:tree_lights_multi"
+  },
+  "pattern": [
+    " L ",
+    "L L"
+  ],
+  "result": {
+    "count": 3,
+    "id": "merrymaking:mini_multi_cap"
+  }
+}

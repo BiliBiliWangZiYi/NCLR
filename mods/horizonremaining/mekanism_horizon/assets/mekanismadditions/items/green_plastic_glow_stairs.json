@@ -1,0 +1,12 @@
+{
+  "model": {
+    "model": "mekanismadditions:block/plastic/glow_stairs",
+    "tints": [
+      {
+        "type": "minecraft:constant",
+        "value": -10895009
+      }
+    ],
+    "type": "minecraft:model"
+  }
+}

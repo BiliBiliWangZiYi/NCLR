@@ -1,0 +1,16 @@
+{
+  "variants": {
+    "count=1": {
+      "model": "civilization:block/loose_firewood_1"
+    },
+    "count=2": {
+      "model": "civilization:block/loose_firewood_2"
+    },
+    "count=3": {
+      "model": "civilization:block/loose_firewood_3"
+    },
+    "count=4": {
+      "model": "civilization:block/loose_firewood_4"
+    }
+  }
+}

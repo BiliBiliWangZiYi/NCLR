@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "group": "counter",
+  "pattern": [
+    "A",
+    "B"
+  ],
+  "key": {
+    "A": "minecraft:oak_slab",
+    "B": "minecraft:stripped_oak_log"
+  },
+  "result": {
+    "count": 1,
+    "id": "mcwfurnitures:stripped_oak_counter"
+  }
+}

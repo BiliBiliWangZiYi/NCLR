@@ -1,0 +1,51 @@
+{
+  "template": "minecraft:iron_shovel",
+  "components": {
+    "minecraft:max_damage": 404,
+    "minecraft:repairable": {
+      "items": "mocreatures_horizon:ancient_silver_ingot"
+    },
+    "minecraft:enchantable": {
+      "value": 19
+    },
+    "minecraft:attribute_modifiers": [
+      {
+        "type": "minecraft:attack_damage",
+        "amount": 4,
+        "id": "minecraft:base_attack_damage",
+        "operation": "add_value",
+        "slot": "mainhand"
+      },
+      {
+        "type": "minecraft:attack_speed",
+        "amount": -2.7,
+        "id": "minecraft:base_attack_speed",
+        "operation": "add_value",
+        "slot": "mainhand"
+      }
+    ],
+    "minecraft:tool": {
+      "default_mining_speed": 1.0,
+      "damage_per_block": 1,
+      "rules": [
+        {
+          "blocks": "#minecraft:incorrect_for_diamond_tool",
+          "correct_for_drops": false
+        },
+        {
+          "blocks": "#minecraft:mineable/pickaxe",
+          "speed": 9.5,
+          "correct_for_drops": true
+        },
+        {
+          "blocks": "#minecraft:mineable/shovel",
+          "speed": 9.5,
+          "correct_for_drops": true
+        }
+      ]
+    },
+    "minecraft:weapon": {
+      "item_damage_per_attack": 1
+    }
+  }
+}

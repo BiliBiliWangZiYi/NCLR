@@ -1,0 +1,17 @@
+{
+  "values": [
+    "#c:crystals/aluminum",
+    "#c:crystals/copper",
+    "#c:crystals/gold",
+    "#c:crystals/iridium",
+    "#c:crystals/iron",
+    "#c:crystals/lead",
+    "#c:crystals/nickel",
+    "#c:crystals/osmium",
+    "#c:crystals/platinum",
+    "#c:crystals/silver",
+    "#c:crystals/tin",
+    "#c:crystals/uranium",
+    "#c:crystals/zinc"
+  ]
+}

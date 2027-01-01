@@ -1,0 +1,15 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    "minecraft:crimson_stairs",
+    "minecraft:crimson_stairs",
+    "minecraft:crimson_stairs",
+    "minecraft:crimson_stairs",
+    "merrymaking:roof_tiles"
+  ],
+  "result": {
+    "count": 4,
+    "id": "merrymaking:roof_crimson_stairs"
+  }
+}

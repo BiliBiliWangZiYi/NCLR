@@ -1,0 +1,19 @@
+{
+  "template": "minecraft:zombie",
+  "shadow_radius": 0.3,
+  "attributes": {
+    "minecraft:max_health": 25,
+    "minecraft:movement_speed": 0.25,
+    "minecraft:attack_damage": 4,
+    "minecraft:armor": 0,
+    "minecraft:knockback_resistance": 1,
+    "minecraft:scale": 0.8974358974358975,
+    "minecraft:safe_fall_distance": 1024,
+    "minecraft:spawn_reinforcements": 0
+  },
+  "sounds": {
+    "ambient": "minecraft:entity.phantom.ambient",
+    "hurt": "minecraft:entity.phantom.hurt",
+    "death": "minecraft:entity.phantom.death"
+  }
+}

@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "redstone",
+  "ingredients": [
+    "wasmcraft:turtle",
+    "minecraft:crafting_table"
+  ],
+  "result": {
+    "id": "wasmcraft:turtle",
+    "count": 1,
+    "components": {
+      "minecraft:custom_data": {
+        "Left": "minecraft:crafting_table"
+      },
+      "minecraft:item_name": "Crafty Turtle"
+    }
+  }
+}

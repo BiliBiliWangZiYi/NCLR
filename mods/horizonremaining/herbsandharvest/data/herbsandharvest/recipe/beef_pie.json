@@ -1,0 +1,26 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    "minecraft:cooked_beef",
+    [
+      "herbsandharvest:barley",
+      "herbsandharvest:oats_item",
+      "herbsandharvest:rice_item",
+      "herbsandharvest:rye"
+    ],
+    "herbsandharvest:onion",
+    "minecraft:potato",
+    "minecraft:carrot",
+    [
+      "minecraft:brown_mushroom",
+      "minecraft:red_mushroom"
+    ],
+    "herbsandharvest:chopped_thyme",
+    "herbsandharvest:chopped_sage"
+  ],
+  "result": {
+    "id": "herbsandharvest:beef_pie",
+    "count": 1
+  }
+}

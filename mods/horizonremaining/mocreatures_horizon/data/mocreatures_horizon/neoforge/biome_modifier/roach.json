@@ -1,0 +1,12 @@
+{
+  "type": "neoforge:add_spawns",
+  "biomes": "#mocreatures_horizon:roach_habitats",
+  "spawners": [
+    {
+      "type": "mocreatures_horizon:roach",
+      "weight": 10,
+      "minCount": 1,
+      "maxCount": 2
+    }
+  ]
+}

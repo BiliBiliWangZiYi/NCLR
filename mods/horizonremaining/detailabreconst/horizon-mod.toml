@@ -1,0 +1,13 @@
+id = "detailabreconst"
+name = "Detail Armor Bar Reconstructed"
+version = "5.3.2-horizon.5"
+authors = ["coredex-source (original)", "RedLime (Detail Armor Bar)", "ItsTheLemon (Horizon port)"]
+license = "MIT"
+api = "0.2"
+side = "client"
+capabilities = ["registries"]
+namespaces = ["detailab", "detailabreconst_eclipseui"]
+ported_from = { id = "detailabreconst", version = "5.3.2", license = "MIT", url = "https://github.com/coredex-source/DetailArmorBarReconstructed" }
+description = "An armor bar that shows what each piece is made of, its enchantments, trims and wear. Unofficial Horizon port of Detail Armor Bar Reconstructed by coredex-source, https://github.com/coredex-source/DetailArmorBarReconstructed."
+credits = "Original mod: Detail Armor Bar Reconstructed by coredex-source, https://modrinth.com/mod/detail-armor-bar-reconstructed"
+homepage = "https://github.com/ItsTheLemon/horizon-detail-armor-bar-reconstructed"

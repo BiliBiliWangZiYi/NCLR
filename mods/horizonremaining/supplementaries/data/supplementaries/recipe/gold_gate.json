@@ -1,0 +1,15 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "GBG",
+    "GBG"
+  ],
+  "key": {
+    "G": "supplementaries:gold_bars",
+    "B": "minecraft:gold_ingot"
+  },
+  "result": {
+    "id": "supplementaries:gold_gate",
+    "count": 1
+  }
+}

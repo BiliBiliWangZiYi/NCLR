@@ -1,0 +1,6 @@
+{
+  "model": {
+    "model": "solargeneration:item/solar_core_redstone",
+    "type": "minecraft:model"
+  }
+}

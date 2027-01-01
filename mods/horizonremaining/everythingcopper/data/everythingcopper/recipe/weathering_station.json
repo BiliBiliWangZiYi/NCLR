@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "key": {
+    "W": "minecraft:honeycomb",
+    "C": "minecraft:composter"
+  },
+  "pattern": [
+    "WCW",
+    "WWW"
+  ],
+  "result": {
+    "id": "everythingcopper:weathering_station",
+    "count": 1
+  }
+}

@@ -1,0 +1,21 @@
+{
+  "template": "minecraft:wolf",
+  "shadow_radius": 0.8,
+  "attributes": {
+    "minecraft:max_health": 30,
+    "minecraft:attack_damage": 5,
+    "minecraft:movement_speed": 0.19,
+    "minecraft:scale": 2.8235294,
+    "minecraft:knockback_resistance": 1.0
+  },
+  "sounds": {
+    "ambient": "mocreatures_horizon:entity.elephant.ambient",
+    "hurt": "mocreatures_horizon:entity.elephant.hurt",
+    "death": "mocreatures_horizon:entity.elephant.death"
+  },
+  "passenger_attachments": [
+    0,
+    0.77,
+    -0.05
+  ]
+}

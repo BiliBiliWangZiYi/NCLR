@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    " G ",
+    "GCG",
+    " G "
+  ],
+  "key": {
+    "G": "minecraft:gold_ingot",
+    "C": "minecraft:compass"
+  },
+  "result": {
+    "id": "supplementaries:altimeter",
+    "count": 1
+  }
+}

@@ -1,0 +1,10 @@
+id = "dungeon"
+name = "Dungeon Explorer"
+version = "1.0.0"
+description = "A companion for the Catacombs of Hypixel SkyBlock: a dungeon map with secrets and score, solvers for puzzles, devices and terminals, a leap menu, timers for floors 6 and 7, and what your chests are worth. Off until you turn it on. Open its menu with /de or Right Shift."
+authors = ["Kriby45"]
+credits = "Features inspired by NoammAddons, Odin and Devonian. Developed with Claude: Opus 5.6."
+license = "GPL-3.0-or-later"
+api = "0.2"
+side = "client"
+capabilities = ["registries"]

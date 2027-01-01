@@ -1,0 +1,21 @@
+{
+  "entity.pere_fouettard.pere_fouettard": "Le Père Fouettard",
+  "item.pere_fouettard.grelot": "Grelot du Père Fouettard",
+  "item.pere_fouettard.sac": "Sac du Père Fouettard",
+  "noel.pere_fouettard.indisponible": "§cLe calendrier de l'Avent est indisponible, réessayez.",
+  "noel.pere_fouettard.hors_decembre": "§7Le calendrier de l'Avent ouvre du 1er au 31 décembre.",
+  "noel.pere_fouettard.derniere": "§7Vous avez ouvert la dernière case de l'année. Bonnes fêtes !",
+  "noel.pere_fouettard.deja_ouvert": "§7Vous avez déjà ouvert la case du jour. Revenez demain !",
+  "noel.pere_fouettard.ouverte": "§6Case du %s décembre ouverte, joyeuses fêtes !",
+  "noel.pere_fouettard.rattrapes": "§eJours rattrapés : %s.",
+  "noel.pere_fouettard.reste": "§7Cases manquées restantes : %s. Revenez demain.",
+  "noel.pere_fouettard.par_terre": "§7Une partie des cadeaux est à vos pieds.",
+  "noel.pere_fouettard.pluie": "§6Des grelots tintent : des cadeaux tombent près de vous !",
+  "noel.pere_fouettard.veille": "§6Plus que quelques minutes avant la nouvelle année : sortez voir le ciel à minuit !",
+  "noel.pere_fouettard.bonne_annee": "§6§lBonne année %s !",
+  "noel.pere_fouettard.bouquet": "§6§lBonne année %s ! §eLevez les yeux.",
+  "noel.pere_fouettard.rappel": "§6La case du %s décembre vous attend : §f/avent",
+  "noel.pere_fouettard.essai_cadeaux": "§7Essai : pluie de cadeaux.",
+  "noel.pere_fouettard.essai_feux": "§7Essai : feux d'artifice pendant 15 secondes.",
+  "noel.pere_fouettard.joueurs": "§7Seul un joueur peut ouvrir le calendrier de l'Avent."
+}

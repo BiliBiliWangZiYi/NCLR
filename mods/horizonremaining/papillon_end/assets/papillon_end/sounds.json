@@ -1,0 +1,679 @@
+{
+  "ambient.chorus_forest.loop": {
+    "sounds": [
+      {
+        "name": "minecraft:ambient/nether/warped_forest/ambience",
+        "volume": 0.55,
+        "pitch": 1.25,
+        "stream": true
+      }
+    ]
+  },
+  "ambient.chorus_forest.additions": {
+    "sounds": [
+      {
+        "name": "minecraft:block/amethyst/shimmer",
+        "volume": 0.3,
+        "pitch": 1.6,
+        "weight": 3
+      },
+      {
+        "name": "minecraft:ambient/nether/crimson_forest/particles1",
+        "volume": 0.3,
+        "pitch": 1.3
+      },
+      {
+        "name": "minecraft:ambient/nether/crimson_forest/particles2",
+        "volume": 0.3,
+        "pitch": 1.4
+      }
+    ]
+  },
+  "ambient.crystal_fields.loop": {
+    "sounds": [
+      {
+        "name": "minecraft:ambient/nether/basalt_deltas/ambience",
+        "volume": 0.35,
+        "pitch": 1.6,
+        "stream": true
+      }
+    ]
+  },
+  "ambient.crystal_fields.additions": {
+    "sounds": [
+      {
+        "name": "minecraft:block/amethyst/resonate1",
+        "volume": 0.35,
+        "pitch": 0.8
+      },
+      {
+        "name": "minecraft:block/amethyst/resonate1",
+        "volume": 0.35,
+        "pitch": 1.2
+      },
+      {
+        "name": "minecraft:block/amethyst/resonate2",
+        "volume": 0.35,
+        "pitch": 0.8
+      },
+      {
+        "name": "minecraft:block/amethyst/resonate2",
+        "volume": 0.35,
+        "pitch": 1.2
+      },
+      {
+        "name": "minecraft:block/amethyst/resonate3",
+        "volume": 0.35,
+        "pitch": 0.8
+      },
+      {
+        "name": "minecraft:block/amethyst/resonate3",
+        "volume": 0.35,
+        "pitch": 1.2
+      },
+      {
+        "name": "minecraft:block/amethyst/resonate4",
+        "volume": 0.35,
+        "pitch": 0.8
+      },
+      {
+        "name": "minecraft:block/amethyst/resonate4",
+        "volume": 0.35,
+        "pitch": 1.2
+      }
+    ]
+  },
+  "ambient.void_marsh.loop": {
+    "sounds": [
+      {
+        "name": "minecraft:ambient/nether/soulsand_valley/ambience",
+        "volume": 0.9,
+        "pitch": 0.6,
+        "stream": true
+      }
+    ]
+  },
+  "ambient.void_marsh.additions": {
+    "sounds": [
+      {
+        "name": "minecraft:ambient/nether/soulsand_valley/sand1",
+        "volume": 0.3,
+        "pitch": 0.5
+      },
+      {
+        "name": "minecraft:ambient/nether/soulsand_valley/sand2",
+        "volume": 0.3,
+        "pitch": 0.5
+      },
+      {
+        "name": "minecraft:ambient/nether/soulsand_valley/sand3",
+        "volume": 0.3,
+        "pitch": 0.5
+      }
+    ]
+  },
+  "ambient.obsidian_desert.loop": {
+    "sounds": [
+      {
+        "name": "minecraft:ambient/nether/basalt_deltas/ambience",
+        "volume": 0.5,
+        "pitch": 0.8,
+        "stream": true
+      }
+    ]
+  },
+  "ambient.obsidian_desert.additions": {
+    "sounds": [
+      {
+        "name": "minecraft:ambient/nether/basalt_deltas/basaltground1",
+        "volume": 0.4,
+        "pitch": 0.7
+      },
+      {
+        "name": "minecraft:ambient/nether/basalt_deltas/basaltground2",
+        "volume": 0.4,
+        "pitch": 0.7
+      },
+      {
+        "name": "minecraft:ambient/nether/basalt_deltas/basaltground3",
+        "volume": 0.4,
+        "pitch": 0.7
+      }
+    ]
+  },
+  "ambient.end.mood": {
+    "sounds": [
+      {
+        "name": "minecraft:ambient/cave/cave1",
+        "volume": 0.6,
+        "pitch": 0.7
+      },
+      {
+        "name": "minecraft:ambient/cave/cave2",
+        "volume": 0.6,
+        "pitch": 0.7
+      },
+      {
+        "name": "minecraft:ambient/cave/cave3",
+        "volume": 0.6,
+        "pitch": 0.7
+      },
+      {
+        "name": "minecraft:ambient/cave/cave4",
+        "volume": 0.6,
+        "pitch": 0.7
+      },
+      {
+        "name": "minecraft:ambient/cave/cave5",
+        "volume": 0.6,
+        "pitch": 0.7
+      },
+      {
+        "name": "minecraft:ambient/cave/cave6",
+        "volume": 0.6,
+        "pitch": 0.7
+      },
+      {
+        "name": "minecraft:ambient/cave/cave7",
+        "volume": 0.6,
+        "pitch": 0.7
+      },
+      {
+        "name": "minecraft:ambient/cave/cave8",
+        "volume": 0.6,
+        "pitch": 0.7
+      },
+      {
+        "name": "minecraft:ambient/cave/cave9",
+        "volume": 0.6,
+        "pitch": 0.7
+      },
+      {
+        "name": "minecraft:ambient/cave/cave10",
+        "volume": 0.6,
+        "pitch": 0.7
+      },
+      {
+        "name": "minecraft:ambient/cave/cave11",
+        "volume": 0.6,
+        "pitch": 0.7
+      },
+      {
+        "name": "minecraft:ambient/cave/cave12",
+        "volume": 0.6,
+        "pitch": 0.7
+      },
+      {
+        "name": "minecraft:ambient/cave/cave13",
+        "volume": 0.6,
+        "pitch": 0.7
+      }
+    ]
+  },
+  "boss.queen.roar": {
+    "subtitle": "subtitles.papillon_end.boss.queen.roar",
+    "sounds": [
+      {
+        "name": "papillon_end:boss/queen_roar_1",
+        "attenuation_distance": 48
+      },
+      {
+        "name": "papillon_end:boss/queen_roar_2",
+        "attenuation_distance": 48
+      }
+    ]
+  },
+  "boss.queen.ambient": {
+    "subtitle": "subtitles.papillon_end.boss.queen.ambient",
+    "sounds": [
+      {
+        "name": "papillon_end:boss/queen_ambient_1",
+        "attenuation_distance": 48
+      },
+      {
+        "name": "papillon_end:boss/queen_ambient_2",
+        "attenuation_distance": 48
+      },
+      {
+        "name": "papillon_end:boss/queen_ambient_3",
+        "attenuation_distance": 48
+      }
+    ]
+  },
+  "boss.queen.hurt": {
+    "subtitle": "subtitles.papillon_end.boss.queen.hurt",
+    "sounds": [
+      {
+        "name": "papillon_end:boss/queen_hurt_1",
+        "attenuation_distance": 48
+      },
+      {
+        "name": "papillon_end:boss/queen_hurt_2",
+        "attenuation_distance": 48
+      },
+      {
+        "name": "papillon_end:boss/queen_hurt_3",
+        "attenuation_distance": 48
+      }
+    ]
+  },
+  "boss.queen.death": {
+    "subtitle": "subtitles.papillon_end.boss.queen.death",
+    "sounds": [
+      {
+        "name": "papillon_end:boss/queen_death_1",
+        "attenuation_distance": 48
+      }
+    ]
+  },
+  "boss.queen.shell_open": {
+    "subtitle": "subtitles.papillon_end.boss.queen.shell_open",
+    "sounds": [
+      {
+        "name": "papillon_end:boss/queen_shell_open_1",
+        "attenuation_distance": 48
+      },
+      {
+        "name": "papillon_end:boss/queen_shell_open_2",
+        "attenuation_distance": 48
+      }
+    ]
+  },
+  "boss.queen.shell_close": {
+    "subtitle": "subtitles.papillon_end.boss.queen.shell_close",
+    "sounds": [
+      {
+        "name": "papillon_end:boss/queen_shell_close_1",
+        "attenuation_distance": 48
+      },
+      {
+        "name": "papillon_end:boss/queen_shell_close_2",
+        "attenuation_distance": 48
+      }
+    ]
+  },
+  "boss.queen.volley": {
+    "subtitle": "subtitles.papillon_end.boss.queen.volley",
+    "sounds": [
+      {
+        "name": "papillon_end:boss/queen_volley_1",
+        "attenuation_distance": 48
+      },
+      {
+        "name": "papillon_end:boss/queen_volley_2",
+        "attenuation_distance": 48
+      }
+    ]
+  },
+  "boss.queen.slam": {
+    "subtitle": "subtitles.papillon_end.boss.queen.slam",
+    "sounds": [
+      {
+        "name": "papillon_end:boss/queen_slam_1",
+        "attenuation_distance": 48
+      },
+      {
+        "name": "papillon_end:boss/queen_slam_2",
+        "attenuation_distance": 48
+      }
+    ]
+  },
+  "boss.queen.shield": {
+    "subtitle": "subtitles.papillon_end.boss.queen.shield",
+    "sounds": [
+      {
+        "name": "papillon_end:boss/queen_shield_1",
+        "attenuation_distance": 48
+      },
+      {
+        "name": "papillon_end:boss/queen_shield_2",
+        "attenuation_distance": 48
+      },
+      {
+        "name": "papillon_end:boss/queen_shield_3",
+        "attenuation_distance": 48
+      }
+    ]
+  },
+  "boss.worm.roar": {
+    "subtitle": "subtitles.papillon_end.boss.worm.roar",
+    "sounds": [
+      {
+        "name": "papillon_end:boss/worm_roar_1",
+        "attenuation_distance": 48
+      },
+      {
+        "name": "papillon_end:boss/worm_roar_2",
+        "attenuation_distance": 48
+      }
+    ]
+  },
+  "boss.worm.ambient": {
+    "subtitle": "subtitles.papillon_end.boss.worm.ambient",
+    "sounds": [
+      {
+        "name": "papillon_end:boss/worm_ambient_1",
+        "attenuation_distance": 48
+      },
+      {
+        "name": "papillon_end:boss/worm_ambient_2",
+        "attenuation_distance": 48
+      },
+      {
+        "name": "papillon_end:boss/worm_ambient_3",
+        "attenuation_distance": 48
+      }
+    ]
+  },
+  "boss.worm.hurt": {
+    "subtitle": "subtitles.papillon_end.boss.worm.hurt",
+    "sounds": [
+      {
+        "name": "papillon_end:boss/worm_hurt_1",
+        "attenuation_distance": 48
+      },
+      {
+        "name": "papillon_end:boss/worm_hurt_2",
+        "attenuation_distance": 48
+      },
+      {
+        "name": "papillon_end:boss/worm_hurt_3",
+        "attenuation_distance": 48
+      }
+    ]
+  },
+  "boss.worm.death": {
+    "subtitle": "subtitles.papillon_end.boss.worm.death",
+    "sounds": [
+      {
+        "name": "papillon_end:boss/worm_death_1",
+        "attenuation_distance": 48
+      }
+    ]
+  },
+  "boss.worm.burrow": {
+    "subtitle": "subtitles.papillon_end.boss.worm.burrow",
+    "sounds": [
+      {
+        "name": "papillon_end:boss/worm_burrow_1",
+        "attenuation_distance": 48
+      },
+      {
+        "name": "papillon_end:boss/worm_burrow_2",
+        "attenuation_distance": 48
+      }
+    ]
+  },
+  "boss.worm.bite": {
+    "subtitle": "subtitles.papillon_end.boss.worm.bite",
+    "sounds": [
+      {
+        "name": "papillon_end:boss/worm_bite_1",
+        "attenuation_distance": 48
+      },
+      {
+        "name": "papillon_end:boss/worm_bite_2",
+        "attenuation_distance": 48
+      }
+    ]
+  },
+  "boss.worm.spit": {
+    "subtitle": "subtitles.papillon_end.boss.worm.spit",
+    "sounds": [
+      {
+        "name": "papillon_end:boss/worm_spit_1",
+        "attenuation_distance": 48
+      },
+      {
+        "name": "papillon_end:boss/worm_spit_2",
+        "attenuation_distance": 48
+      }
+    ]
+  },
+  "boss.guardian.roar": {
+    "subtitle": "subtitles.papillon_end.boss.guardian.roar",
+    "sounds": [
+      {
+        "name": "papillon_end:boss/guardian_roar_1",
+        "attenuation_distance": 48
+      },
+      {
+        "name": "papillon_end:boss/guardian_roar_2",
+        "attenuation_distance": 48
+      }
+    ]
+  },
+  "boss.guardian.ambient": {
+    "subtitle": "subtitles.papillon_end.boss.guardian.ambient",
+    "sounds": [
+      {
+        "name": "papillon_end:boss/guardian_ambient_1",
+        "attenuation_distance": 48
+      },
+      {
+        "name": "papillon_end:boss/guardian_ambient_2",
+        "attenuation_distance": 48
+      },
+      {
+        "name": "papillon_end:boss/guardian_ambient_3",
+        "attenuation_distance": 48
+      }
+    ]
+  },
+  "boss.guardian.hurt": {
+    "subtitle": "subtitles.papillon_end.boss.guardian.hurt",
+    "sounds": [
+      {
+        "name": "papillon_end:boss/guardian_hurt_1",
+        "attenuation_distance": 48
+      },
+      {
+        "name": "papillon_end:boss/guardian_hurt_2",
+        "attenuation_distance": 48
+      },
+      {
+        "name": "papillon_end:boss/guardian_hurt_3",
+        "attenuation_distance": 48
+      }
+    ]
+  },
+  "boss.guardian.death": {
+    "subtitle": "subtitles.papillon_end.boss.guardian.death",
+    "sounds": [
+      {
+        "name": "papillon_end:boss/guardian_death_1",
+        "attenuation_distance": 48
+      }
+    ]
+  },
+  "boss.guardian.blink": {
+    "subtitle": "subtitles.papillon_end.boss.guardian.blink",
+    "sounds": [
+      {
+        "name": "papillon_end:boss/guardian_blink_1",
+        "attenuation_distance": 48
+      },
+      {
+        "name": "papillon_end:boss/guardian_blink_2",
+        "attenuation_distance": 48
+      }
+    ]
+  },
+  "boss.guardian.slash": {
+    "subtitle": "subtitles.papillon_end.boss.guardian.slash",
+    "sounds": [
+      {
+        "name": "papillon_end:boss/guardian_slash_1",
+        "attenuation_distance": 48
+      },
+      {
+        "name": "papillon_end:boss/guardian_slash_2",
+        "attenuation_distance": 48
+      },
+      {
+        "name": "papillon_end:boss/guardian_slash_3",
+        "attenuation_distance": 48
+      }
+    ]
+  },
+  "boss.guardian.cast": {
+    "subtitle": "subtitles.papillon_end.boss.guardian.cast",
+    "sounds": [
+      {
+        "name": "papillon_end:boss/guardian_cast_1",
+        "attenuation_distance": 48
+      },
+      {
+        "name": "papillon_end:boss/guardian_cast_2",
+        "attenuation_distance": 48
+      }
+    ]
+  },
+  "boss.guardian.phase": {
+    "subtitle": "subtitles.papillon_end.boss.guardian.phase",
+    "sounds": [
+      {
+        "name": "papillon_end:boss/guardian_phase_1",
+        "attenuation_distance": 48
+      }
+    ]
+  },
+  "boss.dragon.roar": {
+    "subtitle": "subtitles.papillon_end.boss.dragon.roar",
+    "sounds": [
+      {
+        "name": "papillon_end:boss/dragon_roar_1",
+        "attenuation_distance": 48
+      },
+      {
+        "name": "papillon_end:boss/dragon_roar_2",
+        "attenuation_distance": 48
+      }
+    ]
+  },
+  "boss.dragon.hurt": {
+    "subtitle": "subtitles.papillon_end.boss.dragon.hurt",
+    "sounds": [
+      {
+        "name": "papillon_end:boss/dragon_hurt_1",
+        "attenuation_distance": 48
+      },
+      {
+        "name": "papillon_end:boss/dragon_hurt_2",
+        "attenuation_distance": 48
+      },
+      {
+        "name": "papillon_end:boss/dragon_hurt_3",
+        "attenuation_distance": 48
+      }
+    ]
+  },
+  "boss.dragon.death": {
+    "subtitle": "subtitles.papillon_end.boss.dragon.death",
+    "sounds": [
+      {
+        "name": "papillon_end:boss/dragon_death_1",
+        "attenuation_distance": 48
+      }
+    ]
+  },
+  "boss.dragon.wing": {
+    "subtitle": "subtitles.papillon_end.boss.dragon.wing",
+    "sounds": [
+      {
+        "name": "papillon_end:boss/dragon_wing_1",
+        "attenuation_distance": 48
+      },
+      {
+        "name": "papillon_end:boss/dragon_wing_2",
+        "attenuation_distance": 48
+      },
+      {
+        "name": "papillon_end:boss/dragon_wing_3",
+        "attenuation_distance": 48
+      }
+    ]
+  },
+  "ambient.star_glacier.loop": {
+    "sounds": [
+      {
+        "name": "minecraft:ambient/nether/basalt_deltas/ambience",
+        "volume": 0.3,
+        "pitch": 1.9,
+        "stream": true
+      }
+    ]
+  },
+  "ambient.star_glacier.additions": {
+    "sounds": [
+      {
+        "name": "minecraft:block/amethyst/resonate1",
+        "volume": 0.3,
+        "pitch": 1.8
+      },
+      {
+        "name": "minecraft:block/amethyst/resonate2",
+        "volume": 0.3,
+        "pitch": 1.8
+      },
+      {
+        "name": "minecraft:block/amethyst/resonate3",
+        "volume": 0.3,
+        "pitch": 1.8
+      },
+      {
+        "name": "minecraft:block/amethyst/resonate4",
+        "volume": 0.3,
+        "pitch": 1.8
+      }
+    ]
+  },
+  "ambient.amber_grove.loop": {
+    "sounds": [
+      {
+        "name": "minecraft:ambient/nether/warped_forest/ambience",
+        "volume": 0.45,
+        "pitch": 1.5,
+        "stream": true
+      }
+    ]
+  },
+  "ambient.amber_grove.additions": {
+    "sounds": [
+      {
+        "name": "minecraft:block/beehive/work1",
+        "volume": 0.25,
+        "pitch": 1.3
+      },
+      {
+        "name": "minecraft:block/beehive/work2",
+        "volume": 0.25,
+        "pitch": 1.2
+      }
+    ]
+  },
+  "ambient.ember_wastes.loop": {
+    "sounds": [
+      {
+        "name": "minecraft:ambient/nether/basalt_deltas/ambience",
+        "volume": 0.7,
+        "pitch": 0.6,
+        "stream": true
+      }
+    ]
+  },
+  "ambient.ember_wastes.additions": {
+    "sounds": [
+      {
+        "name": "minecraft:fire/fire",
+        "volume": 0.4,
+        "pitch": 0.7
+      },
+      {
+        "name": "minecraft:liquid/lavapop",
+        "volume": 0.3,
+        "pitch": 0.8
+      }
+    ]
+  }
+}

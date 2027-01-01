@@ -1,0 +1,64 @@
+{
+  "variants": {
+    "rotation=0": {
+      "model": "dyenamics:block/honey_banner_icon"
+    },
+    "rotation=1": {
+      "model": "dyenamics:block/honey_banner_icon"
+    },
+    "rotation=2": {
+      "model": "dyenamics:block/honey_banner_icon",
+      "y": 90
+    },
+    "rotation=3": {
+      "model": "dyenamics:block/honey_banner_icon",
+      "y": 90
+    },
+    "rotation=4": {
+      "model": "dyenamics:block/honey_banner_icon",
+      "y": 90
+    },
+    "rotation=5": {
+      "model": "dyenamics:block/honey_banner_icon",
+      "y": 90
+    },
+    "rotation=6": {
+      "model": "dyenamics:block/honey_banner_icon",
+      "y": 180
+    },
+    "rotation=7": {
+      "model": "dyenamics:block/honey_banner_icon",
+      "y": 180
+    },
+    "rotation=8": {
+      "model": "dyenamics:block/honey_banner_icon",
+      "y": 180
+    },
+    "rotation=9": {
+      "model": "dyenamics:block/honey_banner_icon",
+      "y": 180
+    },
+    "rotation=10": {
+      "model": "dyenamics:block/honey_banner_icon",
+      "y": 270
+    },
+    "rotation=11": {
+      "model": "dyenamics:block/honey_banner_icon",
+      "y": 270
+    },
+    "rotation=12": {
+      "model": "dyenamics:block/honey_banner_icon",
+      "y": 270
+    },
+    "rotation=13": {
+      "model": "dyenamics:block/honey_banner_icon",
+      "y": 270
+    },
+    "rotation=14": {
+      "model": "dyenamics:block/honey_banner_icon"
+    },
+    "rotation=15": {
+      "model": "dyenamics:block/honey_banner_icon"
+    }
+  }
+}

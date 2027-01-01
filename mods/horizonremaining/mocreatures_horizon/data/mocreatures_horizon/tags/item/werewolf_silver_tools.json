@@ -1,0 +1,24 @@
+{
+  "values": [
+    {
+      "id": "occultism:silver_axe",
+      "required": false
+    },
+    {
+      "id": "occultism:silver_hoe",
+      "required": false
+    },
+    {
+      "id": "occultism:silver_pickaxe",
+      "required": false
+    },
+    {
+      "id": "occultism:silver_shovel",
+      "required": false
+    },
+    {
+      "id": "occultism:silver_spear",
+      "required": false
+    }
+  ]
+}

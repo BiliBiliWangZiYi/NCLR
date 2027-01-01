@@ -1,0 +1,12 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    "minecraft:bowl",
+    "herbsandharvest:cream_bucket"
+  ],
+  "result": {
+    "id": "herbsandharvest:whipped_cream",
+    "count": 1
+  }
+}

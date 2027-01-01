@@ -1,0 +1,8 @@
+{
+  "replace": false,
+  "values": [
+    "#c:ores/ender_shard",
+    "#c:ores/aurorite",
+    "#c:ores/voidite"
+  ]
+}

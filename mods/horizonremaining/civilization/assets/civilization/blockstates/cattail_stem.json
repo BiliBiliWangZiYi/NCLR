@@ -1,0 +1,12 @@
+{
+  "variants": {
+    "stage=root": {
+      "model": "civilization:block/cattail_root",
+      "y": 0
+    },
+    "stage=stem": {
+      "model": "civilization:block/cattail_stem",
+      "y": 0
+    }
+  }
+}

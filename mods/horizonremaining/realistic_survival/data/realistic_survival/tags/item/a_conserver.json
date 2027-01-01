@@ -1,0 +1,9 @@
+{
+  "replace": false,
+  "values": [
+    "#realistic_survival:fruits",
+    "minecraft:carrot",
+    "minecraft:beetroot",
+    "minecraft:baked_potato"
+  ]
+}

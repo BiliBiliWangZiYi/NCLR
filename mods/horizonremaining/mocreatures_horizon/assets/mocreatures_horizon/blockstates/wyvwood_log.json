@@ -1,0 +1,16 @@
+{
+  "variants": {
+    "axis=y": {
+      "model": "mocreatures_horizon:block/wyvwood_log"
+    },
+    "axis=x": {
+      "model": "mocreatures_horizon:block/wyvwood_log",
+      "x": 90,
+      "y": 90
+    },
+    "axis=z": {
+      "model": "mocreatures_horizon:block/wyvwood_log",
+      "x": 90
+    }
+  }
+}

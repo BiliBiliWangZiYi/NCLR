@@ -1,0 +1,9 @@
+license = "MIT"
+id = "simple_music_control"
+name = "simple_music_control"
+version = "1.0.0"
+description = "simple-music-control (Horizon Rust port): 1:1 port of pajic's simple-music-control (MIT, https://github.com/pajicadvance/simple-music-control, port by sparticle). Music control from the mod core: the config model, the situational music picker (biome/dimension/light conditions), the jukebox tracker, the keybind model (music off/next/previous), the music-note color tick, and the sound-engine pause control.\n\nHonest status: nothing of this is visible in game yet. The client mod API has no input/keybind hook, no sound-engine or music-player surface and no client tick hook, so no music is controlled in game: the input, sound and tick hooks of the original have nothing to register on. The logic runs its tests; the seams stay recorded in the source README and get wired the day those surfaces land.\n\nThe package ships the full modular source (src/runtime.rs + the mod API entry) with a Cargo.lock, matching source revision on main.\n\nPinned to Horizon f00125f and horizon-mixins e59da909; exact 1:1 Rust port tested against those revisions.\n\nLicence: MIT. Source: https://github.com/Sparticle62ops/horizon-simple-music-control\n"
+authors = ["pajic", "sparticle"]
+api = "0.2"
+side = "both"
+capabilities = ["registries"]

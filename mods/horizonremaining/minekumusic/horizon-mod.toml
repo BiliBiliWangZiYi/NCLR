@@ -1,0 +1,15 @@
+id = "minekumusic"
+name = "MineKUmusic-rs"
+version = "0.2.1"
+description = "MineKUmusic-rs: multi-source music player (NetEase / QQ / Kugou), EQ/DSP, karaoke lyrics, server music sync, HUD and full animated UI for Horizon 26.3."
+authors = ["tianyasura8", "小乐 (upstream MineKUmusic)"]
+license = "GPL-3.0-only"
+license_url = "https://www.gnu.org/licenses/gpl-3.0.html"
+credits = "Port of MineKUmusic by kuxiaole (小乐), based on Sorihiko's DangoMusic (GPL-3.0); server protocol derived from Coloryr's AllMusic."
+homepage = "https://github.com/tianyasura8/MineKUmusic-Horizon"
+issues = "https://github.com/tianyasura8/MineKUmusic-Horizon/issues"
+api = "0.2"
+side = "client"
+capabilities = ["registries"]
+
+ported_from = { id = "dangomusic", version = "1.9.6 (e364a9c)", license = "GPL-3.0-only", url = "https://github.com/kuxiaole/MineKUmusic" }

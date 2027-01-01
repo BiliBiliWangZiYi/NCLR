@@ -1,0 +1,12 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    "#alltheores:ore_hammers",
+    "#c:raw_materials/aluminum"
+  ],
+  "result": {
+    "id": "alltheores:aluminum_dust",
+    "count": 2
+  }
+}

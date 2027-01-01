@@ -1,0 +1,13 @@
+id = "betterf3_port"
+name = "BetterF3"
+version = "20.0.0-horizon.3"
+authors = ["cominixo (original)", "TreyRuffy (original)", "ItsTheLemon (Horizon port)"]
+license = "MIT"
+api = "0.2"
+side = "client"
+capabilities = ["registries"]
+namespaces = ["betterf3", "betterf3_cloth"]
+ported_from = { id = "betterf3", version = "20.0.0", license = "MIT", url = "https://github.com/TreyRuffy/BetterF3" }
+description = "Turns the F3 screen into tidy, color coded modules that you can arrange yourself. Unofficial Horizon port of BetterF3 by cominixo and TreyRuffy, https://github.com/TreyRuffy/BetterF3."
+credits = "Original mod: BetterF3 by cominixo and TreyRuffy, https://modrinth.com/mod/betterf3"
+homepage = "https://github.com/ItsTheLemon/horizon-betterf3"

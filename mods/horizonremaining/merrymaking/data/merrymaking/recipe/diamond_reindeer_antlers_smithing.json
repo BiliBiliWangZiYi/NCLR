@@ -1,0 +1,10 @@
+{
+  "type": "minecraft:smithing_transform",
+  "addition": "minecraft:diamond_helmet",
+  "base": "merrymaking:reindeer_ears_iron",
+  "result": {
+    "count": 1,
+    "id": "merrymaking:reindeer_ears"
+  },
+  "template": "merrymaking:diamond_upgrade_smithing_template"
+}

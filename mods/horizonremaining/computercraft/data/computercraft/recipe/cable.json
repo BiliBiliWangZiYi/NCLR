@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "redstone",
+  "pattern": [
+    " # ",
+    "#R#",
+    " # "
+  ],
+  "key": {
+    "#": "minecraft:stone",
+    "R": "minecraft:redstone"
+  },
+  "result": {
+    "id": "computercraft:cable",
+    "count": 6
+  }
+}

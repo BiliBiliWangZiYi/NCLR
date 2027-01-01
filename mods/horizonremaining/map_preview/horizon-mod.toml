@@ -1,0 +1,13 @@
+id = "map_preview"
+name = "Map Preview"
+version = "2.0.9"
+description = "See a map's picture in its tooltip and in its inventory slot, so you can tell your maps apart."
+authors = ["selfmonoraque5", "FitchWorks"]
+license = "MIT"
+license_url = "https://github.com/selfmonoraque5/map-preview/blob/main/LICENSE"
+credits = "Map item frames, locked glass and map background by FitchWorks. Inspired by Map Tooltip (VendoAU) and Map In Slot (Crec0); none of their code."
+homepage = "https://github.com/selfmonoraque5/map-preview"
+issues = "https://github.com/selfmonoraque5/map-preview/issues"
+api = "0.2"
+side = "client"
+capabilities = ["registries"]

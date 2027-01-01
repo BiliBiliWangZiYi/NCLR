@@ -1,0 +1,42 @@
+{
+  "template": "minecraft:netherite_axe",
+  "rarity": "epic",
+  "components": {
+    "minecraft:max_damage": 3400,
+    "minecraft:enchantable": {
+      "value": 22
+    },
+    "minecraft:repairable": {
+      "items": "#papillon_end:dragon_scale_tool_materials"
+    },
+    "minecraft:attribute_modifiers": [
+      {
+        "type": "minecraft:attack_damage",
+        "amount": 11.0,
+        "operation": "add_value",
+        "slot": "mainhand",
+        "id": "minecraft:base_attack_damage"
+      },
+      {
+        "type": "minecraft:attack_speed",
+        "amount": -3.0,
+        "operation": "add_value",
+        "slot": "mainhand",
+        "id": "minecraft:base_attack_speed"
+      }
+    ],
+    "minecraft:tool": {
+      "rules": [
+        {
+          "blocks": "#papillon_end:incorrect_for_dragon_scale_tool",
+          "correct_for_drops": false
+        },
+        {
+          "blocks": "#minecraft:mineable/axe",
+          "speed": 11.0,
+          "correct_for_drops": true
+        }
+      ]
+    }
+  }
+}

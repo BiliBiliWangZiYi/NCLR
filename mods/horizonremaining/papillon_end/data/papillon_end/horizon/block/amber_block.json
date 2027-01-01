@@ -1,0 +1,6 @@
+{
+  "template": "minecraft:shroomlight",
+  "properties": {
+    "sounds": "minecraft:amethyst_block"
+  }
+}

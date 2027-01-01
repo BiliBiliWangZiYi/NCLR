@@ -1,0 +1,15 @@
+{
+  "placement": {
+    "horizon:min_distance_from_world_origin": 250,
+    "salt": 969875642,
+    "separation": 28,
+    "spacing": 87,
+    "type": "minecraft:random_spread"
+  },
+  "structures": [
+    {
+      "structure": "mss:cherry_river",
+      "weight": 1
+    }
+  ]
+}

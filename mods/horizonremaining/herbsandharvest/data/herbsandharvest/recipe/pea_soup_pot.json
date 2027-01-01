@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    "herbsandharvest:empty_pot",
+    "herbsandharvest:peas",
+    "herbsandharvest:cream_bucket",
+    "herbsandharvest:onion",
+    "herbsandharvest:salt",
+    "herbsandharvest:ground_peppercorn",
+    "herbsandharvest:chopped_bay_leaf",
+    "herbsandharvest:chopped_thyme"
+  ],
+  "result": {
+    "id": "herbsandharvest:pea_soup_pot",
+    "count": 1
+  }
+}

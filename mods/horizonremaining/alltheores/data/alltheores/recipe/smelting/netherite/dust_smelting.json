@@ -1,0 +1,11 @@
+{
+  "type": "minecraft:smelting",
+  "category": "misc",
+  "ingredient": "alltheores:netherite_dust",
+  "result": {
+    "id": "minecraft:netherite_ingot",
+    "count": 1
+  },
+  "experience": 2.0,
+  "cookingtime": 200
+}

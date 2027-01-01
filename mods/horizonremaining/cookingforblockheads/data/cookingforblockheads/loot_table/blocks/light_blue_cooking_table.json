@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:block",
+  "pools": [
+    {
+      "rolls": 1,
+      "condition": {
+        "type": "minecraft:survives_explosion"
+      },
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "cookingforblockheads:light_blue_cooking_table"
+        }
+      ]
+    }
+  ],
+  "random_sequence": "cookingforblockheads:blocks/light_blue_cooking_table"
+}

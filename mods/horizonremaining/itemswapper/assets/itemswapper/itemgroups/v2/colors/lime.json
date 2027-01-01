@@ -1,0 +1,43 @@
+{
+    "type": "palette",
+    "priority": 50,
+    "displayName": "text.itemswapper.palette.color.lime",
+    "items": [
+        "minecraft:lime_dye",
+        "minecraft:lime_concrete_powder",
+        "minecraft:lime_concrete",
+        "minecraft:lime_concrete_slab",
+        "minecraft:lime_concrete_stairs",
+        "minecraft:lime_terracotta",
+        "minecraft:lime_glazed_terracotta",
+        "minecraft:lime_wool",
+        "minecraft:lime_wool_slab",
+        "minecraft:lime_wool_stairs",
+        "minecraft:lime_carpet",
+        "minecraft:lime_stained_glass",
+        "minecraft:lime_stained_glass_pane",
+        "minecraft:lime_candle",
+        "minecraft:lime_banner",
+        "minecraft:lime_bed",
+        "minecraft:lime_harness",
+        "minecraft:lime_cushion"
+    ],
+    "shortcuts": [
+        {
+            "type": "link",
+            "target": "itemswapper:v2/colors/light_blue"
+        },
+        {
+            "type": "link",
+            "target": "itemswapper:v2/colors/cyan"
+        },
+        {
+            "type": "link",
+            "target": "itemswapper:v2/colors/green"
+        },
+        {
+            "type": "link",
+            "target": "itemswapper:v2/colors/lime"
+        }
+    ]
+}

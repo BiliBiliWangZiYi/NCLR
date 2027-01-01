@@ -1,0 +1,12 @@
+{
+  "model": {
+    "model": "mekanismadditions:block/glow_panel",
+    "tints": [
+      {
+        "type": "minecraft:constant",
+        "value": -6195639
+      }
+    ],
+    "type": "minecraft:model"
+  }
+}

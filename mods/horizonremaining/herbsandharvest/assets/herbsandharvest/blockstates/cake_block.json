@@ -1,0 +1,25 @@
+{
+  "variants": {
+    "bites=0": {
+      "model": "herbsandharvest:block/dessert/cake/yellow/yellow_cake"
+    },
+    "bites=1": {
+      "model": "herbsandharvest:block/dessert/cake/yellow/yellow_cake_7"
+    },
+    "bites=2": {
+      "model": "herbsandharvest:block/dessert/cake/yellow/yellow_cake_6"
+    },
+    "bites=3": {
+      "model": "herbsandharvest:block/dessert/cake/yellow/yellow_cake_5"
+    },
+    "bites=4": {
+      "model": "herbsandharvest:block/dessert/cake/yellow/yellow_cake_4"
+    },
+    "bites=5": {
+      "model": "herbsandharvest:block/dessert/cake/yellow/yellow_cake_3"
+    },
+    "bites=6": {
+      "model": "herbsandharvest:block/dessert/cake/yellow/yellow_cake_2"
+    }
+  }
+}

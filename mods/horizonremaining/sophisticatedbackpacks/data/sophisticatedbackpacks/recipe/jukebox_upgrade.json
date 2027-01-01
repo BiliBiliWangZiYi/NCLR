@@ -1,0 +1,19 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    " J ",
+    "IBI",
+    " R "
+  ],
+  "key": {
+    "J": "minecraft:jukebox",
+    "I": "minecraft:iron_ingot",
+    "B": "sophisticatedbackpacks:upgrade_base",
+    "R": "minecraft:redstone"
+  },
+  "result": {
+    "id": "sophisticatedbackpacks:jukebox_upgrade",
+    "count": 1
+  }
+}

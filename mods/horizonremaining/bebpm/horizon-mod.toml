@@ -1,0 +1,15 @@
+license = "CC0-1.0"
+# bebpm: a mixin bundle. As Better Enchanting Bookshelf Placement 1.0.0 (Cozy Studios) with
+# Homestead's config (radius 10 in every direction, line of sight OFF): every
+# `#minecraft:enchantment_power_provider` block within 10 blocks of the table counts, with
+# nothing needed in between. The menu still caps the power at 15 bookshelves.
+id = "bebpm"
+name = "bebpm"
+version = "0.4.0"
+description = ""
+authors = []
+# A native mod: Rust in src/, compiled by the launcher against the game build [native] pins, beside data/ and assets/.
+api = "0.2"
+side = "both"
+# registries: "May add blocks, items, mob effects and entity types to your worlds".
+capabilities = ["registries"]

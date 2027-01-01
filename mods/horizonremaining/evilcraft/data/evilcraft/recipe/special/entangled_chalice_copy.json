@@ -1,0 +1,14 @@
+{
+  "type": "evilcraft:crafting_shaped_custom_output_entangled_chalice_copy",
+  "pattern": [
+    "GTG",
+    "DCD",
+    "GGG"
+  ],
+  "key": {
+    "G": "#c:ingots/gold",
+    "T": "evilcraft:corrupted_tear",
+    "D": "evilcraft:dark_gem",
+    "C": "evilcraft:entangled_chalice"
+  }
+}

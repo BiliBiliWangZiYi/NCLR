@@ -1,0 +1,19 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    "minecraft:bowl",
+    "minecraft:potato",
+    "minecraft:potato",
+    "minecraft:potato",
+    "herbsandharvest:cream_bucket",
+    "herbsandharvest:butter",
+    "herbsandharvest:salt",
+    "herbsandharvest:chopped_chive",
+    "herbsandharvest:ground_peppercorn"
+  ],
+  "result": {
+    "id": "herbsandharvest:mashed_potatoes",
+    "count": 1
+  }
+}

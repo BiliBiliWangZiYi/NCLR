@@ -1,0 +1,9 @@
+id = "elytra_stop"
+name = "Elytra Stop"
+version = "1.0.1"
+description = "Press Space while gliding with an elytra to stop flying immediately, like Bedrock Edition."
+authors = ["issa12sharabash-rgb"]
+license = "MIT"
+api = "0.2"
+side = "client"
+capabilities = ["registries"]

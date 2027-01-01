@@ -1,0 +1,12 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    "merrymaking:acacia_picket_fence",
+    "merrymaking:garland_horizontal"
+  ],
+  "result": {
+    "count": 1,
+    "id": "merrymaking:acacia_wreath_fence"
+  }
+}

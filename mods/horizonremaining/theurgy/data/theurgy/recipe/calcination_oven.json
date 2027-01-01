@@ -1,0 +1,17 @@
+{
+  "category": "misc",
+  "key": {
+    "C": "#c:storage_blocks/copper",
+    "I": "#c:ingots/iron"
+  },
+  "pattern": [
+    " I ",
+    "ICI",
+    " I "
+  ],
+  "result": {
+    "count": 1,
+    "id": "theurgy:calcination_oven"
+  },
+  "type": "minecraft:crafting_shaped"
+}

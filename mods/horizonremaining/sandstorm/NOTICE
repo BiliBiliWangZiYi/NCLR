@@ -1,0 +1,9 @@
+SandStorm 0.1.5
+Upstream authors: fhfelipefh
+Upstream source: https://github.com/fhfelipefh/SandStorm/tree/horizon-v0.1.6/horizon
+Upstream native package: https://github.com/horizon-rust/horizon-mods/releases/download/sandstorm-0.1.5/sandstorm-0.1.5.hmod
+Declared license in horizon-mod.toml: CC0-1.0
+
+The SPDX license text is in LICENSE. The upstream native package did not include a
+separate license file, so the SPDX text and this attribution record are added for the
+WASM port distribution without changing the declared license.

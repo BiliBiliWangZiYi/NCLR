@@ -1,0 +1,11 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": ["XX", "XX"],
+  "key": {
+    "X": "minecraft:sugar"
+  },
+  "result": {
+    "id": "mocreatures_horizon:sugar_lump",
+    "count": 1
+  }
+}

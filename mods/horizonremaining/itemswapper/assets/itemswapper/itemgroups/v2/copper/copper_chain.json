@@ -1,0 +1,41 @@
+{
+    "type": "palette",
+    "priority": 45,
+    "displayName": "text.itemswapper.palette.copper.copper_chain",
+    "items": [
+        "minecraft:copper_chain",
+        "minecraft:exposed_copper_chain",
+        "minecraft:weathered_copper_chain",
+        "minecraft:oxidized_copper_chain",
+        "minecraft:waxed_copper_chain",
+        "minecraft:waxed_exposed_copper_chain",
+        "minecraft:waxed_weathered_copper_chain",
+        "minecraft:waxed_oxidized_copper_chain"
+    ],
+    "shortcuts": [
+        {
+            "type": "link",
+            "target": "itemswapper:v2/copper/copper_door"
+        },
+        {
+            "type": "link",
+            "target": "itemswapper:v2/copper/copper_trapdoor"
+        },
+        {
+            "type": "link",
+            "target": "itemswapper:v2/copper/copper_chain"
+        },
+        {
+            "type": "link",
+            "target": "itemswapper:v2/copper/copper_bars"
+        },
+        {
+            "type": "link",
+            "target": "itemswapper:v2/copper/lightning_rod"
+        },
+        {
+            "type": "link",
+            "target": "itemswapper:v2/copper/copper_lantern"
+        }
+    ]
+}

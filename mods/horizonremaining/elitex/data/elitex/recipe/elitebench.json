@@ -1,0 +1,1 @@
+{"type":"minecraft:crafting_shaped","category":"misc","pattern":["III","GCG","PPP"],"key":{"I":"minecraft:iron_ingot","G":"minecraft:gunpowder","C":"minecraft:crafting_table","P":"#minecraft:planks"},"result":{"id":"elitex:elitebench","count":1}}

@@ -1,0 +1,13 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "group": "spring_green_dye",
+  "ingredients": [
+    "minecraft:lime_dye",
+    "dyenamics:mint_dye",
+    "minecraft:glowstone_dust"
+  ],
+  "result": {
+    "id": "dyenamics:spring_green_dye",
+    "count": 2
+  }
+}

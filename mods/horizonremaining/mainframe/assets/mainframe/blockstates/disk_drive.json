@@ -1,0 +1,8 @@
+{
+  "variants": {
+    "facing=north": { "model": "mainframe:block/disk_drive" },
+    "facing=east": { "model": "mainframe:block/disk_drive", "y": 90 },
+    "facing=south": { "model": "mainframe:block/disk_drive", "y": 180 },
+    "facing=west": { "model": "mainframe:block/disk_drive", "y": 270 }
+  }
+}

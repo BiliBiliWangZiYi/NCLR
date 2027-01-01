@@ -1,0 +1,8 @@
+{
+  "parent": "civilization:block/trees/young_canopy_spruce",
+  "textures": {
+    "bark": "minecraft:block/spruce_log",
+    "particle": "#bark",
+    "leaves": "minecraft:block/spruce_leaves"
+  }
+}

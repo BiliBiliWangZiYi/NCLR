@@ -1,0 +1,11 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    "#c:storage_blocks/electrum"
+  ],
+  "result": {
+    "id": "alltheores:electrum_ingot",
+    "count": 9
+  }
+}

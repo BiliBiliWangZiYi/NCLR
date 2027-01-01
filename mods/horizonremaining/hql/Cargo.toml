@@ -1,0 +1,9 @@
+[package]
+name = "port-hql"
+version = "1.1.0"
+edition = "2024"
+license = "MIT"
+publish = false
+
+[dependencies]
+horizon-mod-api = { path = "../../../crates/horizon-mod-api" }

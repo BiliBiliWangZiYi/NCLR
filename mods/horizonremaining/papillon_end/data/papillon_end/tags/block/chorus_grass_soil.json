@@ -1,0 +1,9 @@
+{
+  "replace": false,
+  "values": [
+    "papillon_end:plum_stone",
+    "papillon_end:end_moss",
+    "minecraft:end_stone",
+    "papillon_end:frosted_end_stone"
+  ]
+}

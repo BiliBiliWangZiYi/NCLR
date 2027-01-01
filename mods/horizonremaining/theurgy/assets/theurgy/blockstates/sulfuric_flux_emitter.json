@@ -1,0 +1,7 @@
+{
+  "variants": {
+    "": {
+      "model": "theurgy:block/sulfuric_flux_emitter"
+    }
+  }
+}

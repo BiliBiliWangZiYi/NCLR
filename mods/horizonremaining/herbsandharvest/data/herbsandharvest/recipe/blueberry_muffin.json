@@ -1,0 +1,28 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    [
+      "herbsandharvest:barley",
+      "herbsandharvest:oats_item",
+      "herbsandharvest:rice_item",
+      "herbsandharvest:rye"
+    ],
+    "minecraft:egg",
+    [
+      "herbsandharvest:camel_milk_bucket",
+      "herbsandharvest:goat_milk_bucket",
+      "herbsandharvest:sheep_milk_bucket",
+      "minecraft:milk_bucket"
+    ],
+    "minecraft:sugar",
+    "herbsandharvest:butter",
+    "herbsandharvest:blueberry",
+    "herbsandharvest:ground_cinnamon",
+    "minecraft:paper"
+  ],
+  "result": {
+    "id": "herbsandharvest:blueberry_muffin",
+    "count": 8
+  }
+}

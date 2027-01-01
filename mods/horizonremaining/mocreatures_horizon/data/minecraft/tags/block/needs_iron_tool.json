@@ -1,0 +1,8 @@
+{
+  "replace": false,
+  "values": [
+    "mocreatures_horizon:wyvern_gold_ore",
+    "mocreatures_horizon:wyvern_diamond_ore",
+    "mocreatures_horizon:wyvern_emerald_ore"
+  ]
+}

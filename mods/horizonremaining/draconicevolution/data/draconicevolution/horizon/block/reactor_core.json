@@ -1,0 +1,11 @@
+{
+  "template": "minecraft:beacon",
+  "item": true,
+  "properties": {
+    "hardness": 20.0,
+    "explosion_resistance": 1200.0,
+    "sounds": "minecraft:netherite_block",
+    "occludes": false,
+    "light": 15
+  }
+}

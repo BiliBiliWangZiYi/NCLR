@@ -1,0 +1,15 @@
+{
+  "placement": {
+    "horizon:min_distance_from_world_origin": 1000,
+    "salt": 982034754,
+    "separation": 152,
+    "spacing": 261,
+    "type": "minecraft:random_spread"
+  },
+  "structures": [
+    {
+      "structure": "mss:arena",
+      "weight": 1
+    }
+  ]
+}

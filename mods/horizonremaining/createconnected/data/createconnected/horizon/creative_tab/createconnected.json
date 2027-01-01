@@ -1,0 +1,17 @@
+{
+  "icon": "createconnected:shear_pin",
+  "items": [
+    "createconnected:shear_pin",
+    "createconnected:crank_wheel",
+    "createconnected:large_crank_wheel",
+    "createconnected:cross_connector",
+    "createconnected:andesite_encased_cross_connector",
+    "createconnected:brass_encased_cross_connector",
+    "createconnected:parallel_gearbox",
+    "createconnected:six_way_gearbox",
+    "createconnected:kinetic_bridge",
+    "createconnected:vertical_parallel_gearbox",
+    "createconnected:vertical_six_way_gearbox"
+  ],
+  "title": "itemGroup.createconnected.main"
+}

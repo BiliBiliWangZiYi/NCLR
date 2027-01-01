@@ -1,0 +1,8 @@
+{
+  "type": "minecraft:stonecutting",
+  "ingredient": "papillon_end:ember_bricks",
+  "result": {
+    "id": "papillon_end:ember_brick_wall",
+    "count": 1
+  }
+}

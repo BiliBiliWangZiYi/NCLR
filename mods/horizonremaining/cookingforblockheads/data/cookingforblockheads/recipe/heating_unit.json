@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "NNN",
+    "ICI"
+  ],
+  "key": {
+    "N": "minecraft:iron_nugget",
+    "I": "minecraft:iron_ingot",
+    "C": "minecraft:comparator"
+  },
+  "result": {
+    "id": "cookingforblockheads:heating_unit"
+  }
+}

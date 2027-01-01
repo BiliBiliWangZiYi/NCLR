@@ -1,0 +1,16 @@
+{
+  "variants": {
+    "axis=x": {
+      "model": "dyenamicsandfriends:block/cr/productivebees_bubblegum_petrified_honey",
+      "x": 90,
+      "y": 90
+    },
+    "axis=y": {
+      "model": "dyenamicsandfriends:block/cr/productivebees_bubblegum_petrified_honey"
+    },
+    "axis=z": {
+      "model": "dyenamicsandfriends:block/cr/productivebees_bubblegum_petrified_honey",
+      "x": 90
+    }
+  }
+}

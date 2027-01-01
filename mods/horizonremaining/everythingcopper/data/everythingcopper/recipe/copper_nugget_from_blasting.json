@@ -1,0 +1,23 @@
+{
+  "type": "minecraft:blasting",
+  "category": "misc",
+  "ingredient": [
+    "everythingcopper:copper_pickaxe",
+    "everythingcopper:copper_shovel",
+    "everythingcopper:copper_axe",
+    "everythingcopper:copper_hoe",
+    "everythingcopper:copper_sword",
+    "everythingcopper:copper_shears",
+    "everythingcopper:copper_helmet",
+    "everythingcopper:copper_chestplate",
+    "everythingcopper:copper_leggings",
+    "everythingcopper:copper_boots",
+    "everythingcopper:copper_horse_armor"
+  ],
+  "result": {
+    "id": "everythingcopper:copper_nugget",
+    "count": 1
+  },
+  "experience": 0.1,
+  "cookingtime": 100
+}

@@ -1,0 +1,12 @@
+{
+  "egg_hatch": {
+    "category": "neutral",
+    "sounds": [
+      {
+        "name": "iceandfire:effects/egg_hatch",
+        "volume": 0.4
+      }
+    ],
+    "subtitle": "sound.iceandfire.subtitle.dragon_hatch"
+  }
+}

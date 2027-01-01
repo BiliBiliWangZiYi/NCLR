@@ -1,0 +1,19 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    "herbsandharvest:empty_pot",
+    "minecraft:chicken",
+    "herbsandharvest:rice",
+    "herbsandharvest:cream_bucket",
+    "herbsandharvest:celery",
+    "herbsandharvest:onion",
+    "minecraft:carrot",
+    "herbsandharvest:chopped_thyme",
+    "herbsandharvest:chopped_parsley"
+  ],
+  "result": {
+    "id": "herbsandharvest:chicken_rice_pot",
+    "count": 1
+  }
+}

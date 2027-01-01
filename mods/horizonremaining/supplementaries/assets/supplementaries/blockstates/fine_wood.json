@@ -1,0 +1,16 @@
+{
+  "variants": {
+    "axis=x": {
+      "model": "supplementaries:block/fine_wood",
+      "x": 90,
+      "y": 90
+    },
+    "axis=y": {
+      "model": "supplementaries:block/fine_wood"
+    },
+    "axis=z": {
+      "model": "supplementaries:block/fine_wood",
+      "x": 90
+    }
+  }
+}

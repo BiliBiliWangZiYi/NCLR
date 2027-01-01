@@ -1,0 +1,13 @@
+id = "mobnumericalindicator"
+name = "Mob Numerical Indicator"
+version = "2.2.0-h1"
+authors = ["Armaninyow (original)", "ItsTheLemon (Horizon port)"]
+license = "CC0-1.0"
+# YACL's textures and font (LGPL-3.0, src/yacl).
+namespaces = ["mobnumericalindicator_yacl"]
+api = "0.2"
+side = "client"
+capabilities = ["registries"]
+description = "Health and armor of mobs as clear numbers above their heads. Unofficial Horizon port of Mob Numerical Indicator by Armaninyow, https://github.com/armaninyow/Mob-Numerical-Indicator."
+credits = "Original mod: Mob Numerical Indicator by Armaninyow, https://modrinth.com/mod/mob-numerical-indicator"
+homepage = "https://github.com/ItsTheLemon/horizon-mob-numerical-indicator"

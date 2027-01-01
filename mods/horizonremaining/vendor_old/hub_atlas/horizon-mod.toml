@@ -1,0 +1,10 @@
+id = "hub_atlas"
+name = "Hub Atlas"
+version = "0.4.1-hub.3"
+description = "A fork of World Atlas by publicusr for one server: surface map only, no settings, radar of players only; minimap, world map, waypoints, PNG export."
+authors = ["publicusr", "roman25565"]
+license = "MIT"
+api = "0.2"
+side = "client"
+# registries: "May add blocks, items, mob effects and entity types to your worlds".
+capabilities = ["registries"]

@@ -1,0 +1,59 @@
+# NOTICE — Workstation Showcase
+
+Workstation Showcase (`workstation_showcase`) is licensed under the **Mozilla Public
+License 2.0** (see `LICENSE`).
+
+It is an independent implementation for Horizon 26.3 of a merged "items stay on the
+workstation" experience for the vanilla crafting table, anvil and enchanting table. It
+does not add or replace any block or item; every block and item it acts on remains
+`minecraft:*`.
+
+## Behaviour references and prior art
+
+The behaviour it follows comes from these upstream projects:
+
+- **Visual Workbench** by Fuzs — <https://github.com/Fuzss/visual-workbench> (MPL-2.0):
+  keeping the crafting grid on the table, restoring it on reopen, and displaying the
+  items on the block. The original uses its own block and block entity; here the items
+  are rendered directly on `minecraft:crafting_table`.
+- **Easy Magic** by Fuzs — <https://github.com/Fuzss/easymagic> (MPL-2.0): enchanting
+  table item + lapis retention, offer/seed restoration, the re-roll button (1 lapis + 5
+  experience points, free in creative), lenient bookshelves and chiseled-bookshelf power.
+- **Easy Anvils** by Fuzs — <https://github.com/Fuzss/easy-anvils> (MPL-2.0): anvil input
+  retention, the cost model (no "Too Expensive!", limited prior-work penalty), free
+  renames, `&` formatting codes, iron-block anvil repair and hot-reloaded settings.
+- **Easy Magic 0.4.2 horizon port** by lavoide —
+  <https://github.com/lavoide/horizon-ports/tree/main/easymagic> (MPL-2.0): a native +
+  mixins port of Fuzs' Easy Magic for Horizon. The earlier local prototype was built from
+  this port; the enchanting-table client code (`src/client.rs`), the re-roll button and
+  its original sprites, the lenient/chiseled bookshelf power, and the related helpers in
+  `src/mixins/magic_{draw,click,power,reroll,chiseled}.rs` and the re-roll logic in
+  `src/server.rs` are **adapted from that MPL-2.0 port**. Those files are modified
+  versions under MPL-2.0; the remaining source (crafting-table and anvil keeping, world
+  display, drop handling, the anvil rules and their config) was written for this project.
+
+No Java code, models, textures or other assets from the Fuzs mods are included. The
+re-roll button sprites are the original pixel art from lavoide's port, not Fuzs artwork.
+
+## No Mojang data
+
+This project contains no Minecraft, Mojang or Microsoft code, assets or game-data tables:
+no enchantment table, item or block tables, recipes, loot tables, models, textures or
+language files. The anvil cost model reads enchantment facts (maximum level, anvil cost,
+supported items) and compatibility from the running game through Horizon's host API at
+runtime, so no copied game data is bundled or committed.
+
+## Horizon
+
+Horizon is an independent project (<https://github.com/horizon-rust/horizon>). The engine
+hook points, mixin/module tooling and SDK belong to Horizon / horizon-rust and are used
+unmodified. This mod is an add-on and is not affiliated with or endorsed by the Horizon
+maintainers, Fuzs or lavoide. Minecraft is a trademark of Mojang Synergies AB / Microsoft.
+
+## Network and data
+
+The mod reads its own configuration file (`config/workstation_showcase-server.toml`, or
+the world's `serverconfig/` copy), keeps a small capped diagnostic log of anvil
+operations in its own data file, stores kept items in a chunk attachment, and otherwise
+only uses the documented Horizon mod API. It makes no network connections and spawns no
+processes.

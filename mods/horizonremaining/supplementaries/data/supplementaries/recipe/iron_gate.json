@@ -1,0 +1,15 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "IBI",
+    "IBI"
+  ],
+  "key": {
+    "I": "minecraft:iron_bars",
+    "B": "minecraft:iron_ingot"
+  },
+  "result": {
+    "id": "supplementaries:iron_gate",
+    "count": 1
+  }
+}

@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "   ",
+    "  a",
+    "ha "
+  ],
+  "key": {
+    "a": "minecraft:diamond_block",
+    "h": "#alltheores:ore_hammers"
+  },
+  "result": {
+    "id": "alltheores:diamond_rod",
+    "count": 1
+  }
+}

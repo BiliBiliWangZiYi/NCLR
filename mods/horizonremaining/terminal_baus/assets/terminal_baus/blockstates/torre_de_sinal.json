@@ -1,0 +1,30 @@
+{
+  "variants": {
+    "facing=up": {
+      "model": "terminal_baus:block/torre_de_sinal"
+    },
+    "facing=down": {
+      "model": "terminal_baus:block/torre_de_sinal",
+      "x": 180
+    },
+    "facing=north": {
+      "model": "terminal_baus:block/torre_de_sinal",
+      "x": 90
+    },
+    "facing=east": {
+      "model": "terminal_baus:block/torre_de_sinal",
+      "x": 90,
+      "y": 90
+    },
+    "facing=south": {
+      "model": "terminal_baus:block/torre_de_sinal",
+      "x": 90,
+      "y": 180
+    },
+    "facing=west": {
+      "model": "terminal_baus:block/torre_de_sinal",
+      "x": 90,
+      "y": 270
+    }
+  }
+}

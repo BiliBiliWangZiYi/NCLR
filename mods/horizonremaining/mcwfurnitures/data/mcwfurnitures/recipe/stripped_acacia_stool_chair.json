@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "group": "stool_chair",
+  "pattern": [
+    "A",
+    "A",
+    "B"
+  ],
+  "key": {
+    "A": "minecraft:stripped_acacia_log",
+    "B": "minecraft:acacia_fence"
+  },
+  "result": {
+    "count": 1,
+    "id": "mcwfurnitures:stripped_acacia_stool_chair"
+  }
+}

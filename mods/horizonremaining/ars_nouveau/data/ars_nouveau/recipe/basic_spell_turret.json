@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "key": {
+    "x": "minecraft:amethyst_shard",
+    "y": "minecraft:gold_ingot",
+    "z": "minecraft:redstone_block"
+  },
+  "pattern": [
+    "xxx",
+    "xzy",
+    "yyy"
+  ],
+  "result": {
+    "count": 1,
+    "id": "ars_nouveau:basic_spell_turret"
+  }
+}

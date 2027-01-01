@@ -1,0 +1,13 @@
+{
+  "template": "minecraft:leather",
+  "max_stack_size": 1,
+  "components": {
+    "minecraft:max_damage": 60,
+    "minecraft:equippable": {
+      "slot": "head",
+      "equip_sound": "minecraft:item.armor.equip_leather",
+      "damage_on_hurt": false,
+      "asset_id": "minecraft:leather"
+    }
+  }
+}

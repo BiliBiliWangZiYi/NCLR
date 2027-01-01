@@ -1,0 +1,10 @@
+id = "wynncraft_all_in_one"
+name = "Wynncraft All in One (unofficial)"
+version = "0.28.2"
+description = "All-in-one mod for Wynncraft with features of Wynntils, WynnExtras, Voices of Wynn, WynnVista and more: map, quests, item rolls, raids, look up, voiced dialogue, weapon moves. Unofficial."
+authors = ["Csanad213", "Claude"]
+license = "GPL-3.0-only AND LGPL-3.0-only AND AGPL-3.0-only AND MIT"
+credits = "Map, waypoints and party ported from Wynntils (LGPL-3.0, https://github.com/Wynntils/Wynntils); map data from Wynntils Static-Storage (MIT); raid and bank features ported from WynnExtras (GPL-3.0, https://github.com/JulianH06/WynnExtras). Voice index from Voices of Wynn (AGPL-3.0, https://github.com/Team-VoW/WynncraftVoiceProject). Places from WynnVista (MIT, https://github.com/bob10234/WynnVista). Not made or supported by any of these teams. See assets/wynncraft_all_in_one/notice.txt."
+api = "0.2"
+side = "client"
+capabilities = ["registries"]

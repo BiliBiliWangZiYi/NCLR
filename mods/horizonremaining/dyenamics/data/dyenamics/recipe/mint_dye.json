@@ -1,0 +1,13 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "group": "mint_dye",
+  "ingredients": [
+    "minecraft:green_dye",
+    "minecraft:white_dye",
+    "minecraft:white_dye"
+  ],
+  "result": {
+    "id": "dyenamics:mint_dye",
+    "count": 3
+  }
+}

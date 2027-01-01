@@ -1,0 +1,12 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    "merrymaking:oak_picket_fence_gate",
+    "merrymaking:christmas_wreath_white_lights"
+  ],
+  "result": {
+    "count": 1,
+    "id": "merrymaking:oak_wreath_lights_fence_gate"
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    [
+      "herbsandharvest:barley",
+      "herbsandharvest:oats_item",
+      "herbsandharvest:rice_item",
+      "herbsandharvest:rye"
+    ],
+    "minecraft:sugar",
+    "minecraft:egg",
+    [
+      "herbsandharvest:camel_milk_bucket",
+      "herbsandharvest:goat_milk_bucket",
+      "herbsandharvest:sheep_milk_bucket",
+      "minecraft:milk_bucket"
+    ],
+    "herbsandharvest:butter",
+    "herbsandharvest:salt",
+    "herbsandharvest:cinnamon"
+  ],
+  "result": {
+    "id": "herbsandharvest:cinnamon_roll",
+    "count": 4
+  }
+}

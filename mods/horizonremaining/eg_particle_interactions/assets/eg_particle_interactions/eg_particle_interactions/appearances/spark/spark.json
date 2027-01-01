@@ -1,0 +1,62 @@
+{
+    "texture_config": {
+        "sprites": [
+            "eg_particle_interactions:flying_spark/0",
+            "eg_particle_interactions:flying_spark/1",
+            "eg_particle_interactions:flying_spark/2",
+            "eg_particle_interactions:flying_spark/3",
+            "eg_particle_interactions:flying_spark/4"
+        ],
+        "sprite_cycle_mode": "age_cycle"
+    },
+    "light_emission": 15,
+    "scale": 3,
+    "events": [
+        {
+            "trigger": {
+                "type": "random_chance",
+                "chance": 0.2,
+                "lifetime_percentage_range": [
+                    0,
+                    0.05
+                ]
+            },
+            "action": {
+                "type": "spawn_particle",
+                "emitter": {
+                    "type": "particle_interactions",
+                    "particle": "spark/flash"
+                },
+                "velocity_provider": {
+                    "type": "static",
+                    "value": [
+                        0,
+                        0,
+                        0
+                    ]
+                }
+            }
+        },
+        {
+            "trigger": {
+                "type": "random_chance",
+                "chance": 0.005
+            },
+            "action": {
+                "type": "spawn_particle",
+                "emitter": {
+                    "type": "particle_interactions",
+                    "particle": "spark/flash"
+                },
+                "velocity_provider": {
+                    "type": "static",
+                    "value": [
+                        0,
+                        0,
+                        0
+                    ]
+                }
+            }
+        }
+    ]
+}

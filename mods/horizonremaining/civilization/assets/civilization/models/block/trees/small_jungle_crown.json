@@ -1,0 +1,8 @@
+{
+  "parent": "civilization:block/trees/small_canopy_foliage",
+  "textures": {
+    "bark": "minecraft:block/jungle_log",
+    "particle": "#bark",
+    "leaves": "minecraft:block/jungle_leaves"
+  }
+}

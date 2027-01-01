@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "group": "double_drawer_counter",
+  "pattern": [
+    "A",
+    "B"
+  ],
+  "key": {
+    "A": "minecraft:cherry_slab",
+    "B": "mcwfurnitures:cherry_double_drawer"
+  },
+  "result": {
+    "count": 1,
+    "id": "mcwfurnitures:cherry_double_drawer_counter"
+  }
+}

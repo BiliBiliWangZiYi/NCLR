@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "group": "modern_chair",
+  "pattern": [
+    "BA",
+    "CC"
+  ],
+  "key": {
+    "A": "minecraft:stripped_jungle_log",
+    "B": "minecraft:jungle_slab",
+    "C": "minecraft:jungle_fence"
+  },
+  "result": {
+    "count": 1,
+    "id": "mcwfurnitures:stripped_jungle_modern_chair"
+  }
+}

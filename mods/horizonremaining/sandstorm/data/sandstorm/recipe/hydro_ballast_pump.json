@@ -1,0 +1,19 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "key": {
+    "A": "sandstorm:nano_actuator",
+    "P": "sandstorm:smart_fluid_pipe",
+    "R": "#c:pistons",
+    "T": "sandstorm:titanium_chitin_composite"
+  },
+  "pattern": [
+    "TPT",
+    "ARA",
+    " T "
+  ],
+  "result": {
+    "count": 1,
+    "id": "sandstorm:hydro_ballast_pump"
+  }
+}

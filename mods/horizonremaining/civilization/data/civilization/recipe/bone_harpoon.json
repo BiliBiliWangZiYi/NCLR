@@ -1,0 +1,14 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "equipment",
+  "ingredients": [
+    "#civilization:bone_or_antler",
+    "minecraft:stick",
+    "#civilization:fishing_lines",
+    "#civilization:cutting_tools"
+  ],
+  "result": {
+    "id": "civilization:bone_harpoon",
+    "count": 1
+  }
+}

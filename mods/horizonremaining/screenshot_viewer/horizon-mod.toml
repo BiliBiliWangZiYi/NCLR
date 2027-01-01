@@ -1,0 +1,9 @@
+license = "MIT"
+id = "screenshot_viewer"
+name = "screenshot_viewer"
+version = "1.0.0"
+description = "screenshot-viewer (Horizon Rust port), slice 1: the gallery model.\n\n1:1 port of the upstream logic core (MIT,\nhttps://github.com/LGatodu47/ScreenshotViewer, port by sparticle):\nscreenshots are listed from the screenshot folder newest-first by\nmodification time, paged through a fixed-size grid, and the selected\ncell carries the gallery actions. The model holds the delete action\n(the selected entry leaves the list); the screen that shows the grid,\nthe disk delete and the clipboard write are the platform seams and land\nin the next slice.\n\nThe package ships the full module tree (`gallery`), matching source\nrevision on main, with the launcher-facing mod API entry on the pinned\nSDK.\n\nPinned to Horizon f00125f and horizon-mixins e59da909; exact 1:1 Rust port tested against those revisions.\n\nLicence: MIT. Source: https://github.com/Sparticle62ops/horizon-screenshot-viewer\n"
+authors = ["LGatodu47", "sparticle"]
+api = "0.2"
+side = "both"
+capabilities = ["registries"]

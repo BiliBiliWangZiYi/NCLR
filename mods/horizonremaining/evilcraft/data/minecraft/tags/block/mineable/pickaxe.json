@@ -1,0 +1,22 @@
+{
+  "replace": false,
+  "values": [
+    "evilcraft:blood_chest",
+    "evilcraft:blood_infuser",
+    "evilcraft:bloody_cobblestone",
+    "evilcraft:box_of_eternal_closure",
+    "evilcraft:dark_block",
+    "evilcraft:dark_ore",
+    "evilcraft:dark_ore_deepslate",
+    "evilcraft:dark_power_gem_block",
+    "evilcraft:dark_brick",
+    "evilcraft:dark_brick_stairs",
+    "evilcraft:dark_blood_brick",
+    "evilcraft:dark_blood_brick_stairs",
+    "evilcraft:entangled_chalice",
+    "evilcraft:purifier",
+    "evilcraft:sanguinary_environmental_accumulator",
+    "evilcraft:spirit_furnace",
+    "evilcraft:spirit_reanimator"
+  ]
+}

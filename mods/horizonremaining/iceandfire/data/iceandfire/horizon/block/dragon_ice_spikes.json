@@ -1,0 +1,33 @@
+{
+  "template": "minecraft:stone",
+  "properties": {
+    "hardness": 2.5,
+    "explosion_resistance": 2.5,
+    "sounds": "minecraft:glass",
+    "requires_tool": true
+  },
+  "shapes": {
+    "default": [
+      [
+        0.0625,
+        0.0,
+        0.0625,
+        0.9375,
+        0.5,
+        0.9375
+      ]
+    ]
+  },
+  "collision_shapes": {
+    "default": [
+      [
+        0.0625,
+        0.0,
+        0.0625,
+        0.9375,
+        0.5,
+        0.9375
+      ]
+    ]
+  }
+}

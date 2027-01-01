@@ -1,0 +1,8 @@
+{
+  "title": "itemGroup.ae2netanalyser",
+  "icon": "ae2netanalyser:network_analyser",
+  "items": [
+    "ae2netanalyser:network_analyser",
+    "ae2netanalyser:tick_analyser"
+  ]
+}

@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "group": "couch",
+  "pattern": [
+    "B",
+    "A"
+  ],
+  "key": {
+    "A": "mcwfurnitures:black_chaise",
+    "B": "minecraft:black_wool"
+  },
+  "result": {
+    "count": 1,
+    "id": "mcwfurnitures:black_couch"
+  }
+}

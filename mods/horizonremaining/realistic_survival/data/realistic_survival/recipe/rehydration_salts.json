@@ -1,0 +1,24 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    "realistic_survival:salt",
+    "minecraft:sugar",
+    {
+      "neoforge:ingredient_type": "neoforge:components",
+      "items": "minecraft:potion",
+      "components": {
+        "minecraft:potion_contents": {
+          "potion": "minecraft:water"
+        },
+        "minecraft:custom_data": {
+          "realistic_survival:eau": "pure"
+        }
+      }
+    }
+  ],
+  "result": {
+    "id": "realistic_survival:rehydration_salts",
+    "count": 1
+  }
+}

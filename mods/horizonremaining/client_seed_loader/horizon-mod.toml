@@ -1,0 +1,10 @@
+license = "MIT"
+id = "client_seed_loader"
+name = "Client Seed Loader"
+version = "0.1.1"
+description = "Generate far terrain (LODs) on servers from a known seed. Client-side only."
+authors = ["Daniel Tsivkovski"]
+api = "0.2"
+side = "client"
+# Required by manifest format. This mod registers nothing.
+capabilities = ["registries"]

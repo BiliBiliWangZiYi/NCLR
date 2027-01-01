@@ -1,0 +1,32 @@
+{
+  "values": [
+    "seamlessores:granite_coal_ore",
+    "seamlessores:granite_lapis_ore",
+    "seamlessores:granite_diamond_ore",
+    "seamlessores:granite_emerald_ore",
+    "seamlessores:granite_redstone_ore",
+    "seamlessores:diorite_coal_ore",
+    "seamlessores:diorite_lapis_ore",
+    "seamlessores:diorite_diamond_ore",
+    "seamlessores:diorite_emerald_ore",
+    "seamlessores:diorite_redstone_ore",
+    "seamlessores:andesite_coal_ore",
+    "seamlessores:andesite_lapis_ore",
+    "seamlessores:andesite_diamond_ore",
+    "seamlessores:andesite_emerald_ore",
+    "seamlessores:andesite_redstone_ore",
+    "seamlessores:tuff_coal_ore",
+    "seamlessores:tuff_lapis_ore",
+    "seamlessores:tuff_diamond_ore",
+    "seamlessores:tuff_emerald_ore",
+    "seamlessores:tuff_redstone_ore",
+    "seamlessores:dripstone_coal_ore",
+    "seamlessores:dripstone_lapis_ore",
+    "seamlessores:dripstone_diamond_ore",
+    "seamlessores:dripstone_emerald_ore",
+    "seamlessores:dripstone_redstone_ore",
+    "seamlessores:cinnabar_redstone_ore",
+    "seamlessores:basalt_nether_quartz_ore",
+    "seamlessores:blackstone_nether_quartz_ore"
+  ]
+}

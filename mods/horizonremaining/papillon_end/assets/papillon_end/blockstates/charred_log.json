@@ -1,0 +1,16 @@
+{
+  "variants": {
+    "axis=y": {
+      "model": "papillon_end:block/charred_log"
+    },
+    "axis=z": {
+      "model": "papillon_end:block/charred_log_horizontal",
+      "x": 90
+    },
+    "axis=x": {
+      "model": "papillon_end:block/charred_log_horizontal",
+      "x": 90,
+      "y": 90
+    }
+  }
+}

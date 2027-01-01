@@ -1,0 +1,6 @@
+{
+  "parent": "minecraft:block/template_wall_side_tall",
+  "textures": {
+    "wall": "mocreatures_horizon:block/stone_wyvern_deep"
+  }
+}

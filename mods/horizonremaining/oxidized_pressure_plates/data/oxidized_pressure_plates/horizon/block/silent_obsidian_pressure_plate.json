@@ -1,0 +1,50 @@
+{
+  "template": "minecraft:moss_carpet",
+  "properties": {
+    "hardness": 12.5,
+    "explosion_resistance": 1200.0,
+    "requires_tool": true,
+    "sounds": "minecraft:stone",
+    "map_color": 11,
+    "random_ticks": true
+  },
+  "item": true,
+  "state_properties": {
+    "powered": {
+      "type": "boolean"
+    }
+  },
+  "default_state": {
+    "powered": "false"
+  },
+  "shapes": {
+    "properties": [
+      "powered"
+    ],
+    "values": {
+      "false": [
+        [
+          0.0625,
+          0,
+          0.0625,
+          0.9375,
+          0.0625,
+          0.9375
+        ]
+      ],
+      "true": [
+        [
+          0.0625,
+          0,
+          0.0625,
+          0.9375,
+          0.03125,
+          0.9375
+        ]
+      ]
+    }
+  },
+  "collision_shapes": {
+    "default": []
+  }
+}

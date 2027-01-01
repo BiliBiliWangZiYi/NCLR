@@ -1,0 +1,19 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "group": "kitchen_sink",
+  "pattern": [
+    "CDC",
+    "ABA",
+    "ABA"
+  ],
+  "key": {
+    "A": "minecraft:crimson_stem",
+    "B": "minecraft:water_bucket",
+    "C": "minecraft:crimson_slab",
+    "D": "minecraft:cauldron"
+  },
+  "result": {
+    "count": 1,
+    "id": "mcwfurnitures:crimson_kitchen_sink"
+  }
+}

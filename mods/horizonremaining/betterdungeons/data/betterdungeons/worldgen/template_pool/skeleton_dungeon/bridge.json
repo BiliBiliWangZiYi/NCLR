@@ -1,0 +1,28 @@
+{
+  "elements": [
+    {
+      "element": {
+        "element_type": "yungsapi:yung_single_element",
+        "location": "betterdungeons:skeleton_dungeon/bridges/bridge_stone",
+        "max_count": 1,
+        "name": "bridge_stone",
+        "processors": "betterdungeons:skeleton_dungeon/skeleton_dungeon",
+        "projection": "rigid"
+      },
+      "weight": 1
+    },
+    {
+      "element": {
+        "element_type": "yungsapi:yung_single_element",
+        "location": "betterdungeons:skeleton_dungeon/bridges/bridge_wood",
+        "max_count": 1,
+        "name": "bridge_wood",
+        "processors": "betterdungeons:skeleton_dungeon/skeleton_dungeon",
+        "projection": "rigid"
+      },
+      "weight": 1
+    }
+  ],
+  "fallback": "minecraft:empty",
+  "name": "betterdungeons:bridge"
+}

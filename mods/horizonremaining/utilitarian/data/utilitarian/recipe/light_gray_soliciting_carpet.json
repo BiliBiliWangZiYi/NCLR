@@ -1,0 +1,11 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "ingredients": [
+    "minecraft:light_gray_carpet",
+    "#minecraft:small_flowers"
+  ],
+  "result": {
+    "id": "utilitarian:light_gray_soliciting_carpet",
+    "count": 1
+  }
+}

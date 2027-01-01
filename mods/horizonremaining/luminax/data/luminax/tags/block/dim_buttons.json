@@ -1,0 +1,20 @@
+{
+  "values": [
+    "luminax:dim_white_luminax_button",
+    "luminax:dim_light_gray_luminax_button",
+    "luminax:dim_gray_luminax_button",
+    "luminax:dim_black_luminax_button",
+    "luminax:dim_brown_luminax_button",
+    "luminax:dim_red_luminax_button",
+    "luminax:dim_orange_luminax_button",
+    "luminax:dim_yellow_luminax_button",
+    "luminax:dim_lime_luminax_button",
+    "luminax:dim_green_luminax_button",
+    "luminax:dim_cyan_luminax_button",
+    "luminax:dim_light_blue_luminax_button",
+    "luminax:dim_blue_luminax_button",
+    "luminax:dim_purple_luminax_button",
+    "luminax:dim_magenta_luminax_button",
+    "luminax:dim_pink_luminax_button"
+  ]
+}

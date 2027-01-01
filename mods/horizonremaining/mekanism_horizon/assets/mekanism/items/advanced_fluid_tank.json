@@ -1,0 +1,9 @@
+{
+  "model": {
+    "base": "mekanism:item/advanced_fluid_tank",
+    "model": {
+      "type": "mekanism:fluid_tank"
+    },
+    "type": "minecraft:special"
+  }
+}

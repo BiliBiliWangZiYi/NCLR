@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "building",
+  "pattern": [
+    "SSS",
+    "CBC",
+    "CCC"
+  ],
+  "key": {
+    "S": "minecraft:stone",
+    "C": "minecraft:terracotta",
+    "B": "cookingforblockheads:crafting_book"
+  },
+  "result": {
+    "id": "cookingforblockheads:cooking_table"
+  }
+}

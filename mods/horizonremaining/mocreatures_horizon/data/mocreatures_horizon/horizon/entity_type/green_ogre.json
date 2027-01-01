@@ -1,0 +1,18 @@
+{
+  "template": "minecraft:zombie",
+  "shadow_radius": 0.74,
+  "attributes": {
+    "minecraft:max_health": 50,
+    "minecraft:armor": 8,
+    "minecraft:attack_damage": 7,
+    "minecraft:movement_speed": 0.25,
+    "minecraft:follow_range": 12,
+    "minecraft:spawn_reinforcements": 0,
+    "minecraft:scale": 1.564102564102564
+  },
+  "sounds": {
+    "ambient": "minecraft:entity.ravager.ambient",
+    "hurt": "minecraft:entity.ravager.hurt",
+    "death": "minecraft:entity.ravager.death"
+  }
+}

@@ -1,0 +1,19 @@
+{
+  "block.advancedperipherals.block_reader": "Чтец блока",
+  "block.advancedperipherals.chat_box": "Чат-коробка",
+  "block.advancedperipherals.energy_detector": "Детектор энергии",
+  "block.advancedperipherals.environment_detector": "Детектор окружения",
+  "block.advancedperipherals.geo_scanner": "Гео-сканер",
+  "block.advancedperipherals.inventory_manager": "Диспетчер инвентаря",
+  "block.advancedperipherals.nbt_storage": "Хранилище NBT",
+  "block.advancedperipherals.peripheral_casing": "Обшивка для Периферийного устройства",
+  "block.advancedperipherals.player_detector": "Детектор игрока",
+  "item.advancedperipherals.chunk_controller": "Контроллер чанков",
+  "item.advancedperipherals.end_automata_core": "Ядро автомата: Край",
+  "item.advancedperipherals.husbandry_automata_core": "Ядро автомата: Земледелие",
+  "item.advancedperipherals.memory_card": "Карта памяти",
+  "item.advancedperipherals.overpowered_end_automata_core": "Более мощное Ядро автомата: Край",
+  "item.advancedperipherals.overpowered_husbandry_automata_core": "Более мощное Ядро автомата: Земледелие",
+  "item.advancedperipherals.overpowered_weak_automata_core": "Более мощное Ядро автомата: Слабое",
+  "item.advancedperipherals.weak_automata_core": "Ядро автомата: Слабое"
+}

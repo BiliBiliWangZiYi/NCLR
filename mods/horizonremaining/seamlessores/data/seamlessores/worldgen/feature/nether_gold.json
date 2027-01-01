@@ -1,0 +1,36 @@
+{
+  "type": "minecraft:sequence",
+  "features": [
+    {
+      "feature": {
+        "type": "seamlessores:share",
+        "setting": "nether"
+      },
+      "placement": []
+    },
+    {
+      "feature": {
+        "type": "minecraft:ore",
+        "size": 8,
+        "discard_chance_on_air_exposure": 0,
+        "targets": [
+          {
+            "state": "seamlessores:basalt_nether_gold_ore",
+            "target": {
+              "predicate_type": "minecraft:block_match",
+              "block": "minecraft:basalt"
+            }
+          },
+          {
+            "state": "seamlessores:blackstone_nether_gold_ore",
+            "target": {
+              "predicate_type": "minecraft:block_match",
+              "block": "minecraft:blackstone"
+            }
+          }
+        ]
+      },
+      "placement": []
+    }
+  ]
+}

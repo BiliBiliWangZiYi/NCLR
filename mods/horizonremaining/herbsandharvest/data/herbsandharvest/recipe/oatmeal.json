@@ -1,0 +1,13 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    "minecraft:water_bucket",
+    "minecraft:bowl",
+    "herbsandharvest:oats"
+  ],
+  "result": {
+    "id": "herbsandharvest:oatmeal",
+    "count": 1
+  }
+}

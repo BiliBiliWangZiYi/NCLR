@@ -1,0 +1,14 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    "herbsandharvest:avocado",
+    "herbsandharvest:pumpernickel_slice",
+    "herbsandharvest:feta_wedge",
+    "herbsandharvest:tomato"
+  ],
+  "result": {
+    "id": "herbsandharvest:avocado_toast",
+    "count": 4
+  }
+}

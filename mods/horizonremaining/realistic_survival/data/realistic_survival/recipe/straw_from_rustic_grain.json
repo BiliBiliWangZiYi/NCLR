@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "#",
+    "#",
+    "#"
+  ],
+  "key": {
+    "#": "#realistic_survival:cereales_rustiques"
+  },
+  "result": {
+    "id": "realistic_survival:straw",
+    "count": 1
+  }
+}

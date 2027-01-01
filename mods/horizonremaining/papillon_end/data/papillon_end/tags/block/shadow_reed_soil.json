@@ -1,0 +1,8 @@
+{
+  "replace": false,
+  "values": [
+    "papillon_end:void_soil",
+    "papillon_end:end_sand",
+    "minecraft:end_stone"
+  ]
+}

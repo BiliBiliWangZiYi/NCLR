@@ -1,0 +1,24 @@
+{
+  "values": [
+    "#c:nuggets/aluminum",
+    "#c:nuggets/brass",
+    "#c:nuggets/bronze",
+    "#c:nuggets/constantan",
+    "#c:nuggets/copper",
+    "#c:nuggets/electrum",
+    "#c:nuggets/enderium",
+    "#c:nuggets/invar",
+    "#c:nuggets/iridium",
+    "#c:nuggets/lead",
+    "#c:nuggets/lumium",
+    "#c:nuggets/nickel",
+    "#c:nuggets/osmium",
+    "#c:nuggets/platinum",
+    "#c:nuggets/signalum",
+    "#c:nuggets/silver",
+    "#c:nuggets/steel",
+    "#c:nuggets/tin",
+    "#c:nuggets/uranium",
+    "#c:nuggets/zinc"
+  ]
+}

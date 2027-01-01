@@ -1,0 +1,9 @@
+[package]
+name = "port-inventoryprofilesnext"
+version = "2.3.8"
+license = "AGPL-3.0"
+edition = "2024"
+
+[dependencies]
+horizon-mod-api = { path = "../../../crates/horizon-mod-api" }
+log = "0.4"

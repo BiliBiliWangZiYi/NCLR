@@ -1,0 +1,10 @@
+{
+  "replace": false,
+  "values": [
+    "mainframe:computer",
+    "mainframe:disk_drive",
+    "mainframe:monitor",
+    "mainframe:turtle",
+    "mainframe:wireless_modem"
+  ]
+}

@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:block",
+  "pools": [
+    {
+      "condition": {
+        "type": "minecraft:survives_explosion"
+      },
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "terminal_baus:torre_de_sinal"
+        }
+      ],
+      "rolls": 1
+    }
+  ]
+}

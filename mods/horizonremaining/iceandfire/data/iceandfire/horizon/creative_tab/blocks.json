@@ -1,0 +1,15 @@
+{
+  "title": "itemGroup.iceandfire.blocks",
+  "icon": "iceandfire:frozen_stone",
+  "items": [
+    "iceandfire:frozen_grass",
+    "iceandfire:frozen_dirt",
+    "iceandfire:frozen_stone",
+    "iceandfire:frozen_cobblestone",
+    "iceandfire:frozen_gravel",
+    "iceandfire:frozen_dirt_path",
+    "iceandfire:frozen_splinters",
+    "iceandfire:dragon_ice",
+    "iceandfire:dragon_ice_spikes"
+  ]
+}

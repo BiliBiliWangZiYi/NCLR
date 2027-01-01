@@ -1,0 +1,472 @@
+{
+  "sources": [
+    {
+      "type": "minecraft:single",
+      "resource": "everythingcopper:block/chipped_copper_anvil_top"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "everythingcopper:block/chipped_exposed_copper_anvil_top"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "everythingcopper:block/chipped_oxidized_copper_anvil_top"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "everythingcopper:block/chipped_weathered_copper_anvil_top"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "everythingcopper:block/copper_anvil"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "everythingcopper:block/copper_anvil_top"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "everythingcopper:block/copper_bars"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "everythingcopper:block/copper_chain"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "everythingcopper:block/copper_hopper_inside"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "everythingcopper:block/copper_hopper_outside"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "everythingcopper:block/copper_hopper_top"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "everythingcopper:block/copper_ladder"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "everythingcopper:block/copper_lantern"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "everythingcopper:block/copper_rail"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "everythingcopper:block/copper_rail_corner"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "everythingcopper:block/copper_soul_lantern"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "everythingcopper:block/damaged_copper_anvil_top"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "everythingcopper:block/damaged_exposed_copper_anvil_top"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "everythingcopper:block/damaged_oxidized_copper_anvil_top"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "everythingcopper:block/damaged_weathered_copper_anvil_top"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "everythingcopper:block/exposed_copper_anvil"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "everythingcopper:block/exposed_copper_anvil_top"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "everythingcopper:block/exposed_copper_bars"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "everythingcopper:block/exposed_copper_chain"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "everythingcopper:block/exposed_copper_hopper_inside"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "everythingcopper:block/exposed_copper_hopper_outside"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "everythingcopper:block/exposed_copper_hopper_top"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "everythingcopper:block/exposed_copper_ladder"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "everythingcopper:block/exposed_copper_lantern"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "everythingcopper:block/exposed_copper_rail"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "everythingcopper:block/exposed_copper_rail_corner"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "everythingcopper:block/exposed_copper_soul_lantern"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "everythingcopper:block/oxidized_copper_anvil"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "everythingcopper:block/oxidized_copper_anvil_top"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "everythingcopper:block/oxidized_copper_bars"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "everythingcopper:block/oxidized_copper_chain"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "everythingcopper:block/oxidized_copper_hopper_inside"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "everythingcopper:block/oxidized_copper_hopper_outside"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "everythingcopper:block/oxidized_copper_hopper_top"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "everythingcopper:block/oxidized_copper_ladder"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "everythingcopper:block/oxidized_copper_lantern"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "everythingcopper:block/oxidized_copper_rail"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "everythingcopper:block/oxidized_copper_rail_corner"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "everythingcopper:block/oxidized_copper_soul_lantern"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "everythingcopper:block/weathered_copper_anvil"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "everythingcopper:block/weathered_copper_anvil_top"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "everythingcopper:block/weathered_copper_bars"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "everythingcopper:block/weathered_copper_chain"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "everythingcopper:block/weathered_copper_hopper_inside"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "everythingcopper:block/weathered_copper_hopper_outside"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "everythingcopper:block/weathered_copper_hopper_top"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "everythingcopper:block/weathered_copper_ladder"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "everythingcopper:block/weathered_copper_lantern"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "everythingcopper:block/weathered_copper_rail"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "everythingcopper:block/weathered_copper_rail_corner"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "everythingcopper:block/weathered_copper_soul_lantern"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "everythingcopper:item/copper_axe"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "everythingcopper:item/copper_boots"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "everythingcopper:item/copper_chain"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "everythingcopper:item/copper_chestplate"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "everythingcopper:item/copper_helmet"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "everythingcopper:item/copper_hoe"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "everythingcopper:item/copper_hopper"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "everythingcopper:item/copper_horse_armor"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "everythingcopper:item/copper_lantern"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "everythingcopper:item/copper_leggings"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "everythingcopper:item/copper_nugget"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "everythingcopper:item/copper_pickaxe"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "everythingcopper:item/copper_shears"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "everythingcopper:item/copper_shovel"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "everythingcopper:item/copper_soul_lantern"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "everythingcopper:item/copper_sword"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "everythingcopper:item/exposed_copper_axe"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "everythingcopper:item/exposed_copper_boots"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "everythingcopper:item/exposed_copper_chain"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "everythingcopper:item/exposed_copper_chestplate"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "everythingcopper:item/exposed_copper_helmet"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "everythingcopper:item/exposed_copper_hoe"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "everythingcopper:item/exposed_copper_hopper"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "everythingcopper:item/exposed_copper_horse_armor"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "everythingcopper:item/exposed_copper_lantern"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "everythingcopper:item/exposed_copper_leggings"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "everythingcopper:item/exposed_copper_pickaxe"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "everythingcopper:item/exposed_copper_shears"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "everythingcopper:item/exposed_copper_shovel"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "everythingcopper:item/exposed_copper_soul_lantern"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "everythingcopper:item/exposed_copper_sword"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "everythingcopper:item/oxidized_copper_axe"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "everythingcopper:item/oxidized_copper_boots"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "everythingcopper:item/oxidized_copper_chain"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "everythingcopper:item/oxidized_copper_chestplate"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "everythingcopper:item/oxidized_copper_helmet"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "everythingcopper:item/oxidized_copper_hoe"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "everythingcopper:item/oxidized_copper_hopper"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "everythingcopper:item/oxidized_copper_horse_armor"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "everythingcopper:item/oxidized_copper_lantern"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "everythingcopper:item/oxidized_copper_leggings"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "everythingcopper:item/oxidized_copper_pickaxe"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "everythingcopper:item/oxidized_copper_shears"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "everythingcopper:item/oxidized_copper_shovel"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "everythingcopper:item/oxidized_copper_soul_lantern"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "everythingcopper:item/oxidized_copper_sword"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "everythingcopper:item/weathered_copper_axe"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "everythingcopper:item/weathered_copper_boots"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "everythingcopper:item/weathered_copper_chain"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "everythingcopper:item/weathered_copper_chestplate"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "everythingcopper:item/weathered_copper_helmet"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "everythingcopper:item/weathered_copper_hoe"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "everythingcopper:item/weathered_copper_hopper"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "everythingcopper:item/weathered_copper_horse_armor"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "everythingcopper:item/weathered_copper_lantern"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "everythingcopper:item/weathered_copper_leggings"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "everythingcopper:item/weathered_copper_pickaxe"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "everythingcopper:item/weathered_copper_shears"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "everythingcopper:item/weathered_copper_shovel"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "everythingcopper:item/weathered_copper_soul_lantern"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "everythingcopper:item/weathered_copper_sword"
+    }
+  ]
+}

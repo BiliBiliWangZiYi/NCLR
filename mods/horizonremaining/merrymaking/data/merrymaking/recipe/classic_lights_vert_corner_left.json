@@ -1,0 +1,14 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    "merrymaking:left_corner_template",
+    "merrymaking:classic_lights_white",
+    "merrymaking:classic_lights_white",
+    "merrymaking:classic_lights_white"
+  ],
+  "result": {
+    "count": 3,
+    "id": "merrymaking:classic_lights_vertical_corner_left"
+  }
+}

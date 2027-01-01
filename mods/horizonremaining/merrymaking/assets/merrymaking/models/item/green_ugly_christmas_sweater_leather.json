@@ -1,0 +1,6 @@
+{
+  "parent": "minecraft:item/generated",
+  "textures": {
+    "layer0": "merrymaking:item/green_ugly_christmas_sweater_leather"
+  }
+}

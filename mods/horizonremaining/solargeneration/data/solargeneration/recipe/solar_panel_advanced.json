@@ -1,0 +1,17 @@
+{
+  "category": "misc",
+  "key": {
+    "a": "solargeneration:solar_panel_resonant",
+    "b": "solargeneration:solar_core_advanced"
+  },
+  "pattern": [
+    "aaa",
+    "aba",
+    "aaa"
+  ],
+  "result": {
+    "count": 1,
+    "id": "solargeneration:solar_panel_advanced"
+  },
+  "type": "minecraft:crafting_shaped"
+}

@@ -1,0 +1,42 @@
+{
+  "type": "minecraft:tree",
+  "decorators": [],
+  "ignore_vines": true,
+  "below_trunk_provider": {
+    "type": "minecraft:rule_based",
+    "rules": []
+  },
+  "foliage_placer": {
+    "type": "minecraft:fancy_foliage_placer",
+    "height": 4,
+    "offset": 4,
+    "radius": 2
+  },
+  "foliage_provider": {
+    "id": "papillon_end:amber_leaves",
+    "properties": {
+      "distance": "7",
+      "persistent": "false",
+      "waterlogged": "false"
+    }
+  },
+  "minimum_size": {
+    "type": "minecraft:two_layers_feature_size",
+    "limit": 0,
+    "lower_size": 0,
+    "upper_size": 0,
+    "min_clipped_height": 4
+  },
+  "trunk_placer": {
+    "type": "minecraft:fancy_trunk_placer",
+    "base_height": 7,
+    "height_rand_a": 5,
+    "height_rand_b": 0
+  },
+  "trunk_provider": {
+    "id": "papillon_end:amber_log",
+    "properties": {
+      "axis": "y"
+    }
+  }
+}

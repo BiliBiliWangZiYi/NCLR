@@ -1,0 +1,19 @@
+{
+  "category": "misc",
+  "key": {
+    "S": "#theurgy:alchemical_sulfurs",
+    "a": "#c:gems/sal_ammoniac",
+    "g": "#c:ingots/gold",
+    "s": "#c:stones"
+  },
+  "pattern": [
+    " a ",
+    "gSg",
+    "sss"
+  ],
+  "result": {
+    "count": 1,
+    "id": "theurgy:sulfuric_flux_emitter"
+  },
+  "type": "minecraft:crafting_shaped"
+}

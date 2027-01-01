@@ -1,0 +1,260 @@
+{
+  "variants": {
+    "facing=north,state=none": {
+      "model": "computercraft:block/monitor_advanced",
+      "y": 0
+    },
+    "facing=north,state=l": {
+      "model": "computercraft:block/monitor_advanced",
+      "y": 0
+    },
+    "facing=north,state=r": {
+      "model": "computercraft:block/monitor_advanced",
+      "y": 0
+    },
+    "facing=north,state=u": {
+      "model": "computercraft:block/monitor_advanced",
+      "y": 0
+    },
+    "facing=north,state=d": {
+      "model": "computercraft:block/monitor_advanced",
+      "y": 0
+    },
+    "facing=north,state=lr": {
+      "model": "computercraft:block/monitor_advanced",
+      "y": 0
+    },
+    "facing=north,state=lu": {
+      "model": "computercraft:block/monitor_advanced",
+      "y": 0
+    },
+    "facing=north,state=ld": {
+      "model": "computercraft:block/monitor_advanced",
+      "y": 0
+    },
+    "facing=north,state=ru": {
+      "model": "computercraft:block/monitor_advanced",
+      "y": 0
+    },
+    "facing=north,state=rd": {
+      "model": "computercraft:block/monitor_advanced",
+      "y": 0
+    },
+    "facing=north,state=ud": {
+      "model": "computercraft:block/monitor_advanced",
+      "y": 0
+    },
+    "facing=north,state=lru": {
+      "model": "computercraft:block/monitor_advanced",
+      "y": 0
+    },
+    "facing=north,state=lrd": {
+      "model": "computercraft:block/monitor_advanced",
+      "y": 0
+    },
+    "facing=north,state=lud": {
+      "model": "computercraft:block/monitor_advanced",
+      "y": 0
+    },
+    "facing=north,state=rud": {
+      "model": "computercraft:block/monitor_advanced",
+      "y": 0
+    },
+    "facing=north,state=lrud": {
+      "model": "computercraft:block/monitor_advanced",
+      "y": 0
+    },
+    "facing=east,state=none": {
+      "model": "computercraft:block/monitor_advanced",
+      "y": 90
+    },
+    "facing=east,state=l": {
+      "model": "computercraft:block/monitor_advanced",
+      "y": 90
+    },
+    "facing=east,state=r": {
+      "model": "computercraft:block/monitor_advanced",
+      "y": 90
+    },
+    "facing=east,state=u": {
+      "model": "computercraft:block/monitor_advanced",
+      "y": 90
+    },
+    "facing=east,state=d": {
+      "model": "computercraft:block/monitor_advanced",
+      "y": 90
+    },
+    "facing=east,state=lr": {
+      "model": "computercraft:block/monitor_advanced",
+      "y": 90
+    },
+    "facing=east,state=lu": {
+      "model": "computercraft:block/monitor_advanced",
+      "y": 90
+    },
+    "facing=east,state=ld": {
+      "model": "computercraft:block/monitor_advanced",
+      "y": 90
+    },
+    "facing=east,state=ru": {
+      "model": "computercraft:block/monitor_advanced",
+      "y": 90
+    },
+    "facing=east,state=rd": {
+      "model": "computercraft:block/monitor_advanced",
+      "y": 90
+    },
+    "facing=east,state=ud": {
+      "model": "computercraft:block/monitor_advanced",
+      "y": 90
+    },
+    "facing=east,state=lru": {
+      "model": "computercraft:block/monitor_advanced",
+      "y": 90
+    },
+    "facing=east,state=lrd": {
+      "model": "computercraft:block/monitor_advanced",
+      "y": 90
+    },
+    "facing=east,state=lud": {
+      "model": "computercraft:block/monitor_advanced",
+      "y": 90
+    },
+    "facing=east,state=rud": {
+      "model": "computercraft:block/monitor_advanced",
+      "y": 90
+    },
+    "facing=east,state=lrud": {
+      "model": "computercraft:block/monitor_advanced",
+      "y": 90
+    },
+    "facing=south,state=none": {
+      "model": "computercraft:block/monitor_advanced",
+      "y": 180
+    },
+    "facing=south,state=l": {
+      "model": "computercraft:block/monitor_advanced",
+      "y": 180
+    },
+    "facing=south,state=r": {
+      "model": "computercraft:block/monitor_advanced",
+      "y": 180
+    },
+    "facing=south,state=u": {
+      "model": "computercraft:block/monitor_advanced",
+      "y": 180
+    },
+    "facing=south,state=d": {
+      "model": "computercraft:block/monitor_advanced",
+      "y": 180
+    },
+    "facing=south,state=lr": {
+      "model": "computercraft:block/monitor_advanced",
+      "y": 180
+    },
+    "facing=south,state=lu": {
+      "model": "computercraft:block/monitor_advanced",
+      "y": 180
+    },
+    "facing=south,state=ld": {
+      "model": "computercraft:block/monitor_advanced",
+      "y": 180
+    },
+    "facing=south,state=ru": {
+      "model": "computercraft:block/monitor_advanced",
+      "y": 180
+    },
+    "facing=south,state=rd": {
+      "model": "computercraft:block/monitor_advanced",
+      "y": 180
+    },
+    "facing=south,state=ud": {
+      "model": "computercraft:block/monitor_advanced",
+      "y": 180
+    },
+    "facing=south,state=lru": {
+      "model": "computercraft:block/monitor_advanced",
+      "y": 180
+    },
+    "facing=south,state=lrd": {
+      "model": "computercraft:block/monitor_advanced",
+      "y": 180
+    },
+    "facing=south,state=lud": {
+      "model": "computercraft:block/monitor_advanced",
+      "y": 180
+    },
+    "facing=south,state=rud": {
+      "model": "computercraft:block/monitor_advanced",
+      "y": 180
+    },
+    "facing=south,state=lrud": {
+      "model": "computercraft:block/monitor_advanced",
+      "y": 180
+    },
+    "facing=west,state=none": {
+      "model": "computercraft:block/monitor_advanced",
+      "y": 270
+    },
+    "facing=west,state=l": {
+      "model": "computercraft:block/monitor_advanced",
+      "y": 270
+    },
+    "facing=west,state=r": {
+      "model": "computercraft:block/monitor_advanced",
+      "y": 270
+    },
+    "facing=west,state=u": {
+      "model": "computercraft:block/monitor_advanced",
+      "y": 270
+    },
+    "facing=west,state=d": {
+      "model": "computercraft:block/monitor_advanced",
+      "y": 270
+    },
+    "facing=west,state=lr": {
+      "model": "computercraft:block/monitor_advanced",
+      "y": 270
+    },
+    "facing=west,state=lu": {
+      "model": "computercraft:block/monitor_advanced",
+      "y": 270
+    },
+    "facing=west,state=ld": {
+      "model": "computercraft:block/monitor_advanced",
+      "y": 270
+    },
+    "facing=west,state=ru": {
+      "model": "computercraft:block/monitor_advanced",
+      "y": 270
+    },
+    "facing=west,state=rd": {
+      "model": "computercraft:block/monitor_advanced",
+      "y": 270
+    },
+    "facing=west,state=ud": {
+      "model": "computercraft:block/monitor_advanced",
+      "y": 270
+    },
+    "facing=west,state=lru": {
+      "model": "computercraft:block/monitor_advanced",
+      "y": 270
+    },
+    "facing=west,state=lrd": {
+      "model": "computercraft:block/monitor_advanced",
+      "y": 270
+    },
+    "facing=west,state=lud": {
+      "model": "computercraft:block/monitor_advanced",
+      "y": 270
+    },
+    "facing=west,state=rud": {
+      "model": "computercraft:block/monitor_advanced",
+      "y": 270
+    },
+    "facing=west,state=lrud": {
+      "model": "computercraft:block/monitor_advanced",
+      "y": 270
+    }
+  }
+}

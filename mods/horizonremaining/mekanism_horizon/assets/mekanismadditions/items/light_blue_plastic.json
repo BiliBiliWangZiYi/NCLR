@@ -1,0 +1,12 @@
+{
+  "model": {
+    "model": "mekanismadditions:block/plastic/block",
+    "tints": [
+      {
+        "type": "minecraft:constant",
+        "value": -11165953
+      }
+    ],
+    "type": "minecraft:model"
+  }
+}

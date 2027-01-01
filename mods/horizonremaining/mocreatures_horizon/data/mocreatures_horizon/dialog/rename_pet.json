@@ -1,0 +1,29 @@
+{
+  "type": "minecraft:multi_action",
+  "title": {
+    "translate": "dialog.mocreatures_horizon.pet_name"
+  },
+  "after_action": "close",
+  "pause": false,
+  "inputs": [
+    {
+      "type": "minecraft:text",
+      "key": "pet_name",
+      "label": {
+        "translate": "dialog.mocreatures_horizon.name"
+      },
+      "max_length": 32
+    }
+  ],
+  "actions": [
+    {
+      "label": {
+        "translate": "dialog.mocreatures_horizon.confirm"
+      },
+      "action": {
+        "type": "minecraft:dynamic/custom",
+        "id": "mocreatures_horizon:rename_pet"
+      }
+    }
+  ]
+}

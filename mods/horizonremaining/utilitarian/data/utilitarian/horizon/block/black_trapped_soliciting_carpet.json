@@ -1,0 +1,9 @@
+{
+  "template": "minecraft:black_carpet",
+  "properties": {
+    "hardness": 0.1,
+    "explosion_resistance": 0.1,
+    "sounds": "minecraft:white_wool",
+    "occludes": false
+  }
+}

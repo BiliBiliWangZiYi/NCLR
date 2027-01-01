@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "S S",
+    "T T",
+    " T "
+  ],
+  "key": {
+    "S": "minecraft:string",
+    "T": "minecraft:stick"
+  },
+  "result": {
+    "id": "supplementaries:slingshot",
+    "count": 1
+  }
+}

@@ -1,0 +1,92 @@
+{
+  "sources": [
+    {
+      "type": "minecraft:single",
+      "resource": "extrastorage:block/cable_part_border"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "extrastorage:block/crafter/base/bottom"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "extrastorage:block/crafter/base/cutouts/side_disconnected"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "extrastorage:block/crafter/base/cutouts/top_disconnected"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "extrastorage:block/crafter/base/side"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "extrastorage:block/crafter/base/top"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "extrastorage:block/crafter/diamond/cutouts/side_connected"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "extrastorage:block/crafter/diamond/cutouts/top_connected"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "extrastorage:block/crafter/gold/cutouts/side_connected"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "extrastorage:block/crafter/gold/cutouts/top_connected"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "extrastorage:block/crafter/iron/cutouts/side_connected"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "extrastorage:block/crafter/iron/cutouts/top_connected"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "extrastorage:block/crafter/netherite/cutouts/side_connected"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "extrastorage:block/crafter/netherite/cutouts/top_connected"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "extrastorage:block/storage/1024k_storage_block"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "extrastorage:block/storage/1048576b_fluid_storage_block"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "extrastorage:block/storage/16384b_fluid_storage_block"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "extrastorage:block/storage/16384k_storage_block"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "extrastorage:block/storage/256k_storage_block"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "extrastorage:block/storage/262144b_fluid_storage_block"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "extrastorage:block/storage/4096k_storage_block"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "extrastorage:block/storage/65536b_fluid_storage_block"
+    }
+  ]
+}

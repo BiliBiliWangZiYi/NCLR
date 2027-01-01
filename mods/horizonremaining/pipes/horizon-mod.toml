@@ -1,0 +1,26 @@
+# Classic Pipes — Horizon (new mod API) package manifest.
+# Produced 2026-12-12 by conversion from the authored source
+# (~/workspace/v110-integrate/repo, branch v110/integration, pipes/):
+# code and content are byte-identical to the authored edition; only this
+# manifest, the Cargo surgery and the lib.rs entry block are converted
+# (single-source rule: the Horizon edition is produced by copy +
+# manifest/directory rewrite, never implemented twice).
+# Field set follows the validated PlutoLib new-API packages at the same
+# pin (capabilities is required by the pinned schema; [native] carries
+# scalar pins only — no [[native.*]] rows and no internals, so this
+# package keeps its uses.json cross-build portability).
+id = "pipes"
+name = "Classic Pipes"
+version = "1.0.0"
+api = "0.2"
+side = "both"
+authors = ["sofia-gros"]
+license = "MIT"
+capabilities = ["registries"]
+description = "Item and fluid transport pipes in the classic extraction-pipe style, built on PlutoLib."
+homepage = "https://github.com/sofia-gros/horizon-mods"
+issues = "https://github.com/sofia-gros/horizon-mods/issues"
+
+[dependencies.pluto_lib]
+version = ">=1.0.0"
+reason = "Uses PlutoLib's shared item, fluid and block-entity registry API."

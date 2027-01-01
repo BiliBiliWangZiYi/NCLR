@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "redstone",
+  "key": {
+    "I": "#c:ingots/iron",
+    "R": "#c:storage_blocks/redstone",
+    "i": "minecraft:iron_bars"
+  },
+  "pattern": [
+    "IiI",
+    "iRi",
+    "IiI"
+  ],
+  "result": {
+    "count": 1,
+    "id": "advancedperipherals:peripheral_casing"
+  }
+}

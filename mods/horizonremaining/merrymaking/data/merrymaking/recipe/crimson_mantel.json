@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "key": {
+    "P": "minecraft:crimson_planks",
+    "S": "minecraft:crimson_slab"
+  },
+  "pattern": [
+    "SSS",
+    "P P",
+    "P P"
+  ],
+  "result": {
+    "count": 1,
+    "id": "merrymaking:crimson_mantel"
+  }
+}

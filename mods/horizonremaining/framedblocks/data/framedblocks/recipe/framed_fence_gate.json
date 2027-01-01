@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "redstone",
+  "key": {
+    "F": "framedblocks:framed_cube",
+    "S": "minecraft:stick"
+  },
+  "pattern": [
+    "SFS",
+    "SFS"
+  ],
+  "result": {
+    "count": 1,
+    "id": "framedblocks:framed_fence_gate"
+  }
+}

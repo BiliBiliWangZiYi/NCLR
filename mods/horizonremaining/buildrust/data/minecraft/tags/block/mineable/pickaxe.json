@@ -1,0 +1,18 @@
+{
+  "replace": false,
+  "values": [
+    "buildrust:advanced_crafting_table",
+    "buildrust:architect_table",
+    "buildrust:assembly_table",
+    "buildrust:builder",
+    "buildrust:engine_iron",
+    "buildrust:engine_stone",
+    "buildrust:engine_wood",
+    "buildrust:filler",
+    "buildrust:hopper",
+    "buildrust:laser",
+    "buildrust:pump",
+    "buildrust:quarry",
+    "buildrust:refinery"
+  ]
+}

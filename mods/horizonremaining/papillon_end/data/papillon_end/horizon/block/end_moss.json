@@ -1,0 +1,6 @@
+{
+  "template": "minecraft:end_stone",
+  "properties": {
+    "sounds": "minecraft:moss_block"
+  }
+}

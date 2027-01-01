@@ -1,0 +1,5 @@
+{
+  "template": "minecraft:snowball",
+  "item": "powah:charged_snowball",
+  "damage": 0
+}

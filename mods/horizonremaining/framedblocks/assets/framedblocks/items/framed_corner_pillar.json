@@ -1,0 +1,10 @@
+{
+  "model": {
+    "type": "minecraft:special",
+    "base": "framedblocks:item/framed_corner_pillar",
+    "model": {
+      "type": "framedblocks:camo",
+      "frame": "framedblocks:framed_corner_pillar"
+    }
+  }
+}

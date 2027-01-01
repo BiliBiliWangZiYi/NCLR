@@ -1,0 +1,9 @@
+license = "MIT"
+id = "supplementaries"
+name = "Supplementaries"
+version = "0.1.0-alpha.1"
+description = "Unofficial Horizon port of Supplementaries (Supplementaries Team License v.1.5). Clean-room Rust rewrite with 100% original clean-room pixel-art assets."
+authors = ["MehVahdJukaar, Plantkillable", "Dawnforger (Horizon port)"]
+api = "0.2"
+side = "both"
+capabilities = ["registries"]

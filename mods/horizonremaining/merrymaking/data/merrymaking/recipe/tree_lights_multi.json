@@ -1,0 +1,14 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    "minecraft:iron_nugget",
+    "minecraft:redstone",
+    "merrymaking:green_wires",
+    "merrymaking:multi_bulbs"
+  ],
+  "result": {
+    "count": 4,
+    "id": "merrymaking:tree_lights_multi"
+  }
+}

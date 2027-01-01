@@ -1,0 +1,14 @@
+{
+  "attributefix.setting.enabled": "Enable AttributeFix",
+  "attributefix.setting.enabled.tooltip": "Apply configured attribute bound widenings on game start (requires restart).",
+  "attributefix.setting.max_health": "Max Health Cap",
+  "attributefix.setting.max_health.tooltip": "Upper bound for minecraft:max_health (default 1000000, requires restart).",
+  "attributefix.setting.armor": "Armor Cap",
+  "attributefix.setting.armor.tooltip": "Upper bound for minecraft:armor (default 1000000, requires restart).",
+  "attributefix.setting.armor_toughness": "Armor Toughness Cap",
+  "attributefix.setting.armor_toughness.tooltip": "Upper bound for minecraft:armor_toughness (default 1000000, requires restart).",
+  "attributefix.setting.attack_damage": "Attack Damage Cap",
+  "attributefix.setting.attack_damage.tooltip": "Upper bound for minecraft:attack_damage (default 1000000, requires restart).",
+  "attributefix.setting.attack_knockback": "Attack Knockback Cap",
+  "attributefix.setting.attack_knockback.tooltip": "Upper bound for minecraft:attack_knockback (default 1000000, requires restart)."
+}

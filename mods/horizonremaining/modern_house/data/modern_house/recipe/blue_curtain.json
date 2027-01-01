@@ -1,0 +1,1 @@
+{"type":"minecraft:crafting_shaped","category":"misc","pattern":["SSS","W W","W W"],"key":{"W":"minecraft:blue_wool","S":"minecraft:stick"},"result":{"id":"modern_house:blue_curtain","count":4},"group":"modern_house:curtain"}

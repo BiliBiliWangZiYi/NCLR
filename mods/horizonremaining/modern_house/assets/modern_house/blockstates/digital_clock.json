@@ -1,0 +1,1 @@
+{"variants":{"facing=north":{"model":"modern_house:block/relogio_c","y":180},"facing=south":{"model":"modern_house:block/relogio_c"},"facing=west":{"model":"modern_house:block/relogio_c","y":90},"facing=east":{"model":"modern_house:block/relogio_c","y":270}}}

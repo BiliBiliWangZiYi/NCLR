@@ -1,0 +1,17 @@
+id = "crosshairaddons"
+name = "Crosshair Addons"
+version = "2.2.3-horizon.3"
+authors = ["Walksy (original)", "ItsTheLemon (Horizon port)"]
+license = "MIT"
+api = "0.2"
+side = "client"
+capabilities = ["registries"]
+namespaces = ["crosshairaddons_walksylib"]
+ported_from = { id = "crosshairaddons", version = "2.2.3+26.3", license = "MIT", url = "https://github.com/Walksy/Crosshair-Addons" }
+
+# Native. The crosshair layer hooks do
+# what the three Java mixins did; the patches below open and close
+# the config screen and read the boosting rockets.
+description = "Small icons at your crosshair for elytra flight, rocket boost, hits, shields and aimed-at players. Unofficial Horizon port of Crosshair Addons by Walksy, https://github.com/Walksy/Crosshair-Addons."
+credits = "Original mod: Crosshair Addons by Walksy, https://modrinth.com/mod/crosshair-addons-public"
+homepage = "https://github.com/ItsTheLemon/horizon-crosshair-addons"

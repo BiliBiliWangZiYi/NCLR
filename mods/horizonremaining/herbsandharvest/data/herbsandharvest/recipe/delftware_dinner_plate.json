@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "QBQ",
+    "BQB",
+    "QBQ"
+  ],
+  "key": {
+    "B": "minecraft:blue_dye",
+    "Q": "minecraft:quartz"
+  },
+  "result": {
+    "id": "herbsandharvest:delftware_dinner_plate",
+    "count": 4
+  }
+}

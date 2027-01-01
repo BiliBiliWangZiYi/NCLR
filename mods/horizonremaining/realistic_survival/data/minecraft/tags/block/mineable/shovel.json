@@ -1,0 +1,9 @@
+{
+  "replace": false,
+  "values": [
+    {
+      "id": "realistic_survival:mulch",
+      "required": false
+    }
+  ]
+}

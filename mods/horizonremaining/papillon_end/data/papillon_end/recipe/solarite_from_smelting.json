@@ -1,0 +1,10 @@
+{
+  "type": "minecraft:smelting",
+  "category": "misc",
+  "ingredient": "papillon_end:solarite_ore",
+  "result": {
+    "id": "papillon_end:solarite"
+  },
+  "experience": 1.0,
+  "cookingtime": 200
+}

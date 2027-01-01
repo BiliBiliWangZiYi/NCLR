@@ -1,0 +1,9 @@
+{
+  "template": "minecraft:spruce_sapling",
+  "item": true,
+  "properties": {
+    "hardness": 0.0,
+    "sounds": "minecraft:grass_block",
+    "occludes": false
+  }
+}

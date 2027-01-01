@@ -1,0 +1,25 @@
+{
+  "title": "itemGroup.kotost_skilltree.jewelry",
+  "icon": "kotost_skilltree:golden_ring",
+  "items": [
+    "kotost_skilltree:copper_ring",
+    "kotost_skilltree:iron_ring",
+    "kotost_skilltree:golden_ring",
+    "kotost_skilltree:simple_necklace",
+    "kotost_skilltree:arsonist_necklace",
+    "kotost_skilltree:assassin_necklace",
+    "kotost_skilltree:fisherman_necklace",
+    "kotost_skilltree:healer_necklace",
+    "kotost_skilltree:scholar_necklace",
+    "kotost_skilltree:traveler_necklace",
+    "kotost_skilltree:quiver",
+    "kotost_skilltree:armored_quiver",
+    "kotost_skilltree:bone_quiver",
+    "kotost_skilltree:diamond_quiver",
+    "kotost_skilltree:fiery_quiver",
+    "kotost_skilltree:gilded_quiver",
+    "kotost_skilltree:healing_quiver",
+    "kotost_skilltree:silent_quiver",
+    "kotost_skilltree:toxic_quiver"
+  ]
+}

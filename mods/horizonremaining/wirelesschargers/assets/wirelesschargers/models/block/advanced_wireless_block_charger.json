@@ -1,0 +1,9 @@
+{
+  "parent": "minecraft:block/cube_bottom_top",
+  "textures": {
+    "top": "wirelesschargers:block/advanced_wireless_block_charger_top",
+    "side": "wirelesschargers:block/advanced_wireless_block_charger_side",
+    "bottom": "wirelesschargers:block/advanced_wireless_block_charger_bottom",
+    "particle": "wirelesschargers:block/advanced_wireless_block_charger_side"
+  }
+}

@@ -1,0 +1,10 @@
+// Écrit par `outils/contenu.py` : ne pas modifier à la main.
+/// Les objets du mod par onglet du mode créatif (onglet du jeu, objets).
+pub const ONGLETS: &[(&str, &[&str])] = &[
+    ("minecraft:ingredients", &["realistic_survival:fur", "realistic_survival:flax", "realistic_survival:straw", "realistic_survival:wool_lining", "realistic_survival:fur_lining", "realistic_survival:waterproof_coating", "realistic_survival:salt", "realistic_survival:barley", "realistic_survival:rye", "realistic_survival:flour", "realistic_survival:jar"]),
+    ("minecraft:natural_blocks", &["realistic_survival:flax_seeds", "realistic_survival:barley_seeds", "realistic_survival:rye_seeds", "realistic_survival:rock_salt_ore"]),
+    ("minecraft:tools_and_utilities", &["realistic_survival:towel", "realistic_survival:charcoal_filter", "realistic_survival:air_tank"]),
+    ("minecraft:food_and_drinks", &["realistic_survival:leather_canteen", "realistic_survival:insulated_canteen", "realistic_survival:herbal_tea", "realistic_survival:cold_drink", "realistic_survival:fruit_juice", "realistic_survival:rehydration_salts", "realistic_survival:cheese", "realistic_survival:salted_meat", "realistic_survival:salted_fish", "realistic_survival:smoked_meat", "realistic_survival:smoked_fish", "realistic_survival:jerky", "realistic_survival:dried_fruit", "realistic_survival:preserves"]),
+    ("minecraft:combat", &["realistic_survival:filter_mask", "realistic_survival:diving_helmet", "realistic_survival:linen_shirt", "realistic_survival:linen_trousers", "realistic_survival:linen_hat", "realistic_survival:linen_boots", "realistic_survival:straw_hat", "realistic_survival:fur_coat", "realistic_survival:fur_hat", "realistic_survival:fur_boots"]),
+    ("minecraft:functional_blocks", &["realistic_survival:winter_fleece", "realistic_survival:shade_cloth", "realistic_survival:kettle", "realistic_survival:fireplace", "realistic_survival:stove", "realistic_survival:air_pump", "realistic_survival:millstone", "realistic_survival:cask", "realistic_survival:drying_rack", "realistic_survival:hay_rack", "realistic_survival:bedding"]),
+];

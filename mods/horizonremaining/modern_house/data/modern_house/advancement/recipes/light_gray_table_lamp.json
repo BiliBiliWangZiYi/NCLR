@@ -1,0 +1,1 @@
+{"parent":"minecraft:recipes/root","criteria":{"tem":{"trigger":"minecraft:inventory_changed","conditions":{"items":[{"items":"#minecraft:wool"}]}}},"requirements":[["tem"]],"rewards":{"recipes":["modern_house:light_gray_table_lamp"]}}

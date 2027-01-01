@@ -1,0 +1,8 @@
+{
+  "type": "minecraft:brewing",
+  "input": "minecraft:glass_bottle",
+  "reagent": "cobblemon:cheri_berry",
+  "output": {
+    "id": "cobblemon:paralyze_heal"
+  }
+}

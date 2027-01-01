@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    "minecraft:bowl",
+    "herbsandharvest:cucumber",
+    "herbsandharvest:lettuce",
+    "herbsandharvest:onion",
+    "herbsandharvest:tomato",
+    "minecraft:carrot"
+  ],
+  "result": {
+    "id": "herbsandharvest:garden_salad",
+    "count": 1
+  }
+}

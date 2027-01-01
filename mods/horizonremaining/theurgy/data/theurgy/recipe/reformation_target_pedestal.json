@@ -1,0 +1,19 @@
+{
+  "category": "misc",
+  "key": {
+    "S": "#theurgy:alchemical_sulfurs",
+    "c": "#c:ingots/copper",
+    "d": "#c:gems/diamond",
+    "s": "minecraft:blackstone"
+  },
+  "pattern": [
+    "cSc",
+    "cdc",
+    "sss"
+  ],
+  "result": {
+    "count": 1,
+    "id": "theurgy:reformation_target_pedestal"
+  },
+  "type": "minecraft:crafting_shaped"
+}

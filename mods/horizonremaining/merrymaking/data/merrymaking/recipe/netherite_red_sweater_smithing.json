@@ -1,0 +1,10 @@
+{
+  "type": "minecraft:smithing_transform",
+  "addition": "minecraft:netherite_ingot",
+  "base": "merrymaking:red_ugly_christmas_sweater",
+  "result": {
+    "count": 1,
+    "id": "merrymaking:reinforced_red_ugly_christmas_sweater"
+  },
+  "template": "minecraft:netherite_upgrade_smithing_template"
+}

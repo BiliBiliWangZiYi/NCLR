@@ -1,0 +1,6 @@
+{
+  "parent": "minecraft:block/crop",
+  "textures": {
+    "crop": "realistic_survival:block/barley_stage3"
+  }
+}

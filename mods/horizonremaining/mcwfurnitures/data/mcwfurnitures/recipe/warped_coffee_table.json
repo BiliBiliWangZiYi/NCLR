@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "group": "coffee_table",
+  "pattern": [
+    "A",
+    "B"
+  ],
+  "key": {
+    "A": "minecraft:warped_stem",
+    "B": "minecraft:warped_fence"
+  },
+  "result": {
+    "count": 1,
+    "id": "mcwfurnitures:warped_coffee_table"
+  }
+}

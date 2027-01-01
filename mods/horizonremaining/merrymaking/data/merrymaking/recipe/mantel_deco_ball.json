@@ -1,0 +1,14 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    "merrymaking:tiny_spruce",
+    "minecraft:iron_ingot",
+    "minecraft:clay_ball",
+    "minecraft:red_dye"
+  ],
+  "result": {
+    "count": 1,
+    "id": "merrymaking:mantel_deco_ball"
+  }
+}

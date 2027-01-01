@@ -1,0 +1,12 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "ingredients": [
+    "minecraft:ender_pearl",
+    "mocreatures_horizon:heart_of_darkness",
+    "minecraft:glass_bottle"
+  ],
+  "result": {
+    "id": "mocreatures_horizon:essence_of_darkness",
+    "count": 1
+  }
+}

@@ -1,0 +1,44 @@
+{
+  "placement": {
+    "frequency": 0.6,
+    "horizon:min_distance_from_world_origin": 250,
+    "salt": 731846205,
+    "separation": 48,
+    "spacing": 96,
+    "type": "minecraft:random_spread"
+  },
+  "structures": [
+    {
+      "structure": "mss:tree_1",
+      "weight": 1
+    },
+    {
+      "structure": "mss:tree_2",
+      "weight": 1
+    },
+    {
+      "structure": "mss:tree_3",
+      "weight": 1
+    },
+    {
+      "structure": "mss:tree_4",
+      "weight": 1
+    },
+    {
+      "structure": "mss:tree_5",
+      "weight": 1
+    },
+    {
+      "structure": "mss:tree_6",
+      "weight": 1
+    },
+    {
+      "structure": "mss:tree_7",
+      "weight": 1
+    },
+    {
+      "structure": "mss:tree_8",
+      "weight": 1
+    }
+  ]
+}

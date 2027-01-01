@@ -1,0 +1,12 @@
+id = "seedcrackerx_continued"
+name = "SeedCrackerX Continued"
+version = "0.5.3"
+description = "Works out a world's seed from the structures and dungeons you walk past, and outlines them. Works on 26.4, where servers no longer send the hash of the seed. Some servers do not allow seed crackers: check their rules first."
+authors = ["19MisterX98 and the SeedCrackerX contributors", "KaptainWutax, Neil and Matthew Bolan (SeedFinding)", "luhnox (Horizon port)", "ThribhuwanR (26.4.1 version)"]
+license = "MIT"
+homepage = "https://github.com/ThribhuwanR/seedcrackerx-horizon"
+ported_from = { id = "seedcrackerx", version = "2.16.2", license = "MIT", url = "https://github.com/19MisterX98/SeedcrackerX" }
+api = "0.2"
+side = "client"
+# Required by the manifest format. This mod registers nothing.
+capabilities = ["registries"]

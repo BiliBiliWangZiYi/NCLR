@@ -1,0 +1,8 @@
+{
+  "parent": "minecraft:block/orientable",
+  "textures": {
+    "front": "computercraft:block/wireless_modem_advanced_front",
+    "side": "computercraft:block/wireless_modem_advanced_side",
+    "top": "computercraft:block/wireless_modem_advanced_top"
+  }
+}

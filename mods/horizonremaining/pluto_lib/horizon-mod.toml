@@ -1,0 +1,22 @@
+# PlutoLib (new-API line) — package manifest.
+# Field set validated 2026-12-12 in the packaging pass against
+# `cargo horizon-mod` built from the pinned build's own source (no such
+# tool ships in the SDK tarball): the pinned schema
+# (horizon-mod-package manifest.rs) requires `capabilities`, and a code
+# package must declare [native] to match its Cargo.toml + src/ (scalar
+# pins only here: no [[native.*]] rows and no internals, so this package
+# keeps its uses.json cross-build portability — the build-locked rows
+# live in the pluto_lib_pack package; split decision:
+# ~/workspace/mod-version-fit/VERDICT.md).
+id = "pluto_lib"
+name = "PlutoLib"
+version = "1.0.1"
+api = "0.2"
+side = "both"
+authors = ["sofia-gros"]
+license = "MIT"
+capabilities = ["registries"]
+namespaces = ["pluto"]
+description = "PlutoLib is a library that absorbs the API differences between Horizon and Sunrise. Build your mod on PlutoLib, and you can release it for both platforms. It adds no items or blocks of its own: mods such as Classic Pipes and Stellarsky are built on it, so if a mod you want to play is built on PlutoLib, you install PlutoLib alongside it."
+homepage = "https://github.com/sofia-gros/horizon-mods"
+issues = "https://github.com/sofia-gros/horizon-mods/issues"

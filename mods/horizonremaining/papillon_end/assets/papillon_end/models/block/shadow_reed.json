@@ -1,0 +1,6 @@
+{
+  "parent": "minecraft:block/cross",
+  "textures": {
+    "cross": "papillon_end:block/shadow_reed"
+  }
+}

@@ -1,0 +1,18 @@
+{
+  "model": {
+    "type": "minecraft:select",
+    "property": "minecraft:display_context",
+    "cases": [
+      {
+        "when": ["thirdperson_righthand", "thirdperson_lefthand"],
+        "model": {
+          "type": "minecraft:condition",
+          "property": "minecraft:using_item",
+          "on_true": {"type": "minecraft:empty"},
+          "on_false": {"type": "minecraft:model", "model": "civilization:item/fire_bow"}
+        }
+      }
+    ],
+    "fallback": {"type": "minecraft:model", "model": "civilization:item/fire_bow"}
+  }
+}

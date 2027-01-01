@@ -1,0 +1,11 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [ " s ", "sgs", " s " ],
+  "key": {
+    "s": "create_reborn:shaft",
+    "g": "create_reborn:gearbox"
+  },
+  "result": { "id": "createconnected:cross_connector", "count": 1 },
+  "category": "misc",
+  "group": ""
+}

@@ -1,0 +1,19 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    "minecraft:bowl",
+    [
+      "minecraft:cooked_chicken",
+      "herbsandharvest:cooked_chicken_cutlet"
+    ],
+    "minecraft:apple",
+    "herbsandharvest:caravane_wedge",
+    "herbsandharvest:lettuce",
+    "herbsandharvest:raspberry"
+  ],
+  "result": {
+    "id": "herbsandharvest:chicken_berry_salad",
+    "count": 1
+  }
+}

@@ -1,0 +1,6 @@
+{
+  "parent": "integratedscripting:block/scripting_drive",
+  "textures": {
+    "particle": "integratedscripting:block/scripting_drive_side"
+  }
+}

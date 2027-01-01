@@ -1,0 +1,9 @@
+{
+  "template": "minecraft:gravel",
+  "properties": {
+    "hardness": 0.6,
+    "explosion_resistance": 0.0,
+    "sounds": "minecraft:glass",
+    "requires_tool": false
+  }
+}

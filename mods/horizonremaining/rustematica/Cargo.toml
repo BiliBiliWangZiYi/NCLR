@@ -1,0 +1,27 @@
+[package]
+name = "port-rustematica"
+version = "1.0.4"
+edition = "2021"
+description = "Rustematica — schematic viewer and building assistant for Horizon (Minecraft Java Edition 1.20–26.3; supported schematic versions: 1.20, 1.20.1, 1.20.2, 1.20.3, 1.20.4, 1.20.5, 1.20.6, 1.21, 1.21.1, 1.21.2, 1.21.3, 1.21.4, 1.21.5, 1.21.6, 1.21.7, 1.21.8, 1.21.9, 1.21.10, 1.21.11, 26.1, 26.1.1, 26.1.2, 26.2, 26.3) / помощник постройки по схемам для Horizon"
+license = "MIT"
+authors = ["Unknownday"]
+build = false
+exclude = ["dist/**", "docs/**", ".github/**"]
+
+[lib]
+name = "rustematica"
+path = "src/lib.rs"
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+horizon-mod-api = { path = "../../../crates/horizon-mod-api" }
+flate2 = { version = "1", default-features = false, features = ["rust_backend"] }
+uuid = { version = "1", features = ["serde"] }
+
+[profile.dev]
+opt-level = 0
+debug = true
+
+[profile.release]
+opt-level = 3
+lto = true

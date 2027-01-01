@@ -1,0 +1,61 @@
+{
+  "template": "minecraft:oak_planks",
+  "item": true,
+  "properties": {
+    "hardness": 1.0,
+    "explosion_resistance": 2.0,
+    "sounds": "minecraft:oak_planks",
+    "occludes": false
+  },
+  "state_properties": {
+    "facing": {
+      "type": "enum",
+      "values": [
+        "north",
+        "south",
+        "east",
+        "west"
+      ]
+    },
+    "section": {
+      "type": "enum",
+      "values": [
+        "0",
+        "1",
+        "2",
+        "3",
+        "4"
+      ]
+    },
+    "corner": {
+      "type": "boolean"
+    },
+    "stocking": {
+      "type": "boolean"
+    },
+    "lit": {
+      "type": "boolean"
+    },
+    "type": {
+      "type": "enum",
+      "values": [
+        "empty",
+        "garland",
+        "garland_white",
+        "garland_multi",
+        "garland_web",
+        "garland_skull",
+        "garland_pumpkin",
+        "garland_bat"
+      ]
+    }
+  },
+  "default_state": {
+    "facing": "north",
+    "section": "0",
+    "corner": "false",
+    "stocking": "false",
+    "lit": "false",
+    "type": "empty"
+  }
+}

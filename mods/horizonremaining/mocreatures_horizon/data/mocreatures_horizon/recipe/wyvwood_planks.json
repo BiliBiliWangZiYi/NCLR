@@ -1,0 +1,10 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "ingredients": [
+    "mocreatures_horizon:wyvwood_log"
+  ],
+  "result": {
+    "id": "mocreatures_horizon:wyvwood_planks",
+    "count": 4
+  }
+}

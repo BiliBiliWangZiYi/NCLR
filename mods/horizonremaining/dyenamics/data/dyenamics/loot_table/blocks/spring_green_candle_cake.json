@@ -1,0 +1,15 @@
+{
+  "type": "minecraft:block",
+  "pools": [
+    {
+      "rolls": 1,
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "dyenamics:spring_green_candle"
+        }
+      ]
+    }
+  ],
+  "random_sequence": "dyenamics:blocks/spring_green_candle_cake"
+}

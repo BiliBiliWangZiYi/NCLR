@@ -1,0 +1,4 @@
+{
+  "template": "minecraft:iron_ingot",
+  "block": "createconnected:six_way_gearbox"
+}

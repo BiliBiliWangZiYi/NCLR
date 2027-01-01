@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "group": "double_cabinet",
+  "pattern": [
+    "AA",
+    "CC",
+    "AA"
+  ],
+  "key": {
+    "A": "minecraft:stripped_mangrove_log",
+    "C": "mcwfurnitures:cabinet_door"
+  },
+  "result": {
+    "count": 4,
+    "id": "mcwfurnitures:stripped_mangrove_double_kitchen_cabinet"
+  }
+}

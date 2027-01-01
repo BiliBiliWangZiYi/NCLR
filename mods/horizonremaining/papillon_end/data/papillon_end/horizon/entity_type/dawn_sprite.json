@@ -1,0 +1,14 @@
+{
+  "template": "minecraft:parrot",
+  "width": 0.35,
+  "height": 0.6,
+  "attributes": {
+    "minecraft:max_health": 20.0
+  },
+  "allowed_in_peaceful": true,
+  "sounds": {
+    "ambient": "minecraft:entity.allay.ambient_without_item",
+    "hurt": "minecraft:entity.allay.hurt",
+    "death": "minecraft:entity.allay.death"
+  }
+}

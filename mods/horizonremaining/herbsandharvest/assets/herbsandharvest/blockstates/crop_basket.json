@@ -1,0 +1,9 @@
+{
+  "multipart": [
+    {
+      "apply": {
+        "model": "herbsandharvest:block/crop_basket_base"
+      }
+    }
+  ]
+}

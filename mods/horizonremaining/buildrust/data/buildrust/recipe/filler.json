@@ -1,0 +1,20 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "btb",
+    "ycy",
+    "gCg"
+  ],
+  "key": {
+    "b": "minecraft:ink_sac",
+    "t": "buildrust:marker",
+    "y": "minecraft:yellow_dye",
+    "c": "minecraft:crafting_table",
+    "g": "buildrust:gold_gear",
+    "C": "minecraft:chest"
+  },
+  "result": {
+    "id": "buildrust:filler",
+    "count": 1
+  }
+}

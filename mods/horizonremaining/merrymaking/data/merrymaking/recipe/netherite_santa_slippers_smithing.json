@@ -1,0 +1,10 @@
+{
+  "type": "minecraft:smithing_transform",
+  "addition": "minecraft:netherite_ingot",
+  "base": "merrymaking:santa_slippers",
+  "result": {
+    "count": 1,
+    "id": "merrymaking:reinforced_santa_slippers"
+  },
+  "template": "minecraft:netherite_upgrade_smithing_template"
+}

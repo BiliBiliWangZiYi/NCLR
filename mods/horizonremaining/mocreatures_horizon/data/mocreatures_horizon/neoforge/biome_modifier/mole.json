@@ -1,0 +1,10 @@
+{
+  "type": "neoforge:add_spawns",
+  "biomes": "#mocreatures_horizon:mole_habitat",
+  "spawners": {
+    "type": "mocreatures_horizon:mole",
+    "weight": 10,
+    "minCount": 1,
+    "maxCount": 2
+  }
+}

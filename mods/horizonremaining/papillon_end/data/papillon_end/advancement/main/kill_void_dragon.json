@@ -1,0 +1,37 @@
+{
+  "criteria": {
+    "dragon": {
+      "trigger": "minecraft:player_killed_entity",
+      "conditions": {
+        "entity": {
+          "type": "minecraft:entity_properties",
+          "entity": "this",
+          "predicate": {
+            "minecraft:entity_type": "papillon_end:void_dragon"
+          }
+        }
+      }
+    }
+  },
+  "display": {
+    "icon": {
+      "id": "papillon_end:void_dragon_spawn_egg"
+    },
+    "title": {
+      "translate": "advancements.papillon_end.kill_void_dragon.title"
+    },
+    "description": {
+      "translate": "advancements.papillon_end.kill_void_dragon.description"
+    },
+    "frame": "goal"
+  },
+  "requirements": [
+    [
+      "dragon"
+    ]
+  ],
+  "parent": "papillon_end:main/dragon_scale",
+  "rewards": {
+    "experience": 150
+  }
+}

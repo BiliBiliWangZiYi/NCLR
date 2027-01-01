@@ -1,0 +1,17 @@
+{
+  "template": "minecraft:wolf",
+  "shadow_radius": 0.225,
+  "attributes": {
+    "minecraft:max_health": 10,
+    "minecraft:attack_damage": 3,
+    "minecraft:movement_speed": 0.25,
+    "minecraft:follow_range": 12,
+    "minecraft:scale": 0.5294117647058824,
+    "minecraft:safe_fall_distance": 1024
+  },
+  "sounds": {
+    "ambient": "mocreatures_horizon:entity.snake.ambient",
+    "hurt": "mocreatures_horizon:entity.snake.hurt",
+    "death": "mocreatures_horizon:entity.snake.death"
+  }
+}

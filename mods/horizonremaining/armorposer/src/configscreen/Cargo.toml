@@ -1,0 +1,12 @@
+[package]
+name = "armorposer_configscreen"
+version = "0.1.0"
+edition = "2024"
+license = "LGPL-2.1-only AND MPL-2.0"
+
+# Native mods vendor this under `src/configscreen/` beside `src/puzzleslib/` and `src/cloth/`
+# (no `[workspace]`, SDK path `../../.horizon/sdk/api/crates/horizon-mod-api`)..
+[dependencies]
+horizon-mod-api = { path = "../../../../../crates/horizon-mod-api" }
+puzzleslib = { package = "armorposer_puzzleslib", path = "../puzzleslib" }
+cloth = { package = "armorposer_cloth", path = "../cloth" }

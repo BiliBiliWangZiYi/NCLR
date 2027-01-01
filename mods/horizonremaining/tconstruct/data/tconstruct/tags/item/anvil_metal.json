@@ -1,0 +1,108 @@
+{
+  "values": [
+    {
+      "id": "tconstruct:slimesteel_block",
+      "required": false
+    },
+    {
+      "id": "tconstruct:amethyst_bronze_block",
+      "required": false
+    },
+    {
+      "id": "tconstruct:rose_gold_block",
+      "required": false
+    },
+    {
+      "id": "tconstruct:pig_iron_block",
+      "required": false
+    },
+    {
+      "id": "tconstruct:cinderslime_block",
+      "required": false
+    },
+    {
+      "id": "tconstruct:queens_slime_block",
+      "required": false
+    },
+    {
+      "id": "tconstruct:manyullyn_block",
+      "required": false
+    },
+    {
+      "id": "tconstruct:hepatizon_block",
+      "required": false
+    },
+    {
+      "id": "tconstruct:knightmetal_block",
+      "required": false
+    },
+    {
+      "id": "tconstruct:knightslime_block",
+      "required": false
+    },
+    {
+      "id": "minecraft:netherite_block",
+      "required": false
+    },
+    {
+      "id": "#forge:storage_blocks/bronze",
+      "required": false
+    },
+    {
+      "id": "#forge:storage_blocks/brass",
+      "required": false
+    },
+    {
+      "id": "#forge:storage_blocks/electrum",
+      "required": false
+    },
+    {
+      "id": "#forge:storage_blocks/invar",
+      "required": false
+    },
+    {
+      "id": "#forge:storage_blocks/constantan",
+      "required": false
+    },
+    {
+      "id": "#forge:storage_blocks/pewter",
+      "required": false
+    },
+    {
+      "id": "#forge:storage_blocks/enderium",
+      "required": false
+    },
+    {
+      "id": "#forge:storage_blocks/lumium",
+      "required": false
+    },
+    {
+      "id": "#forge:storage_blocks/signalum",
+      "required": false
+    },
+    {
+      "id": "#forge:storage_blocks/refined_glowstone",
+      "required": false
+    },
+    {
+      "id": "#forge:storage_blocks/refined_obsidian",
+      "required": false
+    },
+    {
+      "id": "#forge:storage_blocks/nicrosil",
+      "required": false
+    },
+    {
+      "id": "#forge:storage_blocks/duralumin",
+      "required": false
+    },
+    {
+      "id": "#forge:storage_blocks/bendalloy",
+      "required": false
+    },
+    {
+      "id": "#forge:storage_blocks/fiery",
+      "required": false
+    }
+  ]
+}

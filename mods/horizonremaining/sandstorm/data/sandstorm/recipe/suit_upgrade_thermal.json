@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "key": {
+    "B": "sandstorm:circuit_board",
+    "C": "sandstorm:thermal_carapace",
+    "S": "sandstorm:scrap_metal"
+  },
+  "pattern": [
+    "SCS",
+    "CBC",
+    "SCS"
+  ],
+  "result": {
+    "count": 1,
+    "id": "sandstorm:suit_upgrade_thermal"
+  }
+}

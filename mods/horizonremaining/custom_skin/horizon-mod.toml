@@ -1,0 +1,12 @@
+id = "custom_skin"
+name = "Custom Skin"
+version = "0.1.0"
+description = "Use a PNG file from your computer as your skin; other players with the mod see it too."
+authors = ["gutirodrii"]
+license = "MIT"
+homepage = "https://github.com/gutirodrii/horizon-mods-src/tree/main/custom_skin"
+# A native mod: Rust in src/, compiled by the launcher against the game build [native] pins, beside data/ and assets/.
+api = "0.2"
+side = "both"
+# registries: "May add blocks, items, mob effects and entity types to your worlds".
+capabilities = ["registries"]

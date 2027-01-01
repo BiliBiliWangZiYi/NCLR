@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "group": "bed",
+  "pattern": [
+    "###",
+    "XXX"
+  ],
+  "key": {
+    "#": "dyenamics:persimmon_wool",
+    "X": "#minecraft:planks"
+  },
+  "result": {
+    "id": "dyenamics:persimmon_bed",
+    "count": 1
+  }
+}

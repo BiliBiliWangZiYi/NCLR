@@ -1,0 +1,11 @@
+[package]
+name = "port-horizonmatica_plus"
+version = "0.6.3"
+edition = "2024"
+license = "MIT"
+publish = false
+
+[dependencies]
+# The pinned SDK's API crate, fetched into .horizon/sdk/ by any `cargo horizon-mod` command.
+horizon-mod-api = { path = "../../../crates/horizon-mod-api" }
+horizonmatica-core = { package = "horizonmatica_plus_horizonmatica_core", path = "src/core" }

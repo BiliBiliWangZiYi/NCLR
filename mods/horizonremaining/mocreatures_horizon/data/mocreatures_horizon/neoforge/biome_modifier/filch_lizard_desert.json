@@ -1,0 +1,10 @@
+{
+  "type": "neoforge:add_spawns",
+  "biomes": "#mocreatures_horizon:filch_lizard_desert",
+  "spawners": {
+    "type": "mocreatures_horizon:filch_lizard_desert",
+    "weight": 6,
+    "minCount": 1,
+    "maxCount": 2
+  }
+}

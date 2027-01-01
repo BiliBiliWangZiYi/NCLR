@@ -1,0 +1,12 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    "merrymaking:bamboo_picket_fence_gate",
+    "merrymaking:christmas_wreath_multi_lights"
+  ],
+  "result": {
+    "count": 1,
+    "id": "merrymaking:bamboo_wreath_multi_fence_gate"
+  }
+}

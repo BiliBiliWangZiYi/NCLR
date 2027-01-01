@@ -1,0 +1,49 @@
+{
+    "type": "palette",
+    "priority": 45,
+    "displayName": "text.itemswapper.palette.wood.mangrove",
+    "items": [
+        "minecraft:mangrove_log",
+        "minecraft:mangrove_wood",
+        "minecraft:stripped_mangrove_log",
+        "minecraft:stripped_mangrove_wood",
+        "minecraft:mangrove_planks",
+        "minecraft:mangrove_stairs",
+        "minecraft:mangrove_slab",
+        "minecraft:mangrove_shelf",
+        "minecraft:mangrove_trapdoor",
+        "minecraft:mangrove_door",
+        "minecraft:mangrove_fence_gate",
+        "minecraft:mangrove_fence",
+        "minecraft:mangrove_sign",
+        "minecraft:mangrove_hanging_sign",
+        "minecraft:mangrove_button",
+        "minecraft:mangrove_pressure_plate",
+        "minecraft:mangrove_boat",
+        "minecraft:mangrove_chest_boat",
+        "minecraft:mangrove_leaves",
+        "minecraft:mangrove_roots"
+    ],
+    "shortcuts": [
+        {
+            "type": "link",
+            "target": "itemswapper:v2/wood/acacia"
+        },
+        {
+            "type": "link",
+            "target": "itemswapper:v2/wood/jungle"
+        },
+        {
+            "type": "link",
+            "target": "itemswapper:v2/wood/mangrove"
+        },
+        {
+            "type": "link",
+            "target": "itemswapper:v2/wood/bamboo"
+        },
+        {
+            "type": "link",
+            "target": "itemswapper:v2/wood/cherry"
+        }
+    ]
+}

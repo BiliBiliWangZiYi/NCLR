@@ -1,0 +1,8 @@
+{
+  "type": "civilization:rubble_outcrop",
+  "rock": "obsidian",
+  "biomes": "#civilization:has_structure/obsidian_outcrop",
+  "spawn_overrides": {},
+  "step": "surface_structures",
+  "terrain_adaptation": "none"
+}

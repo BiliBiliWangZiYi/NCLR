@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "redstone",
+  "pattern": [
+    "###",
+    "#E#",
+    "###"
+  ],
+  "key": {
+    "#": "minecraft:stone",
+    "E": "minecraft:ender_pearl"
+  },
+  "result": {
+    "id": "computercraft:wireless_modem_normal",
+    "count": 1
+  }
+}

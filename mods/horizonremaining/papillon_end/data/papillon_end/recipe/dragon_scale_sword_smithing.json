@@ -1,0 +1,9 @@
+{
+  "type": "minecraft:smithing_transform",
+  "addition": "#papillon_end:dragon_scale_tool_materials",
+  "base": "papillon_end:voidite_sword",
+  "result": {
+    "id": "papillon_end:dragon_scale_sword"
+  },
+  "template": "papillon_end:draconic_upgrade_smithing_template"
+}

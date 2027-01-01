@@ -1,0 +1,9 @@
+{
+  "key.hub_atlas.minimap": "Показать / скрыть миникарту",
+  "key.hub_atlas.map": "Карта мира",
+  "key.hub_atlas.waypoint": "Новая метка здесь",
+  "key.hub_atlas.zoom_in": "Миникарта: ближе",
+  "key.hub_atlas.zoom_out": "Миникарта: дальше",
+  "key.hub_atlas.enlarge": "Увеличить миникарту (держать)",
+  "key.hub_atlas.waypoint_temp": "Временная метка здесь"
+}

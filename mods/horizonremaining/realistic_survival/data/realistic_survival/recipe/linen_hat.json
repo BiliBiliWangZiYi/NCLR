@@ -1,0 +1,15 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "equipment",
+  "pattern": [
+    "LLL",
+    "L L"
+  ],
+  "key": {
+    "L": "realistic_survival:flax"
+  },
+  "result": {
+    "id": "realistic_survival:linen_hat",
+    "count": 1
+  }
+}

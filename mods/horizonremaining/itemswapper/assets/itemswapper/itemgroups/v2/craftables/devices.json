@@ -1,0 +1,70 @@
+{
+    "type": "list",
+    "priority": 50,
+    "displayName": "text.itemswapper.list.devices",
+    "icon": "minecraft:spyglass",
+    "paletteList": true,
+    "items": [
+        "minecraft:spyglass",
+        "minecraft:clock",
+        "minecraft:compass",
+        "minecraft:recovery_compass",
+        "minecraft:map",
+        "minecraft:filled_map",
+        "minecraft:abandoned_camp_map",
+        "minecraft:buried_ancient_city_map",
+        "minecraft:buried_mineshaft_map",
+        "minecraft:buried_treasure_map",
+        "minecraft:buried_trial_chambers_map",
+        "minecraft:desert_pyramid_map",
+        "minecraft:desert_village_map",
+        "minecraft:jungle_pyramid_map",
+        "minecraft:ocean_monument_map",
+        "minecraft:plains_village_map",
+        "minecraft:savanna_village_map",
+        "minecraft:snowy_village_map",
+        "minecraft:swamp_hut_map",
+        "minecraft:taiga_village_map",
+        "minecraft:warm_ocean_ruins_map",
+        "minecraft:woodland_mansion_map",
+        "minecraft:name_tag",
+        "minecraft:lead",
+        "minecraft:fire_charge",
+        "minecraft:brush",
+        "minecraft:fishing_rod",
+        "minecraft:carrot_on_a_stick",
+        "minecraft:warped_fungus_on_a_stick",
+        "minecraft:end_crystal",
+        "minecraft:ender_eye",
+        "minecraft:experience_bottle",
+        "minecraft:trial_key",
+        "minecraft:ominous_trial_key",
+        "minecraft:ominous_bottle"
+    ],
+    "shortcuts": [
+        {
+            "type": "link",
+            "target": "itemswapper:v2/craftables/devices"
+        },
+        {
+            "type": "link",
+            "target": "itemswapper:v2/craftables/books"
+        },
+        {
+            "type": "link",
+            "target": "itemswapper:v2/craftables/buckets"
+        },
+        {
+            "type": "link",
+            "target": "itemswapper:v2/craftables/banner"
+        },
+        {
+            "type": "link",
+            "target": "itemswapper:v2/craftables/bundles"
+        },
+        {
+            "type": "link",
+            "target": "itemswapper:v2/craftables/shulkers"
+        }
+    ]
+}

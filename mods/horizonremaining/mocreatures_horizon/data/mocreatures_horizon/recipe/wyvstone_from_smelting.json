@@ -1,0 +1,10 @@
+{
+  "type": "minecraft:smelting",
+  "category": "blocks",
+  "ingredient": "mocreatures_horizon:cobbled_wyvstone",
+  "result": {
+    "id": "mocreatures_horizon:wyvstone"
+  },
+  "cookingtime": 200,
+  "experience": 0.1
+}

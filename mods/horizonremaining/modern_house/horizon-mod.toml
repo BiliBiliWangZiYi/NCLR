@@ -1,0 +1,10 @@
+id = "modern_house"
+name = "Modern House"
+version = "1.0.0"
+description = "Modern furniture that works: sofas and beds, a kitchen that stores and cooks, a TV with channels and a remote, lamps wired to switches, LED strips, a bathroom, and aquariums that grow around your fish and axolotls."
+authors = ["Victor Allbertho"]
+license = "MIT"
+credits = "Some helper code comes from lavoide's Horizon ports of Clutter (EmilSG) and Tom's Simple Storage (tom5454), MIT. Fart recording by Joseph Sardin, BigSoundBank.com (CC0)."
+api = "0.2"
+side = "both"
+capabilities = ["registries"]

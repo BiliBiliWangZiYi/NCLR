@@ -1,0 +1,12 @@
+{
+  "model": {
+    "model": "mekanismadditions:block/plastic/glow",
+    "tints": [
+      {
+        "type": "minecraft:constant",
+        "value": -8881
+      }
+    ],
+    "type": "minecraft:model"
+  }
+}

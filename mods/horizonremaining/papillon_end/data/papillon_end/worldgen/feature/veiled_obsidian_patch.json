@@ -1,0 +1,22 @@
+{
+  "type": "minecraft:disk",
+  "half_height": 1,
+  "radius": {
+    "type": "minecraft:uniform",
+    "min_inclusive": 2,
+    "max_inclusive": 4
+  },
+  "state_provider": {
+    "fallback": {
+      "id": "papillon_end:veiled_obsidian"
+    },
+    "rules": [],
+    "type": "minecraft:rule_based"
+  },
+  "target": {
+    "type": "minecraft:matching_blocks",
+    "blocks": [
+      "papillon_end:end_sand"
+    ]
+  }
+}

@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "equipment",
+  "pattern": [
+    " S ",
+    " S ",
+    "HSH"
+  ],
+  "key": {
+    "S": "mocreatures_horizon:ancient_silver_ingot",
+    "H": "mocreatures_horizon:hide"
+  },
+  "result": {
+    "id": "mocreatures_horizon:ninja_katana",
+    "count": 1
+  }
+}

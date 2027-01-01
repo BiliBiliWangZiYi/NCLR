@@ -1,0 +1,8 @@
+{
+  "bobby_horizon.settings.enabled": "Keep chunks",
+  "bobby_horizon.settings.enabled.tooltip": "Save the chunks a server sends you and show them past its view distance, as real chunks. Off by default: some servers don't allow it, so check the server's rules first.",
+  "bobby_horizon.settings.distance": "Distance (chunks)",
+  "bobby_horizon.settings.distance.tooltip": "How far around you seen chunks are kept and filled from the cache. Your render distance still caps it. More costs memory and frame time.",
+  "bobby_horizon.settings.delete_after_days": "Delete unused chunks after (days)",
+  "bobby_horizon.settings.delete_after_days.tooltip": "Cached chunks you have not seen for this many days are deleted when you join the server. 0 keeps them forever."
+}

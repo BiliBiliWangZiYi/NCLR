@@ -1,0 +1,11 @@
+{
+  "type": "minecraft:smelting",
+  "category": "blocks",
+  "ingredient": "oxidized_pressure_plates:shrouded_silent_mossy_pressure_plate",
+  "result": {
+    "count": 1,
+    "id": "oxidized_pressure_plates:mossy_pressure_plate"
+  },
+  "experience": 0.0,
+  "cookingtime": 200
+}

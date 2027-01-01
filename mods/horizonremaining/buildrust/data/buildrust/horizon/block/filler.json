@@ -1,0 +1,31 @@
+{
+  "template": "minecraft:stone",
+  "properties": {
+    "hardness": 0.5,
+    "explosion_resistance": 0.5,
+    "sounds": "minecraft:stone",
+    "requires_tool": true
+  },
+  "item": true,
+  "state_properties": {
+    "pattern": {
+      "type": "enum",
+      "values": [
+        "none",
+        "fill",
+        "clear",
+        "flatten",
+        "walls",
+        "pyramid",
+        "stairs"
+      ]
+    },
+    "active": {
+      "type": "boolean"
+    }
+  },
+  "default_state": {
+    "pattern": "none",
+    "active": "false"
+  }
+}

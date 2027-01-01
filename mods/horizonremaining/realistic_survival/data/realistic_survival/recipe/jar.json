@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "W",
+    "G"
+  ],
+  "key": {
+    "W": "#minecraft:wooden_slabs",
+    "G": "minecraft:glass"
+  },
+  "result": {
+    "id": "realistic_survival:jar",
+    "count": 1
+  }
+}

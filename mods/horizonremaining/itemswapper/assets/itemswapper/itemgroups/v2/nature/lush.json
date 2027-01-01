@@ -1,0 +1,52 @@
+{
+    "type": "palette",
+    "priority": 50,
+    "displayName": "text.itemswapper.palette.nature.lush",
+    "items": [
+        "minecraft:firefly_bush",
+        "minecraft:flowering_azalea",
+        "minecraft:azalea",
+        "minecraft:big_dripleaf",
+        "minecraft:small_dripleaf",
+        "minecraft:fern",
+        "minecraft:large_fern",
+        "minecraft:grass",
+        "minecraft:bush",
+        "minecraft:short_grass",
+        "minecraft:tall_grass",
+        "minecraft:tall_dry_grass",
+        "minecraft:short_dry_grass",
+        "minecraft:red_shrub",
+        "minecraft:sweet_berries",
+        "minecraft:dead_bush",
+        "minecraft:bamboo",
+        "minecraft:sugar_cane",
+        "minecraft:leaf_litter",
+        "minecraft:glow_berries",
+        "minecraft:pale_hanging_moss",
+        "minecraft:hanging_roots",
+        "minecraft:vine",
+        "minecraft:glow_lichen",
+        "minecraft:moss_carpet",
+        "minecraft:pale_moss_carpet",
+        "minecraft:bone_meal"
+    ],
+    "shortcuts": [
+        {
+            "type": "link",
+            "target": "itemswapper:v2/nature/natural"
+        },
+        {
+            "type": "link",
+            "target": "itemswapper:v2/nature/leaves"
+        },
+        {
+            "type": "link",
+            "target": "itemswapper:v2/nature/lush"
+        },
+        {
+            "type": "link",
+            "target": "itemswapper:v2/nature/flowers"
+        }
+    ]
+}

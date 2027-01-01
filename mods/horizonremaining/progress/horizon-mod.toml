@@ -1,0 +1,9 @@
+id = "progress"
+name = "Progress"
+version = "1.0.0"
+description = "Installs every client mod of the Progress server as dependencies, pinned by version. No code of its own."
+authors = ["roman25565"]
+license = "MIT"
+api = "0.2"
+side = "client"
+capabilities = ["registries"]

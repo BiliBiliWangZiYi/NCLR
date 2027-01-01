@@ -1,0 +1,15 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "A",
+    "S"
+  ],
+  "key": {
+    "A": "minecraft:iron_axe",
+    "S": "#minecraft:wooden_slabs"
+  },
+  "result": {
+    "id": "cookingforblockheads:cutting_board"
+  }
+}

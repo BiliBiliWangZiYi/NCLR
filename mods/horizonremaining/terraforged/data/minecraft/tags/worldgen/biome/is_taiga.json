@@ -1,0 +1,12 @@
+{
+  "replace": false,
+  "values": [
+    "reterraforged:fir_forest",
+    "reterraforged:snowy_fir_forest",
+    "reterraforged:taiga_scrub",
+    "reterraforged:snowy_taiga_scrub",
+    "reterraforged:cold_steppe",
+    "reterraforged:cold_marshland",
+    "reterraforged:frozen_marsh"
+  ]
+}

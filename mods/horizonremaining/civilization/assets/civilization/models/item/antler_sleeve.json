@@ -1,0 +1,30 @@
+{
+  "parent": "minecraft:block/block",
+  "textures": {
+    "fiber": "civilization:block/forage_fiber",
+    "yam": "civilization:block/forage_yam",
+    "particle": "civilization:block/forage_yam"
+  },
+  "display": {
+    "gui": {
+      "rotation": [
+        25,
+        330,
+        0
+      ],
+      "scale": [
+        1.25,
+        1.25,
+        1.25
+      ]
+    }
+  },
+  "elements": [
+    {"from":[5.0,4.0,5.05],"to":[11.0,12.0,6.55],"faces":{"west":{"texture":"#yam","uv":[4,2,6,14]},"east":{"texture":"#yam","uv":[4,2,6,14]},"down":{"texture":"#yam","uv":[4,4,13,6]},"up":{"texture":"#yam","uv":[4,4,13,6]},"north":{"texture":"#yam","uv":[4,2,13,14]},"south":{"texture":"#yam","uv":[4,2,13,14]}}},
+    {"from":[5.05,4.0,6.5],"to":[6.55,12.0,9.5],"faces":{"west":{"texture":"#yam","uv":[6,2,10,14]},"east":{"texture":"#yam","uv":[6,2,10,14]},"down":{"texture":"#yam","uv":[4,6,6,10]},"up":{"texture":"#yam","uv":[4,6,6,10]},"north":{"texture":"#yam","uv":[4,2,6,14]},"south":{"texture":"#yam","uv":[4,2,6,14]}}},
+    {"from":[5.0,5.7,4.775],"to":[11.0,6.3,5.225],"faces":{"west":{"texture":"#fiber","uv":[3,10,4,11]},"east":{"texture":"#fiber","uv":[3,10,4,11]},"down":{"texture":"#fiber","uv":[4,3,13,4]},"up":{"texture":"#fiber","uv":[4,3,13,4]},"north":{"texture":"#fiber","uv":[4,10,13,11]},"south":{"texture":"#fiber","uv":[4,10,13,11]}}},
+    {"from":[5.0,4.0,9.45],"to":[11.0,12.0,10.95],"faces":{"west":{"texture":"#yam","uv":[10,2,12,14]},"east":{"texture":"#yam","uv":[10,2,12,14]},"down":{"texture":"#yam","uv":[4,10,13,12]},"up":{"texture":"#yam","uv":[4,10,13,12]},"north":{"texture":"#yam","uv":[4,2,13,14]},"south":{"texture":"#yam","uv":[4,2,13,14]}}},
+    {"from":[9.45,4.0,6.5],"to":[10.95,12.0,9.5],"faces":{"west":{"texture":"#yam","uv":[6,2,10,14]},"east":{"texture":"#yam","uv":[6,2,10,14]},"down":{"texture":"#yam","uv":[10,6,12,10]},"up":{"texture":"#yam","uv":[10,6,12,10]},"north":{"texture":"#yam","uv":[10,2,12,14]},"south":{"texture":"#yam","uv":[10,2,12,14]}}},
+    {"from":[5.0,9.7,4.775],"to":[11.0,10.3,5.225],"faces":{"west":{"texture":"#fiber","uv":[3,4,4,5]},"east":{"texture":"#fiber","uv":[3,4,4,5]},"down":{"texture":"#fiber","uv":[4,3,13,4]},"up":{"texture":"#fiber","uv":[4,3,13,4]},"north":{"texture":"#fiber","uv":[4,4,13,5]},"south":{"texture":"#fiber","uv":[4,4,13,5]}}}
+  ]
+}

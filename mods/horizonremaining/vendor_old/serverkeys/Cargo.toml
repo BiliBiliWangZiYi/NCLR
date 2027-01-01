@@ -1,0 +1,13 @@
+[package]
+name = "port-serverkeys"
+version = "0.14.5"
+edition = "2024"
+publish = false
+license = "MIT"
+description = "Server keys: rebindable keys for the server's mods, the perk screen and the storage terminal"
+
+[lib]
+path = "src/lib.rs"
+
+[dependencies]
+horizon-mod-api = { path = "../../../../crates/horizon-mod-api" }

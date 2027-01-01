@@ -1,0 +1,14 @@
+{
+  "template": "minecraft:wolf",
+  "width": 1.25,
+  "height": 0.55,
+  "attributes": {
+    "minecraft:max_health": 28,
+    "minecraft:movement_speed": 0.25,
+    "minecraft:attack_damage": 7
+  },
+  "sounds": {
+    "hurt": "minecraft:entity.turtle.hurt",
+    "death": "minecraft:entity.turtle.death"
+  }
+}

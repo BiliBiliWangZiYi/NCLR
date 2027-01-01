@@ -1,0 +1,8 @@
+{
+  "variants": {
+    "facing=north": { "model": "mainframe:block/wireless_modem" },
+    "facing=east": { "model": "mainframe:block/wireless_modem", "y": 90 },
+    "facing=south": { "model": "mainframe:block/wireless_modem", "y": 180 },
+    "facing=west": { "model": "mainframe:block/wireless_modem", "y": 270 }
+  }
+}

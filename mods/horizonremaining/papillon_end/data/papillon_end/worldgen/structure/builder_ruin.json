@@ -1,0 +1,10 @@
+{
+  "type": "papillon_end:builder_structure",
+  "layout": "ruin",
+  "biomes": [
+    "papillon_end:obsidian_desert"
+  ],
+  "spawn_overrides": {},
+  "step": "surface_structures",
+  "terrain_adaptation": "none"
+}

@@ -1,0 +1,31 @@
+{
+  "template": "minecraft:stone",
+  "item": true,
+  "properties": {
+    "hardness": 2.0,
+    "explosion_resistance": 6.0,
+    "sounds": "minecraft:stone",
+    "requires_tool": true,
+    "occludes": false
+  },
+  "state_properties": {
+    "up": {
+      "type": "enum",
+      "values": [
+        "false",
+        "true"
+      ]
+    },
+    "down": {
+      "type": "enum",
+      "values": [
+        "false",
+        "true"
+      ]
+    }
+  },
+  "default_state": {
+    "up": "false",
+    "down": "false"
+  }
+}

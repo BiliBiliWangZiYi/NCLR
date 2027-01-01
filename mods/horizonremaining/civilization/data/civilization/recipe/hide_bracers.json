@@ -1,0 +1,13 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "equipment",
+  "ingredients": [
+    "civilization:rawhide_strip",
+    "civilization:bone_needle",
+    "civilization:sinew"
+  ],
+  "result": {
+    "id": "civilization:hide_bracers",
+    "count": 1
+  }
+}

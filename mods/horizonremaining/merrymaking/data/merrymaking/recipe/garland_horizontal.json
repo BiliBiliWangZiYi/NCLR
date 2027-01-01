@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "key": {
+    "B": "merrymaking:bow",
+    "L": "minecraft:spruce_leaves"
+  },
+  "pattern": [
+    "LLL",
+    "B B"
+  ],
+  "result": {
+    "count": 3,
+    "id": "merrymaking:garland_horizontal"
+  }
+}

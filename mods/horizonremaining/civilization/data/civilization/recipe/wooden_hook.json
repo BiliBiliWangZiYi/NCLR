@@ -1,0 +1,12 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "equipment",
+  "ingredients": [
+    "civilization:hardened_handle",
+    "#civilization:cutting_tools"
+  ],
+  "result": {
+    "id": "civilization:wooden_hook",
+    "count": 1
+  }
+}

@@ -1,0 +1,14 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "XXX",
+    "XXX"
+  ],
+  "key": {
+    "X": "mocreatures_horizon:silver_sandstone"
+  },
+  "result": {
+    "id": "mocreatures_horizon:silver_sandstone_wall",
+    "count": 6
+  }
+}

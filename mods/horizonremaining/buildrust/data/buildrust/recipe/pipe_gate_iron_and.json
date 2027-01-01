@@ -1,0 +1,11 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "ingredients": [
+    "buildrust:redstone_chipset",
+    "buildrust:pipe_gate_iron_or"
+  ],
+  "result": {
+    "id": "buildrust:pipe_gate_iron_and",
+    "count": 1
+  }
+}

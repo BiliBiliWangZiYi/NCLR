@@ -1,0 +1,10 @@
+[package]
+name = "port-jade_port"
+version = "26.3.5"
+license = "CC-BY-NC-SA-4.0"
+edition = "2024"
+
+[dependencies]
+horizon-mod-api = { path = "../../../crates/horizon-mod-api" }
+log = "0.4"
+regex = "1"

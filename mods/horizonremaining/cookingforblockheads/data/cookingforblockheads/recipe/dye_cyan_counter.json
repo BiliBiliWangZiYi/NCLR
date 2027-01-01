@@ -1,0 +1,11 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "building",
+  "ingredients": [
+    "#cookingforblockheads:counters",
+    "minecraft:cyan_dye"
+  ],
+  "result": {
+    "id": "cookingforblockheads:cyan_counter"
+  }
+}

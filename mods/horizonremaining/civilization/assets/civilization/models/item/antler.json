@@ -1,0 +1,28 @@
+{
+  "parent": "minecraft:block/block",
+  "textures": {
+    "pith": "civilization:block/forage_pith",
+    "yam": "civilization:block/forage_yam",
+    "particle": "civilization:block/forage_yam"
+  },
+  "display": {
+    "gui": {
+      "rotation": [
+        25,
+        330,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ]
+    }
+  },
+  "elements": [
+    {"from":[4.05,3.0,7.05],"to":[5.95,14.0,8.95],"faces":{"west":{"texture":"#yam","uv":[6,0,9,16]},"east":{"texture":"#yam","uv":[6,0,9,16]},"down":{"texture":"#yam","uv":[2,6,5,9]},"up":{"texture":"#yam","uv":[2,6,5,9]},"north":{"texture":"#yam","uv":[2,0,5,16]},"south":{"texture":"#yam","uv":[2,0,5,16]}},"rotation":{"axis":"z","angle":-22.5,"origin":[5,3,8]}},
+    {"from":[5.425,6.0,7.425],"to":[6.575,11.0,8.575],"faces":{"west":{"texture":"#pith","uv":[7,3,9,11]},"east":{"texture":"#pith","uv":[7,3,9,11]},"down":{"texture":"#pith","uv":[4,7,6,9]},"up":{"texture":"#pith","uv":[4,7,6,9]},"north":{"texture":"#pith","uv":[4,3,6,11]},"south":{"texture":"#pith","uv":[4,3,6,11]}},"rotation":{"axis":"z","angle":22.5,"origin":[6.0,6,8]}},
+    {"from":[7.025,9.0,7.425],"to":[8.175,14.0,8.575],"faces":{"west":{"texture":"#pith","uv":[7,0,9,8]},"east":{"texture":"#pith","uv":[7,0,9,8]},"down":{"texture":"#pith","uv":[6,7,8,9]},"up":{"texture":"#pith","uv":[6,7,8,9]},"north":{"texture":"#pith","uv":[6,0,8,8]},"south":{"texture":"#pith","uv":[6,0,8,8]}},"rotation":{"axis":"z","angle":-45,"origin":[7.6,9,8]}},
+    {"from":[8.625,12.0,7.425],"to":[9.775,17.0,8.575],"faces":{"west":{"texture":"#pith","uv":[7,0,9,8]},"east":{"texture":"#pith","uv":[7,0,9,8]},"down":{"texture":"#pith","uv":[9,7,11,9]},"up":{"texture":"#pith","uv":[9,7,11,9]},"north":{"texture":"#pith","uv":[9,0,11,8]},"south":{"texture":"#pith","uv":[9,0,11,8]}},"rotation":{"axis":"z","angle":22.5,"origin":[9.2,12,8]}}
+  ]
+}

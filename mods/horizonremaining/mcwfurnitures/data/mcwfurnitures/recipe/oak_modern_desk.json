@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "group": "modern_desk",
+  "pattern": [
+    "AAA",
+    "BCB"
+  ],
+  "key": {
+    "A": "minecraft:oak_log",
+    "B": "minecraft:oak_fence",
+    "C": "minecraft:stick"
+  },
+  "result": {
+    "count": 2,
+    "id": "mcwfurnitures:oak_modern_desk"
+  }
+}

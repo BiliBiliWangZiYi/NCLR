@@ -1,0 +1,57 @@
+{
+  "multipart": [
+    {
+      "apply": {
+        "model": "mekanism:block/transmitter_gen/diversion_transporter/particle"
+      }
+    },
+    {
+      "apply": {
+        "model": "mekanism:block/transmitter_gen/diversion_transporter/down_none"
+      },
+      "when": {
+        "down": "false"
+      }
+    },
+    {
+      "apply": {
+        "model": "mekanism:block/transmitter_gen/diversion_transporter/up_none"
+      },
+      "when": {
+        "up": "false"
+      }
+    },
+    {
+      "apply": {
+        "model": "mekanism:block/transmitter_gen/diversion_transporter/north_none"
+      },
+      "when": {
+        "north": "false"
+      }
+    },
+    {
+      "apply": {
+        "model": "mekanism:block/transmitter_gen/diversion_transporter/south_none"
+      },
+      "when": {
+        "south": "false"
+      }
+    },
+    {
+      "apply": {
+        "model": "mekanism:block/transmitter_gen/diversion_transporter/west_none"
+      },
+      "when": {
+        "west": "false"
+      }
+    },
+    {
+      "apply": {
+        "model": "mekanism:block/transmitter_gen/diversion_transporter/east_none"
+      },
+      "when": {
+        "east": "false"
+      }
+    }
+  ]
+}

@@ -1,0 +1,8 @@
+{
+  "template": "minecraft:cat",
+  "shadow_radius": 0.0,
+  "attributes": {
+    "minecraft:max_health": 1.0,
+    "minecraft:scale": 0.2
+  }
+}

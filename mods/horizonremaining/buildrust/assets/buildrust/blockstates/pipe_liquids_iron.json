@@ -1,0 +1,137 @@
+{
+  "multipart": [
+    {
+      "apply": {
+        "model": "buildrust:block/pipes/115_middle"
+      }
+    },
+    {
+      "when": {
+        "down": "true",
+        "facing": "down"
+      },
+      "apply": {
+        "model": "buildrust:block/pipes/115_arm",
+        "x": 90,
+        "uvlock": true
+      }
+    },
+    {
+      "when": {
+        "down": "true",
+        "facing": "up|north|south|west|east|none"
+      },
+      "apply": {
+        "model": "buildrust:block/pipes/019_arm",
+        "x": 90,
+        "uvlock": true
+      }
+    },
+    {
+      "when": {
+        "up": "true",
+        "facing": "up"
+      },
+      "apply": {
+        "model": "buildrust:block/pipes/115_arm",
+        "x": 270,
+        "uvlock": true
+      }
+    },
+    {
+      "when": {
+        "up": "true",
+        "facing": "down|north|south|west|east|none"
+      },
+      "apply": {
+        "model": "buildrust:block/pipes/019_arm",
+        "x": 270,
+        "uvlock": true
+      }
+    },
+    {
+      "when": {
+        "north": "true",
+        "facing": "north"
+      },
+      "apply": {
+        "model": "buildrust:block/pipes/115_arm"
+      }
+    },
+    {
+      "when": {
+        "north": "true",
+        "facing": "down|up|south|west|east|none"
+      },
+      "apply": {
+        "model": "buildrust:block/pipes/019_arm"
+      }
+    },
+    {
+      "when": {
+        "south": "true",
+        "facing": "south"
+      },
+      "apply": {
+        "model": "buildrust:block/pipes/115_arm",
+        "y": 180,
+        "uvlock": true
+      }
+    },
+    {
+      "when": {
+        "south": "true",
+        "facing": "down|up|north|west|east|none"
+      },
+      "apply": {
+        "model": "buildrust:block/pipes/019_arm",
+        "y": 180,
+        "uvlock": true
+      }
+    },
+    {
+      "when": {
+        "west": "true",
+        "facing": "west"
+      },
+      "apply": {
+        "model": "buildrust:block/pipes/115_arm",
+        "y": 270,
+        "uvlock": true
+      }
+    },
+    {
+      "when": {
+        "west": "true",
+        "facing": "down|up|north|south|east|none"
+      },
+      "apply": {
+        "model": "buildrust:block/pipes/019_arm",
+        "y": 270,
+        "uvlock": true
+      }
+    },
+    {
+      "when": {
+        "east": "true",
+        "facing": "east"
+      },
+      "apply": {
+        "model": "buildrust:block/pipes/115_arm",
+        "y": 90,
+        "uvlock": true
+      }
+    },
+    {
+      "when": {
+        "east": "true",
+        "facing": "down|up|north|south|west|none"
+      },
+      "apply": {
+        "model": "buildrust:block/pipes/019_arm",
+        "y": 90,
+        "uvlock": true
+      }
+    }
+  ]
+}

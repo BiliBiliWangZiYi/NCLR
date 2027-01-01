@@ -1,0 +1,14 @@
+{
+  "replace": false,
+  "values": [
+    "advancedperipherals:chat_box",
+    "advancedperipherals:player_detector",
+    "advancedperipherals:environment_detector",
+    "advancedperipherals:geo_scanner",
+    "advancedperipherals:block_reader",
+    "advancedperipherals:energy_detector",
+    "advancedperipherals:inventory_manager",
+    "advancedperipherals:nbt_storage",
+    "advancedperipherals:peripheral_casing"
+  ]
+}

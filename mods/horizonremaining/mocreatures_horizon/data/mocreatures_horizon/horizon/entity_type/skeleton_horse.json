@@ -1,0 +1,15 @@
+{
+  "template": "minecraft:zombie",
+  "shadow_radius": 0.66,
+  "sounds": {
+    "ambient": "minecraft:entity.skeleton_horse.ambient",
+    "hurt": "minecraft:entity.skeleton_horse.hurt",
+    "death": "minecraft:entity.skeleton_horse.death",
+    "step": "minecraft:entity.skeleton_horse.step"
+  },
+  "passenger_attachments": [
+    0.0,
+    1.1,
+    0.0
+  ]
+}

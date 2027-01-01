@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    " G ",
+    " I ",
+    " G "
+  ],
+  "key": {
+    "G": "minecraft:glass",
+    "I": "minecraft:gold_ingot"
+  },
+  "result": {
+    "id": "supplementaries:hourglass",
+    "count": 1
+  }
+}

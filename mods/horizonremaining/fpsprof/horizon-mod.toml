@@ -1,0 +1,9 @@
+id = "fpsprof"
+name = "FPS Profiler"
+version = "0.3.0"
+description = "Measures FPS and long frames: /fps start [seconds], /fps hud. Once a minute it sends a short summary (FPS, long frames, ping, blocks put back) to the server you play on, if that server runs fpsprof_server; off: /fps report off. Client only."
+authors = ["roman25565"]
+license = "MIT"
+api = "0.2"
+side = "client"
+capabilities = ["registries"]

@@ -1,0 +1,13 @@
+{
+  "variants": {
+    "type=bottom": {
+      "model": "dyenamicsandfriends:block/cr/luminax_amber_luminax_slab"
+    },
+    "type=top": {
+      "model": "dyenamicsandfriends:block/cr/luminax_amber_luminax_slab_top"
+    },
+    "type=double": {
+      "model": "dyenamicsandfriends:block/cr/luminax_amber_luminax_block"
+    }
+  }
+}

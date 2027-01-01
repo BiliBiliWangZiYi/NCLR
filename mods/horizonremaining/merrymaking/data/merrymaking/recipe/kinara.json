@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "key": {
+    "P": "minecraft:dark_oak_planks",
+    "S": "minecraft:dark_oak_slab"
+  },
+  "pattern": [
+    "PPP",
+    " S "
+  ],
+  "result": {
+    "count": 1,
+    "id": "merrymaking:kinara"
+  }
+}

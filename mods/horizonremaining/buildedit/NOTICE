@@ -1,0 +1,106 @@
+BuildEdit
+Copyright (C) 2026 the BuildEdit authors
+
+BuildEdit is free software: you can redistribute it and/or modify it under the terms of the GNU
+Lesser General Public License as published by the Free Software Foundation, either version 3 of
+the License, or (at your option) any later version. It comes WITHOUT ANY WARRANTY; without even
+the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. The file LICENSE has
+the text of the GNU LGPL, version 3, and of the GNU GPL, version 3, which it refers to.
+
+"Or any later version" does not hold for the parts under 1. below: they are under version 3 only.
+So the mod as a whole can be passed on under version 3; under a later version only without them.
+
+Inspired by Axiom by Moulberry. An independent project, not a port of it, and not affiliated with
+or endorsed by Axiom or Moulberry.
+
+
+Parts that follow other works
+=============================
+
+1. The Horizon port of Litematica, GNU LGPL version 3 only (SPDX: LGPL-3.0-only)
+   Copyright (C) masa, sakura-ryoko and the authors of the Horizon port
+   Original: https://github.com/maruohon/litematica, https://github.com/sakura-ryoko/litematica
+   In: src/native/ghosts.rs (how the mesher is set up), src/native/hook_world.rs (the setup of the
+   pipelines and buffers), src/files/mod.rs (`to_game` to `tag_from_game`)
+   Changed for this mod in 2026.
+
+2. Horizon, GNU LGPL version 3 or later (SPDX: LGPL-3.0-or-later)
+   Copyright (C) the Horizon authors
+   In: src/tools/brush.rs (`parallel`), src/native/apply.rs (`kept`)
+   Changed for this mod in 2026. Everything in src/native/ is compiled together with Horizon.
+
+3. AxiomPaperPlugin, MIT (the text is in LICENSE-AxiomPaperPlugin)
+   Copyright (c) 2023 Moulberry Pty Ltd
+   In: src/files/blueprint.rs (the layout of .bp files)
+   https://github.com/Moulberry/AxiomPaperPlugin
+
+4. piccolo 0.3.3, a Lua interpreter, by kyren, MIT (the text is in LICENSE-piccolo)
+   https://github.com/kyren/piccolo
+   In: src/piccolo/, with one change of our own, marked "BuildEdit:" in src/table/raw.rs
+
+5. AxiomClientAPI, MIT, Copyright (c) 2023 Moulberry
+   Only the formulas of its brush shapes were used, as facts; no code.
+
+Nothing that comes with Axiom is part of this mod: no code, pictures, presets or scripts.
+
+
+Fonts
+=====
+
+Archivo             Copyright 2020 The Archivo Project Authors
+                    (https://github.com/Omnibus-Type/Archivo)
+                    SIL Open Font License 1.1; the text is in LICENSE-Archivo
+                    The editor's windows: medium and bold, reduced to the characters needed
+                    (src/editor/fonts/)
+
+Inside the crate epaint_default_fonts, which the build fetches:
+
+Ubuntu Light        Copyright 2011 Canonical Ltd. Ubuntu Font Licence 1.0
+Hack                Copyright 2018 Source Foundry Authors, MIT; parts Copyright 2003 Bitstream Inc.,
+                    Bitstream Vera License (Reserved Font Names "Bitstream" and "Vera")
+
+
+Crates
+======
+
+This package holds source code only. The build fetches these from crates.io, each with the text of
+its licence; whoever passes on a compiled build must add those texts. Listed are the crates that
+end up in the mod on macOS, Windows or Linux (Horizon's own ones: LGPL-3.0-or-later).
+
+MIT or Apache-2.0, at your choice (some also 0BSD, BSD-2-Clause or Zlib):
+  accesskit, adler2, ahash, allocator-api2, anyhow, arrayvec, bitflags, bytemuck, cfg-if,
+  color, crc32fast, ecolor, egui, either, emath, epaint, errno, euclid, fdeflate,
+  fearless_simd, flate2, font-types, getrandom, glam, guillotiere, hashbrown, image-webp,
+  itertools, itoa, kurbo, libc, linebender_resource_handle, linux-raw-sys, lock_api, log,
+  miniz_oxide, nohash-hasher, num-traits, once_cell, parking_lot, parking_lot_core, peniko,
+  png, polycool, ppv-lite86, profiling, quick-error, rand, rand_chacha, rand_core, read-fonts,
+  rustix, scopeguard, serde, serde_core, serde_json, siphasher, skrifa, smallvec, sptr,
+  stable_deref_trait, thiserror, unicode-segmentation, uuid, vello_common, vello_cpu,
+  windows-link, zerocopy, zune-core, zune-jpeg
+
+MIT:
+  egui_dock, gc-arena, harfrust, libm, lz4_flex, phf, phf_shared, simd-adler32, zmij
+
+MIT (chosen; also offered under the Unlicense):
+  byteorder-lite, memchr
+
+Zlib:
+  foldhash, zlib-rs
+
+Unicode-3.0:
+  yoke, zerofrom
+
+(MIT OR Apache-2.0) AND OFL-1.1 AND Ubuntu-font-1.0:
+  epaint_default_fonts
+
+Apache-2.0 (chosen; also offered under GPL-2.0-only):
+  self_cell
+
+Apache-2.0:
+  unicode-general-category
+
+(MIT OR Apache-2.0) AND Unicode-3.0:
+  unicode-properties
+
+(MIT OR Apache-2.0) AND Unicode-DFS-2016:
+  unicode_names2

@@ -1,0 +1,12 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    "minecraft:book",
+    "minecraft:ender_eye"
+  ],
+  "result": {
+    "id": "papillon_end:codex",
+    "count": 1
+  }
+}

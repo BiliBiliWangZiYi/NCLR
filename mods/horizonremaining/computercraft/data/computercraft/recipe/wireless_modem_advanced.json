@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "redstone",
+  "pattern": [
+    "###",
+    "#E#",
+    "###"
+  ],
+  "key": {
+    "#": "minecraft:gold_ingot",
+    "E": "minecraft:ender_eye"
+  },
+  "result": {
+    "id": "computercraft:wireless_modem_advanced",
+    "count": 1
+  }
+}

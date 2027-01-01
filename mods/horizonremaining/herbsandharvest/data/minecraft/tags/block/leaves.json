@@ -1,0 +1,14 @@
+{
+  "replace": false,
+  "values": [
+    "herbsandharvest:avocado_fruit_leaves",
+    "herbsandharvest:cherry_fruit_leaves",
+    "herbsandharvest:fruit_leaves",
+    "herbsandharvest:lemon_fruit_leaves",
+    "herbsandharvest:lime_fruit_leaves",
+    "herbsandharvest:orange_fruit_leaves",
+    "herbsandharvest:peach_fruit_leaves",
+    "herbsandharvest:pear_fruit_leaves",
+    "herbsandharvest:plum_fruit_leaves"
+  ]
+}

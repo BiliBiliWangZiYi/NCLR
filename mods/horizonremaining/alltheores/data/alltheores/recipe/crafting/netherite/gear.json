@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    " a ",
+    "ana",
+    " a "
+  ],
+  "key": {
+    "a": "minecraft:netherite_ingot",
+    "n": "minecraft:iron_nugget"
+  },
+  "result": {
+    "id": "alltheores:netherite_gear",
+    "count": 1
+  }
+}

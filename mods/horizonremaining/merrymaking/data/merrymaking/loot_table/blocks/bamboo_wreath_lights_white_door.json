@@ -1,0 +1,25 @@
+{
+  "type": "minecraft:block",
+  "pools": [
+    {
+      "condition": {
+        "type": "minecraft:survives_explosion"
+      },
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "condition": {
+            "type": "minecraft:match_block",
+            "blocks": "merrymaking:bamboo_wreath_lights_white_door",
+            "state": {
+              "half": "lower"
+            }
+          },
+          "name": "merrymaking:bamboo_wreath_lights_white_door"
+        }
+      ],
+      "rolls": 1
+    }
+  ],
+  "random_sequence": "merrymaking:blocks/bamboo_wreath_lights_white_door"
+}

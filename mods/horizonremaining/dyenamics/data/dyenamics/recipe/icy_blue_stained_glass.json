@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "building",
+  "group": "stained_glass",
+  "pattern": [
+    "###",
+    "#D#",
+    "###"
+  ],
+  "key": {
+    "#": "minecraft:glass",
+    "D": "dyenamics:icy_blue_dye"
+  },
+  "result": {
+    "id": "dyenamics:icy_blue_stained_glass",
+    "count": 8
+  }
+}

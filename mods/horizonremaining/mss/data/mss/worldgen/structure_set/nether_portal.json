@@ -1,0 +1,16 @@
+{
+  "placement": {
+    "frequency": 0.6,
+    "horizon:min_distance_from_world_origin": 250,
+    "salt": 889985412,
+    "separation": 86,
+    "spacing": 163,
+    "type": "minecraft:random_spread"
+  },
+  "structures": [
+    {
+      "structure": "mss:nether_portal",
+      "weight": 1
+    }
+  ]
+}

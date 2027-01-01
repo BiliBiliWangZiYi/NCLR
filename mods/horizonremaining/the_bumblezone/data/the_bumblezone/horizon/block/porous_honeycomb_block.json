@@ -1,0 +1,6 @@
+{
+  "template": "minecraft:honeycomb_block",
+  "properties": {
+    "render_shape": "INVISIBLE"
+  }
+}

@@ -1,0 +1,22 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    "herbsandharvest:pan",
+    "minecraft:beef",
+    "minecraft:potato",
+    "minecraft:carrot",
+    [
+      "minecraft:brown_mushroom",
+      "minecraft:red_mushroom"
+    ],
+    "herbsandharvest:celery",
+    "herbsandharvest:onion",
+    "herbsandharvest:minced_garlic",
+    "herbsandharvest:chopped_rosemary"
+  ],
+  "result": {
+    "id": "herbsandharvest:unbaked_roast_meal",
+    "count": 1
+  }
+}

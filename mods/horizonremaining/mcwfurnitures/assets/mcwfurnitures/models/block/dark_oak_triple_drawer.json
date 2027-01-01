@@ -1,0 +1,7 @@
+{
+  "parent": "mcwfurnitures:block/tpl_wardrobe",
+  "textures": {
+    "mat": "mcwfurnitures:block/mat_dark_oak",
+    "particle": "mcwfurnitures:block/mat_dark_oak"
+  }
+}

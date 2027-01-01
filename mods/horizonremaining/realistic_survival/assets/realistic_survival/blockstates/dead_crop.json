@@ -1,0 +1,28 @@
+{
+  "variants": {
+    "fane=0,jeune=false": {
+      "model": "realistic_survival:block/dead_crop"
+    },
+    "fane=0,jeune=true": {
+      "model": "realistic_survival:block/dead_crop"
+    },
+    "fane=1,jeune=false": {
+      "model": "realistic_survival:block/dead_crop"
+    },
+    "fane=1,jeune=true": {
+      "model": "realistic_survival:block/dead_crop"
+    },
+    "fane=2,jeune=false": {
+      "model": "realistic_survival:block/dead_crop_faded"
+    },
+    "fane=2,jeune=true": {
+      "model": "realistic_survival:block/dead_crop_faded"
+    },
+    "fane=3,jeune=false": {
+      "model": "realistic_survival:block/dead_crop_faded"
+    },
+    "fane=3,jeune=true": {
+      "model": "realistic_survival:block/dead_crop_faded"
+    }
+  }
+}

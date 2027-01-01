@@ -1,0 +1,9 @@
+license = "MIT"
+id = "craftingtweaks"
+name = "Crafting Tweaks"
+version = "0.1.0-alpha.1"
+description = "Unofficial Horizon port of Crafting Tweaks (All Rights Reserved). Clean-room Rust rewrite matching ATM10 Aeronautics behavior."
+authors = ["BlayTheNinth", "Dawnforger (Horizon port)"]
+api = "0.2"
+side = "both"
+capabilities = ["registries"]

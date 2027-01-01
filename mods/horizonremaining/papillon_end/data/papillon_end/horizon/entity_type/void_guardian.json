@@ -1,0 +1,23 @@
+{
+  "template": "minecraft:ravager",
+  "width": 1.4,
+  "height": 4.5,
+  "attributes": {
+    "minecraft:max_health": 700.0,
+    "minecraft:attack_damage": 16.0,
+    "minecraft:attack_knockback": 1.5,
+    "minecraft:armor": 14.0,
+    "minecraft:follow_range": 48.0,
+    "minecraft:movement_speed": 0.3,
+    "minecraft:knockback_resistance": 1.0,
+    "minecraft:step_height": 1.5
+  },
+  "allowed_in_peaceful": false,
+  "sounds": {
+    "ambient": "papillon_end:boss.guardian.ambient",
+    "hurt": "papillon_end:boss.guardian.hurt",
+    "death": "papillon_end:boss.guardian.death",
+    "step": "none",
+    "volume": 3.0
+  }
+}

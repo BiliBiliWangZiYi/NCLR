@@ -1,0 +1,10 @@
+{
+  "title": "itemGroup.integratedscripting",
+  "icon": "integratedscripting:scripting_drive",
+  "items": [
+    "integratedscripting:mendesite",
+    "integratedscripting:scripting_drive",
+    "integratedscripting:scripting_disk",
+    "integratedscripting:part_terminal_scripting"
+  ]
+}

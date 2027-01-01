@@ -1,0 +1,10 @@
+{
+  "type": "neoforge:add_spawns",
+  "biomes": "#mocreatures_horizon:werewolf_habitat",
+  "spawners": {
+    "type": "mocreatures_horizon:werewolf_gray",
+    "weight": 2,
+    "minCount": 1,
+    "maxCount": 4
+  }
+}

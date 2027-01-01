@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "OWO",
+    "OCO",
+    "ORO"
+  ],
+  "key": {
+    "O": "minecraft:obsidian",
+    "W": "minecraft:crafting_table",
+    "C": "minecraft:chest",
+    "R": "buildrust:redstone_chipset"
+  },
+  "result": {
+    "id": "buildrust:advanced_crafting_table",
+    "count": 1
+  }
+}

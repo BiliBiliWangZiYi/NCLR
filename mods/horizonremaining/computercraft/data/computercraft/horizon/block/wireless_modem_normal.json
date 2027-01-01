@@ -1,0 +1,29 @@
+{
+  "template": "minecraft:stone",
+  "properties": {
+    "sounds": "minecraft:stone",
+    "map_color": 9,
+    "requires_tool": false
+  },
+  "state_properties": {
+    "facing": {
+      "type": "enum",
+      "values": [
+        "north",
+        "east",
+        "south",
+        "west",
+        "up",
+        "down"
+      ]
+    },
+    "on": {
+      "type": "boolean"
+    }
+  },
+  "default_state": {
+    "facing": "north",
+    "on": "false"
+  },
+  "item": true
+}

@@ -1,0 +1,14 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "equipment",
+  "ingredients": [
+    "civilization:firewood",
+    "civilization:firewood",
+    "civilization:fiber_cord",
+    "#civilization:thatch"
+  ],
+  "result": {
+    "id": "civilization:shelter",
+    "count": 1
+  }
+}

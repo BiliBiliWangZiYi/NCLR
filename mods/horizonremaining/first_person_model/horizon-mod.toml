@@ -1,0 +1,10 @@
+id = "first_person_model"
+name = "First-person Model"
+version = "1.0.0"
+description = "Renders your actual body in first person, with vanilla hands and offsets."
+authors = ["tr7zw", "sparticle"]
+license = "MIT"
+homepage = "https://github.com/Sparticle62ops/horizon-first-person-model"
+api = "0.2"
+side = "client"
+capabilities = ["registries"]

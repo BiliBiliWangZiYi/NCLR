@@ -1,0 +1,17 @@
+{
+  "category": "misc",
+  "key": {
+    "a": "solargeneration:solar_panel_advanced",
+    "b": "solargeneration:solar_core_ultimate"
+  },
+  "pattern": [
+    "aaa",
+    "aba",
+    "aaa"
+  ],
+  "result": {
+    "count": 1,
+    "id": "solargeneration:solar_panel_ultimate"
+  },
+  "type": "minecraft:crafting_shaped"
+}

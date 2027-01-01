@@ -1,0 +1,22 @@
+{
+  "item.kotost_skilltree.copper_ring": "Copper Ring",
+  "item.kotost_skilltree.iron_ring": "Iron Ring",
+  "item.kotost_skilltree.golden_ring": "Golden Ring",
+  "item.kotost_skilltree.simple_necklace": "Simple Necklace",
+  "item.kotost_skilltree.arsonist_necklace": "Arsonist's Necklace",
+  "item.kotost_skilltree.assassin_necklace": "Assassin's Necklace",
+  "item.kotost_skilltree.fisherman_necklace": "Fisherman's Necklace",
+  "item.kotost_skilltree.healer_necklace": "Healer's Necklace",
+  "item.kotost_skilltree.scholar_necklace": "Scholar's Necklace",
+  "item.kotost_skilltree.traveler_necklace": "Traveler's Necklace",
+  "item.kotost_skilltree.quiver": "Quiver",
+  "item.kotost_skilltree.armored_quiver": "Armored Quiver",
+  "item.kotost_skilltree.bone_quiver": "Bone Quiver",
+  "item.kotost_skilltree.diamond_quiver": "Diamond Quiver",
+  "item.kotost_skilltree.fiery_quiver": "Fiery Quiver",
+  "item.kotost_skilltree.gilded_quiver": "Gilded Quiver",
+  "item.kotost_skilltree.healing_quiver": "Healing Quiver",
+  "item.kotost_skilltree.silent_quiver": "Silent Quiver",
+  "item.kotost_skilltree.toxic_quiver": "Toxic Quiver",
+  "itemGroup.kotost_skilltree.jewelry": "Jewelry"
+}

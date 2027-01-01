@@ -1,0 +1,19 @@
+{
+ "variants": {
+  "facing=north": {
+   "model": "terminal_baus:block/terminal"
+  },
+  "facing=east": {
+   "model": "terminal_baus:block/terminal",
+   "y": 90
+  },
+  "facing=south": {
+   "model": "terminal_baus:block/terminal",
+   "y": 180
+  },
+  "facing=west": {
+   "model": "terminal_baus:block/terminal",
+   "y": 270
+  }
+ }
+}

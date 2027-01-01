@@ -1,0 +1,42 @@
+{
+  "textures": {
+    "particle": "sophisticatedbackpacks:block/backpack_front",
+    "front": "sophisticatedbackpacks:block/backpack_front",
+    "side": "sophisticatedbackpacks:block/backpack_side",
+    "top": "sophisticatedbackpacks:block/backpack_top"
+  },
+  "elements": [
+    {
+      "from": [
+        2,
+        0,
+        3
+      ],
+      "to": [
+        14,
+        12,
+        13
+      ],
+      "faces": {
+        "north": {
+          "texture": "#front"
+        },
+        "south": {
+          "texture": "#front"
+        },
+        "west": {
+          "texture": "#side"
+        },
+        "east": {
+          "texture": "#side"
+        },
+        "up": {
+          "texture": "#top"
+        },
+        "down": {
+          "texture": "#top"
+        }
+      }
+    }
+  ]
+}

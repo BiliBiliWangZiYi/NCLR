@@ -1,0 +1,10 @@
+{
+  "type": "neoforge:add_spawns",
+  "biomes": "#mocreatures_horizon:kitty_habitat",
+  "spawners": {
+    "type": "mocreatures_horizon:kitty_orange_tabby",
+    "weight": 1,
+    "minCount": 1,
+    "maxCount": 2
+  }
+}

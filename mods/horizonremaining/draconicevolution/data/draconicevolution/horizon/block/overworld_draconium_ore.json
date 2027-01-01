@@ -1,0 +1,10 @@
+{
+  "template": "minecraft:diamond_ore",
+  "item": true,
+  "properties": {
+    "hardness": 10.0,
+    "explosion_resistance": 15.0,
+    "sounds": "minecraft:stone",
+    "requires_tool": true
+  }
+}

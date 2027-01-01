@@ -1,0 +1,12 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "group": "icy_blue_dye",
+  "ingredients": [
+    "minecraft:white_dye",
+    "minecraft:light_blue_dye"
+  ],
+  "result": {
+    "id": "dyenamics:icy_blue_dye",
+    "count": 2
+  }
+}

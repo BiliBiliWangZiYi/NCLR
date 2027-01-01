@@ -1,0 +1,11 @@
+{
+  "category": "misc",
+  "ingredients": [
+    "solargeneration:solar_helmet_leadstone"
+  ],
+  "result": {
+    "count": 1,
+    "id": "solargeneration:solar_panel_leadstone"
+  },
+  "type": "minecraft:crafting_shapeless"
+}

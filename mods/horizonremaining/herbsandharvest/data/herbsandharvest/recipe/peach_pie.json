@@ -1,0 +1,27 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    [
+      "herbsandharvest:barley",
+      "herbsandharvest:oats_item",
+      "herbsandharvest:rice_item",
+      "herbsandharvest:rye"
+    ],
+    "herbsandharvest:butter",
+    [
+      "herbsandharvest:camel_milk_bucket",
+      "herbsandharvest:goat_milk_bucket",
+      "herbsandharvest:sheep_milk_bucket",
+      "minecraft:milk_bucket"
+    ],
+    "herbsandharvest:peach",
+    "minecraft:sugar",
+    "herbsandharvest:ground_cinnamon",
+    "herbsandharvest:ground_ginger"
+  ],
+  "result": {
+    "id": "herbsandharvest:peach_pie",
+    "count": 1
+  }
+}

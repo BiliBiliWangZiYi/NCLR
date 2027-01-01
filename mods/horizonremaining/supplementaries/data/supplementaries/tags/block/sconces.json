@@ -1,0 +1,11 @@
+{
+  "replace": false,
+  "values": [
+    "supplementaries:sconce",
+    "supplementaries:sconce_soul",
+    "supplementaries:sconce_glow",
+    "supplementaries:sconce_green",
+    "supplementaries:sconce_ender",
+    "supplementaries:sconce_lever"
+  ]
+}

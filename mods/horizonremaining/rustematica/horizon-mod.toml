@@ -1,0 +1,9 @@
+id = "rustematica"
+name = "Rustematica"
+version = "1.0.4"
+description = "Rustematica - schematic viewer and building assistant for Horizon: .litematic and Sponge .schem from Minecraft Java Edition 1.20-26.3 (supported schematic versions: 1.20, 1.20.1, 1.20.2, 1.20.3, 1.20.4, 1.20.5, 1.20.6, 1.21, 1.21.1, 1.21.2, 1.21.3, 1.21.4, 1.21.5, 1.21.6, 1.21.7, 1.21.8, 1.21.9, 1.21.10, 1.21.11, 26.1, 26.1.1, 26.1.2, 26.2, 26.3). Put schematic files into %APPDATA%\\rustematica\\schemas\\ (Windows: C:\\Users\\<name>\\AppData\\Roaming\\rustematica\\schemas\\). Textured ghost block models, world verification, materials, Easy Place, movable placements (Crosshair binding / Free placement), keybinds and chat commands. Files dropped into the schemas folder are auto-refreshed every ~2s. | Rustematica - помощник постройки по схемам для Horizon: .litematic и Sponge .schem из Minecraft Java Edition 1.20-26.3 (поддерживаемые версии схем: 1.20, 1.20.1, 1.20.2, 1.20.3, 1.20.4, 1.20.5, 1.20.6, 1.21, 1.21.1, 1.21.2, 1.21.3, 1.21.4, 1.21.5, 1.21.6, 1.21.7, 1.21.8, 1.21.9, 1.21.10, 1.21.11, 26.1, 26.1.1, 26.1.2, 26.2, 26.3). Файлы схем кладите в %APPDATA%\\rustematica\\schemas\\ (Windows: C:\\Users\\<имя>\\AppData\\Roaming\\rustematica\\schemas\\). Призрачные блоки настоящими моделями, проверка мира, материалы, Easy Place, перемещение схем (Crosshair binding / Free placement), горячие клавиши и чат-команды. Файлы в папке schemas обновляются автоматически примерно раз в 2 секунды."
+authors = ["Unknownday"]
+license = "MIT"
+api = "0.2"
+capabilities = ["registries"]
+side = "both"

@@ -1,0 +1,12 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [ "lc ", "csc", " cl" ],
+  "key": {
+    "l": "create_reborn:large_cogwheel",
+    "c": "create_reborn:cogwheel",
+    "s": "create_reborn:andesite_casing"
+  },
+  "result": { "id": "createconnected:six_way_gearbox", "count": 1 },
+  "category": "misc",
+  "group": ""
+}

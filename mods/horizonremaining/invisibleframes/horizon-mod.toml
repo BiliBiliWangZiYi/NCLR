@@ -1,0 +1,14 @@
+license = "MIT"
+# invisibleframes: a mixin bundle. As Invisible Frames 1.1.0 (Roundaround): sneak and use an item
+# frame to toggle its invisibility (the item in it stays drawn); a hit the frame accepts (a
+# player's or a projectile's) makes it visible again as it knocks the item out.
+id = "invisibleframes"
+name = "invisibleframes"
+version = "0.4.1"
+description = ""
+authors = []
+# A native mod: Rust in src/, compiled by the launcher against the game build [native] pins, beside data/ and assets/.
+api = "0.2"
+side = "both"
+# registries: "May add blocks, items, mob effects and entity types to your worlds".
+capabilities = ["registries"]

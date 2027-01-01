@@ -1,0 +1,11 @@
+id = "hitbox_colors"
+name = "Hitbox Colors"
+version = "2.0.0"
+description = "Recolours the F3+B entity hitboxes, and turns a box another colour while that entity is in your reach."
+authors = ["Nirokx"]
+license = "MIT"
+homepage = "https://github.com/Nirokx/horizon-hitbox-colors"
+issues = "https://github.com/Nirokx/horizon-hitbox-colors/issues"
+api = "0.2"
+side = "client"
+capabilities = ["registries"]

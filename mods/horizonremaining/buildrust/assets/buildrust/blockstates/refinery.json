@@ -1,0 +1,19 @@
+{
+  "variants": {
+    "facing=east": {
+      "model": "buildrust:block/refinery"
+    },
+    "facing=south": {
+      "model": "buildrust:block/refinery",
+      "y": 90
+    },
+    "facing=west": {
+      "model": "buildrust:block/refinery",
+      "y": 180
+    },
+    "facing=north": {
+      "model": "buildrust:block/refinery",
+      "y": 270
+    }
+  }
+}

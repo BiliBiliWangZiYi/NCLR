@@ -1,0 +1,21 @@
+{
+  "values": [
+    "alltheores:end_aluminum_ore",
+    "alltheores:end_cinnabar_ore",
+    "alltheores:end_fluorite_ore",
+    "alltheores:end_iridium_ore",
+    "alltheores:end_lead_ore",
+    "alltheores:end_nickel_ore",
+    "alltheores:end_osmium_ore",
+    "alltheores:end_peridot_ore",
+    "alltheores:end_platinum_ore",
+    "alltheores:end_ruby_ore",
+    "alltheores:end_salt_ore",
+    "alltheores:end_sapphire_ore",
+    "alltheores:end_silver_ore",
+    "alltheores:end_sulfur_ore",
+    "alltheores:end_tin_ore",
+    "alltheores:end_uranium_ore",
+    "alltheores:end_zinc_ore"
+  ]
+}

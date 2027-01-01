@@ -1,0 +1,17 @@
+# chat_translate: Chat Translate ("聊天翻译").
+# A client-only native mod: /translate sends a message through an
+# OpenAI-compatible API, and incoming chat is translated locally. It works on
+# any server and needs no server-side install.
+id = "chat_translate"
+name = "Chat Translate"
+version = "0.1.7"
+description = "Local chat translation through an OpenAI-compatible API. /translate (or /ts) <message> sends a translated message; incoming chat and server /say announcements are translated into your reading language. Client-only, works on any server. Includes a master switch, a system-message toggle, an off-by-default echo setting and a fold-original view. Requests carry the last 4 player-chat lines and recent player IDs as context (10-minute window, in memory only). Simplified Chinese targets use a Minecraft/server glossary prompt when a known term appears. API URL, key and optional model override come from OPENAI_BASE_URL / OPENAI_API_KEY / CHAT_TRANSLATE_MODEL. The settings Translation model list also discovers model IDs from OpenAI-compatible /v1/models endpoints on common local gateway ports at startup."
+authors = ["Awin-G"]
+license = "MIT"
+license_url = "https://github.com/Awin-G/horizon-chat-translate/blob/main/LICENSE"
+homepage = "https://github.com/Awin-G/horizon-chat-translate"
+issues = "https://github.com/Awin-G/horizon-chat-translate/issues"
+credits = "Original native mod by Awin-G. Uses an OpenAI-compatible API chosen by the player; no model, server, API key or game data is bundled. TranslateGemma is a Google model; Ollama, LM Studio, vLLM and other servers are separate projects. This project is unofficial and unaffiliated with them, Google, Mojang or the Horizon project. See NOTICE."
+api = "0.2"
+side = "client"
+capabilities = ["registries"]

@@ -1,0 +1,15 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "ggg",
+    "g g",
+    "ggg"
+  ],
+  "key": {
+    "g": "minecraft:glass"
+  },
+  "result": {
+    "id": "buildrust:tank",
+    "count": 1
+  }
+}

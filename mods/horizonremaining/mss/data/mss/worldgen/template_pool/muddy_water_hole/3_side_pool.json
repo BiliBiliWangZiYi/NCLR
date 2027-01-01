@@ -1,0 +1,18 @@
+{
+  "elements": [
+    {
+      "element": {
+        "element_type": "minecraft:single_pool_element",
+        "location": "mss:1_21_0/muddy_water_hole_side_1",
+        "locations": {
+          "1.21-26.3": "mss:1_21_0/muddy_water_hole_side_1"
+        },
+        "processors": "minecraft:empty",
+        "projection": "rigid"
+      },
+      "weight": 1
+    }
+  ],
+  "fallback": "minecraft:empty",
+  "name": "3_side_pool"
+}

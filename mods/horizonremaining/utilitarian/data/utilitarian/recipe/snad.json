@@ -1,0 +1,11 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "ingredients": [
+    "minecraft:sand",
+    "minecraft:sand"
+  ],
+  "result": {
+    "id": "utilitarian:snad",
+    "count": 1
+  }
+}

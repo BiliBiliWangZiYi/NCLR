@@ -1,0 +1,19 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    "herbsandharvest:pan",
+    "herbsandharvest:eggplant",
+    "herbsandharvest:tomato",
+    "herbsandharvest:parmesan_wedge",
+    "herbsandharvest:minced_garlic",
+    "herbsandharvest:chopped_oregano",
+    "herbsandharvest:salt",
+    "herbsandharvest:ground_peppercorn",
+    "herbsandharvest:chopped_basil"
+  ],
+  "result": {
+    "id": "herbsandharvest:unbaked_eggplant_meal",
+    "count": 1
+  }
+}

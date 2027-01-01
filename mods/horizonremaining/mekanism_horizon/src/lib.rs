@@ -1,0 +1,717 @@
+//! Mekanism for Horizon: the native half of the port.
+//!
+//! The data half (blocks, items, recipes, models, textures...) lives in `assets/` and `data/`,
+//! generated from Mekanism's own files by `tools/convert.py`. This crate adds what the data can't
+//! say: the recipe types and components Mekanism's data uses, which way blocks face when placed,
+//! and the machines themselves (energy, processing, chemicals, upgrades, menus and screens).
+
+// Struct literals of game types end with `..Default::default()` so a field a later game build
+// adds doesn't break the mod (`cargo horizon-mod check` asks for it).
+#![allow(clippy::needless_update)]
+
+/// The mod's id, as `horizon-mod.toml` and the Horizon registry name it (`mekanism` there is another
+/// author's port). Key mappings, settings and mod screens go by it. Content does not: every block,
+/// item and data id stays in Mekanism's own namespaces (`mekanism:`, `mekanismgenerators:` ...),
+/// which the manifest owns, so saved worlds and Mekanism's data keep working.
+pub(crate) const MOD_ID: &str = "mekanism_horizon";
+
+/// `id` with Mekanism's namespace when it has none. The game puts a bare id the mod declares in
+/// the mod id's namespace, which is not Mekanism's.
+pub(crate) fn mek_id(id: &str) -> std::borrow::Cow<'_, str> {
+    if id.contains(':') {
+        std::borrow::Cow::Borrowed(id)
+    } else {
+        std::borrow::Cow::Owned(format!("mekanism:{id}"))
+    }
+}
+
+/// Attach `part` to `block` as a block Part under its own kind name (`<type> (block)`).
+///
+/// The game keeps one Part of a kind per id: a type attached both as a block Part and as the
+/// Part of a block entity type with the same id (`mekanism:teleporter`) is refused at load
+/// ("attached to ... twice") and the game stops. `block_part` names the kind after the type,
+/// so a type that is both kinds of Part goes through here for its block side.
+pub(crate) fn own_block_part<P: mod_api::BlockPart>(
+    r: &mut dyn mod_api::Registrar,
+    block: mod_api::BlockKey,
+    part: P,
+) {
+    let kind: &'static str = Box::leak(format!("{} (block)", std::any::type_name::<P>()).into_boxed_str());
+    mod_api::BlocksRegistrar::attach_block_part(r, block, kind, std::sync::Arc::new(part));
+}
+
+pub mod chem_engine;
+pub mod chem_recipe;
+pub mod chemical;
+pub mod energy;
+pub mod energy_items;
+mod boiler;
+mod chem_machines;
+pub mod machine;
+mod machine_screen;
+mod upgrade_install;
+mod tweaker;
+mod sps_render;
+mod gear_model;
+pub mod recipe;
+pub mod tanks;
+pub mod transfer;
+pub mod use_prediction;
+pub mod heat;
+mod pump_screen;
+mod holiday;
+pub mod transporters;
+mod turbine;
+mod generated {
+    include!("generated/tables.rs");
+}
+mod advancements;
+mod bins;
+mod block_fx;
+mod component_recipes;
+mod facing;
+mod factories;
+mod factory_sort;
+mod fuel_generators;
+mod installers;
+mod logistics;
+mod machines;
+pub mod power;
+mod pump;
+mod configurator;
+mod cuboid;
+mod dynamic_tank;
+mod evaporation;
+mod fission;
+mod fusion;
+mod gear;
+mod bounding;
+mod miner;
+mod miner_config;
+mod teleporter;
+mod obsidian_tnt;
+mod radiation;
+mod disassembler;
+mod qio;
+mod alloys;
+mod gui;
+mod laser;
+mod induction;
+mod keep;
+mod sides;
+mod chargepad;
+mod waste_barrel;
+mod alarm;
+mod light;
+mod comparator;
+mod mb_screen;
+mod side_screen;
+mod sps;
+mod mek_build;
+mod mek_command;
+mod mekasuit;
+mod mekasuit_model;
+mod mekatool;
+pub mod modules;
+mod station;
+mod config_card;
+mod cardboard;
+mod dropper;
+mod personal;
+mod plenisher;
+mod stabilizer;
+mod liquifier;
+mod security;
+mod sorter;
+mod walkie;
+mod mob_gear;
+mod fluid_tank_item;
+mod machine_sound;
+mod gear_sound;
+mod mb_cache;
+mod mb_render;
+mod net_fill;
+mod settings;
+mod server_config;
+mod networks;
+mod portable_qio;
+mod portal_fx;
+mod balloons;
+mod readers;
+mod redstone;
+mod weapons;
+mod assemblicator;
+mod seismic;
+mod entangloporter;
+mod filters;
+mod security_tab;
+mod menu_types;
+mod text_input;
+mod world_data;
+mod oredictionificator;
+mod chem_items;
+mod frequencies;
+mod hud;
+mod helmet_hud;
+mod radial;
+mod paxel;
+mod transmitter_model;
+mod visuals;
+mod looks;
+mod retrogen;
+mod tooltips;
+mod creative;
+mod game_tests;
+
+use mod_api::{BreakBlockEvent, ServerTickEvent, ServerTickPhase, ExplosionDetonateEvent, LootDropsEvent, PlayerLoggedInEvent, ComponentTypesEvent, Flow, Hooks, HostSide, LeftClickBlockEvent, Registrar, RegistrationContext, ServerHost, TagsUpdatedEvent};
+
+#[derive(Default)]
+struct Mekanism;
+
+#[mod_api::horizon_mod]
+impl Hooks for Mekanism {
+    fn register(&self, r: &mut dyn Registrar, ctx: &RegistrationContext) {
+        // RegistrationContext.runtime crosses to wasm as None on minimal hosts (such as the
+        // standalone load verifier). Avoid unwrapping the missing runtime there.
+        game_tests::set_enabled(ctx.instance_dir().is_ok() && ctx.game_tests_enabled());
+        // Mekanism's recipe types: registered so their recipes load; the machines read the
+        // JSON themselves (`recipe.rs`). Each type is its own serializer, as in Mekanism.
+        for kind in generated::RECIPE_TYPES {
+            r.register_recipe_type(kind);
+            r.register_raw_recipe_serializer(kind, kind);
+        }
+        component_recipes::register(r);
+        facing::register(r);
+        machines::register(r);
+        chem_machines::register(r);
+        energy_items::register(r);
+        logistics::register(r);
+        fluid_tank_item::register(r);
+        fuel_generators::register(r);
+        factories::register(r);
+        bins::register(r);
+        keep::register(r);
+        pump::register(r);
+        configurator::register(r);
+        radial::register(r);
+        dynamic_tank::register(r);
+        induction::register(r);
+        evaporation::register(r);
+        sps::register(r);
+        boiler::register(r);
+        turbine::register(r);
+        fission::register(r);
+        fusion::register(r);
+        laser::register(r);
+        installers::register(r);
+        power::register(r);
+        heat::register(r);
+        transporters::register(r);
+        alloys::register(r);
+        gear::register(r);
+        bounding::register(r);
+        miner::register(r);
+        teleporter::register(r);
+        radiation::register(r);
+        helmet_hud::register(r);
+        disassembler::register(r);
+        qio::register(r);
+        modules::register(r);
+        creative::register(r);
+        mekatool::register(r);
+        paxel::register(r);
+        mekasuit::register(r);
+        station::register(r);
+        config_card::register(r);
+        cardboard::register(r);
+        dropper::register(r);
+        chargepad::register(r);
+        waste_barrel::register(r);
+        personal::register(r);
+        plenisher::register(r);
+        stabilizer::register(r);
+        liquifier::register(r);
+        security::register(r);
+        sorter::register(r);
+        entangloporter::register(r);
+        seismic::register(r);
+        assemblicator::register(r);
+        weapons::register(r);
+        readers::register(r);
+        portable_qio::register(r);
+        balloons::register(r);
+        walkie::register(r);
+        oredictionificator::register(r);
+        tweaker::register(r);
+        text_input::register(
+            r,
+            &[
+                (security::ID, security::add_trusted),
+                (heat::RESISTIVE_ID, heat::set_usage),
+                (laser::AMPLIFIER, laser::set_amp_text),
+                (fission::ID, fission::set_rate_limit),
+                (fusion::ID, fusion::set_injection),
+                (entangloporter::ID, entangloporter::set_frequency),
+                (oredictionificator::ID, oredictionificator::add_filter),
+                (miner_config::ID, miner_config::text),
+                (portable_qio::ID, portable_qio::set_search),
+                (sorter::ID, sorter::set_filter_text),
+                (teleporter::ID, teleporter::set_frequency),
+                (qio::DRIVE_ARRAY, qio::set_frequency),
+                (qio::DASHBOARD, qio::set_frequency),
+                (qio::IMPORTER, qio::set_frequency),
+                (qio::EXPORTER, qio::set_frequency),
+                (qio::REDSTONE_ADAPTER, qio::set_frequency),
+            ],
+        );
+        alarm::register(r);
+        security_tab::register(r);
+        light::register(r);
+        comparator::register(r);
+        block_fx::register(r);
+        portal_fx::register(r);
+        retrogen::register(r);
+        tooltips::register(r);
+        settings::register(r);
+        server_config::register(r);
+        // Last: after every block entity type's own Parts (the first update tag wins).
+        security_tab::attach_tags(r);
+    }
+
+    fn register_game_tests(&self, _: &dyn mod_api::Host, event: &mut mod_api::RegisterGameTestsEvent<'_>) {
+        game_tests::register(event);
+    }
+
+    fn item_tooltip(&self, host: &dyn mod_api::ClientHost, event: &mut mod_api::ItemTooltipEvent<'_>) {
+        tooltips::item_tooltip(host, event);
+    }
+
+    fn living_entity_use_item_finish(&self, host: HostSide<'_>, event: &mut mod_api::LivingEntityUseItemFinishEvent<'_>) {
+        liquifier::finish_using(host, event);
+    }
+
+    fn player_tick_pre(&self, host: HostSide<'_>, event: &mut mod_api::PlayerTickPreEvent) {
+        gear::player_tick_pre(host, event.player);
+    }
+
+    fn player_tick_post(&self, host: HostSide<'_>, event: &mut mod_api::PlayerTickPostEvent) {
+        if let HostSide::Server(server) = host {
+            radiation::player_tick(server, event.player);
+            gear::player_tick_post(HostSide::Server(server), event.player);
+            mekasuit::player_tick_post(HostSide::Server(server), event.player);
+        } else if let HostSide::Client(client) = host {
+            gear::player_tick_post(HostSide::Client(&mut *client), event.player);
+            mekasuit::player_tick_post(HostSide::Client(client), event.player);
+        }
+    }
+
+    fn living_jump_velocity(&self, context: &dyn mod_api::LoopContext, event: &mut mod_api::LivingJumpVelocityEvent<'_>) {
+        mekasuit::jump_velocity(context, event);
+    }
+
+    fn use_item_on_block(&self, host: HostSide<'_>, event: &mut mod_api::UseItemOnBlockEvent<'_>) -> Flow {
+        use_prediction::use_item_on_block(host, event)
+    }
+
+    fn living_incoming_damage(&self, level: &mut dyn mod_api::LevelRandomHost, event: &mut mod_api::LivingIncomingDamageEvent<'_>) -> Flow {
+        mekasuit::incoming_damage(&*level, event)
+    }
+
+    fn get_enchantment_level(&self, event: &mut mod_api::GetEnchantmentLevelEvent<'_>) {
+        modules::get_enchantment_level(event);
+    }
+
+    fn living_fall(&self, context: &dyn mod_api::LoopContext, event: &mut mod_api::LivingFallEvent<'_>) -> Flow {
+        gear::living_fall(context, event)
+    }
+
+    fn mod_container_viewers(&self, host: &mut dyn ServerHost, event: &mut mod_api::ModContainerViewersEvent<'_>) {
+        mb_screen::viewers(event.dimension, event.pos, event.viewers);
+        personal::viewers(host, event.dimension, event.pos, event.viewers, event.previous);
+    }
+
+    fn level_load(&self, host: &mut dyn ServerHost, event: &mut mod_api::LevelLoadEvent<'_>) {
+        world_data::level_load(host, event.dimension);
+    }
+
+    fn validate_tickets(&self, host: &mut dyn ServerHost, event: &mut mod_api::ValidateTicketsEvent<'_>) {
+        stabilizer::validate(host, event);
+    }
+
+    fn level_save(&self, host: &mut dyn ServerHost, event: &mut mod_api::LevelSaveEvent<'_>) {
+        world_data::level_save(host, event.dimension);
+    }
+
+    fn server_stopped(&self, _: &mut dyn ServerHost, _: &mut mod_api::ServerStoppedEvent) {
+        world_data::clear();
+    }
+
+    fn chunk_load(&self, host: &mut dyn ServerHost, event: &mut mod_api::ChunkLoadEvent<'_>) {
+        retrogen::chunk_load(event);
+        mek_command::chunk_event(host, event.dimension, event.chunk, "command.mekanism.chunk.loaded", vec![]);
+    }
+
+    fn chunk_unload(&self, host: &mut dyn ServerHost, event: &mut mod_api::ChunkUnloadEvent<'_>) {
+        mek_command::chunk_event(host, event.dimension, event.chunk, "command.mekanism.chunk.unloaded", vec![]);
+    }
+
+    fn chunk_ticket_level_updated(&self, host: &mut dyn ServerHost, event: &mut mod_api::ChunkTicketLevelUpdatedEvent) {
+        let Some(dimension) = event.chunk.level().dimension().id(&*host) else { return };
+        let levels = vec![
+            mod_api::Text::literal(mek_command::ticket_level(event.old).to_string()),
+            mod_api::Text::literal(mek_command::ticket_level(event.new).to_string()),
+        ];
+        mek_command::chunk_event(host, &dimension, event.chunk.pos(), "command.mekanism.chunk.ticket_level_changed", levels);
+    }
+
+    fn level_tick_post(&self, host: mod_api::HostSide, event: &mut mod_api::LevelTickPostEvent) {
+        if let mod_api::HostSide::Server(host) = host {
+            retrogen::tick(host, event.level);
+        }
+    }
+
+    fn server_tick(&self, host: &mut dyn ServerHost, event: &mut ServerTickEvent<'_>) {
+        if let ServerTickPhase::ServerTickEnd { world_running: true } = event.phase {
+            server_config::refresh(&*host);
+            fission::tick_meltdowns(host);
+            stabilizer::tick(host);
+            laser::tick(host);
+            obsidian_tnt::tick(host);
+            portable_qio::tick(host);
+        }
+    }
+
+    fn menu_clicked(&self, host: &mut dyn ServerHost, event: &mut mod_api::MenuClickedEvent) {
+        portable_qio::clicked(host, event);
+        personal::clicked(host, event);
+        miner_config::clicked(host, event);
+    }
+
+    fn menu_closed(&self, host: &mut dyn ServerHost, event: &mut mod_api::MenuClosedEvent) {
+        portable_qio::closed(host, event);
+        personal::closed(event);
+        miner_config::closed(event);
+    }
+
+    fn component_types(&self, _: &RegistrationContext, event: &mut ComponentTypesEvent<'_>) {
+        for id in generated::COMPONENT_TYPES.iter().chain(&[energy_items::COMPONENT, bins::CONTENTS, fusion::COMPONENT, keep::COMPONENT, gear::JETPACK_MODE, gear::FREE_RUNNER_MODE, gear::SCUBA_TANK_MODE, disassembler::MODE, qio::CONTENTS, teleporter::LINK, modules::CONTAINER, modules::MODULE_TYPE, config_card::COMPONENT, cardboard::COMPONENT, liquifier::COMPONENT, assemblicator::COMPONENT, portable_qio::LINK, portable_qio::GRIDS, weapons::BOW_MODE, weapons::FLAMETHROWER_MODE, dropper::FLUID, fluid_tank_item::BUCKET_MODE]) {
+            if !event.types.iter().any(|t| t == id) {
+                event.types.push(id.to_string());
+            }
+        }
+    }
+
+    fn explosion_detonate(&self, host: &mut dyn ServerHost, event: &mut ExplosionDetonateEvent<'_>) {
+        // Bins blown up keep their contents in their drop, as broken ones do.
+        for pos in event.blocks.iter() {
+            obsidian_tnt::exploded(host, *pos);
+            mb_cache::break_block(host, *pos);
+            bins::break_block(host, *pos);
+            keep::break_block(host, *pos);
+            transporters::break_block(host, *pos);
+        }
+    }
+
+    fn player_break_speed(&self, host: HostSide<'_>, event: &mut mod_api::PlayerBreakSpeedEvent) -> Flow {
+        match host {
+            HostSide::Server(h) => {
+                security_tab::break_speed(HostSide::Server(&mut *h), event);
+                disassembler::break_speed(HostSide::Server(&mut *h), event);
+                mekatool::break_speed(HostSide::Server(h), event);
+            }
+            HostSide::Client(h) => {
+                security_tab::break_speed(HostSide::Client(&mut *h), event);
+                disassembler::break_speed(HostSide::Client(&mut *h), event);
+                mekatool::break_speed(HostSide::Client(h), event);
+            }
+        }
+        if event.cancelled { Flow::Cancel } else { Flow::Continue }
+    }
+
+    fn player_destroyed_block(&self, host: &mut dyn ServerHost, event: &mut mod_api::PlayerDestroyedBlockEvent) {
+        let hardness = mod_api::HostBlockStates::block_states(&*host).destroy_speed(event.state).unwrap_or(1.0);
+        let roll = (event.pos[0].wrapping_mul(73_856_093) ^ event.pos[1].wrapping_mul(19_349_663) ^ event.pos[2].wrapping_mul(83_492_791)) as u32 as f64 / f64::from(u32::MAX);
+        disassembler::destroyed(host, hardness, roll);
+        mekatool::destroyed(host, event.pos, hardness, roll);
+    }
+
+    fn tnt_primed(&self, host: &mut dyn ServerHost, event: &mut mod_api::TntPrimedEvent) -> Flow {
+        obsidian_tnt::primed(host, event.pos);
+        Flow::Continue
+    }
+
+    fn player_shear_entity(&self, host: &mut dyn ServerHost, event: &mut mod_api::PlayerShearEntityEvent<'_>) -> Flow {
+        mekatool::shearing_entity(host, event);
+        if event.cancelled { Flow::Cancel } else { Flow::Continue }
+    }
+
+    fn explosion_start(&self, _: &mut dyn ServerHost, event: &mut mod_api::ExplosionStartEvent<'_>) -> Flow {
+        if obsidian_tnt::explosion(event.explosion.source, event.explosion.center) {
+            return Flow::Cancel;
+        }
+        Flow::Continue
+    }
+
+    fn loot_drops(&self, _: &mut dyn ServerHost, event: &mut LootDropsEvent<'_>) {
+        bins::loot_drops(event);
+        keep::loot_drops(event);
+        cardboard::loot_drops(event);
+    }
+
+    fn finalize_spawn(&self, host: &dyn mod_api::Host, event: &mut mod_api::FinalizeSpawnEvent<'_>) -> Flow {
+        mob_gear::finalize_spawn(host, event);
+        Flow::Continue
+    }
+
+    fn player_logged_in(&self, host: &mut dyn ServerHost, event: &mut PlayerLoggedInEvent<'_>) {
+        advancements::fire(host, event.player, "mekanism:logged_in");
+        holiday::logged_in(host, event.player);
+        security_tab::send_frequencies(host, Some(event.player));
+    }
+
+    fn break_block(&self, host: &mut dyn ServerHost, event: &mut BreakBlockEvent<'_>) -> Flow {
+        mekatool::breaking(host, event.pos);
+        cardboard::break_block(host, event.pos);
+        // A broken bounding block breaks its machine, which keeps its contents as if broken itself.
+        if let Some(main) = bounding::broken_main(host, event.pos) {
+            bins::break_block(host, main);
+            keep::break_block(host, main);
+            bounding::destroy_main(host, main);
+        }
+        mb_cache::break_block(host, event.pos);
+        bins::break_block(host, event.pos);
+        stabilizer::break_block(host, event.pos);
+        keep::break_block(host, event.pos);
+        transporters::break_block(host, event.pos);
+        cuboid::forget();
+        evaporation::forget();
+        sps::forget();
+        Flow::Continue
+    }
+
+    fn left_click_block(&self, host: &mut dyn ServerHost, event: &mut LeftClickBlockEvent) -> Flow {
+        bins::left_click(host, event)
+    }
+
+    fn register_commands(&self, _: &mut dyn ServerHost, event: &mut mod_api::RegisterCommandsEvent<'_>) {
+        event.commands.extend(mek_command::usages());
+    }
+
+    fn run_mod_command(&self, host: &mut dyn ServerHost, event: &mut mod_api::RunModCommandEvent<'_>) -> Flow {
+        mek_command::run(host, event.source, event.command)
+    }
+
+    fn block_animate_tick(&self, host: &mut dyn mod_api::ClientHost, event: &mut mod_api::BlockAnimateTickEvent<'_>) {
+        block_fx::animate_tick(host, event);
+    }
+
+    fn block_highlight(&self, _: &dyn mod_api::ClientHost, event: &mut mod_api::BlockHighlightEvent) -> Flow {
+        mekatool::highlighted(event.pos);
+        Flow::Continue
+    }
+
+    fn render_level_stage(&self, host: &dyn mod_api::ClientHost, event: &mut mod_api::RenderLevelStageEvent<'_>) {
+        mekatool::outline_area(host, event);
+    }
+
+    fn submit_custom_geometry(&self, host: &dyn mod_api::ClientHost, event: &mut mod_api::SubmitCustomGeometryEvent<'_>) {
+        stabilizer::draw_visuals(host, event);
+    }
+
+    fn mouse_scrolling(&self, host: &mut dyn mod_api::ClientHost, event: &mut mod_api::MouseScrollingEvent) -> Flow {
+        configurator::mouse_scrolling(host, event)
+    }
+
+    fn client_tick_post(&self, host: &mut dyn mod_api::ClientHost, event: &mut mod_api::ClientTickPostEvent) {
+        configurator::client_tick(host, event);
+        settings::client_tick(host);
+        tweaker::client_tick(host);
+        gear::client_tick(host);
+        gear_sound::end_tick(&*host);
+        text_input::client_tick(host);
+        security_tab::client_tick(host);
+        machine_screen::client_tick(host);
+        dropper::client_tick(host);
+        looks::client_tick(&*host);
+        radiation::client_tick(host);
+    }
+
+    fn register_particle_providers(&self, _: &RegistrationContext, event: &mut mod_api::RegisterParticleProvidersEvent<'_>) {
+        radiation::register_particle_providers(event);
+    }
+
+    fn standalone_models(&self, _: &RegistrationContext, event: &mut mod_api::StandaloneModelsEvent<'_>) {
+        transmitter_model::standalone_models(event);
+        visuals::standalone_models(event);
+        looks::standalone_models(event);
+        gear_model::standalone_models(event);
+    }
+
+    fn model_baking_completed(&self, host: &mut dyn mod_api::ClientHost, _: &mut mod_api::ModelBakingCompletedEvent) {
+        transmitter_model::resolve(&*host);
+        visuals::resolve(&*host);
+        looks::resolve(&*host);
+        gear_model::resolve(&*host);
+    }
+
+    fn register_special_model_renderer(&self, _: &RegistrationContext, event: &mut mod_api::RegisterSpecialModelRendererEvent<'_>) {
+        visuals::register_special(event);
+        looks::register_special(event);
+    }
+
+    fn register_block_tint_sources(&self, _: &RegistrationContext, event: &mut mod_api::RegisterBlockTintSourcesEvent<'_>) {
+        looks::register_block_tints(event);
+    }
+
+    fn register_select_item_model_property(&self, _: &RegistrationContext, event: &mut mod_api::RegisterSelectItemModelPropertyEvent<'_>) {
+        visuals::register_select(event);
+        event.properties.extend(looks::SELECTS.iter().map(|p| (*p).to_owned()));
+    }
+
+    fn item_model_property(&self, _: &dyn mod_api::ClientHost, event: &mut mod_api::ItemModelPropertyEvent<'_>) {
+        looks::condition(event);
+    }
+
+    fn register_item_tint_sources(&self, _: &RegistrationContext, event: &mut mod_api::RegisterItemTintSourcesEvent<'_>) {
+        looks::register_tints(event);
+    }
+
+    fn item_tint_source(&self, _: &dyn mod_api::ClientHost, event: &mut mod_api::ItemTintSourceEvent<'_>) {
+        looks::tint(event);
+    }
+
+    fn build_creative_mode_tab_contents(&self, host: &mut dyn mod_api::ClientHost, event: &mut mod_api::BuildCreativeModeTabContentsEvent<'_>) {
+        creative::build(&*host, event);
+    }
+
+    fn item_model_select_property(&self, _: &dyn mod_api::ClientHost, event: &mut mod_api::ItemModelSelectPropertyEvent<'_>) {
+        visuals::select(event);
+        looks::select(event);
+    }
+
+    fn register_gui_layers(&self, _: &RegistrationContext, event: &mut mod_api::RegisterGuiLayersEvent<'_>) {
+        event.layers.extend(hud::layers());
+    }
+
+    fn register_entity_layers(&self, _: &RegistrationContext, event: &mut mod_api::RegisterEntityLayersEvent<'_>) {
+        mekasuit_model::register_layers(event);
+        gear_model::register_layers(event);
+    }
+
+    fn register_entity_render_state_modifiers(&self, _: &RegistrationContext, event: &mut mod_api::RegisterEntityRenderStateModifiersEvent<'_>) {
+        mekasuit_model::register_modifiers(event);
+        gear_model::register_modifiers(event);
+        balloons::register_modifiers(event);
+    }
+
+    fn render_arm(&self, host: &dyn mod_api::ClientHost, event: &mut mod_api::RenderArmEvent<'_>) -> Flow {
+        mekasuit_model::render_arm(host, event);
+        Flow::Continue
+    }
+
+    fn register_entity_renderers(&self, _: &RegistrationContext, event: &mut mod_api::RegisterEntityRenderersEvent<'_>) {
+        balloons::register_renderers(event);
+    }
+
+    fn entity_interact(&self, host: HostSide<'_>, event: &mut mod_api::EntityInteractEvent<'_>) -> Option<mod_api::InteractionResult> {
+        balloons::interact(host, event)
+    }
+
+    fn attack_entity(&self, host: &mut dyn ServerHost, event: &mut mod_api::AttackEntityEvent<'_>) -> Flow {
+        if balloons::attacked(host, event) { Flow::Cancel } else { Flow::Continue }
+    }
+
+    fn gui_layer_draw(&self, host: &dyn mod_api::ClientHost, event: &mut mod_api::GuiLayerDrawEvent<'_>) {
+        hud::draw(host, event.layer, &mut *event.draw);
+    }
+
+    fn screen_render_post(&self, host: &dyn mod_api::ClientHost, event: &mut mod_api::ScreenRenderPostEvent<'_>) {
+        seismic::render(host, event);
+        radial::render(host, event);
+        security_tab::render(host, event);
+        machine_screen::render(host, event);
+        gui::frame_done([event.screen.rect[0], event.screen.rect[1]]);
+    }
+
+    fn screen_mouse_button_pressed_pre(&self, host: &dyn mod_api::ClientHost, event: &mut mod_api::ScreenMouseButtonPressedPreEvent<'_>) -> Flow {
+        if machine_screen::clicked(host, event) == Flow::Cancel
+            || radial::clicked(host, event) == Flow::Cancel
+            || security_tab::clicked(host, event) == Flow::Cancel
+            || dropper::clicked(host, event) == Flow::Cancel
+        {
+            return Flow::Cancel;
+        }
+        seismic::clicked(host, event)
+    }
+
+    fn screen_closing(&self, _: &dyn mod_api::ClientHost, _: &mut mod_api::ScreenClosingEvent<'_>) {
+        security_tab::closed();
+        machine_screen::closed();
+    }
+
+    fn screen_key_released_pre(&self, host: &dyn mod_api::ClientHost, event: &mut mod_api::ScreenKeyReleasedPreEvent<'_>) -> Flow {
+        radial::key_released(host, event)
+    }
+
+    fn screen_mouse_scrolled_pre(&self, host: &dyn mod_api::ClientHost, event: &mut mod_api::ScreenMouseScrolledPreEvent<'_>) -> Flow {
+        if fission::scrolled(event) == Flow::Cancel || miner_config::scrolled(event) == Flow::Cancel {
+            return Flow::Cancel;
+        }
+        seismic::scrolled(host, event)
+    }
+
+    fn screen_key_pressed_pre(&self, host: &dyn mod_api::ClientHost, event: &mut mod_api::ScreenKeyPressedPreEvent<'_>) -> Flow {
+        if matches!(tweaker::key_pressed(host, event), Flow::Cancel) {
+            return Flow::Cancel;
+        }
+        text_input::key_pressed(event)
+    }
+
+    fn screen_char_typed_pre(&self, _: &dyn mod_api::ClientHost, event: &mut mod_api::ScreenCharTypedPreEvent<'_>) -> Flow {
+        text_input::char_typed(event)
+    }
+
+    fn tags_updated(&self, host: HostSide<'_>, _: &mut TagsUpdatedEvent) {
+        match &host {
+            HostSide::Server(h) => component_recipes::bind(&**h),
+            HostSide::Client(h) => component_recipes::bind(&**h),
+        }
+        if let HostSide::Server(host) = host {
+            machines::load_recipes(host);
+            chem_machines::load_recipes(host);
+            evaporation::load_recipes(host);
+        }
+    }
+}
+
+#[cfg(test)]
+mod mod_id_tests {
+    /// Host calls keyed by the mod's id must use `MOD_ID`: `"mekanism"` there names another
+    /// author's mod on the registry, so a setting, key or screen asked for under it reads nothing.
+    #[test]
+    fn mod_id_calls_use_mod_id() {
+        let calls = [
+            "setting", "set_setting", "consume_click", "is_down", "mod_key", "mod_input_glyph", "mod_screen_open",
+            "mod_screen_open_over_menu", "mod_screen_close", "mod_screen_grab_pointer", "mod_screen_mouse_motion",
+            "open_mod_settings", "touch_buttons", "panel_items", "panel_search", "panel_style", "claim_items",
+        ];
+        let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src");
+        let mut bad = Vec::new();
+        for entry in std::fs::read_dir(&dir).unwrap() {
+            let path = entry.unwrap().path();
+            if path.extension().is_none_or(|e| e != "rs") {
+                continue;
+            }
+            let text = std::fs::read_to_string(&path).unwrap();
+            for (n, line) in text.lines().enumerate() {
+                if calls.iter().any(|c| line.contains(&format!(".{c}(\"mekanism\""))) {
+                    bad.push(format!("{}:{}", path.display(), n + 1));
+                }
+                if line.contains("block_entity_type(") && line.contains("r.block_entity_type(\"") && !line.contains("r.block_entity_type(\"mekanism") {
+                    bad.push(format!("{}:{} (bare block entity type: use crate::mek_id)", path.display(), n + 1));
+                }
+            }
+        }
+        assert!(bad.is_empty(), "use crate::MOD_ID / crate::mek_id at {bad:?}");
+    }
+}

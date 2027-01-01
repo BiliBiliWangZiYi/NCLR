@@ -1,0 +1,10 @@
+[package]
+name = "schematics-engine"
+version = "2.0.0"
+edition = "2024"
+license = "MIT"
+description = "Schematic formats, placements, transforms and menus, free of the game's types"
+publish = false
+
+[dependencies]
+flate2 = { version = "1.1.10", default-features = false, features = ["zlib-rs", "runtime_detection"] }

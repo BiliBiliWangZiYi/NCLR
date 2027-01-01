@@ -1,0 +1,11 @@
+license = "MIT"
+# Horizon Content Mod Manifest (API 0.2)
+
+id = "oxidized_pressure_plates"
+name = "Oxidized Pressure Plates"
+version = "0.1.10"
+description = "Pressure plates that only players or only mobs can press, with silent and shrouded variants."
+authors = ["Taylor Gratzer (@Nickardson)", "Jonathan Stoff (@JonathanLStoff)", "Rekkit Contributors"]
+api = "0.2"
+side = "both"
+capabilities = ["registries"]

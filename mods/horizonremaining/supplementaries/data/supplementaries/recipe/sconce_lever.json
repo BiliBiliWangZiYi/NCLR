@@ -1,0 +1,15 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "S",
+    "L"
+  ],
+  "key": {
+    "S": "supplementaries:sconce",
+    "L": "minecraft:lever"
+  },
+  "result": {
+    "id": "supplementaries:sconce_lever",
+    "count": 1
+  }
+}

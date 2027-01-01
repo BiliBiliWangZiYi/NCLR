@@ -1,0 +1,43 @@
+{
+    "type": "palette",
+    "priority": 50,
+    "displayName": "text.itemswapper.palette.color.green",
+    "items": [
+        "minecraft:green_dye",
+        "minecraft:green_concrete_powder",
+        "minecraft:green_concrete",
+        "minecraft:green_concrete_slab",
+        "minecraft:green_concrete_stairs",
+        "minecraft:green_terracotta",
+        "minecraft:green_glazed_terracotta",
+        "minecraft:green_wool",
+        "minecraft:green_wool_slab",
+        "minecraft:green_wool_stairs",
+        "minecraft:green_carpet",
+        "minecraft:green_stained_glass",
+        "minecraft:green_stained_glass_pane",
+        "minecraft:green_candle",
+        "minecraft:green_banner",
+        "minecraft:green_bed",
+        "minecraft:green_harness",
+        "minecraft:green_cushion"
+    ],
+    "shortcuts": [
+        {
+            "type": "link",
+            "target": "itemswapper:v2/colors/light_blue"
+        },
+        {
+            "type": "link",
+            "target": "itemswapper:v2/colors/cyan"
+        },
+        {
+            "type": "link",
+            "target": "itemswapper:v2/colors/green"
+        },
+        {
+            "type": "link",
+            "target": "itemswapper:v2/colors/lime"
+        }
+    ]
+}

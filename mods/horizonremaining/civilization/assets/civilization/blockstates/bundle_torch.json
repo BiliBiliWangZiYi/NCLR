@@ -1,0 +1,12 @@
+{
+  "variants": {
+    "lit=false": {
+      "model": "civilization:block/bundle_torch",
+      "y": 0
+    },
+    "lit=true": {
+      "model": "civilization:block/bundle_torch_lit",
+      "y": 0
+    }
+  }
+}

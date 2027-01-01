@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "key": {
+    "p": "tconstruct:pattern",
+    "w": "#tconstruct:planklike"
+  },
+  "pattern": [
+    "ppp",
+    "w w",
+    "w w"
+  ],
+  "texture": "w",
+  "match_all": true,
+  "result": {
+    "id": "tconstruct:tinker_station"
+  }
+}

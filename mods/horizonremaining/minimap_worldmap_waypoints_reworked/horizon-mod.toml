@@ -1,0 +1,12 @@
+id = "minimap_worldmap_waypoints_reworked"
+name = "Minimap, Worldmap and waypoints reworked"
+version = "0.8.2"
+description = "Minimap, world map, LOD terrain, waypoints and saved maps."
+authors = ["daniliammo", "Gurov08ruS"]
+license = "GPL-3.0-only"
+homepage = "https://github.com/Gurov08ruS/Minimap-Worldmap-and-waypoints-reworked"
+# A native mod: Rust in src/, compiled by the launcher against the game build [native] pins, beside data/ and assets/.
+api = "0.2"
+side = "client"
+# registries: "May add blocks, items, mob effects and entity types to your worlds".
+capabilities = ["registries"]

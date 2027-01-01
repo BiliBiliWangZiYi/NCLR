@@ -1,0 +1,19 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    " T ",
+    "IBI",
+    " C "
+  ],
+  "key": {
+    "T": "minecraft:crafting_table",
+    "I": "minecraft:iron_ingot",
+    "B": "sophisticatedbackpacks:upgrade_base",
+    "C": "minecraft:chest"
+  },
+  "result": {
+    "id": "sophisticatedbackpacks:crafting_upgrade",
+    "count": 1
+  }
+}

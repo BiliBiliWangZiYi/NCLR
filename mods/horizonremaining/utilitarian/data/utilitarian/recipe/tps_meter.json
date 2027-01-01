@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    " C ",
+    "COC",
+    " C "
+  ],
+  "key": {
+    "C": "minecraft:comparator",
+    "O": "minecraft:obsidian"
+  },
+  "result": {
+    "id": "utilitarian:tps_meter",
+    "count": 1
+  }
+}

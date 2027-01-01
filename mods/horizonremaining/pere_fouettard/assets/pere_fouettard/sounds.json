@@ -1,0 +1,11 @@
+{
+  "musique.noel": {
+    "sounds": [
+      {
+        "name": "pere_fouettard:musique/noel",
+        "volume": 1.0,
+        "stream": true
+      }
+    ]
+  }
+}

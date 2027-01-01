@@ -1,0 +1,12 @@
+{
+  "variants": {
+    "fruited=true": {
+      "model": "civilization:block/wild_fig_bush",
+      "y": 0
+    },
+    "fruited=false": {
+      "model": "civilization:block/wild_fig_bush_bare",
+      "y": 0
+    }
+  }
+}

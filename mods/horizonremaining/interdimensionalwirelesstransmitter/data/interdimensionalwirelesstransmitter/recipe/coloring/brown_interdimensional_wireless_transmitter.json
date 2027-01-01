@@ -1,0 +1,12 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    "#interdimensionalwirelesstransmitter:interdimensional_wireless_transmitters",
+    "#c:dyes/brown"
+  ],
+  "result": {
+    "count": 1,
+    "id": "interdimensionalwirelesstransmitter:brown_interdimensional_wireless_transmitter"
+  }
+}

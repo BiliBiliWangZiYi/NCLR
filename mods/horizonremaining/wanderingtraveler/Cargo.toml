@@ -1,0 +1,9 @@
+[package]
+name = "port-wanderingtraveler"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+[dependencies]
+# The pinned SDK's API crate, fetched into .horizon/sdk/ by any `cargo horizon-mod` command.
+horizon-mod-api = { path = "../../../crates/horizon-mod-api" }

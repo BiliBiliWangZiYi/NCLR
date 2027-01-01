@@ -1,0 +1,35 @@
+{
+    "components": {
+        "gravity/initial": {
+            "range": [
+                0.5,
+                0.76
+            ]
+        },
+        "lifetime": {
+            "range": [
+                18,
+                82
+            ]
+        },
+        "velocity/decay": [
+            0.98,
+            0.98,
+            0.98
+        ],
+        "physics/bounciness": {
+            "values": [
+                0,
+                0,
+                0,
+                0,
+                0.4,
+                0.5
+            ]
+        },
+        "physics/bounciness_decay": 0.0,
+        "physics/friction": 0.6,
+        "physics/collision_size": 1.5,
+        "appearance": "moss_clump/moss"
+    }
+}

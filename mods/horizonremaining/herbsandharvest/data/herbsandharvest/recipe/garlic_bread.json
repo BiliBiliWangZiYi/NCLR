@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    [
+      "herbsandharvest:barley_loaf",
+      "herbsandharvest:rye_loaf",
+      "herbsandharvest:pumpernickel_loaf",
+      "herbsandharvest:garlic_bread"
+    ],
+    "herbsandharvest:butter",
+    "herbsandharvest:minced_garlic"
+  ],
+  "result": {
+    "id": "herbsandharvest:garlic_bread",
+    "count": 1
+  }
+}

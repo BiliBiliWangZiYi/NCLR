@@ -1,0 +1,11 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    "#c:ingots/uranium"
+  ],
+  "result": {
+    "id": "alltheores:uranium_nugget",
+    "count": 9
+  }
+}

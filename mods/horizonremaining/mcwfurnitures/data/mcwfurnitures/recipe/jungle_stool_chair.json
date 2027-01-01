@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "group": "stool_chair",
+  "pattern": [
+    "A",
+    "A",
+    "B"
+  ],
+  "key": {
+    "A": "minecraft:jungle_log",
+    "B": "minecraft:jungle_fence"
+  },
+  "result": {
+    "count": 1,
+    "id": "mcwfurnitures:jungle_stool_chair"
+  }
+}

@@ -1,0 +1,14 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "equipment",
+  "ingredients": [
+    "civilization:fiber_cord",
+    "civilization:plant_fiber",
+    "civilization:plant_fiber",
+    "civilization:plant_fiber"
+  ],
+  "result": {
+    "id": "civilization:gathering_basket",
+    "count": 1
+  }
+}

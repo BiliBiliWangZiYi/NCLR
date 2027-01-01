@@ -1,0 +1,40 @@
+{
+  "template": "minecraft:apple",
+  "max_stack_size": 64,
+  "components": {
+    "minecraft:food": {
+      "nutrition": 1,
+      "saturation": 0.2
+    },
+    "minecraft:consumable": {
+      "animation": "eat",
+      "consume_seconds": 0.6,
+      "has_consume_particles": true,
+      "sound": "minecraft:entity.generic.eat",
+      "on_consume_effects": [
+        {
+          "type": "minecraft:apply_effects",
+          "effects": [
+            {
+              "id": "minecraft:speed",
+              "duration": 80,
+              "amplifier": 0
+            }
+          ],
+          "probability": 1
+        },
+        {
+          "type": "minecraft:apply_effects",
+          "effects": [
+            {
+              "id": "minecraft:nausea",
+              "duration": 80,
+              "amplifier": 0
+            }
+          ],
+          "probability": 0.15
+        }
+      ]
+    }
+  }
+}

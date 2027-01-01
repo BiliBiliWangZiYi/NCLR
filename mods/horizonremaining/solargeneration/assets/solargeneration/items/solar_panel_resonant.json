@@ -1,0 +1,6 @@
+{
+  "model": {
+    "model": "solargeneration:item/solar_panel_resonant",
+    "type": "minecraft:model"
+  }
+}

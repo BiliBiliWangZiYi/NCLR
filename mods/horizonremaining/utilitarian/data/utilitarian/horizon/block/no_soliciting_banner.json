@@ -1,0 +1,10 @@
+{
+  "template": "minecraft:white_banner",
+  "wall_block": "utilitarian:no_soliciting_wall_banner",
+  "properties": {
+    "hardness": 1.0,
+    "explosion_resistance": 1.0,
+    "sounds": "minecraft:oak_planks",
+    "occludes": false
+  }
+}

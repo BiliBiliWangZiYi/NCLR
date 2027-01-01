@@ -1,0 +1,15 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    "papillon_end:ender_shard",
+    "papillon_end:ender_shard",
+    "papillon_end:ender_shard",
+    "papillon_end:ender_shard",
+    "minecraft:ender_pearl"
+  ],
+  "result": {
+    "id": "papillon_end:void_pearl",
+    "count": 1
+  }
+}

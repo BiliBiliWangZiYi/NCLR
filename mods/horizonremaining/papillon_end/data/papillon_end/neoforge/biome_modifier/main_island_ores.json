@@ -1,0 +1,10 @@
+{
+  "type": "neoforge:add_features",
+  "biomes": [
+    "minecraft:the_end"
+  ],
+  "features": [
+    "papillon_end:ore_ender_shard"
+  ],
+  "step": "underground_ores"
+}

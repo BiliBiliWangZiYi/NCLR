@@ -1,0 +1,8 @@
+{
+  "parent": "minecraft:block/outer_stairs",
+  "textures": {
+    "bottom": "dyenamicsandfriends:block/cr_glow_conifer",
+    "top": "dyenamicsandfriends:block/cr_glow_conifer",
+    "side": "dyenamicsandfriends:block/cr_glow_conifer"
+  }
+}

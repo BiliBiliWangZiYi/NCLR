@@ -1,0 +1,6 @@
+{
+ "parent": "minecraft:item/generated",
+ "textures": {
+  "layer0": "terminal_baus:item/terminal_de_mao"
+ }
+}

@@ -1,0 +1,12 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "group": "seeds",
+  "ingredients": [
+    "herbsandharvest:lettuce"
+  ],
+  "result": {
+    "id": "herbsandharvest:lettuce_seeds",
+    "count": 1
+  }
+}

@@ -1,0 +1,8 @@
+{
+  "parent": "minecraft:block/stairs",
+  "textures": {
+    "bottom": "papillon_end:block/dawnstone_bricks",
+    "side": "papillon_end:block/dawnstone_bricks",
+    "top": "papillon_end:block/dawnstone_bricks"
+  }
+}

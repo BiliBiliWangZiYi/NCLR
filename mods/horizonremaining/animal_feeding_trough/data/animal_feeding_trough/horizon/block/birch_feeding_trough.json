@@ -1,0 +1,40 @@
+{
+  "template": "minecraft:birch_planks",
+  "item": true,
+  "properties": {
+    "hardness": 0.2,
+    "explosion_resistance": 0.2,
+    "occludes": false
+  },
+  "state_properties": {
+    "level": {
+      "type": "enum",
+      "values": [
+        "0",
+        "1",
+        "2",
+        "3",
+        "4"
+      ]
+    },
+    "waterlogged": {
+      "type": "boolean"
+    }
+  },
+  "default_state": {
+    "level": "0",
+    "waterlogged": "false"
+  },
+  "shapes": {
+    "default": [
+      [
+        0,
+        0,
+        0,
+        1,
+        0.5625,
+        1
+      ]
+    ]
+  }
+}

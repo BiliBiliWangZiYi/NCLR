@@ -1,0 +1,12 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "group": "dyed_candle",
+  "ingredients": [
+    "minecraft:candle",
+    "dyenamics:ultramarine_dye"
+  ],
+  "result": {
+    "id": "dyenamics:ultramarine_candle",
+    "count": 1
+  }
+}

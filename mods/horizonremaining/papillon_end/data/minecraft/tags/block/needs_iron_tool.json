@@ -1,0 +1,9 @@
+{
+  "replace": false,
+  "values": [
+    "papillon_end:solarite_ore",
+    "papillon_end:solarite_block",
+    "papillon_end:aurorite_ore",
+    "papillon_end:aurorite_block"
+  ]
+}

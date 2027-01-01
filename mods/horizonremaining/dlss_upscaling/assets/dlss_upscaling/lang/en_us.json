@@ -1,0 +1,8 @@
+{
+  "dlss_upscaling.name": "NVIDIA DLSS",
+  "dlss_upscaling.setting.enabled": "NVIDIA DLSS",
+  "dlss_upscaling.setting.enabled.tooltip": "Upscales the picture with NVIDIA DLSS. Needs Windows, Vulkan and an NVIDIA RTX graphics card.\n\nThe first time, this downloads NVIDIA's nvngx_dlss.dll (56 MiB) from NVIDIA's page on github.com. By turning it on you accept NVIDIA's RTX SDKs licence: github.com/NVIDIA/DLSS",
+  "dlss_upscaling.notice.downloading": "Downloading NVIDIA's library (56 MiB)...",
+  "dlss_upscaling.notice.downloaded": "DLSS is ready",
+  "dlss_upscaling.notice.failed": "DLSS is off, the game's own upscaler is used: %s"
+}

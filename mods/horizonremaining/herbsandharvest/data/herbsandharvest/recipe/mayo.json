@@ -1,0 +1,14 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    "herbsandharvest:spice_jar_item",
+    "minecraft:egg",
+    "herbsandharvest:oil",
+    "herbsandharvest:lemon"
+  ],
+  "result": {
+    "id": "herbsandharvest:mayo",
+    "count": 1
+  }
+}

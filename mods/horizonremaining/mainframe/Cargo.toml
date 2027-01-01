@@ -1,0 +1,19 @@
+[package]
+name = "port-mainframe"
+version = "0.2.0"
+edition = "2024"
+license = "Apache-2.0"
+description = "Computers and turtles with a graphical desktop, for Horizon"
+publish = false
+
+[dependencies]
+horizon-mod-api = { path = "../../../crates/horizon-mod-api" }
+# WebAssembly as text, for VSCraft: the versions wasmtime already brings.
+wasmparser = "0.261.0"
+wasmprinter = { version = "0.261.0", default-features = false }
+wat = "1.261.0"
+
+# Nested Wasmtime needs native mmap/VirtualAlloc and cannot run inside Horizon's sandboxed WASM
+# guest. Keep the original runtime and its tests for native builds; WASM uses machine_wasm.rs.
+[target.'cfg(not(target_arch = "wasm32"))'.dependencies]
+wasmtime = { version = "50.0.4", default-features = false, features = ["runtime", "cranelift", "std"] }

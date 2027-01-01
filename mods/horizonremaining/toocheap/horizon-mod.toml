@@ -1,0 +1,15 @@
+license = "MIT"
+# toocheap: Too Cheap 1.4.0 with Homestead's config (maxLevelCost 2147483647, every cost option
+# vanilla): the anvil has no "Too Expensive!" cap at 40 levels.
+# - src/lib.rs listens to `anvil_update`, so the game asks the anvil hooks at all (both sides).
+# - mixin `uncap`, HEAD on the game's hook dispatcher `api_anvil_update`: when vanilla's result was
+#   dropped by the cap, the result is made again without it (runtime.rs).
+# - mixin `label`: "Too Expensive!" reads "Enchantment Cost: N" (the line stays red).
+id = "toocheap"
+name = "toocheap"
+version = "0.4.1"
+description = ""
+authors = []
+api = "0.2"
+side = "both"
+capabilities = ["registries"]

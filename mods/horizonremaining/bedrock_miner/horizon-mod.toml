@@ -1,0 +1,12 @@
+id = "bedrock_miner"
+name = "Auto Bedrock Breaker"
+version = "1.1.0-h2"
+authors = ["LXYan2333 (original)", "ItsTheLemon (original)", "ItsTheLemon (Horizon port)"]
+license = "GPL-3.0"
+api = "0.2"
+side = "client"
+namespaces = ["bedrock_miner_malilib"]
+capabilities = ["registries"]
+description = "Breaks bedrock with pistons and redstone torches, one block at a time or a whole area. Unofficial Horizon port of Auto Bedrock Breaker by LXYan2333 and ItsTheLemon, https://github.com/ItsTheLemon/Auto-Bedrock-Breaker."
+credits = "Original mod: Auto Bedrock Breaker by LXYan2333 and ItsTheLemon, https://github.com/ItsTheLemon/Auto-Bedrock-Breaker"
+homepage = "https://github.com/ItsTheLemon/horizon-auto-bedrock-breaker"

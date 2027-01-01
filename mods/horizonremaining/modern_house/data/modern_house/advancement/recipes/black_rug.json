@@ -1,0 +1,1 @@
+{"parent":"minecraft:recipes/root","criteria":{"tem":{"trigger":"minecraft:inventory_changed","conditions":{"items":[{"items":"minecraft:black_carpet"}]}}},"requirements":[["tem"]],"rewards":{"recipes":["modern_house:black_rug"]}}

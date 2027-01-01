@@ -1,0 +1,27 @@
+{
+  "processors": [
+    {
+      "mobs": [
+        {
+          "entity": {
+            "id": "minecraft:pillager"
+          },
+          "weight": 1.0
+        },
+        {
+          "entity": {
+            "id": "minecraft:vex"
+          },
+          "weight": 1.0
+        },
+        {
+          "entity": {
+            "id": "minecraft:evoker"
+          },
+          "weight": 1.0
+        }
+      ],
+      "processor_type": "horizon:spawner_mobs"
+    }
+  ]
+}

@@ -1,0 +1,21 @@
+[package]
+name = "proximity-voice-engine"
+version = "0.1.0"
+edition = "2024"
+license = "LGPL-3.0-only AND BSD-3-Clause"
+description = "Proximity Voice's engine: a Plasmo Voice 2.x voice chat client (protocol, Opus, audio devices) without the game"
+publish = false
+
+[lib]
+path = "src/lib.rs"
+
+[dependencies]
+# The random IVs of the voice packets' AES/CBC, and the RSA key's primes.
+getrandom = { version = "0.2.17", default-features = false }
+# Add-ons' own icons, sent as base64 PNGs.
+png = "0.18.1"
+
+[target.'cfg(not(target_arch = "wasm32"))'.dependencies]
+# Audio devices: the same cpal Horizon plays its sounds with, at the version its Cargo.lock
+# pins (a mod may not move a crate the game locks).
+cpal = "0.16.0"

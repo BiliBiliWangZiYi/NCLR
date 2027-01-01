@@ -1,0 +1,12 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    "minecraft:honeycomb",
+    "minecraft:leather"
+  ],
+  "result": {
+    "id": "realistic_survival:waterproof_coating",
+    "count": 1
+  }
+}

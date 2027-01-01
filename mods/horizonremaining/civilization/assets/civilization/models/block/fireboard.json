@@ -1,0 +1,19 @@
+{
+  "parent": "minecraft:block/block",
+  "textures": {
+    "wood": "minecraft:block/stripped_oak_log",
+    "end": "minecraft:block/oak_log_top",
+    "bark": "minecraft:block/spruce_log",
+    "cord": "minecraft:block/sandstone",
+    "hole": "minecraft:block/dark_oak_log_top",
+    "particle": "minecraft:block/spruce_log"
+  },
+  "display": {},
+  "elements": [
+    {"from": [1, 0, 4.7], "to": [15, 2.1, 11.3], "faces": {"up": {"texture": "#wood"}, "down": {"texture": "#wood"}, "north": {"texture": "#wood"}, "south": {"texture": "#wood"}, "east": {"texture": "#wood"}, "west": {"texture": "#wood"}}},
+    {"from": [1.3, 0, 4.3], "to": [14.5, 1.8, 4.8], "faces": {"up": {"texture": "#bark"}, "down": {"texture": "#bark"}, "north": {"texture": "#bark"}, "south": {"texture": "#bark"}, "east": {"texture": "#bark"}, "west": {"texture": "#bark"}}},
+    {"from": [1.6, 0, 11.2], "to": [14, 2, 11.7], "faces": {"up": {"texture": "#bark"}, "down": {"texture": "#bark"}, "north": {"texture": "#bark"}, "south": {"texture": "#bark"}, "east": {"texture": "#bark"}, "west": {"texture": "#bark"}}},
+    {"from": [7, 2.1, 7], "to": [9, 2.16, 9], "faces": {"up": {"texture": "#hole"}, "down": {"texture": "#hole"}, "north": {"texture": "#hole"}, "south": {"texture": "#hole"}, "east": {"texture": "#hole"}, "west": {"texture": "#hole"}}},
+    {"from": [7.5, 2.1, 5], "to": [8.5, 2.14, 7], "faces": {"up": {"texture": "#hole"}, "down": {"texture": "#hole"}, "north": {"texture": "#hole"}, "south": {"texture": "#hole"}, "east": {"texture": "#hole"}, "west": {"texture": "#hole"}}}
+  ]
+}

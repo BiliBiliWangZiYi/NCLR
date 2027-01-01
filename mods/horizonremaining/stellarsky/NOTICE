@@ -1,0 +1,47 @@
+Stellarsky — notices and third-party data
+
+The mod's own code is licensed under the MIT License; see the
+LICENSE file in this package.
+
+Star data — HYG Database (CC BY-SA 4.0)
+
+The star positions, magnitudes and spectral colours this mod draws
+come from the HYG Database v4.1 (J2000), compiled by David Nash
+(Astronexus) from the Hipparcos, Yale Bright Star and Gliese
+catalogues:
+
+  https://www.astronexus.com/projects/hyg
+
+The HYG Database is licensed under the Creative Commons
+Attribution-ShareAlike 4.0 International License (CC BY-SA 4.0):
+
+  https://creativecommons.org/licenses/by-sa/4.0/
+
+Two parts of this package are derived from it and are distributed
+under CC BY-SA 4.0, with attribution to David Nash / Astronexus:
+
+- src/stars_table.rs — the bright-star table (stars of magnitude
+  4.0 and brighter; per-star twinkle parameters were computed by
+  this mod's own pipeline and added to the catalogue values).
+- data/stellarsky/sky1.png — the static star sphere: catalogue
+  stars of magnitudes 4.0–7.0 rendered over the Milky Way image
+  below.
+
+Milky Way image — ESO / S. Brunier (CC BY 4.0)
+
+The Milky Way band in data/stellarsky/sky1.png comes from the
+all-sky panorama "eso0932a" (GigaGalaxy Zoom), by ESO / S. Brunier:
+
+  https://www.eso.org/public/images/eso0932a/
+
+It is licensed under the Creative Commons Attribution 4.0
+International License (CC BY 4.0), credit: ESO/S. Brunier.
+Changes made to it for this mod: resampled; converted from sRGB to
+linear light; an ambient floor estimated from the galactic polar
+caps subtracted; brightness rescaled; reprojected from galactic
+equirectangular coordinates onto the skybox faces and composited
+under the catalogue stars.
+
+The remaining textures (data/stellarsky/sky2.png, airglow, and
+data/stellarsky/sky3.png, zodiacal light) are procedural renders
+produced by this project's own pipeline; no third-party data.

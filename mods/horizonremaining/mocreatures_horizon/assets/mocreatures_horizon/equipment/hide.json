@@ -1,0 +1,19 @@
+{
+  "layers": {
+    "humanoid": [
+      {
+        "texture": "mocreatures_horizon:hide"
+      }
+    ],
+    "humanoid_leggings": [
+      {
+        "texture": "mocreatures_horizon:hide"
+      }
+    ],
+    "humanoid_baby": [
+      {
+        "texture": "mocreatures_horizon:hide"
+      }
+    ]
+  }
+}

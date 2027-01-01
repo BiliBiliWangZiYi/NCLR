@@ -1,0 +1,23 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    "minecraft:cooked_mutton",
+    [
+      "herbsandharvest:barley",
+      "herbsandharvest:oats_item",
+      "herbsandharvest:rice_item",
+      "herbsandharvest:rye"
+    ],
+    "herbsandharvest:onion",
+    "minecraft:carrot",
+    "herbsandharvest:minced_garlic",
+    "herbsandharvest:chopped_thyme",
+    "herbsandharvest:chopped_rosemary",
+    "herbsandharvest:chopped_bay_leaf"
+  ],
+  "result": {
+    "id": "herbsandharvest:lamb_pie",
+    "count": 1
+  }
+}

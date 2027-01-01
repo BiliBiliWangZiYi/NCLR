@@ -1,0 +1,30 @@
+{
+  "variants": {
+    "facing=down": {
+      "model": "createconnected:block/kinetic_bridge",
+      "x": 180
+    },
+    "facing=up": {
+      "model": "createconnected:block/kinetic_bridge"
+    },
+    "facing=north": {
+      "model": "createconnected:block/kinetic_bridge",
+      "x": 90
+    },
+    "facing=south": {
+      "model": "createconnected:block/kinetic_bridge",
+      "x": 90,
+      "y": 180
+    },
+    "facing=west": {
+      "model": "createconnected:block/kinetic_bridge",
+      "x": 90,
+      "y": 270
+    },
+    "facing=east": {
+      "model": "createconnected:block/kinetic_bridge",
+      "x": 90,
+      "y": 90
+    }
+  }
+}

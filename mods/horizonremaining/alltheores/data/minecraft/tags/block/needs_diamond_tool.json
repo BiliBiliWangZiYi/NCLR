@@ -1,0 +1,22 @@
+{
+  "values": [
+    "alltheores:deepslate_iridium_ore",
+    "alltheores:deepslate_osmium_ore",
+    "alltheores:deepslate_platinum_ore",
+    "alltheores:end_iridium_ore",
+    "alltheores:end_osmium_ore",
+    "alltheores:end_platinum_ore",
+    "alltheores:iridium_ore",
+    "alltheores:nether_iridium_ore",
+    "alltheores:nether_osmium_ore",
+    "alltheores:nether_platinum_ore",
+    "alltheores:osmium_ore",
+    "alltheores:other_iridium_ore",
+    "alltheores:other_osmium_ore",
+    "alltheores:other_platinum_ore",
+    "alltheores:platinum_ore",
+    "alltheores:raw_iridium_block",
+    "alltheores:raw_osmium_block",
+    "alltheores:raw_platinum_block"
+  ]
+}

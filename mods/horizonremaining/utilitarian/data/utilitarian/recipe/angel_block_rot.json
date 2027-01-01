@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    " G ",
+    "FOF",
+    " G "
+  ],
+  "key": {
+    "F": "minecraft:feather",
+    "O": "minecraft:obsidian",
+    "G": "minecraft:gold_ingot"
+  },
+  "result": {
+    "id": "utilitarian:angel_block",
+    "count": 1
+  }
+}

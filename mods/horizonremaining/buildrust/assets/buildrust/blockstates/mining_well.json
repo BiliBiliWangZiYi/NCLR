@@ -1,0 +1,19 @@
+{
+  "variants": {
+    "facing=north": {
+      "model": "buildrust:block/mining_well"
+    },
+    "facing=east": {
+      "model": "buildrust:block/mining_well",
+      "y": 90
+    },
+    "facing=south": {
+      "model": "buildrust:block/mining_well",
+      "y": 180
+    },
+    "facing=west": {
+      "model": "buildrust:block/mining_well",
+      "y": 270
+    }
+  }
+}

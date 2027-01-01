@@ -1,0 +1,13 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    "minecraft:bowl",
+    "mocreatures_horizon:cooked_turtle",
+    "minecraft:baked_potato",
+    "minecraft:dandelion"
+  ],
+  "result": {
+    "id": "mocreatures_horizon:turtle_soup"
+  }
+}

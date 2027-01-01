@@ -1,0 +1,9 @@
+{
+  "replace": false,
+  "values": [
+    "reterraforged:snowy_taiga_scrub",
+    "reterraforged:snowy_fir_forest",
+    "reterraforged:frozen_marsh",
+    "reterraforged:frozen_lake"
+  ]
+}

@@ -1,0 +1,12 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    "refinedstorage_mekanism_integration:64b_chemical_storage_block",
+    "refinedstorage_mekanism_integration:1024b_chemical_storage_part"
+  ],
+  "result": {
+    "id": "refinedstorage_mekanism_integration:1024b_chemical_storage_block",
+    "count": 1
+  }
+}

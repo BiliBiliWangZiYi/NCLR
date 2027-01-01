@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "redstone",
+  "key": {
+    "#": "minecraft:copper_ingot",
+    "C": "minecraft:chest"
+  },
+  "pattern": [
+    "# #",
+    "#C#",
+    " # "
+  ],
+  "result": {
+    "id": "everythingcopper:copper_hopper",
+    "count": 1
+  }
+}

@@ -1,0 +1,12 @@
+{
+  "category": "misc",
+  "ingredients": [
+    "theurgy:crystallized_water",
+    "minecraft:bucket"
+  ],
+  "result": {
+    "count": 1,
+    "id": "minecraft:water_bucket"
+  },
+  "type": "minecraft:crafting_shapeless"
+}

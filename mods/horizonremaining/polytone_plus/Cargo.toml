@@ -1,0 +1,10 @@
+[package]
+name = "port-polytone_plus"
+version = "0.2.0"
+edition = "2024"
+license = "MIT"
+description = "Clean-room Horizon native mod extending built-in Polytone resource-pack support (post_shaders, global_expressions, end_of_frame lens flare, sky/model shader uniform compatibility, block sound_type & map_color, and emitter expression compatibility)."
+
+[dependencies]
+# Pinned Horizon Mod SDK API crate, fetched into .horizon/sdk/ by `cargo horizon-mod`.
+horizon-mod-api = { path = "../../../crates/horizon-mod-api" }

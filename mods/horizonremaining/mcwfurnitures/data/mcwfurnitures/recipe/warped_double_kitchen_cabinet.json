@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "group": "double_cabinet",
+  "pattern": [
+    "AA",
+    "CC",
+    "AA"
+  ],
+  "key": {
+    "A": "minecraft:warped_stem",
+    "C": "mcwfurnitures:cabinet_door"
+  },
+  "result": {
+    "count": 4,
+    "id": "mcwfurnitures:warped_double_kitchen_cabinet"
+  }
+}

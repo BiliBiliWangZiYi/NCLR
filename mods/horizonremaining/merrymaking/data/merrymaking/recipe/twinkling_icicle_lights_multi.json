@@ -1,0 +1,14 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    "minecraft:iron_ingot",
+    "minecraft:redstone",
+    "merrymaking:white_wires",
+    "merrymaking:multi_bulbs"
+  ],
+  "result": {
+    "count": 4,
+    "id": "merrymaking:twinkling_lights_multi"
+  }
+}

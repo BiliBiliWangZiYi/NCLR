@@ -1,0 +1,11 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "building",
+  "ingredients": [
+    "minecraft:chest",
+    "minecraft:iron_door"
+  ],
+  "result": {
+    "id": "cookingforblockheads:white_fridge"
+  }
+}

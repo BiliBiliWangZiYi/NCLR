@@ -1,0 +1,9 @@
+{
+  "parent": "minecraft:block/template_bed_head",
+  "textures": {
+    "particle": "dyenamics:block/persimmon_wool",
+    "east": "dyenamics:block/persimmon_wool",
+    "west": "dyenamics:block/persimmon_wool",
+    "up": "dyenamics:block/persimmon_wool"
+  }
+}

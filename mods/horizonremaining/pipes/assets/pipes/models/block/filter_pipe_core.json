@@ -1,0 +1,45 @@
+{
+  "textures": {
+    "down": "pipes:block/filter_pipe_down",
+    "up": "pipes:block/filter_pipe_up",
+    "north": "pipes:block/filter_pipe_north",
+    "south": "pipes:block/filter_pipe_south",
+    "west": "pipes:block/filter_pipe_west",
+    "east": "pipes:block/filter_pipe_east",
+    "particle": "pipes:block/filter_pipe"
+  },
+  "elements": [
+    {
+      "from": [
+        5,
+        5,
+        5
+      ],
+      "to": [
+        11,
+        11,
+        11
+      ],
+      "faces": {
+        "down": {
+          "texture": "#down"
+        },
+        "up": {
+          "texture": "#up"
+        },
+        "north": {
+          "texture": "#north"
+        },
+        "south": {
+          "texture": "#south"
+        },
+        "west": {
+          "texture": "#west"
+        },
+        "east": {
+          "texture": "#east"
+        }
+      }
+    }
+  ]
+}

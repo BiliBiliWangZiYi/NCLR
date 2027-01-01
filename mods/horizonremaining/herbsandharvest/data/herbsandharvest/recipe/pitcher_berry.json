@@ -1,0 +1,27 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    "herbsandharvest:pitcher",
+    "minecraft:water_bucket",
+    "minecraft:sugar",
+    [
+      "minecraft:sweet_berries",
+      "herbsandharvest:raspberry",
+      "herbsandharvest:strawberry",
+      "herbsandharvest:blueberry",
+      "herbsandharvest:blackberry"
+    ],
+    [
+      "minecraft:sweet_berries",
+      "herbsandharvest:raspberry",
+      "herbsandharvest:strawberry",
+      "herbsandharvest:blueberry",
+      "herbsandharvest:blackberry"
+    ]
+  ],
+  "result": {
+    "id": "herbsandharvest:pitcher_berry",
+    "count": 1
+  }
+}

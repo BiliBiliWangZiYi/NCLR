@@ -1,0 +1,19 @@
+{
+  "replace": false,
+  "values": [
+    "mocreatures_horizon:raw_crab",
+    "mocreatures_horizon:cooked_crab",
+    "mocreatures_horizon:raw_duck",
+    "mocreatures_horizon:cooked_duck",
+    "mocreatures_horizon:raw_ostrich",
+    "mocreatures_horizon:cooked_ostrich",
+    "mocreatures_horizon:raw_rat",
+    "mocreatures_horizon:cooked_rat",
+    "mocreatures_horizon:raw_turkey",
+    "mocreatures_horizon:cooked_turkey",
+    "mocreatures_horizon:raw_turtle",
+    "mocreatures_horizon:cooked_turtle",
+    "mocreatures_horizon:raw_venison",
+    "mocreatures_horizon:cooked_venison"
+  ]
+}

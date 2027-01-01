@@ -1,0 +1,15 @@
+[package]
+name = "port-fireproofboats"
+version = "0.1.0-alpha.1"
+license = "MIT"
+edition = "2024"
+publish = false
+
+[lib]
+path = "src/lib.rs"
+
+[dependencies]
+horizon-mod-api = { path = "../../../crates/horizon-mod-api" }
+
+[dev-dependencies]
+horizon-mod-api = { path = "../../../crates/horizon-mod-api", features = ["testing"] }

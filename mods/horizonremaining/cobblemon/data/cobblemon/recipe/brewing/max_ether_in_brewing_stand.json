@@ -1,0 +1,8 @@
+{
+  "type": "minecraft:brewing",
+  "input": "cobblemon:ether",
+  "reagent": "cobblemon:pep_up_flower",
+  "output": {
+    "id": "cobblemon:max_ether"
+  }
+}

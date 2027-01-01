@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "F F",
+    "PPP"
+  ],
+  "key": {
+    "F": "#minecraft:wooden_fences",
+    "P": "#minecraft:planks"
+  },
+  "result": {
+    "id": "realistic_survival:hay_rack",
+    "count": 1
+  }
+}

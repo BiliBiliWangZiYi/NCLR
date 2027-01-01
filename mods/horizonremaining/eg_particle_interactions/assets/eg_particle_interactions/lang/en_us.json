@@ -1,0 +1,294 @@
+{
+  "eg_particle_interactions.fallback_config.title": "Particle Interactions",
+  "eg_particle_interactions.fallback_config.body": "To configure Particle Interactions in-game, you need to \ninstall Yet Another Config Lib (YACL).\n\nWould you like to go to YACLs modrinth page?",
+  "eg_particle_interactions.button.download_yacl": "Open YACL modrinth page",
+
+  "eg_particle_interactions.not_in_level.title": "Particle Interactions",
+  "eg_particle_interactions.not_in_level.body": "Particle Interactions cannot be safely configured from the title screen.\nPlease join a world to continue",
+
+  "eg_particle_interactions.toast.errors_in_resource.title": "Errors found in some %s",
+  "eg_particle_interactions.toast.errors_in_resource.desc": "Please check the log for more details",
+
+  "eg_particle_interactions.toast.version_load_failed.title": "Failed to load pack version",
+  "eg_particle_interactions.toast.version_load_failed.desc": "Some resourcepacks made for Particle Interactions may not work correctly. Please report this to Particle Interactions!",
+
+  "eg_particle_interactions.config.title": "Particle Interactions Config",
+  "eg_particle_interactions.config.category_separator": "---------------------",
+
+  "eg_particle_interactions.mod_credits": "§b§lParticle Interactions",
+  "eg_particle_interactions.mod_credits.desc": "Configure almost every feature of the mod here!",
+
+  "eg_particle_interactions.config.particle_type.block_place_or_break": "Block Place / Break",
+  "eg_particle_interactions.config.particle_type.underwater_block_bubbles": "Underwater Bubble",
+  "eg_particle_interactions.config.particle_type.block_rustle": "Block Rustling",
+  "eg_particle_interactions.config.particle_type.campfire_particles": "Campfire Ambient",
+  "eg_particle_interactions.config.particle_type.sparks": "Spark",
+  "eg_particle_interactions.config.particle_type.lightning_strike": "Lightning Strike",
+  "eg_particle_interactions.config.particle_type.arcs": "Arc",
+  "eg_particle_interactions.config.particle_type.embers": "Ember",
+  "eg_particle_interactions.config.particle_type.fire_particles": "Fire Ambient",
+  "eg_particle_interactions.config.particle_type.anvil_craft_sparks": "Anvil Crafting Sparks",
+  "eg_particle_interactions.config.particle_type.grindstone_craft_sparks": "Grindstone Crafting Sparks",
+  "eg_particle_interactions.config.particle_type.falling_block_effect": "Block Falling",
+  "eg_particle_interactions.config.particle_type.redstone_interaction_dust": "Redstone Interaction",
+  "eg_particle_interactions.config.particle_type.smoker_smoke": "Smoker Smoke",
+  "eg_particle_interactions.config.particle_type.furnace_embers": "Furnace Embers",
+  "eg_particle_interactions.config.particle_type.blast_furnace_sparks": "Blast Furnace Sparks",
+
+  "eg_particle_interactions.config.particle_type.flint_and_steel_sparks": "Flint & Steel Spark",
+  "eg_particle_interactions.config.particle_type.fire_charge_smoke": "Fire Charge Smoke",
+  "eg_particle_interactions.config.particle_type.axe_strip_particles": "Axe Strip",
+  "eg_particle_interactions.config.particle_type.hoe_till_particles": "Hoe Till",
+  "eg_particle_interactions.config.particle_type.shovel_flatten_particles": "Shovel Flatten",
+  "eg_particle_interactions.config.particle_type.honey_collection": "Honey Collection",
+  "eg_particle_interactions.config.particle_type.mace": "Mace Smash",
+
+  "eg_particle_interactions.config.particle_type.minecart_sparks": "Minecart Wheel Spark",
+  "eg_particle_interactions.config.particle_type.item_frame_dust": "Item Frame Interaction",
+  "eg_particle_interactions.config.particle_type.sulfur_cube_consume": "Sulfur Cube",
+
+  "eg_particle_interactions.config.particle_type.tinted_splash": "Tinted Splash",
+  "eg_particle_interactions.config.particle_type.lava_splash": "Lava Splash",
+  "eg_particle_interactions.config.particle_type.generic_splash": "Generic Splash",
+
+  "eg_particle_interactions.config.particle_type.lava_bubble_pop": "Lava Bubble Pop",
+  "eg_particle_interactions.config.particle_type.underwater_bubble_streams": "Underwater Bubble Stream",
+
+
+  "eg_particle_interactions.config.global_option.disable_all_block_placing_particles": "Disable all %s particles",
+  "eg_particle_interactions.config.global_option.disable_all_block_placing_particles.desc": "Enabling this option will prevent any particles from spawning when placing blocks",
+  "eg_particle_interactions.config.global_option.disable_all_block_breaking_particles": "Disable all %s particles",
+  "eg_particle_interactions.config.global_option.disable_all_block_breaking_particles.desc": "Enabling this option will prevent any particles from spawning when breaking blocks",
+
+  "eg_particle_interactions.config.global_option.max_particles_block_place": "Max particles when block placed",
+  "eg_particle_interactions.config.global_option.max_particles_block_place.desc": "The maximum amount of particles that can spawn per edge of the block when a block is placed",
+
+  "eg_particle_interactions.config.global_option.max_particles_block_break": "Max particles when block broken",
+  "eg_particle_interactions.config.global_option.max_particles_block_break.desc": "The maximum amount of particles that can spawn per length of the block when a block is broken",
+
+  "eg_particle_interactions.config.global_option.spawn_particle_on_item_use": "Spawn when item used",
+  "eg_particle_interactions.config.global_option.spawn_particle_on_item_use.desc": "Should %s particles spawn when the item is used?",
+  "eg_particle_interactions.config.global_option.max_particles_item_use": "Amount of particles when item used",
+  "eg_particle_interactions.config.global_option.max_particles_item_use.desc": "The amount of %s particles that spawn when the item is used",
+
+  "eg_particle_interactions.config.global_option.particle_effect_render_distance": "Render distance (blocks)",
+  "eg_particle_interactions.config.global_option.particle_effect_render_distance.desc": "The maximum distance that %s particles will be visible from, in blocks",
+
+  "eg_particle_interactions.config.global_option.amount_to_spawn_on_interact": "Amount of particles on interaction",
+  "eg_particle_interactions.config.global_option.amount_to_spawn_on_interact.desc": "The amount of %s particles to spawn for each interaction",
+
+
+  "eg_particle_interactions.config.global_option.is_particle_enabled": "Particle enabled",
+  "eg_particle_interactions.config.global_option.is_particle_enabled.desc": "Should %s particles be spawned",
+
+  "eg_particle_interactions.config.global_option.is_particle_enabled_with_type": "%s enabled",
+  "eg_particle_interactions.config.global_option.is_particle_enabled_with_type.desc": "Should %s particles be spawned",
+
+  "eg_particle_interactions.config.global_option.particle_spawn_chance": "Particle spawn chance",
+  "eg_particle_interactions.config.global_option.particle_spawn_chance.desc": "The chance for %s particles to be spawned each tick",
+
+  "eg_particle_interactions.config.global_option.particle_spawn_chance_with_type": "%s spawn chance",
+  "eg_particle_interactions.config.global_option.particle_spawn_chance_with_type.desc": "The chance for %s particles to be spawned each tick",
+
+  "eg_particle_interactions.config.global_option.max_particles_block_craft": "Amount of particles when item crafted",
+  "eg_particle_interactions.config.global_option.max_particles_block_craft.desc": "The amount of %s particles that should be spawned when an item is crafted",
+
+  "eg_particle_interactions.config.global_option.spawn_particle_at_minecart_max_speed": "Spawn particles at max speed?",
+  "eg_particle_interactions.config.global_option.spawn_particle_at_minecart_max_speed.desc": "Should %s particles be spawned when a minecart is moving close to max speed?",
+  "eg_particle_interactions.config.global_option.minecart_wheel_particle_amount": "Particle spawn chance per wheel",
+  "eg_particle_interactions.config.global_option.minecart_wheel_particle_amount.desc": "The chance for %s particles to be spawned each tick for each minecart wheel. This is scaled based on the minecart speed",
+  "eg_particle_interactions.config.global_option.minecart_only_with_passenger": "Spawn only with passenger?",
+  "eg_particle_interactions.config.global_option.minecart_only_with_passenger.desc": "Should %s particles only be spawned if there is a passenger riding the minecart? A passenger counts as any entity riding the minecart or a block inside the minecart, e.g: a chest for chest minecarts",
+
+  "eg_particle_interactions.config.global_option.amount_to_spawn_on_lightning_strike": "Amount of %s particles on lightning strike",
+  "eg_particle_interactions.config.global_option.amount_to_spawn_on_lightning_strike.desc": "The maximum amount of %s particles that can spawn when a lightning bolt hits something",
+
+
+  "eg_particle_interactions.config.general": "General / Compatibility",
+  "eg_particle_interactions.config.general.desc": "General config options for the mod",
+  "eg_particle_interactions.config.general.general": "General Options",
+  "eg_particle_interactions.config.general.general.desc": "General config options for the mod",
+  "eg_particle_interactions.config.general.compatibility": "Compatibility Options",
+  "eg_particle_interactions.config.general.compatibility.desc": "Options which may conflict with other mods or resource packs. You may need to disable some of these when using Particle Interactions in combination with other mods for the best experience",
+
+  "eg_particle_interactions.config.global_option.pixel_consistent_terrain_particles": "Pixel consistent block / item particles",
+  "eg_particle_interactions.config.global_option.pixel_consistent_terrain_particles.desc": "Makes the particles that appear when mining blocks, placing blocks, or eating food be pixel consistent.\n\nTry disabling this if you are having visual issues with other mods or resourcepacks",
+
+  "eg_particle_interactions.config.global_option.particle_zfighting_fix": "Particle z-fighting fix",
+  "eg_particle_interactions.config.global_option.particle_zfighting_fix.desc": "Fixes particles z-fighting (glitching) with each-other when looking downwards, MC-91873 on the bug tracker. This fix isn't perfect but it works for most cases.\n\nThis fix works by moving the particle upwards slightly when landing on a block to mitigate z-fighting. Note: This option only applies to particles from vanilla and most other mods, Particle Interactions' particles use a different fix for z-fighting which renders each particle at a slightly different y value.\n\nDisable this if particles from other mods are acting weirdly or not moving correctly. You may also want to disable this if you have another mod that also fixes this issue",
+
+  "eg_particle_interactions.config.global_option.projectile_particle_velocity_fix": "Projectile particle velocity fix",
+  "eg_particle_interactions.config.global_option.projectile_particle_velocity_fix.desc": "Makes thrown egg and snowball impact particles have more velocity similar to what they had around Minecraft 1.12",
+
+  "eg_particle_interactions.config.global_option.auto_collapse_config_lists": "Auto collapse config menu lists",
+  "eg_particle_interactions.config.global_option.auto_collapse_config_lists.desc": "Should lists in the config menu be collapsed by default?\n\nEnabling this is useful if your config has very long lists of blocks / fluids / etc.\nThis doesn't take effect until you close and re-open the config menu",
+
+  "eg_particle_interactions.config.global_option.firefly_fixes": "Firefly fixes",
+  "eg_particle_interactions.config.global_option.firefly_fixes.desc": "Fixes some annoying issues with firefly particles when enabled:\n - Fireflies won't die in any block other than air (yes, they die in flowers or grass in vanilla!)\n - Fireflies won't get stuck in place on the floor or underside of blocks (once you notice this, you cant unsee it)",
+
+  "eg_particle_interactions.config.global_option.show_button_in_options_screen": "Show config button in options screen",
+  "eg_particle_interactions.config.global_option.show_button_in_options_screen.desc": "If enabled, a button to open this config screen is added in the options screen if mod menu is not installed",
+
+  "eg_particle_interactions.config.general.performance_general": "Performance: General",
+  "eg_particle_interactions.config.general.performance_general.desc": "Config options that may have an impact on performance",
+  "eg_particle_interactions.config.general.performance_particles": "Performance: Particles",
+  "eg_particle_interactions.config.general.performance_particles.desc": "Toggles for certain particle behaviours that can have a performance impact",
+
+  "eg_particle_interactions.config.global_option.render_distance_interaction": "§oRender Distance:§r Interaction Particles",
+  "eg_particle_interactions.config.global_option.render_distance_interaction.desc": "The maximum distance in chunks that particles spawned from block, item, or entity interactions are visible from.\n\nHigh values may result in worse performance, the final render distance is capped at Minecraft's render distance",
+
+  "eg_particle_interactions.config.global_option.render_distance_block": "§oRender Distance:§r Block Particles",
+  "eg_particle_interactions.config.global_option.render_distance_block.desc": "The maximum distance in chunks that block breaking or placement particles are visible from.\n\nHigh values may result in worse performance, the final render distance is capped at Minecraft's render distance",
+
+  "eg_particle_interactions.config.global_option.render_distance_ambient": "§oRender Distance:§r Ambient Particles",
+  "eg_particle_interactions.config.global_option.render_distance_ambient.desc": "The maximum distance in chunks that ambient particles are visible from. This includes particles that arent included in the previous two render distance settings, such as ambient fire embers.\n\nHigh values may result in worse performance, the final render distance is capped at Minecraft's render distance",
+
+  "eg_particle_interactions.config.global_option.particle_fluid_reactivity": "Particle fluid reactivity",
+  "eg_particle_interactions.config.global_option.particle_fluid_reactivity.desc": "Whether or not particles can interact with fluids in the world.\n\nMay improve performance when a lot of particles are in the world around fluids",
+  "eg_particle_interactions.config.global_option.particle_bounce_physics_enabled": "Particle bounce physics",
+  "eg_particle_interactions.config.global_option.particle_bounce_physics_enabled.desc": "May slightly improve performance when a lot of particles are in the world",
+  "eg_particle_interactions.config.global_option.particle_allow_emissions_enabled": "Allow additional particle emissions",
+  "eg_particle_interactions.config.global_option.particle_allow_emissions_enabled.desc": "Whether or not particles can spawn other particles occasionally.\n\nMay improve performance when a lot of particles are in the world or if you are reaching the particle limit",
+
+  "eg_particle_interactions.config.general.debug": "Debug",
+  "eg_particle_interactions.config.general.debug.desc": "CAUTION: Don't change these options unless you have been told to or know what you are doing",
+
+  "eg_particle_interactions.config.global_option.debug_show_emitter_bounds": "Show particle emitter bounds",
+  "eg_particle_interactions.config.global_option.debug_show_emitter_bounds.desc": "Visualises particle emitter bounding boxes with a particle in the bottom north-west corner and top south-east corner.\n\nThis will be disabled the next time you open the game",
+
+  "eg_particle_interactions.config.global_option.debug_particle_tick_bounding_boxes": "Show particle tick position",
+  "eg_particle_interactions.config.global_option.debug_particle_tick_bounding_boxes.desc": "Renders a green bounding box visualising a particles tick position and collision size. Also renders a pink square when the particle is in the air, or purple when on the ground.\n\nThis will be disabled the next time you open the game",
+
+  "eg_particle_interactions.config.global_option.debug_particle_render_bounding_boxes": "Show particle render position",
+  "eg_particle_interactions.config.global_option.debug_particle_render_bounding_boxes.desc": "Renders a red bounding box visualising a particles render culling box.\n\nThis will be disabled the next time you open the game",
+
+  "eg_particle_interactions.config.global_option.debug_info_on_particle_packet_error": "Log extra particle packet error info",
+  "eg_particle_interactions.config.global_option.debug_info_on_particle_packet_error.desc": "Logs extra debugging information to the log if an error occurs while handling client-bound particle packets.\n\nThis will be disabled the next time you open the game",
+
+  "eg_particle_interactions.config.global_option.debug_texture_logging": "Texture palette logging",
+  "eg_particle_interactions.config.global_option.debug_texture_logging.desc": "Logs extra debugging information about texture palettes.\n\nThis will be disabled the next time you open the game",
+
+
+  "eg_particle_interactions.config.block_ambient": "Block Interactions / Ambient",
+  "eg_particle_interactions.config.block_ambient.desc": "Configure how particles are spawned from blocks in the world or when interacting with blocks",
+  "eg_particle_interactions.config.block_ambient.info": "Block Interactions / Ambient Information",
+  "eg_particle_interactions.config.block_ambient.info.desc": "Configure how particles are spawned from blocks in the world or when interacting with blocks",
+
+  "eg_particle_interactions.config.block_ambient.block_place_or_break": "%s Particles",
+  "eg_particle_interactions.config.block_ambient.block_place_or_break.desc": "Control how many particles should be spawned when placing or breaking blocks",
+
+  "eg_particle_interactions.config.block_ambient.underwater_block_bubbles": "%s Particle Options",
+  "eg_particle_interactions.config.block_ambient.underwater_block_bubbles.desc": "Control how many %s particles should be spawned and when",
+
+  "eg_particle_interactions.config.block_ambient.block_rustle": "%s Particle Options",
+  "eg_particle_interactions.config.block_ambient.block_rustle.desc": "Controls if particles should spawn when walking or running through certain blocks.\nThe particles that spawn are dependent on the Block Particle Override for that block",
+  "eg_particle_interactions.config.block_ambient.block_rustle_blocks": "%s Blocks",
+  "eg_particle_interactions.config.block_ambient.block_rustle_blocks.desc": "Blocks that should spawn particles when walking or running through them.\nThe particles that spawn are dependent on the Block Particle Override for that block",
+
+  "eg_particle_interactions.config.block_ambient.campfire_particles": "%s Particles",
+  "eg_particle_interactions.config.block_ambient.campfire_particles.desc": "Configure if campfires should spawn additional ambient particles and the chance for them to spawn each tick",
+
+  "eg_particle_interactions.config.block_ambient.fire_particles": "%s Particles",
+  "eg_particle_interactions.config.block_ambient.fire_particles.desc": "Configure if %s particles should be spawned and the chance for them to spawn each tick",
+
+  "eg_particle_interactions.config.block_ambient.anvil_craft_sparks": "%s",
+  "eg_particle_interactions.config.block_ambient.anvil_craft_sparks.desc": "Configure if %s particles should be spawned when crafting an item in an anvil.",
+
+  "eg_particle_interactions.config.block_ambient.grindstone_craft_sparks": "%s",
+  "eg_particle_interactions.config.block_ambient.grindstone_craft_sparks.desc": "Configure if %s particles should be spawned when grinding an item in a grindstone",
+
+  "eg_particle_interactions.config.block_ambient.falling_block_effect": "%s Particles",
+  "eg_particle_interactions.config.block_ambient.falling_block_effect.desc": "Configure if particles should be spawned when a block is falling and when it lands",
+
+  "eg_particle_interactions.config.block_ambient.redstone_interaction_dust": "%s Dust Particles",
+  "eg_particle_interactions.config.block_ambient.redstone_interaction_dust.desc": "Configure if redstone dust particles should be spawned when some redstone components are interacted with. This applies to redstone dust, repeaters, and comparators",
+
+  "eg_particle_interactions.config.block_ambient.smoker_smoke": "Smoke Particles from Smokers",
+  "eg_particle_interactions.config.block_ambient.smoker_smoke.desc": "Configure if large smoke particles should be spawned from lit smokers",
+
+  "eg_particle_interactions.config.block_ambient.furnace_embers": "Ember Particles from Furnaces",
+  "eg_particle_interactions.config.block_ambient.furnace_embers.desc": "Configure if ember and spark particles should be spawned from lit furnaces. You can also enable or disable the vanilla furnace particles here",
+  "eg_particle_interactions.config.global_option.are_vanilla_furnace_particles_enabled": "Vanilla furnace particles enabled",
+  "eg_particle_interactions.config.global_option.are_vanilla_furnace_particles_enabled.desc": "Should furnaces spawn the vanilla flame and smoke particles?",
+
+  "eg_particle_interactions.config.block_ambient.blast_furnace_sparks": "Spark Particles from Blast Furnaces",
+  "eg_particle_interactions.config.block_ambient.blast_furnace_sparks.desc": "Configure if spark and ember particles should be spawned from lit blast furnaces",
+
+
+  "eg_particle_interactions.config.entity": "Entity Particles",
+  "eg_particle_interactions.config.entity.desc": "Configure how particles are spawned from entities in the world",
+  "eg_particle_interactions.config.entity.info": "Entity Particles Config Information",
+  "eg_particle_interactions.config.entity.info.desc": "Configure how particles are spawned from entities in the world",
+
+  "eg_particle_interactions.config.entity.minecart_sparks": "%s Particles",
+  "eg_particle_interactions.config.entity.minecart_sparks.desc": "Configure if %s particles should be spawned and the chance for them to spawn each tick",
+
+  "eg_particle_interactions.config.entity.lightning_strike": "%s Particles",
+  "eg_particle_interactions.config.entity.lightning_strike.desc": "Configure if %s particles should be spawned when a lightning bold hits something, and how many spark and arc particles can appear",
+
+  "eg_particle_interactions.config.entity.item_frame_dust": "%s Particles",
+  "eg_particle_interactions.config.entity.item_frame_dust.desc": "Configure if dust particles should be spawned whenever an item frame is interacted with. This includes, rotating an item, removing an item, or placing an item in an item frame",
+
+  "eg_particle_interactions.config.entity.sulfur_cube_consume": "%s Particles",
+  "eg_particle_interactions.config.entity.sulfur_cube_consume.desc": "Configure if particles should be spawned whenever a sulfur cube consumes a block",
+  "eg_particle_interactions.config.global_option.amount_to_spawn_cube_consume": "Amount of %s particles on block consume",
+  "eg_particle_interactions.config.global_option.amount_to_spawn_cube_consume.desc": "The maximum amount of particles that can spawn per length of the entity when a sulfur cube consumes a block",
+
+  "eg_particle_interactions.config.items": "Item Interactions",
+  "eg_particle_interactions.config.items.desc": "Configure how particles are spawned when using or interacting with items",
+  "eg_particle_interactions.config.items.info": "Item Config Information",
+  "eg_particle_interactions.config.items.info.desc": "Configure how particles are spawned when using or interacting with items",
+
+  "eg_particle_interactions.config.items.brush_particles": "Brushing Particles",
+  "eg_particle_interactions.config.items.brush_particles.desc": "Configure how particles should look when brushing blocks with a brush",
+  "eg_particle_interactions.config.global_option.brush_particle_behaviour": "Brushing particle mode",
+  "eg_particle_interactions.config.global_option.brush_particle_behaviour.desc": "§lVanilla-like§r\nUses the vanilla particles when brushing a block. If the block has a Block Particle Override then that will be spawned instead.\n\n§lDust§r\nSpawns a dust particle when brushing a block. If the block has a Block Particle Override then that will be spawned instead.\n\n§lDisabled§r\nDisables the brushing particles entirely",
+  "eg_particle_interactions.config.enum_option.brush_particle_behaviour.block_override_or_vanilla": "Vanilla-like",
+  "eg_particle_interactions.config.enum_option.brush_particle_behaviour.block_override_or_dust": "Dust",
+  "eg_particle_interactions.config.enum_option.brush_particle_behaviour.none": "Disabled",
+
+  "eg_particle_interactions.config.items.flint_and_steel_sparks": "%s Particle Options",
+  "eg_particle_interactions.config.items.flint_and_steel_sparks.desc": "Configure if %s particles are spawned and how many should spawn when you light a block on fire using a flint & steel",
+  "eg_particle_interactions.config.items.fire_charge_smoke": "%s Particle Options",
+  "eg_particle_interactions.config.items.fire_charge_smoke.desc": "Configure if %s particles are spawned and how many should spawn when you light a block on fire using a fire charge",
+
+  "eg_particle_interactions.config.items.axe_strip_particles": "%s Particle Options",
+  "eg_particle_interactions.config.items.axe_strip_particles.desc": "Configure if %s particles should be spawned when stripping a log with an axe",
+  "eg_particle_interactions.config.items.hoe_till_particles": "%s Particle Options",
+  "eg_particle_interactions.config.items.hoe_till_particles.desc": "Configure if %s particles should be spawned when tilling a block with a hoe",
+  "eg_particle_interactions.config.items.shovel_flatten_particles": "%s Particle Options",
+  "eg_particle_interactions.config.items.shovel_flatten_particles.desc": "Configure if %s particles should be spawned when flattening a block with a shovel",
+  "eg_particle_interactions.config.items.honey_collection": "%s Particle Options",
+  "eg_particle_interactions.config.items.honey_collection.desc": "Configure if %s particles should be spawned when collecting honey bottles from a beehive",
+  "eg_particle_interactions.config.global_option.spawn_particle_on_honey_collected": "Spawn when honey collected",
+  "eg_particle_interactions.config.global_option.spawn_particle_on_honey_collected.desc": "Configure if %s particles should be spawned when collecting honey bottles from a beehive",
+  "eg_particle_interactions.config.global_option.max_particles_on_honey_collected": "Amount of particles when honey collected",
+  "eg_particle_interactions.config.global_option.max_particles_on_honey_collected.desc": "The amount of %s particles that spawn when collecting honey bottles from a beehive",
+  "eg_particle_interactions.config.global_option.replace_vanilla_honey_particles": "Replace vanilla honey drops",
+  "eg_particle_interactions.config.global_option.replace_vanilla_honey_particles.desc": "Should vanilla honey drop particles be replaced with Particle Interaction's custom honey drop particles?",
+
+  "eg_particle_interactions.config.items.mace": "Mace Particle Options",
+  "eg_particle_interactions.config.items.mace.desc": "Configure how mace particles should behave",
+  "eg_particle_interactions.config.global_option.accurate_mace_smash": "Accurate mace smash particles",
+  "eg_particle_interactions.config.global_option.accurate_mace_smash.desc": "When enabled, mace smash particles will use the particle of the block below them instead of always using the block under the hit entity",
+
+
+  "eg_particle_interactions.config.fluids": "Fluid Interactions / Ambient",
+  "eg_particle_interactions.config.fluids.desc": "Configure how particles are spawned from fluids in the world or when interacting with fluids",
+  "eg_particle_interactions.config.fluids.info": "Fluid Interactions / Ambient Information",
+  "eg_particle_interactions.config.fluids.info.desc": "Configure how particles are spawned from fluids in the world or when interacting with fluids",
+
+  "eg_particle_interactions.config.fluids.lava_bubble_pop": "%s Particle Options",
+  "eg_particle_interactions.config.fluids.lava_bubble_pop.desc": "Configure if %s particles should be spawned from lava source blocks and the chance for them to spawn",
+
+  "eg_particle_interactions.config.fluids.underwater_bubble_streams": "%s Particle Options",
+  "eg_particle_interactions.config.fluids.underwater_bubble_streams.desc": "Configure if %s particles should be spawned underwater, the chance for them to spawn, and what blocks they can spawn from.",
+  "eg_particle_interactions.config.fluids.underwater_bubble_streams_blocks": "%s Blocks",
+  "eg_particle_interactions.config.fluids.underwater_bubble_streams_blocks.desc": "Configure which blocks can emit %s particles when underwater",
+
+
+  "eg_particle_interactions.config.fluids.fluid_placement": "Fluid Placement",
+  "eg_particle_interactions.config.fluids.fluid_placement.desc": "Configure how many particles should spawn when placing fluids",
+  "eg_particle_interactions.config.global_option.max_particles_fluid_place": "Amount of particles when fluid placed",
+  "eg_particle_interactions.config.global_option.max_particles_fluid_place.desc": "The amount of particles that should spawn when a fluid is placed"
+}

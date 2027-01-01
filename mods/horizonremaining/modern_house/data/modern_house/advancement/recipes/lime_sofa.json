@@ -1,0 +1,1 @@
+{"parent":"minecraft:recipes/root","criteria":{"tem":{"trigger":"minecraft:inventory_changed","conditions":{"items":[{"items":"minecraft:lime_wool"}]}}},"requirements":[["tem"]],"rewards":{"recipes":["modern_house:lime_sofa"]}}

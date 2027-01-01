@@ -1,0 +1,13 @@
+{
+  "template": "minecraft:wolf",
+  "shadow_radius": 0.08,
+  "attributes": {
+    "minecraft:max_health": 4,
+    "minecraft:movement_speed": 0.5,
+    "minecraft:scale": 0.35294117647058826
+  },
+  "sounds": {
+    "hurt": "minecraft:entity.cod.hurt",
+    "death": "minecraft:entity.cod.death"
+  }
+}

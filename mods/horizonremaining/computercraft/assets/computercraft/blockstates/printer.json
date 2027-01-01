@@ -1,0 +1,68 @@
+{
+  "variants": {
+    "facing=north,top=false,bottom=false": {
+      "model": "computercraft:block/printer_empty",
+      "y": 0
+    },
+    "facing=north,top=false,bottom=true": {
+      "model": "computercraft:block/printer_bottom_full",
+      "y": 0
+    },
+    "facing=north,top=true,bottom=false": {
+      "model": "computercraft:block/printer_top_full",
+      "y": 0
+    },
+    "facing=north,top=true,bottom=true": {
+      "model": "computercraft:block/printer_both_full",
+      "y": 0
+    },
+    "facing=east,top=false,bottom=false": {
+      "model": "computercraft:block/printer_empty",
+      "y": 90
+    },
+    "facing=east,top=false,bottom=true": {
+      "model": "computercraft:block/printer_bottom_full",
+      "y": 90
+    },
+    "facing=east,top=true,bottom=false": {
+      "model": "computercraft:block/printer_top_full",
+      "y": 90
+    },
+    "facing=east,top=true,bottom=true": {
+      "model": "computercraft:block/printer_both_full",
+      "y": 90
+    },
+    "facing=south,top=false,bottom=false": {
+      "model": "computercraft:block/printer_empty",
+      "y": 180
+    },
+    "facing=south,top=false,bottom=true": {
+      "model": "computercraft:block/printer_bottom_full",
+      "y": 180
+    },
+    "facing=south,top=true,bottom=false": {
+      "model": "computercraft:block/printer_top_full",
+      "y": 180
+    },
+    "facing=south,top=true,bottom=true": {
+      "model": "computercraft:block/printer_both_full",
+      "y": 180
+    },
+    "facing=west,top=false,bottom=false": {
+      "model": "computercraft:block/printer_empty",
+      "y": 270
+    },
+    "facing=west,top=false,bottom=true": {
+      "model": "computercraft:block/printer_bottom_full",
+      "y": 270
+    },
+    "facing=west,top=true,bottom=false": {
+      "model": "computercraft:block/printer_top_full",
+      "y": 270
+    },
+    "facing=west,top=true,bottom=true": {
+      "model": "computercraft:block/printer_both_full",
+      "y": 270
+    }
+  }
+}

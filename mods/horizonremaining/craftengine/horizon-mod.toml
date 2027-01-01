@@ -1,0 +1,15 @@
+id = "craftengine"
+name = "CraftEngine Client"
+version = "0.1.0"
+description = "Client-side companion mod for the CraftEngine Paper plugin, ported from jhqwqmc's Fabric mod to Horizon."
+authors = ["jhqwqmc (upstream)", "tianyasura8 (Horizon port)"]
+license = "GPL-3.0-only"
+license_url = "https://github.com/tianyasura8/CraftEngine-Horizon/blob/main/LICENSE"
+homepage = "https://github.com/tianyasura8/CraftEngine-Horizon"
+issues = "https://github.com/tianyasura8/CraftEngine-Horizon/issues"
+credits = "jhqwqmc and CraftEngine contributors (original CraftEngine client mod), CraftEngine authors"
+api = "0.2"
+side = "client"
+capabilities = ["registries"]
+
+ported_from = { id = "craftengine", version = "26.9 (0fbbcf8bf9)", license = "GPL-3.0-only", url = "https://github.com/Xiao-MoMi/craft-engine-client-mod/tree/fabric/26.3" }

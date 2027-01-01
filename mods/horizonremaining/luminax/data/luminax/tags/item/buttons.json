@@ -1,0 +1,20 @@
+{
+  "values": [
+    "luminax:white_luminax_button",
+    "luminax:light_gray_luminax_button",
+    "luminax:gray_luminax_button",
+    "luminax:black_luminax_button",
+    "luminax:brown_luminax_button",
+    "luminax:red_luminax_button",
+    "luminax:orange_luminax_button",
+    "luminax:yellow_luminax_button",
+    "luminax:lime_luminax_button",
+    "luminax:green_luminax_button",
+    "luminax:cyan_luminax_button",
+    "luminax:light_blue_luminax_button",
+    "luminax:blue_luminax_button",
+    "luminax:purple_luminax_button",
+    "luminax:magenta_luminax_button",
+    "luminax:pink_luminax_button"
+  ]
+}

@@ -1,0 +1,15 @@
+{
+  "template": "minecraft:wolf",
+  "shadow_radius": 0.59,
+  "sounds": {
+    "ambient": "minecraft:entity.horse.ambient",
+    "hurt": "minecraft:entity.horse.hurt",
+    "death": "minecraft:entity.horse.death",
+    "step": "minecraft:entity.horse.step"
+  },
+  "passenger_attachments": [
+    0,
+    0.98,
+    0.02
+  ]
+}

@@ -1,0 +1,10 @@
+license = "LGPL-2.1-only"
+id = "effortless"
+name = "Effortless Building"
+version = "0.2.1"
+description = "Port of Requios's Effortless Building: build modes, radial menu, mirror, array and radial mirror modifiers, quick replace, undo and redo."
+authors = ["Requios", "gbmungunshagai-png"]
+# A native mod: Rust in src/, compiled by the launcher against the game build [native] pins, beside data/ and assets/.
+api = "0.2"
+side = "client"
+capabilities = ["registries"]

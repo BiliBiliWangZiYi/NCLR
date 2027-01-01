@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "BBB",
+    " S ",
+    "BBB"
+  ],
+  "key": {
+    "B": "minecraft:oak_slab",
+    "S": "minecraft:stick"
+  },
+  "result": {
+    "id": "herbsandharvest:cupcake_stand",
+    "count": 1
+  }
+}

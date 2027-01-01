@@ -1,0 +1,40 @@
+{
+  "variants": {
+    "facing=down,open=false": {
+      "model": "dimstorage:block/dimensional_chest_renderer"
+    },
+    "facing=down,open=true": {
+      "model": "dimstorage:block/dimensional_chest_renderer"
+    },
+    "facing=up,open=false": {
+      "model": "dimstorage:block/dimensional_chest_renderer"
+    },
+    "facing=up,open=true": {
+      "model": "dimstorage:block/dimensional_chest_renderer"
+    },
+    "facing=north,open=false": {
+      "model": "dimstorage:block/dimensional_chest_renderer"
+    },
+    "facing=north,open=true": {
+      "model": "dimstorage:block/dimensional_chest_renderer"
+    },
+    "facing=south,open=false": {
+      "model": "dimstorage:block/dimensional_chest_renderer"
+    },
+    "facing=south,open=true": {
+      "model": "dimstorage:block/dimensional_chest_renderer"
+    },
+    "facing=west,open=false": {
+      "model": "dimstorage:block/dimensional_chest_renderer"
+    },
+    "facing=west,open=true": {
+      "model": "dimstorage:block/dimensional_chest_renderer"
+    },
+    "facing=east,open=false": {
+      "model": "dimstorage:block/dimensional_chest_renderer"
+    },
+    "facing=east,open=true": {
+      "model": "dimstorage:block/dimensional_chest_renderer"
+    }
+  }
+}

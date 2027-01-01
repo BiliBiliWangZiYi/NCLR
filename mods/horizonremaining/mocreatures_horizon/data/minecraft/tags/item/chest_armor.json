@@ -1,0 +1,14 @@
+{
+  "replace": false,
+  "values": [
+    "mocreatures_horizon:ancient_silver_chestplate",
+    "mocreatures_horizon:fur_chestplate",
+    "mocreatures_horizon:hide_chestplate",
+    "mocreatures_horizon:reptile_chestplate",
+    "mocreatures_horizon:dark_scorpion_chestplate",
+    "mocreatures_horizon:earth_scorpion_chestplate",
+    "mocreatures_horizon:fire_scorpion_chestplate",
+    "mocreatures_horizon:frost_scorpion_chestplate",
+    "mocreatures_horizon:undead_scorpion_chestplate"
+  ]
+}

@@ -1,0 +1,53 @@
+{
+  "bactromod.options.title": "BactroMod Settings",
+  "bactromod.options.search": "Search...",
+
+  "bactromod.options.itemScalingFactors": "Item Scaling",
+  "bactromod.options.itemScalingFactors.desc": "Adjusts the size of individual items held in first person so they cover less of the screen.",
+  "bactromod.options.itemScalingFactors.itemDesc": "First-person scale for %s.",
+
+  "bactromod.options.gammaMultiplier": "Brightness Boost",
+  "bactromod.options.gammaMultiplier.desc": "Controls additional world brightness. 1 uses vanilla lighting; 15 provides maximum brightness.",
+
+  "bactromod.options.pumpkinBlur": "Pumpkin Overlay",
+  "bactromod.options.pumpkinBlur.desc": "Shows or hides the view-obscuring overlay displayed when wearing a carved pumpkin.",
+
+  "bactromod.options.fireOffset": "Fire Height",
+  "bactromod.options.fireOffset.desc": "Adjusts the height of the first-person fire overlay. Negative values move it down.",
+
+  "bactromod.options.shieldOffset": "Shield Height",
+  "bactromod.options.shieldOffset.desc": "Adjusts the height of the shield in first person. Negative values move it down.",
+
+  "bactromod.options.showMapWhileInBoat": "Show Map in Boat",
+  "bactromod.options.showMapWhileInBoat.desc": "Keeps maps visible while moving in a boat.",
+
+  "bactromod.options.lavaFog": "Lava Fog",
+  "bactromod.options.lavaFog.desc": "Shows or hides fog while submerged in lava.",
+
+  "bactromod.options.powderSnowFog": "Powder Snow Fog",
+  "bactromod.options.powderSnowFog.desc": "Shows or hides fog while inside powder snow.",
+
+  "bactromod.options.blindnessFog": "Blindness Fog",
+  "bactromod.options.blindnessFog.desc": "Shows or hides fog caused by the Blindness effect.",
+
+  "bactromod.options.darknessFog": "Darkness Fog",
+  "bactromod.options.darknessFog.desc": "Shows or hides fog caused by the Darkness effect.",
+
+  "bactromod.options.waterFog": "Water Fog",
+  "bactromod.options.waterFog.desc": "Shows or hides fog while submerged in water.",
+
+  "bactromod.options.atmosphericFog": "Atmospheric Fog",
+  "bactromod.options.atmosphericFog.desc": "Shows or hides atmospheric distance fog.",
+
+  "bactromod.options.fixShieldRiptideTrident": "Riptide Shield Position",
+  "bactromod.options.fixShieldRiptideTrident.desc": "Fixes the position of a shield in the Off Hand while spinning with a Riptide trident.",
+
+  "bactromod.options.ignoreOpGamemodeSwitcher": "F3+F4 Without Permission",
+  "bactromod.options.ignoreOpGamemodeSwitcher.desc": "Allows opening and using the F3+F4 game mode switcher without permission.",
+
+  "bactromod.options.nightVision": "Night Vision",
+  "bactromod.options.nightVision.desc": "Controls whether the brightness boost from the Night Vision effect is rendered.",
+
+  "modmenu.summaryTranslation.bactromod": "A lightweight client-side mod with useful visual and gameplay tweaks.",
+  "modmenu.descTranslation.bactromod": "A lightweight client-side mod with useful visual and gameplay tweaks."
+}

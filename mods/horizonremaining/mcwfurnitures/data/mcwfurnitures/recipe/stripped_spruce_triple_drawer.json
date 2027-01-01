@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "group": "triple_drawer",
+  "pattern": [
+    "AAA",
+    "ABA",
+    "BAB"
+  ],
+  "key": {
+    "A": "minecraft:stripped_spruce_log",
+    "B": "mcwfurnitures:cabinet_drawer"
+  },
+  "result": {
+    "count": 4,
+    "id": "mcwfurnitures:stripped_spruce_triple_drawer"
+  }
+}

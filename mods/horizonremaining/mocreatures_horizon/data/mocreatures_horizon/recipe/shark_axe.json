@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "equipment",
+  "pattern": [
+    "#X#",
+    "#X#",
+    " S "
+  ],
+  "key": {
+    "X": "#minecraft:planks",
+    "S": "minecraft:stick",
+    "#": "mocreatures_horizon:shark_tooth"
+  },
+  "result": {
+    "id": "mocreatures_horizon:shark_axe",
+    "count": 1
+  }
+}

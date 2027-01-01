@@ -1,0 +1,14 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "G G",
+    " G "
+  ],
+  "key": {
+    "G": "evilcraft:dark_power_gem"
+  },
+  "result": {
+    "id": "evilcraft:bowl_of_promises_empty",
+    "count": 1
+  }
+}

@@ -1,0 +1,33 @@
+{
+  "template": "minecraft:iron_leggings",
+  "components": {
+    "minecraft:max_damage": 60,
+    "minecraft:enchantable": {
+      "value": 15
+    },
+    "minecraft:repairable": {
+      "items": "mocreatures_horizon:fur"
+    },
+    "minecraft:attribute_modifiers": [
+      {
+        "type": "minecraft:armor",
+        "amount": 2,
+        "id": "minecraft:armor.leggings",
+        "operation": "add_value",
+        "slot": "legs"
+      },
+      {
+        "type": "minecraft:luck",
+        "amount": 0.5,
+        "id": "mocreatures_horizon:fur_luck",
+        "operation": "add_value",
+        "slot": "legs"
+      }
+    ],
+    "minecraft:equippable": {
+      "asset_id": "mocreatures_horizon:fur",
+      "equip_sound": "minecraft:item.armor.equip_leather",
+      "slot": "legs"
+    }
+  }
+}

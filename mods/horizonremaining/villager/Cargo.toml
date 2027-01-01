@@ -1,0 +1,12 @@
+[package]
+name = "port-villager"
+version = "4.1.3"
+license = "MIT"
+edition = "2024"
+
+[dependencies]
+horizon-mod-api = { path = "../../../crates/horizon-mod-api" }
+yacl = { package = "villager_yacl", path = "src/yacl" }
+# JAVA: com.google.gson -> serde_json (insertion order kept, as Gson does)
+serde = { version = "1", features = ["derive"] }
+serde_json = { version = "1", features = ["preserve_order"] }

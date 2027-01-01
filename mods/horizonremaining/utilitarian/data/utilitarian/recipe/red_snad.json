@@ -1,0 +1,11 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "ingredients": [
+    "minecraft:red_sand",
+    "minecraft:red_sand"
+  ],
+  "result": {
+    "id": "utilitarian:red_snad",
+    "count": 1
+  }
+}

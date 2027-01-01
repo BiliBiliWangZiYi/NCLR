@@ -1,0 +1,17 @@
+{
+  "replace": false,
+  "values": [
+    {
+      "id": "realistic_survival:fur_coat",
+      "required": false
+    },
+    {
+      "id": "realistic_survival:fur_hat",
+      "required": false
+    },
+    {
+      "id": "realistic_survival:fur_boots",
+      "required": false
+    }
+  ]
+}

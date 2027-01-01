@@ -1,0 +1,27 @@
+{
+  "template": "minecraft:leather_chestplate",
+  "max_stack_size": 1,
+  "components": {
+    "minecraft:max_damage": 96,
+    "minecraft:equippable": {
+      "slot": "chest",
+      "equip_sound": "minecraft:item.armor.equip_leather",
+      "asset_id": "realistic_survival:fur_coat"
+    },
+    "minecraft:enchantable": {
+      "value": 15
+    },
+    "minecraft:repairable": {
+      "items": "realistic_survival:fur"
+    },
+    "minecraft:attribute_modifiers": [
+      {
+        "type": "minecraft:armor",
+        "amount": 3,
+        "id": "realistic_survival:armure_chest",
+        "operation": "add_value",
+        "slot": "chest"
+      }
+    ]
+  }
+}

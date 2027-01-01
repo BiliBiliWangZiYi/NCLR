@@ -1,0 +1,9 @@
+{
+  "parent": "minecraft:block/cube_bottom_top",
+  "textures": {
+    "particle": "extendedae:block/ex_io_port_front",
+    "top": "extendedae:block/ex_io_port_top",
+    "front": "extendedae:block/ex_io_port_front",
+    "side": "extendedae:block/generics/side"
+  }
+}

@@ -1,0 +1,11 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "building",
+  "ingredients": [
+    "#cookingforblockheads:fridges",
+    "minecraft:red_dye"
+  ],
+  "result": {
+    "id": "cookingforblockheads:red_fridge"
+  }
+}

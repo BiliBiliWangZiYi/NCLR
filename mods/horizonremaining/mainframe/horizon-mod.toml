@@ -1,0 +1,9 @@
+license = "Apache-2.0"
+id = "mainframe"
+name = "Mainframe"
+version = "0.2.0"
+description = "Programmable computers and turtles with a graphical desktop: windows, files, editors, a network and commands for turtles."
+authors = ["igoriv91"]
+api = "0.2"
+side = "both"
+capabilities = ["registries"]

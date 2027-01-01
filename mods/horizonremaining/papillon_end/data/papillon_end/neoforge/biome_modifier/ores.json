@@ -1,0 +1,15 @@
+{
+  "type": "neoforge:add_features",
+  "biomes": [
+    "minecraft:end_highlands",
+    "minecraft:end_midlands",
+    "minecraft:end_barrens",
+    "minecraft:small_end_islands"
+  ],
+  "features": [
+    "papillon_end:ore_ender_shard",
+    "papillon_end:ore_aurorite",
+    "papillon_end:veiled_obsidian_blob"
+  ],
+  "step": "underground_ores"
+}

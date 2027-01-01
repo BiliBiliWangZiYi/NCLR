@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "P P",
+    "PDP",
+    "PPP"
+  ],
+  "key": {
+    "P": "minecraft:oak_planks",
+    "D": "minecraft:dirt"
+  },
+  "result": {
+    "id": "supplementaries:flower_box",
+    "count": 1
+  }
+}

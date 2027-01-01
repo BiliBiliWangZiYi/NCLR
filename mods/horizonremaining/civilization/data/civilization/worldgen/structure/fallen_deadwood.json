@@ -1,0 +1,8 @@
+{
+  "type": "civilization:wild_tinder",
+  "habitat": "fallen_deadwood",
+  "biomes": "#civilization:has_structure/fallen_deadwood",
+  "spawn_overrides": {},
+  "step": "surface_structures",
+  "terrain_adaptation": "none"
+}

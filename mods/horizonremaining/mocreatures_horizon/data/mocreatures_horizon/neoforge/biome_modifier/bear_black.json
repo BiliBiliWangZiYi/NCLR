@@ -1,0 +1,12 @@
+{
+  "type": "neoforge:add_spawns",
+  "biomes": "#mocreatures_horizon:black_bear_habitats",
+  "spawners": [
+    {
+      "type": "mocreatures_horizon:bear_black",
+      "weight": 2,
+      "minCount": 1,
+      "maxCount": 1
+    }
+  ]
+}

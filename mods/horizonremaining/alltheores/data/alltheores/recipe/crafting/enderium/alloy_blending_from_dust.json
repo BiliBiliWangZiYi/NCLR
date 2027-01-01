@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    "alltheores:lead_dust",
+    "alltheores:lead_dust",
+    "alltheores:lead_dust",
+    "#c:dusts/platinum",
+    "minecraft:ender_pearl",
+    "minecraft:ender_pearl",
+    "#alltheores:ore_hammers"
+  ],
+  "result": {
+    "id": "alltheores:enderium_dust",
+    "count": 4
+  }
+}

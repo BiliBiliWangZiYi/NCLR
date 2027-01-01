@@ -1,0 +1,12 @@
+{
+  "variants": {
+    "lit=false": {
+      "model": "civilization:block/grease_lamp",
+      "y": 0
+    },
+    "lit=true": {
+      "model": "civilization:block/grease_lamp_lit",
+      "y": 0
+    }
+  }
+}

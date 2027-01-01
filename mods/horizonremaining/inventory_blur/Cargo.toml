@@ -1,0 +1,10 @@
+[package]
+name = "port-inventory_blur"
+version = "1.0.0"
+edition = "2021"
+license = "CC-BY-NC-4.0"
+publish = false
+description = "Inventory Blur, a native mod: the 1.20.5+ menu background blur applied to in-world inventories."
+
+[dependencies]
+horizon-mod-api = { path = "../../../crates/horizon-mod-api" }

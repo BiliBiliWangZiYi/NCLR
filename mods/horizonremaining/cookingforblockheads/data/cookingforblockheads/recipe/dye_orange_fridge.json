@@ -1,0 +1,11 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "building",
+  "ingredients": [
+    "#cookingforblockheads:fridges",
+    "minecraft:orange_dye"
+  ],
+  "result": {
+    "id": "cookingforblockheads:orange_fridge"
+  }
+}

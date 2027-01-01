@@ -1,0 +1,19 @@
+{
+  "variants": {
+    "facing=north": {
+      "model": "mcwfurnitures:block/oak_lower_bookshelf_drawer"
+    },
+    "facing=east": {
+      "model": "mcwfurnitures:block/oak_lower_bookshelf_drawer",
+      "y": 90
+    },
+    "facing=south": {
+      "model": "mcwfurnitures:block/oak_lower_bookshelf_drawer",
+      "y": 180
+    },
+    "facing=west": {
+      "model": "mcwfurnitures:block/oak_lower_bookshelf_drawer",
+      "y": 270
+    }
+  }
+}

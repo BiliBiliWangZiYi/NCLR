@@ -1,0 +1,9 @@
+license = "MIT AND LicenseRef-All-Rights-Reserved"
+id = "playfulcats"
+name = "PlayfulCats Port"
+version = "1.0.2"
+description = "Cats and kittens groom themselves, hug, groom one another, play together and play with dropped wool."
+authors = ["javaminer_", "All The Vibes port contributors"]
+api = "0.2"
+side = "both"
+capabilities = ["registries"]

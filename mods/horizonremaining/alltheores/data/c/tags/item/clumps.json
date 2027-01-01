@@ -1,0 +1,17 @@
+{
+  "values": [
+    "#c:clumps/aluminum",
+    "#c:clumps/copper",
+    "#c:clumps/gold",
+    "#c:clumps/iridium",
+    "#c:clumps/iron",
+    "#c:clumps/lead",
+    "#c:clumps/nickel",
+    "#c:clumps/osmium",
+    "#c:clumps/platinum",
+    "#c:clumps/silver",
+    "#c:clumps/tin",
+    "#c:clumps/uranium",
+    "#c:clumps/zinc"
+  ]
+}

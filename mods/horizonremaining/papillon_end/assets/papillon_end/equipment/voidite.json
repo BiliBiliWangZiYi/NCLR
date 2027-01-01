@@ -1,0 +1,19 @@
+{
+  "layers": {
+    "humanoid": [
+      {
+        "texture": "papillon_end:voidite"
+      }
+    ],
+    "humanoid_baby": [
+      {
+        "texture": "papillon_end:voidite"
+      }
+    ],
+    "humanoid_leggings": [
+      {
+        "texture": "papillon_end:voidite"
+      }
+    ]
+  }
+}

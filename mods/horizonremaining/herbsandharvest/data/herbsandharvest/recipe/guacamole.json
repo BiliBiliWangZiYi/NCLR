@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    "herbsandharvest:avocado",
+    "herbsandharvest:fresh_cilantro",
+    "herbsandharvest:lime",
+    "herbsandharvest:tomato",
+    "herbsandharvest:onion",
+    "minecraft:bowl"
+  ],
+  "result": {
+    "id": "herbsandharvest:guacamole",
+    "count": 1
+  }
+}

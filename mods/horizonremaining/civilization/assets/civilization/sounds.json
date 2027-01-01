@@ -1,0 +1,35 @@
+{
+  "entity.wild_boar.warn": {
+    "subtitle": "subtitles.civilization.wild_boar.warn",
+    "sounds": [{ "type": "event", "name": "minecraft:entity.hoglin.angry" }]
+  },
+  "entity.aurochs.warn": {
+    "subtitle": "subtitles.civilization.aurochs.warn",
+    "sounds": ["minecraft:mob/cow/say1", "minecraft:mob/cow/say3", "minecraft:mob/cow/say4"]
+  },
+  "entity.brown_bear.warn": {
+    "subtitle": "subtitles.civilization.brown_bear.warn",
+    "sounds": [{ "type": "event", "name": "minecraft:entity.polar_bear.warning" }]
+  },
+  "entity.dire_wolf.warn": {
+    "subtitle": "subtitles.civilization.dire_wolf.warn",
+    "sounds": [{ "type": "event", "name": "minecraft:entity.wolf.growl" }]
+  },
+  "entity.hyena.warn": {
+    "subtitle": "subtitles.civilization.hyena.warn",
+    "sounds": [{ "type": "event", "name": "minecraft:entity.fox.screech", "volume": 2.4 }]
+  },
+  "entity.smilodon.warn": {
+    "subtitle": "subtitles.civilization.smilodon.warn",
+    "sounds": [
+      "minecraft:mob/ravager/roar1",
+      "minecraft:mob/ravager/roar2",
+      "minecraft:mob/ravager/roar3",
+      "minecraft:mob/ravager/roar4"
+    ]
+  },
+  "entity.crocodile.warn": {
+    "subtitle": "subtitles.civilization.crocodile.warn",
+    "sounds": [{ "type": "event", "name": "minecraft:entity.cat.hiss", "volume": 2.5 }]
+  }
+}

@@ -1,0 +1,8 @@
+[package]
+name = "port-freecam_lite"
+version = "0.2.0"
+edition = "2024"
+
+[dependencies]
+# The pinned SDK's API crate, restored into .horizon/sdk/ by any `cargo horizon-mod` command.
+horizon-mod-api = { path = "../../../crates/horizon-mod-api" }

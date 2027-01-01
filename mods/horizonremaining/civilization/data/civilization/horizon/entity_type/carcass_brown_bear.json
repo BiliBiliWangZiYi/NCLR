@@ -1,0 +1,9 @@
+{
+  "template": "minecraft:wolf",
+  "width": 1.85,
+  "height": 1.0,
+  "attributes": {
+    "minecraft:movement_speed": 0,
+    "minecraft:attack_damage": 0
+  }
+}

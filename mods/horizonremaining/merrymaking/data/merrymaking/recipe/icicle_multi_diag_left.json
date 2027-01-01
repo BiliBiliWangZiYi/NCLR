@@ -1,0 +1,14 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    "merrymaking:left_diag_template",
+    "merrymaking:icicle_lights_multi",
+    "merrymaking:icicle_lights_multi",
+    "merrymaking:icicle_lights_multi"
+  ],
+  "result": {
+    "count": 3,
+    "id": "merrymaking:icicle_multi_diagonal_left"
+  }
+}

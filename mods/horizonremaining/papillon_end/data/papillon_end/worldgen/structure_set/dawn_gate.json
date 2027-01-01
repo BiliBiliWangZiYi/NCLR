@@ -1,0 +1,18 @@
+{
+  "placement": {
+    "type": "minecraft:random_spread",
+    "salt": 40066877,
+    "separation": 9,
+    "spacing": 22,
+    "exclusion_zone": {
+      "other_set": "papillon_end:errant_village",
+      "chunk_count": 4
+    }
+  },
+  "structures": [
+    {
+      "structure": "papillon_end:dawn_gate",
+      "weight": 1
+    }
+  ]
+}

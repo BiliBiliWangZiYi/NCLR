@@ -1,0 +1,20 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "GUG",
+    "PBS",
+    "GUG"
+  ],
+  "key": {
+    "U": "minecraft:bucket",
+    "G": "minecraft:glass",
+    "B": "sophisticatedbackpacks:upgrade_base",
+    "S": "minecraft:sticky_piston",
+    "P": "minecraft:piston"
+  },
+  "result": {
+    "id": "sophisticatedbackpacks:pump_upgrade",
+    "count": 1
+  }
+}

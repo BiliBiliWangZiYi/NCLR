@@ -1,0 +1,16 @@
+{
+  "placement": {
+    "frequency": 0.6,
+    "horizon:min_distance_from_world_origin": 250,
+    "salt": 333265012,
+    "separation": 86,
+    "spacing": 188,
+    "type": "minecraft:random_spread"
+  },
+  "structures": [
+    {
+      "structure": "mss:castle_tower",
+      "weight": 1
+    }
+  ]
+}

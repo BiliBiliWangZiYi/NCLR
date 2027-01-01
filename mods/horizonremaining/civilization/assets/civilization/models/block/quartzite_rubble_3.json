@@ -1,0 +1,21 @@
+{
+  "parent": "minecraft:block/block",
+  "textures": {
+    "particle": "#stone",
+    "stone": "civilization:block/quartzite_rubble"
+  },
+  "elements": [
+    {"from":[3.25,0,2.8],"to":[7.95,2.65,8.2],"faces":{"up":{"texture":"#stone","uv":[0,0,10,9]},"north":{"texture":"#stone","uv":[0,0,10,9]},"south":{"texture":"#stone","uv":[0,0,10,9]},"west":{"texture":"#stone","uv":[0,0,10,9]},"east":{"texture":"#stone","uv":[0,0,10,9]},"down":{"texture":"#stone","uv":[0,0,10,9],"cullface":"down"}},"rotation":{"angle":22.5,"axis":"y","origin":[5.6,0,5.5]}},
+    {"from":[2.45,0.22,3.7],"to":[3.25,2.3,7.3],"faces":{"up":{"texture":"#stone","uv":[0,0,10,9]},"north":{"texture":"#stone","uv":[0,0,10,9]},"south":{"texture":"#stone","uv":[0,0,10,9]},"west":{"texture":"#stone","uv":[0,0,10,9]},"down":{"texture":"#stone","uv":[0,0,10,9]}},"rotation":{"angle":22.5,"axis":"y","origin":[5.6,0,5.5]}},
+    {"from":[7.95,0.22,3.7],"to":[8.75,2.3,7.3],"faces":{"up":{"texture":"#stone","uv":[0,0,10,9]},"north":{"texture":"#stone","uv":[0,0,10,9]},"south":{"texture":"#stone","uv":[0,0,10,9]},"east":{"texture":"#stone","uv":[0,0,10,9]},"down":{"texture":"#stone","uv":[0,0,10,9]}},"rotation":{"angle":22.5,"axis":"y","origin":[5.6,0,5.5]}},
+    {"from":[3.75,2.65,3.65],"to":[7.45,3.3,7.35],"faces":{"up":{"texture":"#stone","uv":[0,0,10,9]},"north":{"texture":"#stone","uv":[0,0,10,9]},"south":{"texture":"#stone","uv":[0,0,10,9]},"west":{"texture":"#stone","uv":[0,0,10,9]},"east":{"texture":"#stone","uv":[0,0,10,9]}},"rotation":{"angle":22.5,"axis":"y","origin":[5.6,0,5.5]}},
+    {"from":[3.7,0,9.0],"to":[7.1,1.85,13.2],"faces":{"up":{"texture":"#stone","uv":[2,0,12,9]},"north":{"texture":"#stone","uv":[2,0,12,9]},"south":{"texture":"#stone","uv":[2,0,12,9]},"west":{"texture":"#stone","uv":[2,0,12,9]},"east":{"texture":"#stone","uv":[2,0,12,9]},"down":{"texture":"#stone","uv":[2,0,12,9],"cullface":"down"}},"rotation":{"angle":-22.5,"axis":"y","origin":[5.4,0,11.1]}},
+    {"from":[2.9,0.22,9.9],"to":[3.7,1.5,12.3],"faces":{"up":{"texture":"#stone","uv":[2,0,12,9]},"north":{"texture":"#stone","uv":[2,0,12,9]},"south":{"texture":"#stone","uv":[2,0,12,9]},"west":{"texture":"#stone","uv":[2,0,12,9]},"down":{"texture":"#stone","uv":[2,0,12,9]}},"rotation":{"angle":-22.5,"axis":"y","origin":[5.4,0,11.1]}},
+    {"from":[7.1,0.22,9.9],"to":[7.9,1.5,12.3],"faces":{"up":{"texture":"#stone","uv":[2,0,12,9]},"north":{"texture":"#stone","uv":[2,0,12,9]},"south":{"texture":"#stone","uv":[2,0,12,9]},"east":{"texture":"#stone","uv":[2,0,12,9]},"down":{"texture":"#stone","uv":[2,0,12,9]}},"rotation":{"angle":-22.5,"axis":"y","origin":[5.4,0,11.1]}},
+    {"from":[4.2,1.85,9.85],"to":[6.6,2.5,12.35],"faces":{"up":{"texture":"#stone","uv":[2,0,12,9]},"north":{"texture":"#stone","uv":[2,0,12,9]},"south":{"texture":"#stone","uv":[2,0,12,9]},"west":{"texture":"#stone","uv":[2,0,12,9]},"east":{"texture":"#stone","uv":[2,0,12,9]}},"rotation":{"angle":-22.5,"axis":"y","origin":[5.4,0,11.1]}},
+    {"from":[9.75,0,5.45],"to":[12.85,2.25,11.55],"faces":{"up":{"texture":"#stone","uv":[4,0,14,9]},"north":{"texture":"#stone","uv":[4,0,14,9]},"south":{"texture":"#stone","uv":[4,0,14,9]},"west":{"texture":"#stone","uv":[4,0,14,9]},"east":{"texture":"#stone","uv":[4,0,14,9]},"down":{"texture":"#stone","uv":[4,0,14,9],"cullface":"down"}}},
+    {"from":[8.95,0.22,6.35],"to":[9.75,1.9,10.65],"faces":{"up":{"texture":"#stone","uv":[4,0,14,9]},"north":{"texture":"#stone","uv":[4,0,14,9]},"south":{"texture":"#stone","uv":[4,0,14,9]},"west":{"texture":"#stone","uv":[4,0,14,9]},"down":{"texture":"#stone","uv":[4,0,14,9]}}},
+    {"from":[12.85,0.22,6.35],"to":[13.65,1.9,10.65],"faces":{"up":{"texture":"#stone","uv":[4,0,14,9]},"north":{"texture":"#stone","uv":[4,0,14,9]},"south":{"texture":"#stone","uv":[4,0,14,9]},"east":{"texture":"#stone","uv":[4,0,14,9]},"down":{"texture":"#stone","uv":[4,0,14,9]}}},
+    {"from":[10.25,2.25,6.3],"to":[12.35,2.9,10.7],"faces":{"up":{"texture":"#stone","uv":[4,0,14,9]},"north":{"texture":"#stone","uv":[4,0,14,9]},"south":{"texture":"#stone","uv":[4,0,14,9]},"west":{"texture":"#stone","uv":[4,0,14,9]},"east":{"texture":"#stone","uv":[4,0,14,9]}}}
+  ]
+}

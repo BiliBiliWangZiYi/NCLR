@@ -1,0 +1,9 @@
+{
+  "multipart": [
+    {
+      "apply": {
+        "model": "herbsandharvest:block/pear_fruit_leaves_age_2"
+      }
+    }
+  ]
+}

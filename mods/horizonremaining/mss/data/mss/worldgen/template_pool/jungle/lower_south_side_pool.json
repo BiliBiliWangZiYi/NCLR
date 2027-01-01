@@ -1,0 +1,18 @@
+{
+  "elements": [
+    {
+      "element": {
+        "element_type": "minecraft:single_pool_element",
+        "location": "mss:1_21_0/jungle_south",
+        "locations": {
+          "1.21-26.3": "mss:1_21_0/jungle_south"
+        },
+        "processors": "mss:spawners/jungle_south",
+        "projection": "rigid"
+      },
+      "weight": 1
+    }
+  ],
+  "fallback": "minecraft:empty",
+  "name": "lower_south_jungle_side_pool"
+}

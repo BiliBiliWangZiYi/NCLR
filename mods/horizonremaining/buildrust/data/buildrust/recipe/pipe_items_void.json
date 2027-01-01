@@ -1,0 +1,15 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "ABC"
+  ],
+  "key": {
+    "A": "minecraft:ink_sac",
+    "B": "minecraft:glass",
+    "C": "minecraft:redstone"
+  },
+  "result": {
+    "id": "buildrust:pipe_items_void",
+    "count": 8
+  }
+}

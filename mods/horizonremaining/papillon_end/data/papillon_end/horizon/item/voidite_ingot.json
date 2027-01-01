@@ -1,0 +1,9 @@
+{
+  "template": "minecraft:amethyst_shard",
+  "rarity": "uncommon",
+  "components": {
+    "minecraft:damage_resistant": {
+      "types": "#minecraft:is_fire"
+    }
+  }
+}

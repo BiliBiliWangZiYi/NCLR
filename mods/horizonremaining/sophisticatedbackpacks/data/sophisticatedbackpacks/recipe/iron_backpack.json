@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "III",
+    "IBI",
+    "III"
+  ],
+  "key": {
+    "I": "minecraft:iron_ingot",
+    "B": "sophisticatedbackpacks:backpack"
+  },
+  "result": {
+    "id": "sophisticatedbackpacks:iron_backpack",
+    "count": 1
+  }
+}

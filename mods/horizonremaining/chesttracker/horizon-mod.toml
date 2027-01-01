@@ -1,0 +1,12 @@
+id = "chesttracker"
+name = "Chest Tracker"
+version = "2.8.4-h1"
+authors = ["JackFred (original)", "ItsTheLemon (Horizon port)"]
+license = "LGPL-3.0-only"
+api = "0.2"
+side = "client"
+capabilities = ["registries"]
+namespaces = ["whereisit", "chesttracker_yacl"]
+description = "Remembers what is in your containers and shows you where an item is. Unofficial Horizon port of Chest Tracker by JackFred, https://github.com/JackFred2/ChestTracker."
+credits = "Original mod: Chest Tracker by JackFred, https://modrinth.com/mod/chest-tracker"
+homepage = "https://github.com/ItsTheLemon/horizon-chest-tracker"

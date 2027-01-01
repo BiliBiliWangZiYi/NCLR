@@ -1,0 +1,1460 @@
+{
+  "sources": [
+    {
+      "type": "minecraft:single",
+      "resource": "herbsandharvest:block/cake_cream"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "herbsandharvest:block/ceramic_cream"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "herbsandharvest:block/cheese_cheddar"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "herbsandharvest:block/cheese_gouda"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "herbsandharvest:block/cheese_parmesan"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "herbsandharvest:block/cheese_swiss"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "herbsandharvest:block/cheese_white"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "herbsandharvest:block/cinnamon_log"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "herbsandharvest:block/cookware_iron"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "herbsandharvest:block/drink_glass"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "herbsandharvest:block/fruit_leaves"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "herbsandharvest:block/fruit_leaves_ripe"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "herbsandharvest:block/herb_bush"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "herbsandharvest:block/herb_crop"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "herbsandharvest:block/herb_crop_ripe"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "herbsandharvest:block/pie_crust"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "herbsandharvest:block/potted_herb"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "herbsandharvest:block/salt_stone"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "herbsandharvest:block/wood_basket"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "herbsandharvest:block/wood_shelf"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "herbsandharvest:item/aged_cheddar"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "herbsandharvest:item/aged_gouda"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "herbsandharvest:item/aged_parmesan"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "herbsandharvest:item/aged_swiss"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "herbsandharvest:item/apple_muffin"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "herbsandharvest:item/apple_pie"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "herbsandharvest:item/apple_pie_slice"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "herbsandharvest:item/asparagus"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "herbsandharvest:item/asparagus_seeds"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "herbsandharvest:item/avocado"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "herbsandharvest:item/avocado_toast"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "herbsandharvest:item/bacon"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "herbsandharvest:item/bagel"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "herbsandharvest:item/bagel_cream_cheese"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "herbsandharvest:item/bagel_with_salmon"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "herbsandharvest:item/barley"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "herbsandharvest:item/barley_loaf"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "herbsandharvest:item/barley_seeds"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "herbsandharvest:item/barley_slice"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "herbsandharvest:item/basil_seeds"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "herbsandharvest:item/bay_leaf_seeds"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "herbsandharvest:item/beef_cheddar"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "herbsandharvest:item/beef_pie"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "herbsandharvest:item/beef_pie_slice"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "herbsandharvest:item/beef_stew"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "herbsandharvest:item/beef_stew_pot"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "herbsandharvest:item/biscuits_gravy"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "herbsandharvest:item/black_forest_cake"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "herbsandharvest:item/black_forest_cake_slice"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "herbsandharvest:item/black_forest_cupcake"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "herbsandharvest:item/blackberry"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "herbsandharvest:item/blackberry_jam"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "herbsandharvest:item/blackberry_seeds"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "herbsandharvest:item/blueberry"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "herbsandharvest:item/blueberry_cheesecake"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "herbsandharvest:item/blueberry_cheesecake_slice"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "herbsandharvest:item/blueberry_muffin"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "herbsandharvest:item/blueberry_pie"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "herbsandharvest:item/blueberry_pie_slice"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "herbsandharvest:item/blueberry_seeds"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "herbsandharvest:item/board"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "herbsandharvest:item/bread_slice"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "herbsandharvest:item/broccoli"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "herbsandharvest:item/broccoli_cheddar_pot"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "herbsandharvest:item/broccoli_cheddar_soup"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "herbsandharvest:item/broccoli_seeds"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "herbsandharvest:item/burrito"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "herbsandharvest:item/butter"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "herbsandharvest:item/cabbage"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "herbsandharvest:item/cabbage_seeds"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "herbsandharvest:item/caesar_salad"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "herbsandharvest:item/camel_milk_bucket"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "herbsandharvest:item/caravane"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "herbsandharvest:item/caravane_wedge"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "herbsandharvest:item/carrot_cake"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "herbsandharvest:item/carrot_cake_slice"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "herbsandharvest:item/carrot_cupcake"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "herbsandharvest:item/cauliflower"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "herbsandharvest:item/cauliflower_seeds"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "herbsandharvest:item/celery"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "herbsandharvest:item/celery_seeds"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "herbsandharvest:item/charcuterie_plate_delftware"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "herbsandharvest:item/charcuterie_plate_holiday"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "herbsandharvest:item/charcuterie_plate_plain"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "herbsandharvest:item/cheddar_wedge"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "herbsandharvest:item/cheesecake"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "herbsandharvest:item/cheesecake_slice"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "herbsandharvest:item/chef_salad"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "herbsandharvest:item/cherries"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "herbsandharvest:item/cherry_pie"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "herbsandharvest:item/cherry_pie_slice"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "herbsandharvest:item/chevre"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "herbsandharvest:item/chevre_wedge"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "herbsandharvest:item/chicken_berry_salad"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "herbsandharvest:item/chicken_cutlet"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "herbsandharvest:item/chicken_dumplings"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "herbsandharvest:item/chicken_dumplings_pot"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "herbsandharvest:item/chicken_noodle_pot"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "herbsandharvest:item/chicken_noodle_soup"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "herbsandharvest:item/chicken_pie"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "herbsandharvest:item/chicken_pie_slice"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "herbsandharvest:item/chicken_plate_delftware"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "herbsandharvest:item/chicken_plate_holiday"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "herbsandharvest:item/chicken_plate_plain"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "herbsandharvest:item/chicken_rice_pot"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "herbsandharvest:item/chicken_rice_soup"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "herbsandharvest:item/chips"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "herbsandharvest:item/chive_seeds"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "herbsandharvest:item/chocolate_pie"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "herbsandharvest:item/chocolate_pie_slice"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "herbsandharvest:item/chopped_basil"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "herbsandharvest:item/chopped_bay_leaf"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "herbsandharvest:item/chopped_chive"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "herbsandharvest:item/chopped_cilantro"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "herbsandharvest:item/chopped_dill"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "herbsandharvest:item/chopped_lemongrass"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "herbsandharvest:item/chopped_mint"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "herbsandharvest:item/chopped_mustard"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "herbsandharvest:item/chopped_oregano"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "herbsandharvest:item/chopped_parsley"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "herbsandharvest:item/chopped_rosemary"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "herbsandharvest:item/chopped_sage"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "herbsandharvest:item/chopped_thyme"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "herbsandharvest:item/cilantro_seeds"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "herbsandharvest:item/cinnamon"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "herbsandharvest:item/cinnamon_roll"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "herbsandharvest:item/cooked_bacon"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "herbsandharvest:item/cooked_chicken_cutlet"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "herbsandharvest:item/cooked_salmon_steak"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "herbsandharvest:item/cooked_sausage"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "herbsandharvest:item/cooked_sausages"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "herbsandharvest:item/corn"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "herbsandharvest:item/corn_chowder"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "herbsandharvest:item/corn_chowder_pot"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "herbsandharvest:item/corn_kernels"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "herbsandharvest:item/cornbread_stuffing"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "herbsandharvest:item/cream_bucket"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "herbsandharvest:item/cream_cheese"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "herbsandharvest:item/cucumber"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "herbsandharvest:item/cucumber_seeds"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "herbsandharvest:item/cup_apple"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "herbsandharvest:item/cup_berry"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "herbsandharvest:item/cup_fruit_punch"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "herbsandharvest:item/cup_grape"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "herbsandharvest:item/cup_lemonade"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "herbsandharvest:item/cup_milk"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "herbsandharvest:item/cup_orange"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "herbsandharvest:item/cup_water"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "herbsandharvest:item/delftware_dinner_plate"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "herbsandharvest:item/dill_seeds"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "herbsandharvest:item/eggplant"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "herbsandharvest:item/eggplant_plate_delftware"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "herbsandharvest:item/eggplant_plate_holiday"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "herbsandharvest:item/eggplant_plate_plain"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "herbsandharvest:item/eggplant_seeds"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "herbsandharvest:item/eggs"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "herbsandharvest:item/feta"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "herbsandharvest:item/feta_wedge"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "herbsandharvest:item/fresh_basil"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "herbsandharvest:item/fresh_bay_leaf"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "herbsandharvest:item/fresh_chive"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "herbsandharvest:item/fresh_cilantro"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "herbsandharvest:item/fresh_dill"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "herbsandharvest:item/fresh_lemongrass"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "herbsandharvest:item/fresh_mint"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "herbsandharvest:item/fresh_mustard"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "herbsandharvest:item/fresh_oregano"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "herbsandharvest:item/fresh_parsley"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "herbsandharvest:item/fresh_peppercorn"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "herbsandharvest:item/fresh_rosemary"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "herbsandharvest:item/fresh_sage"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "herbsandharvest:item/fresh_thyme"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "herbsandharvest:item/garden_salad"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "herbsandharvest:item/garlic_bread"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "herbsandharvest:item/garlic_bread_slice"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "herbsandharvest:item/garlic_bulb"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "herbsandharvest:item/garlic_clove"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "herbsandharvest:item/ginger_root"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "herbsandharvest:item/goat_milk_bucket"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "herbsandharvest:item/gouda_wedge"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "herbsandharvest:item/graham_crackers"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "herbsandharvest:item/grapes"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "herbsandharvest:item/green_bean"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "herbsandharvest:item/green_bean_seeds"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "herbsandharvest:item/green_pepper"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "herbsandharvest:item/green_pepper_seeds"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "herbsandharvest:item/grilled_cheese"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "herbsandharvest:item/ground_cinnamon"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "herbsandharvest:item/ground_ginger"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "herbsandharvest:item/ground_peppercorn"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "herbsandharvest:item/ground_turmeric"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "herbsandharvest:item/guacamole"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "herbsandharvest:item/guacamole_chips"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "herbsandharvest:item/guide_book"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "herbsandharvest:item/ham_swiss"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "herbsandharvest:item/holiday_dinner_plate"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "herbsandharvest:item/ketchup"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "herbsandharvest:item/key_lime_pie"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "herbsandharvest:item/key_lime_pie_slice"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "herbsandharvest:item/lamb_pie"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "herbsandharvest:item/lamb_pie_slice"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "herbsandharvest:item/lamb_plate_delftware"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "herbsandharvest:item/lamb_plate_holiday"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "herbsandharvest:item/lamb_plate_plain"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "herbsandharvest:item/lasagna_plate_delftware"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "herbsandharvest:item/lasagna_plate_holiday"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "herbsandharvest:item/lasagna_plate_plain"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "herbsandharvest:item/lemon"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "herbsandharvest:item/lemon_meringue_pie"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "herbsandharvest:item/lemon_meringue_pie_slice"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "herbsandharvest:item/lemongrass_seeds"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "herbsandharvest:item/lettuce"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "herbsandharvest:item/lettuce_seeds"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "herbsandharvest:item/lime"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "herbsandharvest:item/mashed_potatoes"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "herbsandharvest:item/mayo"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "herbsandharvest:item/meatloaf_plate_delftware"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "herbsandharvest:item/meatloaf_plate_holiday"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "herbsandharvest:item/meatloaf_plate_plain"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "herbsandharvest:item/minced_garlic"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "herbsandharvest:item/minced_onion"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "herbsandharvest:item/mint_seeds"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "herbsandharvest:item/monte_cristo"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "herbsandharvest:item/mustard"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "herbsandharvest:item/mustard_seeds"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "herbsandharvest:item/oatmeal"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "herbsandharvest:item/oatmeal_raisin_cookie"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "herbsandharvest:item/oats"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "herbsandharvest:item/oats_item"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "herbsandharvest:item/oil"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "herbsandharvest:item/onion"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "herbsandharvest:item/orange"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "herbsandharvest:item/oregano_seeds"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "herbsandharvest:item/pancakes"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "herbsandharvest:item/parmesan_wedge"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "herbsandharvest:item/parsley_seeds"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "herbsandharvest:item/pea_soup"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "herbsandharvest:item/pea_soup_pot"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "herbsandharvest:item/peach"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "herbsandharvest:item/peach_pie"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "herbsandharvest:item/peach_pie_slice"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "herbsandharvest:item/peanut"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "herbsandharvest:item/peanut_butter"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "herbsandharvest:item/peanut_butter_cookie"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "herbsandharvest:item/peanut_butter_jelly"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "herbsandharvest:item/peanuts"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "herbsandharvest:item/pear"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "herbsandharvest:item/pears_plate_delftware"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "herbsandharvest:item/pears_plate_holiday"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "herbsandharvest:item/pears_plate_plain"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "herbsandharvest:item/peas"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "herbsandharvest:item/peppercorn_seeds"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "herbsandharvest:item/pepperoni"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "herbsandharvest:item/pepperoni_slice"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "herbsandharvest:item/pineapple"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "herbsandharvest:item/pineapple_cake"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "herbsandharvest:item/pineapple_cake_slice"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "herbsandharvest:item/pineapple_seeds"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "herbsandharvest:item/pinto_beans"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "herbsandharvest:item/pitcher_apple"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "herbsandharvest:item/pitcher_berry"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "herbsandharvest:item/pitcher_fruit_punch"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "herbsandharvest:item/pitcher_grape"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "herbsandharvest:item/pitcher_lemonade"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "herbsandharvest:item/pitcher_milk"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "herbsandharvest:item/pitcher_orange"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "herbsandharvest:item/pitcher_water"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "herbsandharvest:item/plum"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "herbsandharvest:item/plum_pudding"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "herbsandharvest:item/plum_pudding_slice"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "herbsandharvest:item/pork_pie"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "herbsandharvest:item/pork_pie_slice"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "herbsandharvest:item/pork_plate_delftware"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "herbsandharvest:item/pork_plate_holiday"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "herbsandharvest:item/pork_plate_plain"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "herbsandharvest:item/potato_soup"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "herbsandharvest:item/potato_soup_pot"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "herbsandharvest:item/pumpernickel_loaf"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "herbsandharvest:item/pumpernickel_slice"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "herbsandharvest:item/pumpkin_muffin"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "herbsandharvest:item/radish"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "herbsandharvest:item/radish_seeds"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "herbsandharvest:item/raspberry"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "herbsandharvest:item/raspberry_cheesecake"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "herbsandharvest:item/raspberry_cheesecake_slice"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "herbsandharvest:item/raspberry_jam"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "herbsandharvest:item/raspberry_seeds"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "herbsandharvest:item/raw_cheddar"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "herbsandharvest:item/raw_gouda"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "herbsandharvest:item/raw_parmesan"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "herbsandharvest:item/raw_swiss"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "herbsandharvest:item/rennet"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "herbsandharvest:item/reuben"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "herbsandharvest:item/rice"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "herbsandharvest:item/rice_item"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "herbsandharvest:item/ricotta"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "herbsandharvest:item/ricotta_wedge"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "herbsandharvest:item/roast_plate_delftware"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "herbsandharvest:item/roast_plate_holiday"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "herbsandharvest:item/roast_plate_plain"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "herbsandharvest:item/rosemary_seeds"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "herbsandharvest:item/rye"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "herbsandharvest:item/rye_loaf"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "herbsandharvest:item/rye_seeds"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "herbsandharvest:item/rye_slice"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "herbsandharvest:item/sage_seeds"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "herbsandharvest:item/salami"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "herbsandharvest:item/salami_rye"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "herbsandharvest:item/salami_slice"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "herbsandharvest:item/salmon_plate_delftware"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "herbsandharvest:item/salmon_plate_holiday"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "herbsandharvest:item/salmon_plate_plain"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "herbsandharvest:item/salmon_steak"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "herbsandharvest:item/salt"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "herbsandharvest:item/sausage"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "herbsandharvest:item/sheep_milk_bucket"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "herbsandharvest:item/snickerdoodle_cookie"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "herbsandharvest:item/sour_cream"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "herbsandharvest:item/spice_jar_item"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "herbsandharvest:item/squash"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "herbsandharvest:item/squash_seeds"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "herbsandharvest:item/squash_soup"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "herbsandharvest:item/squash_soup_pot"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "herbsandharvest:item/strawberry"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "herbsandharvest:item/strawberry_cake"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "herbsandharvest:item/strawberry_cake_slice"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "herbsandharvest:item/strawberry_cupcake"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "herbsandharvest:item/strawberry_seeds"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "herbsandharvest:item/sugar_cookie"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "herbsandharvest:item/sweet_berry_muffin"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "herbsandharvest:item/sweet_potato"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "herbsandharvest:item/sweet_roll"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "herbsandharvest:item/swiss_wedge"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "herbsandharvest:item/taco"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "herbsandharvest:item/thyme_seeds"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "herbsandharvest:item/tomato"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "herbsandharvest:item/tomato_seeds"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "herbsandharvest:item/tomato_soup"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "herbsandharvest:item/tomato_soup_pot"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "herbsandharvest:item/turmeric_root"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "herbsandharvest:item/turnip"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "herbsandharvest:item/turnip_seeds"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "herbsandharvest:item/unbaked_chicken_meal"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "herbsandharvest:item/unbaked_eggplant_meal"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "herbsandharvest:item/unbaked_lamb_meal"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "herbsandharvest:item/unbaked_lasagna_meal"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "herbsandharvest:item/unbaked_meatloaf_meal"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "herbsandharvest:item/unbaked_pears_dish"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "herbsandharvest:item/unbaked_pork_meal"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "herbsandharvest:item/unbaked_roast_meal"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "herbsandharvest:item/unbaked_salmon_meal"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "herbsandharvest:item/unbaked_wellington_meal"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "herbsandharvest:item/vegetable_medley"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "herbsandharvest:item/vegetable_soup"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "herbsandharvest:item/vegetable_soup_pot"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "herbsandharvest:item/wellington_plate_delftware"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "herbsandharvest:item/wellington_plate_holiday"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "herbsandharvest:item/wellington_plate_plain"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "herbsandharvest:item/whipped_cream"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "herbsandharvest:item/yellow_cake"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "herbsandharvest:item/yellow_cake_slice"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "herbsandharvest:item/yellow_cupcake"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "herbsandharvest:item/zucchini"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "herbsandharvest:item/zucchini_seeds"
+    }
+  ]
+}

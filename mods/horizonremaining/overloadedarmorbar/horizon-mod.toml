@@ -1,0 +1,9 @@
+license = "CC0-1.0"
+id = "overloadedarmorbar"
+name = "Overloaded Armor Bar"
+version = "0.1.4"
+description = """A port of Overloaded Armor Bar 2 (CC0-1.0) for Horizon. The vanilla armor bar maxes out at diamond (20 points); this mod draws every additional 20 points as a new row of coloured icons from the jar's own palette (#FFFFFF, #FF5500, #FFC747, #27FFE3, #00FF00, #7F00FF). It ports the icon-plan rule and the HUD replacement through health_hud, and reads the jar's client config (showEmptyArmorIcons, alwaysShowArmorBar and the six colorValues) from config/overloadedarmorbar-client.toml through the SDK's client-side ConfigFiles service. The mod ships no blocks, items, recipes or data packs."""
+authors = ["Jared", "Tfarcenim", "AdLf0208"]
+api = "0.2"
+side = "client"
+capabilities = ["registries"]

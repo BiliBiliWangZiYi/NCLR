@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "group": "modern_chair",
+  "pattern": [
+    "BA",
+    "CC"
+  ],
+  "key": {
+    "A": "minecraft:stripped_oak_log",
+    "B": "minecraft:oak_slab",
+    "C": "minecraft:oak_fence"
+  },
+  "result": {
+    "count": 1,
+    "id": "mcwfurnitures:stripped_oak_modern_chair"
+  }
+}

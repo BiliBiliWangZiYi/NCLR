@@ -1,0 +1,18 @@
+{
+  "category": "misc",
+  "key": {
+    "c": "#c:ingots/copper",
+    "d": "#c:dyes/blue",
+    "m": "theurgy:mercury_shard"
+  },
+  "pattern": [
+    "d",
+    "m",
+    "c"
+  ],
+  "result": {
+    "count": 1,
+    "id": "theurgy:logistics_fluid_inserter"
+  },
+  "type": "minecraft:crafting_shaped"
+}

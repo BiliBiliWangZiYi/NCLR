@@ -1,0 +1,7 @@
+{
+  "template": "minecraft:copper_ore",
+  "properties": {
+    "sounds": "minecraft:diorite",
+    "map_color": 14
+  }
+}

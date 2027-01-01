@@ -1,0 +1,6 @@
+{
+  "template": "minecraft:soul_soil",
+  "properties": {
+    "sounds": "minecraft:sand"
+  }
+}

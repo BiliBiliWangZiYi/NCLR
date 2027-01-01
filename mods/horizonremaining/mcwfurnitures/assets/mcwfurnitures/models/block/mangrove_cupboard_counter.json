@@ -1,0 +1,7 @@
+{
+  "parent": "mcwfurnitures:block/tpl_counter",
+  "textures": {
+    "mat": "mcwfurnitures:block/mat_mangrove",
+    "particle": "mcwfurnitures:block/mat_mangrove"
+  }
+}

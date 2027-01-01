@@ -1,0 +1,22 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    [
+      "herbsandharvest:barley",
+      "herbsandharvest:oats_item",
+      "herbsandharvest:rice_item",
+      "herbsandharvest:rye"
+    ],
+    "minecraft:egg",
+    "minecraft:sugar",
+    "herbsandharvest:butter",
+    "herbsandharvest:salt",
+    "herbsandharvest:oats",
+    "herbsandharvest:grapes"
+  ],
+  "result": {
+    "id": "herbsandharvest:oatmeal_raisin_cookie",
+    "count": 8
+  }
+}

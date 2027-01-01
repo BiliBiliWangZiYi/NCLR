@@ -1,0 +1,16 @@
+{
+  "template": "minecraft:wolf",
+  "width": 1.08,
+  "height": 1.68,
+  "attributes": {
+    "minecraft:max_health": 16.0,
+    "minecraft:movement_speed": 0.2
+  },
+  "allowed_in_peaceful": true,
+  "sounds": {
+    "ambient": "minecraft:entity.cow.ambient",
+    "hurt": "minecraft:entity.cow.hurt",
+    "death": "minecraft:entity.cow.death",
+    "step": "minecraft:entity.cow.step"
+  }
+}

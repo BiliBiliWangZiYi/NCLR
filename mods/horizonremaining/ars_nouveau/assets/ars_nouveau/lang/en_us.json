@@ -1,0 +1,10 @@
+{
+  "block.ars_nouveau.source_jar": "Source Jar",
+  "block.ars_nouveau.agronomic_sourcelink": "Agronomic Sourcelink",
+  "block.ars_nouveau.mycelial_sourcelink": "Mycelial Sourcelink",
+  "block.ars_nouveau.volcanic_sourcelink": "Volcanic Sourcelink",
+  "block.ars_nouveau.alchemical_sourcelink": "Alchemical Sourcelink",
+  "block.ars_nouveau.potion_jar": "Potion Jar",
+  "block.ars_nouveau.basic_spell_turret": "Basic Spell Turret",
+  "itemGroup.ars_nouveau": "Ars Nouveau"
+}

@@ -1,0 +1,11 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    "#c:ingots/enderium"
+  ],
+  "result": {
+    "id": "alltheores:enderium_nugget",
+    "count": 9
+  }
+}

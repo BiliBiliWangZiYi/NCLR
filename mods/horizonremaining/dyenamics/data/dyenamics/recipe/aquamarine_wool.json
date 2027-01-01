@@ -1,0 +1,13 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "building",
+  "group": "wool",
+  "ingredients": [
+    "dyenamics:aquamarine_dye",
+    "#minecraft:wool"
+  ],
+  "result": {
+    "id": "dyenamics:aquamarine_wool",
+    "count": 1
+  }
+}

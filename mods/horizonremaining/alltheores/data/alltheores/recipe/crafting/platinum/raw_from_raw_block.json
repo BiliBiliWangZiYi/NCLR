@@ -1,0 +1,11 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    "#c:storage_blocks/raw_platinum"
+  ],
+  "result": {
+    "id": "alltheores:raw_platinum",
+    "count": 9
+  }
+}

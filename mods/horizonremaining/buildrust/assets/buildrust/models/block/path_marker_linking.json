@@ -1,0 +1,101 @@
+{
+  "ambientocclusion": false,
+  "textures": {
+    "side": "buildrust:block/blocks_059",
+    "top": "buildrust:block/blocks_059",
+    "particle": "#side"
+  },
+  "elements": [
+    {
+      "from": [
+        7,
+        0,
+        6
+      ],
+      "to": [
+        9,
+        10,
+        10
+      ],
+      "shade": false,
+      "faces": {
+        "west": {
+          "texture": "#side",
+          "uv": [
+            6,
+            6,
+            10,
+            16
+          ]
+        },
+        "east": {
+          "texture": "#side",
+          "uv": [
+            6,
+            6,
+            10,
+            16
+          ]
+        }
+      }
+    },
+    {
+      "from": [
+        6,
+        0,
+        7
+      ],
+      "to": [
+        10,
+        10,
+        9
+      ],
+      "shade": false,
+      "faces": {
+        "north": {
+          "texture": "#side",
+          "uv": [
+            6,
+            6,
+            10,
+            16
+          ]
+        },
+        "south": {
+          "texture": "#side",
+          "uv": [
+            6,
+            6,
+            10,
+            16
+          ]
+        }
+      }
+    },
+    {
+      "from": [
+        7,
+        0,
+        7
+      ],
+      "to": [
+        9,
+        10,
+        9
+      ],
+      "shade": false,
+      "faces": {
+        "up": {
+          "texture": "#top",
+          "uv": [
+            7,
+            6,
+            9,
+            8
+          ]
+        }
+      }
+    }
+  ],
+  "render_type": "minecraft:cutout"
+}

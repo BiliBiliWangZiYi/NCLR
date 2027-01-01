@@ -1,0 +1,15 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "X  ",
+    "XX ",
+    "XXX"
+  ],
+  "key": {
+    "X": "mocreatures_horizon:silver_sandstone"
+  },
+  "result": {
+    "id": "mocreatures_horizon:silver_sandstone_stairs",
+    "count": 4
+  }
+}

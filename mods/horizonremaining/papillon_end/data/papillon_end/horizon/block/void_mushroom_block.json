@@ -1,0 +1,6 @@
+{
+  "template": "minecraft:brown_mushroom_block",
+  "properties": {
+    "light": 12
+  }
+}

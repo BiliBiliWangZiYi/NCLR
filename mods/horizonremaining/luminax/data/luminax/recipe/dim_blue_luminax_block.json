@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "key": {
+    "a": "minecraft:stone",
+    "b": "#c:dyes/blue",
+    "w": "minecraft:white_wool"
+  },
+  "pattern": [
+    "awa",
+    "wbw",
+    "awa"
+  ],
+  "result": {
+    "count": 4,
+    "id": "luminax:dim_blue_luminax_block"
+  }
+}

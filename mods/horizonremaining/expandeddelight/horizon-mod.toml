@@ -1,0 +1,14 @@
+license = "MIT"
+# Expanded Delight 0.3.2 (ianm1647; MIT), ported by tools/delight_addons.py (mods/expandeddelight; tools/build_next.py
+# merges its data/ and assets/ here). The code only registers the add-on's own recipe type `expandeddelight:juicing`
+# (a raw type: native-next/farmersdelight's runtime runs the juicer and reads these recipes with `recipes_of_type`).
+# A recipe type can only be registered by the package owning its namespace, and an unregistered one stops the whole
+# recipe load, so this add-on is a code package and the other add-ons stay content packages.
+id = "expandeddelight"
+name = "Expanded Delight"
+version = "0.6.1"
+description = "More Farmer's Delight crops and foods: asparagus, sweet potatoes, chili peppers, peanuts, cinnamon, salt, cheese, the juicer and the mortar and pestle."
+authors = ["ianm1647"]
+api = "0.2"
+side = "both"
+capabilities = ["registries"]

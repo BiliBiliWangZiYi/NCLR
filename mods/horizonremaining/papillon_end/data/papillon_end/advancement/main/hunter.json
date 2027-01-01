@@ -1,0 +1,142 @@
+{
+  "criteria": {
+    "void_ray": {
+      "trigger": "minecraft:player_killed_entity",
+      "conditions": {
+        "entity": {
+          "type": "minecraft:entity_properties",
+          "entity": "this",
+          "predicate": {
+            "minecraft:entity_type": "papillon_end:void_ray"
+          }
+        }
+      }
+    },
+    "crystal_enderman": {
+      "trigger": "minecraft:player_killed_entity",
+      "conditions": {
+        "entity": {
+          "type": "minecraft:entity_properties",
+          "entity": "this",
+          "predicate": {
+            "minecraft:entity_type": "papillon_end:crystal_enderman"
+          }
+        }
+      }
+    },
+    "void_creeper": {
+      "trigger": "minecraft:player_killed_entity",
+      "conditions": {
+        "entity": {
+          "type": "minecraft:entity_properties",
+          "entity": "this",
+          "predicate": {
+            "minecraft:entity_type": "papillon_end:void_creeper"
+          }
+        }
+      }
+    },
+    "obsidian_beetle": {
+      "trigger": "minecraft:player_killed_entity",
+      "conditions": {
+        "entity": {
+          "type": "minecraft:entity_properties",
+          "entity": "this",
+          "predicate": {
+            "minecraft:entity_type": "papillon_end:obsidian_beetle"
+          }
+        }
+      }
+    },
+    "frost_stalker": {
+      "trigger": "minecraft:player_killed_entity",
+      "conditions": {
+        "entity": {
+          "type": "minecraft:entity_properties",
+          "entity": "this",
+          "predicate": {
+            "minecraft:entity_type": "papillon_end:frost_stalker"
+          }
+        }
+      }
+    },
+    "cinder_wraith": {
+      "trigger": "minecraft:player_killed_entity",
+      "conditions": {
+        "entity": {
+          "type": "minecraft:entity_properties",
+          "entity": "this",
+          "predicate": {
+            "minecraft:entity_type": "papillon_end:cinder_wraith"
+          }
+        }
+      }
+    },
+    "builder_sentinel": {
+      "trigger": "minecraft:player_killed_entity",
+      "conditions": {
+        "entity": {
+          "type": "minecraft:entity_properties",
+          "entity": "this",
+          "predicate": {
+            "minecraft:entity_type": "papillon_end:builder_sentinel"
+          }
+        }
+      }
+    },
+    "builder_specter": {
+      "trigger": "minecraft:player_killed_entity",
+      "conditions": {
+        "entity": {
+          "type": "minecraft:entity_properties",
+          "entity": "this",
+          "predicate": {
+            "minecraft:entity_type": "papillon_end:builder_specter"
+          }
+        }
+      }
+    }
+  },
+  "display": {
+    "icon": {
+      "id": "papillon_end:void_ray_spawn_egg"
+    },
+    "title": {
+      "translate": "advancements.papillon_end.hunter.title"
+    },
+    "description": {
+      "translate": "advancements.papillon_end.hunter.description"
+    },
+    "frame": "challenge"
+  },
+  "requirements": [
+    [
+      "void_ray"
+    ],
+    [
+      "crystal_enderman"
+    ],
+    [
+      "void_creeper"
+    ],
+    [
+      "obsidian_beetle"
+    ],
+    [
+      "frost_stalker"
+    ],
+    [
+      "cinder_wraith"
+    ],
+    [
+      "builder_sentinel"
+    ],
+    [
+      "builder_specter"
+    ]
+  ],
+  "parent": "papillon_end:main/all_biomes",
+  "rewards": {
+    "experience": 100
+  }
+}

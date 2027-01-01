@@ -1,0 +1,14 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "ABA"
+  ],
+  "key": {
+    "A": "#minecraft:planks",
+    "B": "minecraft:glass"
+  },
+  "result": {
+    "id": "buildrust:pipe_items_wood",
+    "count": 8
+  }
+}

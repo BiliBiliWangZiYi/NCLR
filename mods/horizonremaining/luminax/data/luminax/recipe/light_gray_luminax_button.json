@@ -1,0 +1,11 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    "luminax:light_gray_luminax_block"
+  ],
+  "result": {
+    "count": 1,
+    "id": "luminax:light_gray_luminax_button"
+  }
+}

@@ -1,0 +1,1352 @@
+{
+  "sources": [
+    {
+      "type": "single",
+      "resource": "alltheores:block/aluminum_block"
+    },
+    {
+      "type": "single",
+      "resource": "alltheores:block/aluminum_ore"
+    },
+    {
+      "type": "single",
+      "resource": "alltheores:block/brass_block"
+    },
+    {
+      "type": "single",
+      "resource": "alltheores:block/bronze_block"
+    },
+    {
+      "type": "single",
+      "resource": "alltheores:block/cinnabar_block"
+    },
+    {
+      "type": "single",
+      "resource": "alltheores:block/cinnabar_ore"
+    },
+    {
+      "type": "single",
+      "resource": "alltheores:block/constantan_block"
+    },
+    {
+      "type": "single",
+      "resource": "alltheores:block/deepslate_aluminum_ore"
+    },
+    {
+      "type": "single",
+      "resource": "alltheores:block/deepslate_cinnabar_ore"
+    },
+    {
+      "type": "single",
+      "resource": "alltheores:block/deepslate_fluorite_ore"
+    },
+    {
+      "type": "single",
+      "resource": "alltheores:block/deepslate_iridium_ore"
+    },
+    {
+      "type": "single",
+      "resource": "alltheores:block/deepslate_lead_ore"
+    },
+    {
+      "type": "single",
+      "resource": "alltheores:block/deepslate_nickel_ore"
+    },
+    {
+      "type": "single",
+      "resource": "alltheores:block/deepslate_osmium_ore"
+    },
+    {
+      "type": "single",
+      "resource": "alltheores:block/deepslate_peridot_ore"
+    },
+    {
+      "type": "single",
+      "resource": "alltheores:block/deepslate_platinum_ore"
+    },
+    {
+      "type": "single",
+      "resource": "alltheores:block/deepslate_ruby_ore"
+    },
+    {
+      "type": "single",
+      "resource": "alltheores:block/deepslate_salt_ore"
+    },
+    {
+      "type": "single",
+      "resource": "alltheores:block/deepslate_sapphire_ore"
+    },
+    {
+      "type": "single",
+      "resource": "alltheores:block/deepslate_silver_ore"
+    },
+    {
+      "type": "single",
+      "resource": "alltheores:block/deepslate_sulfur_ore"
+    },
+    {
+      "type": "single",
+      "resource": "alltheores:block/deepslate_tin_ore"
+    },
+    {
+      "type": "single",
+      "resource": "alltheores:block/deepslate_uranium_ore"
+    },
+    {
+      "type": "single",
+      "resource": "alltheores:block/deepslate_zinc_ore"
+    },
+    {
+      "type": "single",
+      "resource": "alltheores:block/electrum_block"
+    },
+    {
+      "type": "single",
+      "resource": "alltheores:block/end_aluminum_ore"
+    },
+    {
+      "type": "single",
+      "resource": "alltheores:block/end_cinnabar_ore"
+    },
+    {
+      "type": "single",
+      "resource": "alltheores:block/end_fluorite_ore"
+    },
+    {
+      "type": "single",
+      "resource": "alltheores:block/end_iridium_ore"
+    },
+    {
+      "type": "single",
+      "resource": "alltheores:block/end_lead_ore"
+    },
+    {
+      "type": "single",
+      "resource": "alltheores:block/end_nickel_ore"
+    },
+    {
+      "type": "single",
+      "resource": "alltheores:block/end_osmium_ore"
+    },
+    {
+      "type": "single",
+      "resource": "alltheores:block/end_peridot_ore"
+    },
+    {
+      "type": "single",
+      "resource": "alltheores:block/end_platinum_ore"
+    },
+    {
+      "type": "single",
+      "resource": "alltheores:block/end_ruby_ore"
+    },
+    {
+      "type": "single",
+      "resource": "alltheores:block/end_salt_ore"
+    },
+    {
+      "type": "single",
+      "resource": "alltheores:block/end_sapphire_ore"
+    },
+    {
+      "type": "single",
+      "resource": "alltheores:block/end_silver_ore"
+    },
+    {
+      "type": "single",
+      "resource": "alltheores:block/end_sulfur_ore"
+    },
+    {
+      "type": "single",
+      "resource": "alltheores:block/end_tin_ore"
+    },
+    {
+      "type": "single",
+      "resource": "alltheores:block/end_uranium_ore"
+    },
+    {
+      "type": "single",
+      "resource": "alltheores:block/end_zinc_ore"
+    },
+    {
+      "type": "single",
+      "resource": "alltheores:block/enderium_block"
+    },
+    {
+      "type": "single",
+      "resource": "alltheores:block/fluid/molten_metal"
+    },
+    {
+      "type": "single",
+      "resource": "alltheores:block/fluid/molten_metal_flow"
+    },
+    {
+      "type": "single",
+      "resource": "alltheores:block/fluorite_block"
+    },
+    {
+      "type": "single",
+      "resource": "alltheores:block/fluorite_ore"
+    },
+    {
+      "type": "single",
+      "resource": "alltheores:block/invar_block"
+    },
+    {
+      "type": "single",
+      "resource": "alltheores:block/iridium_block"
+    },
+    {
+      "type": "single",
+      "resource": "alltheores:block/iridium_ore"
+    },
+    {
+      "type": "single",
+      "resource": "alltheores:block/lead_block"
+    },
+    {
+      "type": "single",
+      "resource": "alltheores:block/lead_ore"
+    },
+    {
+      "type": "single",
+      "resource": "alltheores:block/lumium_block"
+    },
+    {
+      "type": "single",
+      "resource": "alltheores:block/nether_aluminum_ore"
+    },
+    {
+      "type": "single",
+      "resource": "alltheores:block/nether_cinnabar_ore"
+    },
+    {
+      "type": "single",
+      "resource": "alltheores:block/nether_fluorite_ore"
+    },
+    {
+      "type": "single",
+      "resource": "alltheores:block/nether_iridium_ore"
+    },
+    {
+      "type": "single",
+      "resource": "alltheores:block/nether_lead_ore"
+    },
+    {
+      "type": "single",
+      "resource": "alltheores:block/nether_nickel_ore"
+    },
+    {
+      "type": "single",
+      "resource": "alltheores:block/nether_osmium_ore"
+    },
+    {
+      "type": "single",
+      "resource": "alltheores:block/nether_peridot_ore"
+    },
+    {
+      "type": "single",
+      "resource": "alltheores:block/nether_platinum_ore"
+    },
+    {
+      "type": "single",
+      "resource": "alltheores:block/nether_ruby_ore"
+    },
+    {
+      "type": "single",
+      "resource": "alltheores:block/nether_salt_ore"
+    },
+    {
+      "type": "single",
+      "resource": "alltheores:block/nether_sapphire_ore"
+    },
+    {
+      "type": "single",
+      "resource": "alltheores:block/nether_silver_ore"
+    },
+    {
+      "type": "single",
+      "resource": "alltheores:block/nether_sulfur_ore"
+    },
+    {
+      "type": "single",
+      "resource": "alltheores:block/nether_tin_ore"
+    },
+    {
+      "type": "single",
+      "resource": "alltheores:block/nether_uranium_ore"
+    },
+    {
+      "type": "single",
+      "resource": "alltheores:block/nether_zinc_ore"
+    },
+    {
+      "type": "single",
+      "resource": "alltheores:block/nickel_block"
+    },
+    {
+      "type": "single",
+      "resource": "alltheores:block/nickel_ore"
+    },
+    {
+      "type": "single",
+      "resource": "alltheores:block/osmium_block"
+    },
+    {
+      "type": "single",
+      "resource": "alltheores:block/osmium_ore"
+    },
+    {
+      "type": "single",
+      "resource": "alltheores:block/other_aluminum_ore"
+    },
+    {
+      "type": "single",
+      "resource": "alltheores:block/other_cinnabar_ore"
+    },
+    {
+      "type": "single",
+      "resource": "alltheores:block/other_fluorite_ore"
+    },
+    {
+      "type": "single",
+      "resource": "alltheores:block/other_iridium_ore"
+    },
+    {
+      "type": "single",
+      "resource": "alltheores:block/other_lead_ore"
+    },
+    {
+      "type": "single",
+      "resource": "alltheores:block/other_nickel_ore"
+    },
+    {
+      "type": "single",
+      "resource": "alltheores:block/other_osmium_ore"
+    },
+    {
+      "type": "single",
+      "resource": "alltheores:block/other_peridot_ore"
+    },
+    {
+      "type": "single",
+      "resource": "alltheores:block/other_platinum_ore"
+    },
+    {
+      "type": "single",
+      "resource": "alltheores:block/other_ruby_ore"
+    },
+    {
+      "type": "single",
+      "resource": "alltheores:block/other_salt_ore"
+    },
+    {
+      "type": "single",
+      "resource": "alltheores:block/other_sapphire_ore"
+    },
+    {
+      "type": "single",
+      "resource": "alltheores:block/other_silver_ore"
+    },
+    {
+      "type": "single",
+      "resource": "alltheores:block/other_sulfur_ore"
+    },
+    {
+      "type": "single",
+      "resource": "alltheores:block/other_tin_ore"
+    },
+    {
+      "type": "single",
+      "resource": "alltheores:block/other_uranium_ore"
+    },
+    {
+      "type": "single",
+      "resource": "alltheores:block/other_zinc_ore"
+    },
+    {
+      "type": "single",
+      "resource": "alltheores:block/peridot_block"
+    },
+    {
+      "type": "single",
+      "resource": "alltheores:block/peridot_ore"
+    },
+    {
+      "type": "single",
+      "resource": "alltheores:block/platinum_block"
+    },
+    {
+      "type": "single",
+      "resource": "alltheores:block/platinum_ore"
+    },
+    {
+      "type": "single",
+      "resource": "alltheores:block/raw_aluminum_block"
+    },
+    {
+      "type": "single",
+      "resource": "alltheores:block/raw_iridium_block"
+    },
+    {
+      "type": "single",
+      "resource": "alltheores:block/raw_lead_block"
+    },
+    {
+      "type": "single",
+      "resource": "alltheores:block/raw_nickel_block"
+    },
+    {
+      "type": "single",
+      "resource": "alltheores:block/raw_osmium_block"
+    },
+    {
+      "type": "single",
+      "resource": "alltheores:block/raw_platinum_block"
+    },
+    {
+      "type": "single",
+      "resource": "alltheores:block/raw_silver_block"
+    },
+    {
+      "type": "single",
+      "resource": "alltheores:block/raw_tin_block"
+    },
+    {
+      "type": "single",
+      "resource": "alltheores:block/raw_uranium_block"
+    },
+    {
+      "type": "single",
+      "resource": "alltheores:block/raw_zinc_block"
+    },
+    {
+      "type": "single",
+      "resource": "alltheores:block/ruby_block"
+    },
+    {
+      "type": "single",
+      "resource": "alltheores:block/ruby_ore"
+    },
+    {
+      "type": "single",
+      "resource": "alltheores:block/salt_block"
+    },
+    {
+      "type": "single",
+      "resource": "alltheores:block/salt_ore"
+    },
+    {
+      "type": "single",
+      "resource": "alltheores:block/sapphire_block"
+    },
+    {
+      "type": "single",
+      "resource": "alltheores:block/sapphire_ore"
+    },
+    {
+      "type": "single",
+      "resource": "alltheores:block/signalum_block"
+    },
+    {
+      "type": "single",
+      "resource": "alltheores:block/silver_block"
+    },
+    {
+      "type": "single",
+      "resource": "alltheores:block/silver_ore"
+    },
+    {
+      "type": "single",
+      "resource": "alltheores:block/steel_block"
+    },
+    {
+      "type": "single",
+      "resource": "alltheores:block/sulfur_block"
+    },
+    {
+      "type": "single",
+      "resource": "alltheores:block/sulfur_ore"
+    },
+    {
+      "type": "single",
+      "resource": "alltheores:block/tin_block"
+    },
+    {
+      "type": "single",
+      "resource": "alltheores:block/tin_ore"
+    },
+    {
+      "type": "single",
+      "resource": "alltheores:block/uranium_block"
+    },
+    {
+      "type": "single",
+      "resource": "alltheores:block/uranium_ore"
+    },
+    {
+      "type": "single",
+      "resource": "alltheores:block/zinc_block"
+    },
+    {
+      "type": "single",
+      "resource": "alltheores:block/zinc_ore"
+    },
+    {
+      "type": "single",
+      "resource": "alltheores:item/aluminum_clump"
+    },
+    {
+      "type": "single",
+      "resource": "alltheores:item/aluminum_crystal"
+    },
+    {
+      "type": "single",
+      "resource": "alltheores:item/aluminum_dust"
+    },
+    {
+      "type": "single",
+      "resource": "alltheores:item/aluminum_gear"
+    },
+    {
+      "type": "single",
+      "resource": "alltheores:item/aluminum_ingot"
+    },
+    {
+      "type": "single",
+      "resource": "alltheores:item/aluminum_nugget"
+    },
+    {
+      "type": "single",
+      "resource": "alltheores:item/aluminum_plate"
+    },
+    {
+      "type": "single",
+      "resource": "alltheores:item/aluminum_rod"
+    },
+    {
+      "type": "single",
+      "resource": "alltheores:item/aluminum_shard"
+    },
+    {
+      "type": "single",
+      "resource": "alltheores:item/brass_dust"
+    },
+    {
+      "type": "single",
+      "resource": "alltheores:item/brass_gear"
+    },
+    {
+      "type": "single",
+      "resource": "alltheores:item/brass_ingot"
+    },
+    {
+      "type": "single",
+      "resource": "alltheores:item/brass_nugget"
+    },
+    {
+      "type": "single",
+      "resource": "alltheores:item/brass_plate"
+    },
+    {
+      "type": "single",
+      "resource": "alltheores:item/brass_rod"
+    },
+    {
+      "type": "single",
+      "resource": "alltheores:item/bronze_dust"
+    },
+    {
+      "type": "single",
+      "resource": "alltheores:item/bronze_gear"
+    },
+    {
+      "type": "single",
+      "resource": "alltheores:item/bronze_ingot"
+    },
+    {
+      "type": "single",
+      "resource": "alltheores:item/bronze_nugget"
+    },
+    {
+      "type": "single",
+      "resource": "alltheores:item/bronze_ore_hammer"
+    },
+    {
+      "type": "single",
+      "resource": "alltheores:item/bronze_plate"
+    },
+    {
+      "type": "single",
+      "resource": "alltheores:item/bronze_rod"
+    },
+    {
+      "type": "single",
+      "resource": "alltheores:item/cinnabar"
+    },
+    {
+      "type": "single",
+      "resource": "alltheores:item/cinnabar_dust"
+    },
+    {
+      "type": "single",
+      "resource": "alltheores:item/constantan_dust"
+    },
+    {
+      "type": "single",
+      "resource": "alltheores:item/constantan_gear"
+    },
+    {
+      "type": "single",
+      "resource": "alltheores:item/constantan_ingot"
+    },
+    {
+      "type": "single",
+      "resource": "alltheores:item/constantan_nugget"
+    },
+    {
+      "type": "single",
+      "resource": "alltheores:item/constantan_plate"
+    },
+    {
+      "type": "single",
+      "resource": "alltheores:item/constantan_rod"
+    },
+    {
+      "type": "single",
+      "resource": "alltheores:item/copper_clump"
+    },
+    {
+      "type": "single",
+      "resource": "alltheores:item/copper_crystal"
+    },
+    {
+      "type": "single",
+      "resource": "alltheores:item/copper_dust"
+    },
+    {
+      "type": "single",
+      "resource": "alltheores:item/copper_gear"
+    },
+    {
+      "type": "single",
+      "resource": "alltheores:item/copper_nugget"
+    },
+    {
+      "type": "single",
+      "resource": "alltheores:item/copper_ore_hammer"
+    },
+    {
+      "type": "single",
+      "resource": "alltheores:item/copper_plate"
+    },
+    {
+      "type": "single",
+      "resource": "alltheores:item/copper_rod"
+    },
+    {
+      "type": "single",
+      "resource": "alltheores:item/copper_shard"
+    },
+    {
+      "type": "single",
+      "resource": "alltheores:item/diamond_dust"
+    },
+    {
+      "type": "single",
+      "resource": "alltheores:item/diamond_gear"
+    },
+    {
+      "type": "single",
+      "resource": "alltheores:item/diamond_plate"
+    },
+    {
+      "type": "single",
+      "resource": "alltheores:item/diamond_rod"
+    },
+    {
+      "type": "single",
+      "resource": "alltheores:item/dirty_aluminum_dust"
+    },
+    {
+      "type": "single",
+      "resource": "alltheores:item/dirty_copper_dust"
+    },
+    {
+      "type": "single",
+      "resource": "alltheores:item/dirty_gold_dust"
+    },
+    {
+      "type": "single",
+      "resource": "alltheores:item/dirty_iridium_dust"
+    },
+    {
+      "type": "single",
+      "resource": "alltheores:item/dirty_iron_dust"
+    },
+    {
+      "type": "single",
+      "resource": "alltheores:item/dirty_lead_dust"
+    },
+    {
+      "type": "single",
+      "resource": "alltheores:item/dirty_nickel_dust"
+    },
+    {
+      "type": "single",
+      "resource": "alltheores:item/dirty_osmium_dust"
+    },
+    {
+      "type": "single",
+      "resource": "alltheores:item/dirty_platinum_dust"
+    },
+    {
+      "type": "single",
+      "resource": "alltheores:item/dirty_silver_dust"
+    },
+    {
+      "type": "single",
+      "resource": "alltheores:item/dirty_tin_dust"
+    },
+    {
+      "type": "single",
+      "resource": "alltheores:item/dirty_uranium_dust"
+    },
+    {
+      "type": "single",
+      "resource": "alltheores:item/dirty_zinc_dust"
+    },
+    {
+      "type": "single",
+      "resource": "alltheores:item/electrum_dust"
+    },
+    {
+      "type": "single",
+      "resource": "alltheores:item/electrum_gear"
+    },
+    {
+      "type": "single",
+      "resource": "alltheores:item/electrum_ingot"
+    },
+    {
+      "type": "single",
+      "resource": "alltheores:item/electrum_nugget"
+    },
+    {
+      "type": "single",
+      "resource": "alltheores:item/electrum_plate"
+    },
+    {
+      "type": "single",
+      "resource": "alltheores:item/electrum_rod"
+    },
+    {
+      "type": "single",
+      "resource": "alltheores:item/enderium_dust"
+    },
+    {
+      "type": "single",
+      "resource": "alltheores:item/enderium_gear"
+    },
+    {
+      "type": "single",
+      "resource": "alltheores:item/enderium_ingot"
+    },
+    {
+      "type": "single",
+      "resource": "alltheores:item/enderium_nugget"
+    },
+    {
+      "type": "single",
+      "resource": "alltheores:item/enderium_plate"
+    },
+    {
+      "type": "single",
+      "resource": "alltheores:item/enderium_rod"
+    },
+    {
+      "type": "single",
+      "resource": "alltheores:item/fluorite"
+    },
+    {
+      "type": "single",
+      "resource": "alltheores:item/fluorite_dust"
+    },
+    {
+      "type": "single",
+      "resource": "alltheores:item/gold_clump"
+    },
+    {
+      "type": "single",
+      "resource": "alltheores:item/gold_crystal"
+    },
+    {
+      "type": "single",
+      "resource": "alltheores:item/gold_dust"
+    },
+    {
+      "type": "single",
+      "resource": "alltheores:item/gold_gear"
+    },
+    {
+      "type": "single",
+      "resource": "alltheores:item/gold_plate"
+    },
+    {
+      "type": "single",
+      "resource": "alltheores:item/gold_rod"
+    },
+    {
+      "type": "single",
+      "resource": "alltheores:item/gold_shard"
+    },
+    {
+      "type": "single",
+      "resource": "alltheores:item/invar_dust"
+    },
+    {
+      "type": "single",
+      "resource": "alltheores:item/invar_gear"
+    },
+    {
+      "type": "single",
+      "resource": "alltheores:item/invar_ingot"
+    },
+    {
+      "type": "single",
+      "resource": "alltheores:item/invar_nugget"
+    },
+    {
+      "type": "single",
+      "resource": "alltheores:item/invar_ore_hammer"
+    },
+    {
+      "type": "single",
+      "resource": "alltheores:item/invar_plate"
+    },
+    {
+      "type": "single",
+      "resource": "alltheores:item/invar_rod"
+    },
+    {
+      "type": "single",
+      "resource": "alltheores:item/iridium_clump"
+    },
+    {
+      "type": "single",
+      "resource": "alltheores:item/iridium_crystal"
+    },
+    {
+      "type": "single",
+      "resource": "alltheores:item/iridium_dust"
+    },
+    {
+      "type": "single",
+      "resource": "alltheores:item/iridium_gear"
+    },
+    {
+      "type": "single",
+      "resource": "alltheores:item/iridium_ingot"
+    },
+    {
+      "type": "single",
+      "resource": "alltheores:item/iridium_nugget"
+    },
+    {
+      "type": "single",
+      "resource": "alltheores:item/iridium_plate"
+    },
+    {
+      "type": "single",
+      "resource": "alltheores:item/iridium_rod"
+    },
+    {
+      "type": "single",
+      "resource": "alltheores:item/iridium_shard"
+    },
+    {
+      "type": "single",
+      "resource": "alltheores:item/iron_clump"
+    },
+    {
+      "type": "single",
+      "resource": "alltheores:item/iron_crystal"
+    },
+    {
+      "type": "single",
+      "resource": "alltheores:item/iron_dust"
+    },
+    {
+      "type": "single",
+      "resource": "alltheores:item/iron_gear"
+    },
+    {
+      "type": "single",
+      "resource": "alltheores:item/iron_ore_hammer"
+    },
+    {
+      "type": "single",
+      "resource": "alltheores:item/iron_plate"
+    },
+    {
+      "type": "single",
+      "resource": "alltheores:item/iron_rod"
+    },
+    {
+      "type": "single",
+      "resource": "alltheores:item/iron_shard"
+    },
+    {
+      "type": "single",
+      "resource": "alltheores:item/lead_clump"
+    },
+    {
+      "type": "single",
+      "resource": "alltheores:item/lead_crystal"
+    },
+    {
+      "type": "single",
+      "resource": "alltheores:item/lead_dust"
+    },
+    {
+      "type": "single",
+      "resource": "alltheores:item/lead_gear"
+    },
+    {
+      "type": "single",
+      "resource": "alltheores:item/lead_ingot"
+    },
+    {
+      "type": "single",
+      "resource": "alltheores:item/lead_nugget"
+    },
+    {
+      "type": "single",
+      "resource": "alltheores:item/lead_plate"
+    },
+    {
+      "type": "single",
+      "resource": "alltheores:item/lead_rod"
+    },
+    {
+      "type": "single",
+      "resource": "alltheores:item/lead_shard"
+    },
+    {
+      "type": "single",
+      "resource": "alltheores:item/lumium_dust"
+    },
+    {
+      "type": "single",
+      "resource": "alltheores:item/lumium_gear"
+    },
+    {
+      "type": "single",
+      "resource": "alltheores:item/lumium_ingot"
+    },
+    {
+      "type": "single",
+      "resource": "alltheores:item/lumium_nugget"
+    },
+    {
+      "type": "single",
+      "resource": "alltheores:item/lumium_plate"
+    },
+    {
+      "type": "single",
+      "resource": "alltheores:item/lumium_rod"
+    },
+    {
+      "type": "single",
+      "resource": "alltheores:item/netherite_dust"
+    },
+    {
+      "type": "single",
+      "resource": "alltheores:item/netherite_gear"
+    },
+    {
+      "type": "single",
+      "resource": "alltheores:item/netherite_plate"
+    },
+    {
+      "type": "single",
+      "resource": "alltheores:item/netherite_rod"
+    },
+    {
+      "type": "single",
+      "resource": "alltheores:item/nickel_clump"
+    },
+    {
+      "type": "single",
+      "resource": "alltheores:item/nickel_crystal"
+    },
+    {
+      "type": "single",
+      "resource": "alltheores:item/nickel_dust"
+    },
+    {
+      "type": "single",
+      "resource": "alltheores:item/nickel_gear"
+    },
+    {
+      "type": "single",
+      "resource": "alltheores:item/nickel_ingot"
+    },
+    {
+      "type": "single",
+      "resource": "alltheores:item/nickel_nugget"
+    },
+    {
+      "type": "single",
+      "resource": "alltheores:item/nickel_plate"
+    },
+    {
+      "type": "single",
+      "resource": "alltheores:item/nickel_rod"
+    },
+    {
+      "type": "single",
+      "resource": "alltheores:item/nickel_shard"
+    },
+    {
+      "type": "single",
+      "resource": "alltheores:item/osmium_clump"
+    },
+    {
+      "type": "single",
+      "resource": "alltheores:item/osmium_crystal"
+    },
+    {
+      "type": "single",
+      "resource": "alltheores:item/osmium_dust"
+    },
+    {
+      "type": "single",
+      "resource": "alltheores:item/osmium_gear"
+    },
+    {
+      "type": "single",
+      "resource": "alltheores:item/osmium_ingot"
+    },
+    {
+      "type": "single",
+      "resource": "alltheores:item/osmium_nugget"
+    },
+    {
+      "type": "single",
+      "resource": "alltheores:item/osmium_plate"
+    },
+    {
+      "type": "single",
+      "resource": "alltheores:item/osmium_rod"
+    },
+    {
+      "type": "single",
+      "resource": "alltheores:item/osmium_shard"
+    },
+    {
+      "type": "single",
+      "resource": "alltheores:item/peridot"
+    },
+    {
+      "type": "single",
+      "resource": "alltheores:item/peridot_dust"
+    },
+    {
+      "type": "single",
+      "resource": "alltheores:item/platinum_clump"
+    },
+    {
+      "type": "single",
+      "resource": "alltheores:item/platinum_crystal"
+    },
+    {
+      "type": "single",
+      "resource": "alltheores:item/platinum_dust"
+    },
+    {
+      "type": "single",
+      "resource": "alltheores:item/platinum_gear"
+    },
+    {
+      "type": "single",
+      "resource": "alltheores:item/platinum_ingot"
+    },
+    {
+      "type": "single",
+      "resource": "alltheores:item/platinum_nugget"
+    },
+    {
+      "type": "single",
+      "resource": "alltheores:item/platinum_ore_hammer"
+    },
+    {
+      "type": "single",
+      "resource": "alltheores:item/platinum_plate"
+    },
+    {
+      "type": "single",
+      "resource": "alltheores:item/platinum_rod"
+    },
+    {
+      "type": "single",
+      "resource": "alltheores:item/platinum_shard"
+    },
+    {
+      "type": "single",
+      "resource": "alltheores:item/raw_aluminum"
+    },
+    {
+      "type": "single",
+      "resource": "alltheores:item/raw_iridium"
+    },
+    {
+      "type": "single",
+      "resource": "alltheores:item/raw_lead"
+    },
+    {
+      "type": "single",
+      "resource": "alltheores:item/raw_nickel"
+    },
+    {
+      "type": "single",
+      "resource": "alltheores:item/raw_osmium"
+    },
+    {
+      "type": "single",
+      "resource": "alltheores:item/raw_platinum"
+    },
+    {
+      "type": "single",
+      "resource": "alltheores:item/raw_silver"
+    },
+    {
+      "type": "single",
+      "resource": "alltheores:item/raw_tin"
+    },
+    {
+      "type": "single",
+      "resource": "alltheores:item/raw_uranium"
+    },
+    {
+      "type": "single",
+      "resource": "alltheores:item/raw_zinc"
+    },
+    {
+      "type": "single",
+      "resource": "alltheores:item/ruby"
+    },
+    {
+      "type": "single",
+      "resource": "alltheores:item/ruby_dust"
+    },
+    {
+      "type": "single",
+      "resource": "alltheores:item/salt"
+    },
+    {
+      "type": "single",
+      "resource": "alltheores:item/sapphire"
+    },
+    {
+      "type": "single",
+      "resource": "alltheores:item/sapphire_dust"
+    },
+    {
+      "type": "single",
+      "resource": "alltheores:item/signalum_dust"
+    },
+    {
+      "type": "single",
+      "resource": "alltheores:item/signalum_gear"
+    },
+    {
+      "type": "single",
+      "resource": "alltheores:item/signalum_ingot"
+    },
+    {
+      "type": "single",
+      "resource": "alltheores:item/signalum_nugget"
+    },
+    {
+      "type": "single",
+      "resource": "alltheores:item/signalum_plate"
+    },
+    {
+      "type": "single",
+      "resource": "alltheores:item/signalum_rod"
+    },
+    {
+      "type": "single",
+      "resource": "alltheores:item/silver_clump"
+    },
+    {
+      "type": "single",
+      "resource": "alltheores:item/silver_crystal"
+    },
+    {
+      "type": "single",
+      "resource": "alltheores:item/silver_dust"
+    },
+    {
+      "type": "single",
+      "resource": "alltheores:item/silver_gear"
+    },
+    {
+      "type": "single",
+      "resource": "alltheores:item/silver_ingot"
+    },
+    {
+      "type": "single",
+      "resource": "alltheores:item/silver_nugget"
+    },
+    {
+      "type": "single",
+      "resource": "alltheores:item/silver_plate"
+    },
+    {
+      "type": "single",
+      "resource": "alltheores:item/silver_rod"
+    },
+    {
+      "type": "single",
+      "resource": "alltheores:item/silver_shard"
+    },
+    {
+      "type": "single",
+      "resource": "alltheores:item/steel_dust"
+    },
+    {
+      "type": "single",
+      "resource": "alltheores:item/steel_gear"
+    },
+    {
+      "type": "single",
+      "resource": "alltheores:item/steel_ingot"
+    },
+    {
+      "type": "single",
+      "resource": "alltheores:item/steel_nugget"
+    },
+    {
+      "type": "single",
+      "resource": "alltheores:item/steel_plate"
+    },
+    {
+      "type": "single",
+      "resource": "alltheores:item/steel_rod"
+    },
+    {
+      "type": "single",
+      "resource": "alltheores:item/sulfur"
+    },
+    {
+      "type": "single",
+      "resource": "alltheores:item/tin_clump"
+    },
+    {
+      "type": "single",
+      "resource": "alltheores:item/tin_crystal"
+    },
+    {
+      "type": "single",
+      "resource": "alltheores:item/tin_dust"
+    },
+    {
+      "type": "single",
+      "resource": "alltheores:item/tin_gear"
+    },
+    {
+      "type": "single",
+      "resource": "alltheores:item/tin_ingot"
+    },
+    {
+      "type": "single",
+      "resource": "alltheores:item/tin_nugget"
+    },
+    {
+      "type": "single",
+      "resource": "alltheores:item/tin_plate"
+    },
+    {
+      "type": "single",
+      "resource": "alltheores:item/tin_rod"
+    },
+    {
+      "type": "single",
+      "resource": "alltheores:item/tin_shard"
+    },
+    {
+      "type": "single",
+      "resource": "alltheores:item/uranium_clump"
+    },
+    {
+      "type": "single",
+      "resource": "alltheores:item/uranium_crystal"
+    },
+    {
+      "type": "single",
+      "resource": "alltheores:item/uranium_dust"
+    },
+    {
+      "type": "single",
+      "resource": "alltheores:item/uranium_gear"
+    },
+    {
+      "type": "single",
+      "resource": "alltheores:item/uranium_ingot"
+    },
+    {
+      "type": "single",
+      "resource": "alltheores:item/uranium_nugget"
+    },
+    {
+      "type": "single",
+      "resource": "alltheores:item/uranium_plate"
+    },
+    {
+      "type": "single",
+      "resource": "alltheores:item/uranium_rod"
+    },
+    {
+      "type": "single",
+      "resource": "alltheores:item/uranium_shard"
+    },
+    {
+      "type": "single",
+      "resource": "alltheores:item/zinc_clump"
+    },
+    {
+      "type": "single",
+      "resource": "alltheores:item/zinc_crystal"
+    },
+    {
+      "type": "single",
+      "resource": "alltheores:item/zinc_dust"
+    },
+    {
+      "type": "single",
+      "resource": "alltheores:item/zinc_gear"
+    },
+    {
+      "type": "single",
+      "resource": "alltheores:item/zinc_ingot"
+    },
+    {
+      "type": "single",
+      "resource": "alltheores:item/zinc_nugget"
+    },
+    {
+      "type": "single",
+      "resource": "alltheores:item/zinc_plate"
+    },
+    {
+      "type": "single",
+      "resource": "alltheores:item/zinc_rod"
+    },
+    {
+      "type": "single",
+      "resource": "alltheores:item/zinc_shard"
+    }
+  ]
+}

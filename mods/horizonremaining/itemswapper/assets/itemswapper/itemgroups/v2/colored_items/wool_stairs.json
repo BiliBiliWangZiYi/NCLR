@@ -1,0 +1,46 @@
+{
+    "type": "palette",
+    "priority": 45,
+    "displayName": "text.itemswapper.palette.colored_items.wool_stairs",
+    "icon": "minecraft:white_wool_stairs",
+    "items": [
+        "minecraft:black_wool_stairs",
+        "minecraft:gray_wool_stairs",
+        "minecraft:light_gray_wool_stairs",
+        "minecraft:white_wool_stairs",
+        "minecraft:pink_wool_stairs",
+        "minecraft:magenta_wool_stairs",
+        "minecraft:purple_wool_stairs",
+        "minecraft:blue_wool_stairs",
+        "minecraft:light_blue_wool_stairs",
+        "minecraft:cyan_wool_stairs",
+        "minecraft:green_wool_stairs",
+        "minecraft:lime_wool_stairs",
+        "minecraft:yellow_wool_stairs",
+        "minecraft:orange_wool_stairs",
+        "minecraft:red_wool_stairs",
+        "minecraft:brown_wool_stairs"
+    ],
+    "shortcuts": [
+        {
+            "type": "link",
+            "target": "itemswapper:v2/colored_items/wool"
+        },
+        {
+            "type": "link",
+            "target": "itemswapper:v2/colored_items/wool_slab"
+        },
+        {
+            "type": "link",
+            "target": "itemswapper:v2/colored_items/wool_stairs"
+        },
+        {
+            "type": "link",
+            "target": "itemswapper:v2/colored_items/cushion"
+        },
+        {
+            "type": "link",
+            "target": "itemswapper:v2/colored_items/carpets"
+        }
+    ]
+}

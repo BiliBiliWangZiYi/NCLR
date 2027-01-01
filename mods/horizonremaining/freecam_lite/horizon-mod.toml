@@ -1,0 +1,9 @@
+id = "freecam_lite"
+name = "Freecam"
+version = "0.2.0"
+description = "A tiny client-side freecam with a Gamma boost: the camera flies through blocks while your body stays exactly where you left it. Smooth glide, horizontal WASD, Space/Shift for height, wheel for speed, and G to toggle boosted gamma."
+authors = ["FloodedHong"]
+license = "MIT"
+api = "0.2"
+side = "client"
+capabilities = ["registries"]

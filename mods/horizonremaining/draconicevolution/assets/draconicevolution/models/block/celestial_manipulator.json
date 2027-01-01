@@ -1,0 +1,8 @@
+{
+  "parent": "minecraft:block/cube_bottom_top",
+  "textures": {
+    "top": "draconicevolution:block/celestial_manipulator_top",
+    "bottom": "draconicevolution:block/celestial_manipulator_bottom",
+    "side": "draconicevolution:block/celestial_manipulator"
+  }
+}

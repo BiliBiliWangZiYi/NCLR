@@ -1,0 +1,19 @@
+{
+  "category": "misc",
+  "ingredients": [
+    "powah:crystal_nitro",
+    "powah:crystal_nitro",
+    "powah:crystal_nitro",
+    "powah:crystal_nitro",
+    "powah:crystal_nitro",
+    "powah:crystal_nitro",
+    "powah:crystal_nitro",
+    "powah:crystal_nitro",
+    "powah:crystal_nitro"
+  ],
+  "result": {
+    "count": 1,
+    "id": "powah:nitro_crystal_block"
+  },
+  "type": "minecraft:crafting_shapeless"
+}

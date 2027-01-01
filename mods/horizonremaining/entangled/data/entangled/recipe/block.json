@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "ABA",
+    "BCB",
+    "ABA"
+  ],
+  "key": {
+    "A": "minecraft:ender_pearl",
+    "B": "minecraft:obsidian",
+    "C": "minecraft:chest"
+  },
+  "result": {
+    "id": "entangled:block"
+  }
+}

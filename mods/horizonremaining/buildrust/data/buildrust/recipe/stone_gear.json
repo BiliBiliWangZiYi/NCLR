@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    " I ",
+    "IGI",
+    " I "
+  ],
+  "key": {
+    "I": "minecraft:cobblestone",
+    "G": "buildrust:wooden_gear"
+  },
+  "result": {
+    "id": "buildrust:stone_gear",
+    "count": 1
+  }
+}

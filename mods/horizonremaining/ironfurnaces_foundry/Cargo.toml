@@ -1,0 +1,15 @@
+[package]
+name = "port-ironfurnaces_foundry"
+version = "0.3.4"
+edition = "2024"
+license = "Apache-2.0"
+publish = false
+
+[lib]
+crate-type = ["rlib"]
+
+[dependencies]
+horizon-mod-api = { path = "../../../crates/horizon-mod-api" }
+serde_json = "1"
+
+jei_hzn = { path = '../vendor_old/jei_hzn', package = 'port-jei_hzn' }

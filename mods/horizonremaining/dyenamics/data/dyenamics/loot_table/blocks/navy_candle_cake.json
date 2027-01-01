@@ -1,0 +1,15 @@
+{
+  "type": "minecraft:block",
+  "pools": [
+    {
+      "rolls": 1,
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "dyenamics:navy_candle"
+        }
+      ]
+    }
+  ],
+  "random_sequence": "dyenamics:blocks/navy_candle_cake"
+}

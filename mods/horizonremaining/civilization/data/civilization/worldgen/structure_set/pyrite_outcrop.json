@@ -1,0 +1,14 @@
+{
+  "placement": {
+    "type": "minecraft:random_spread",
+    "salt": 3847214,
+    "separation": 1,
+    "spacing": 9
+  },
+  "structures": [
+    {
+      "structure": "civilization:pyrite_outcrop",
+      "weight": 1
+    }
+  ]
+}

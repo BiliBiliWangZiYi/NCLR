@@ -1,0 +1,12 @@
+id = "inventoryprofilesnext"
+name = "Inventory Profiles Next"
+version = "2.3.8-h2"
+authors = ["blackd, jsnimda (original)", "ItsTheLemon (Horizon port)"]
+license = "AGPL-3.0"
+api = "0.2"
+side = "client"
+capabilities = ["registries"]
+namespaces = ["libipn"]
+description = "Sorts and moves items, locks slots and refills your hand when something runs out or breaks. Unofficial Horizon port of Inventory Profiles Next by blackd and jsnimda, https://codeberg.org/Inventory-Profiles-Next-Mod/IPN."
+credits = "Original mod: Inventory Profiles Next by blackd and jsnimda, https://modrinth.com/mod/inventory-profiles-next"
+homepage = "https://github.com/ItsTheLemon/horizon-inventory-profiles-next"

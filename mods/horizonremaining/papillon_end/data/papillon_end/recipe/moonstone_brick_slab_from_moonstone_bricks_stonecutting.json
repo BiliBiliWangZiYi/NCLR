@@ -1,0 +1,8 @@
+{
+  "type": "minecraft:stonecutting",
+  "ingredient": "papillon_end:moonstone_bricks",
+  "result": {
+    "id": "papillon_end:moonstone_brick_slab",
+    "count": 2
+  }
+}

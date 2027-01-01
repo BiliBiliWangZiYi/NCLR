@@ -1,0 +1,8 @@
+{
+  "type": "civilization:rubble_outcrop",
+  "rock": "pyrite",
+  "biomes": "#civilization:has_structure/pyrite_outcrop",
+  "spawn_overrides": {},
+  "step": "surface_structures",
+  "terrain_adaptation": "none"
+}

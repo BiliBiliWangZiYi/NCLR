@@ -1,0 +1,19 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    "minecraft:bowl",
+    "herbsandharvest:corn",
+    "herbsandharvest:celery",
+    "herbsandharvest:onion",
+    "herbsandharvest:green_pepper",
+    "minecraft:egg",
+    "herbsandharvest:butter",
+    "herbsandharvest:chopped_sage",
+    "herbsandharvest:ground_peppercorn"
+  ],
+  "result": {
+    "id": "herbsandharvest:cornbread_stuffing",
+    "count": 1
+  }
+}

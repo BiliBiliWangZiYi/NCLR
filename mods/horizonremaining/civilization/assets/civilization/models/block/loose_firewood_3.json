@@ -1,0 +1,10 @@
+{
+  "parent": "minecraft:block/block",
+  "loader": "civilization:split_firewood",
+  "textures": {
+    "bark": "civilization:block/tinder_rind",
+    "end": "civilization:block/firewood_end",
+    "grain": "civilization:block/firewood_grain",
+    "particle": "#bark"
+  }
+}

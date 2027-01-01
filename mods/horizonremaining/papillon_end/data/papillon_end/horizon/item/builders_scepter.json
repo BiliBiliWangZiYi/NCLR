@@ -1,0 +1,12 @@
+{
+  "template": "minecraft:amethyst_shard",
+  "rarity": "epic",
+  "max_stack_size": 1,
+  "components": {
+    "minecraft:damage_resistant": {
+      "types": "#minecraft:is_fire"
+    },
+    "minecraft:enchantment_glint_override": true,
+    "minecraft:max_damage": 250
+  }
+}

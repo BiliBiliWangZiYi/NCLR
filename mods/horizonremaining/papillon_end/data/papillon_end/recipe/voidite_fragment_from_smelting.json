@@ -1,0 +1,10 @@
+{
+  "type": "minecraft:smelting",
+  "category": "misc",
+  "ingredient": "papillon_end:voidite_ore",
+  "result": {
+    "id": "papillon_end:voidite_fragment"
+  },
+  "experience": 2.0,
+  "cookingtime": 200
+}

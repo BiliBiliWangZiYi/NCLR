@@ -1,0 +1,10 @@
+id = "gmp"
+name = "Gothen Music Player"
+version = "0.3.0"
+description = "游戏内音乐播放器：本地/在线曲库、歌单、10 段均衡与音效、封面、灵动岛、歌词与五套主题。"
+authors = ["Gothen"]
+license = "MIT"
+credits = "A Rust rewrite of the author's own Java mod, Gothen Music Player."
+api = "0.2"
+side = "client"
+capabilities = ["registries"]

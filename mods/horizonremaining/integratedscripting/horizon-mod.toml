@@ -1,0 +1,10 @@
+license = "MIT"
+id = "integratedscripting"
+name = "IntegratedScripting"
+version = "0.1.0-alpha.1"
+description = "Unofficial Horizon port of IntegratedScripting (MIT). Clean-room Rust rewrite with a sandboxed JavaScript-subset engine matching ATM10 Aeronautics behavior."
+authors = ["rubensworks (aka kroeser)", "Dawnforger (Horizon port)"]
+api = "0.2"
+side = "both"
+capabilities = ["registries"]
+namespaces = []

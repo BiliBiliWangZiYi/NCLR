@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    " L ",
+    "LPL",
+    " G "
+  ],
+  "key": {
+    "L": "minecraft:leather",
+    "P": "minecraft:lapis_lazuli",
+    "G": "minecraft:gold_ingot"
+  },
+  "result": {
+    "id": "mocreatures_horizon:medallion"
+  }
+}

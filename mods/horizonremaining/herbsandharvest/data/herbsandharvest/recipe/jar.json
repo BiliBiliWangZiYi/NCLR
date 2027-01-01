@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    " B ",
+    "GGG",
+    "GGG"
+  ],
+  "key": {
+    "B": "minecraft:oak_slab",
+    "G": "minecraft:glass_pane"
+  },
+  "result": {
+    "id": "herbsandharvest:jar",
+    "count": 1
+  }
+}

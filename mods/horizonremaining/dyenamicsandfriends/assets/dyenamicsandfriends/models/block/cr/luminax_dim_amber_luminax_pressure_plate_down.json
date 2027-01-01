@@ -1,0 +1,6 @@
+{
+  "parent": "minecraft:block/pressure_plate_down",
+  "textures": {
+    "texture": "dyenamicsandfriends:block/cr_glow_amber"
+  }
+}

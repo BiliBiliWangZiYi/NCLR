@@ -1,0 +1,8 @@
+{
+  "type": "minecraft:stonecutting",
+  "ingredient": "papillon_end:dawnstone_bricks",
+  "result": {
+    "id": "papillon_end:dawnstone_brick_wall",
+    "count": 1
+  }
+}

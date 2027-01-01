@@ -1,0 +1,17 @@
+Animal Feeding Trough (Horizon) is an unofficial port of Animal Feeding Trough to Horizon.
+
+Original author: Slexom
+Original project: https://github.com/Slexom/animal-feeding-trough
+Original page: https://modrinth.com/mod/animal_feeding_trough
+Original licence: CC0-1.0 in its repository, reproduced in LICENSE
+
+Taken from the original: the window's texture, the icon, the plain trough's model,
+its translations and recipe shape, and the general behaviour.
+Changed for this port: rewritten in Rust for Horizon's mod API. Behaviour
+differences are listed in README.md. Ported in December 2026.
+
+The troughs of every wood follow the idea of More Feeding Trough Variants by pnku
+(https://modrinth.com/mod/more-feeding-trough-variants). No files of it are included.
+
+This port comes without any warranty. The original authors did not make this port
+and do not support it. Report its problems to the port, not to them.

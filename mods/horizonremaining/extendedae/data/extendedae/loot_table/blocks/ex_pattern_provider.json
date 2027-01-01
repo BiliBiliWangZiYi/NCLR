@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:block",
+  "pools": [
+    {
+      "condition": {
+        "type": "minecraft:survives_explosion"
+      },
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "extendedae:ex_pattern_provider"
+        }
+      ],
+      "rolls": 1
+    }
+  ],
+  "random_sequence": "extendedae:blocks/ex_pattern_provider"
+}

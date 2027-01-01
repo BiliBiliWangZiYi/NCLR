@@ -1,0 +1,11 @@
+id = "cursors_extended"
+name = "Cursors Extended (Unofficial)"
+version = "1.0.0"
+description = "Minecraft-styled mouse cursors in menus, with a hand over items, a closed hand while carrying one and the quick-move hand under Shift."
+authors = ["foxena"]
+homepage = "https://github.com/foxena/cursors-extended-horizon"
+license = "MIT"
+credits = "Port of Cursors Extended by fishstiz (MIT, https://github.com/fishstiz/cursors_extended), with its default cursor pack. Not affiliated with the original."
+api = "0.2"
+side = "client"
+capabilities = ["registries"]

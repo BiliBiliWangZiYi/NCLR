@@ -1,0 +1,12 @@
+[package]
+name = "port-horizon_qol"
+version = "0.2.0"
+edition = "2024"
+license = "MIT"
+description = "Native Quality-of-Life mod for Horizon: tree felling, fast leaf decay, Vein Mining enchantment, and realistic ore veins."
+
+[dependencies]
+horizon-mod-api = { path = "../../../crates/horizon-mod-api" }
+
+[dev-dependencies]
+horizon-mod-api = { path = "../../../crates/horizon-mod-api", features = ["testing"] }

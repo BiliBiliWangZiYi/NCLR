@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    " G ",
+    "GRG",
+    " G "
+  ],
+  "key": {
+    "G": "minecraft:glowstone_dust",
+    "R": "minecraft:redstone_lamp"
+  },
+  "result": {
+    "id": "supplementaries:redstone_illuminator",
+    "count": 1
+  }
+}

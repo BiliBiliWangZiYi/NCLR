@@ -1,0 +1,24 @@
+{
+  "textures": [
+    "scguns:muzzle_flash_1"
+  ],
+  "horizon:behaviour": {
+    "velocity": [
+      0.0,
+      0.0,
+      0.0
+    ],
+    "gravity": 0.0,
+    "friction": 1.0,
+    "lifetime": 3,
+    "size": [
+      0.25,
+      0.35
+    ],
+    "alpha": [
+      1.0,
+      0.0
+    ],
+    "animation": "first"
+  }
+}

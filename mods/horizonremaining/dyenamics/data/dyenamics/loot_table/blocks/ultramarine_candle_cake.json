@@ -1,0 +1,15 @@
+{
+  "type": "minecraft:block",
+  "pools": [
+    {
+      "rolls": 1,
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "dyenamics:ultramarine_candle"
+        }
+      ]
+    }
+  ],
+  "random_sequence": "dyenamics:blocks/ultramarine_candle_cake"
+}

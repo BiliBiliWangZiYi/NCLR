@@ -1,0 +1,13 @@
+id = "itemswapper"
+name = "ItemSwapper"
+version = "1.0.0-horizon.2"
+authors = ["tr7zw (original)", "ItsTheLemon (Horizon port)"]
+license = "LGPL-3.0"
+api = "0.2"
+side = "client"
+capabilities = ["registries"]
+namespaces = ["itemswapper_trender"]
+ported_from = { id = "itemswapper", version = "1.0.0-beta.4", license = "LGPL-3.0", url = "https://github.com/tr7zw/ItemSwapper" }
+description = "Hold R to swap the held block for a related one, from your inventory or shulker boxes. Unofficial Horizon port of ItemSwapper by tr7zw, https://github.com/tr7zw/ItemSwapper."
+credits = "Original mod: ItemSwapper by tr7zw, https://modrinth.com/mod/itemswapper"
+homepage = "https://github.com/ItsTheLemon/horizon-item-swapper"

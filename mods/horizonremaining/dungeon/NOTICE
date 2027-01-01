@@ -1,0 +1,16 @@
+Dungeon Explorer is a mod for Horizon after the features of:
+
+- NoammAddons, by Noamm and contributors, GPL-3.0: https://github.com/Noamm9/NoammAddons
+- Devonian, by DocilElm and Ch1ck3nNeedsRNG, GPL-3.0
+- Odin, Copyright (c) 2025, odtheking, BSD-3-Clause
+- dtMap, Copyright (c) 2026, rice.who, BSD-3-Clause: the columns that tell the rooms
+- predever (clear.predever.com): the places of the blood room's mobs
+- Secret Routes Mod, Copyright 2025 yourboykyle, wyannnnn (R-aMcC), zzyyrraa, Itplays, 3ppopka, GPL-3.0:
+  https://github.com/yourboykyle/SecretRoutes: the routes in assets/dungeon/data/routes.json, renamed and turned
+  to this mod's rooms on 2026-12-30
+
+Taken from them: the solutions and room data in assets/dungeon/data, the map's marks in assets/dungeon/textures,
+and their behaviour, written anew in Rust. The GPL-3.0 is in LICENSE, the BSD notice in README.md.
+What differs: nothing shows through walls and everything is off until it is turned on.
+
+The original authors did not make this mod and do not support it. Report its problems in the repository of this mod.

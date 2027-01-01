@@ -1,0 +1,19 @@
+{
+  "category": "misc",
+  "key": {
+    "S": "#c:sandstone/blocks",
+    "g": "#c:ingots/gold",
+    "p": "minecraft:decorated_pot",
+    "s": "#c:gems/sal_ammoniac"
+  },
+  "pattern": [
+    " s ",
+    "gpg",
+    "SSS"
+  ],
+  "result": {
+    "count": 1,
+    "id": "theurgy:digestion_vat"
+  },
+  "type": "minecraft:crafting_shaped"
+}

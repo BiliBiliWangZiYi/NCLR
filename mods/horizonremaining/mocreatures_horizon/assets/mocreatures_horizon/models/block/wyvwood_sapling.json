@@ -1,0 +1,6 @@
+{
+  "parent": "minecraft:block/cross",
+  "textures": {
+    "cross": "mocreatures_horizon:block/sapling_wyvwood"
+  }
+}

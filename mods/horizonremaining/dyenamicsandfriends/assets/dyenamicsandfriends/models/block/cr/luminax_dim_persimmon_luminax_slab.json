@@ -1,0 +1,8 @@
+{
+  "parent": "minecraft:block/slab",
+  "textures": {
+    "bottom": "dyenamicsandfriends:block/cr_glow_persimmon",
+    "top": "dyenamicsandfriends:block/cr_glow_persimmon",
+    "side": "dyenamicsandfriends:block/cr_glow_persimmon"
+  }
+}

@@ -1,0 +1,12 @@
+{
+  "parent": "minecraft:block/cube",
+  "textures": {
+    "particle": "computercraft:block/monitor_normal",
+    "down": "computercraft:block/monitor_normal_side",
+    "up": "computercraft:block/monitor_normal_side",
+    "north": "computercraft:block/monitor_normal",
+    "south": "computercraft:block/monitor_normal_side",
+    "east": "computercraft:block/monitor_normal_side",
+    "west": "computercraft:block/monitor_normal_side"
+  }
+}

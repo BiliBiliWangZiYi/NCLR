@@ -1,0 +1,13 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "building",
+  "group": "wool",
+  "ingredients": [
+    "dyenamics:icy_blue_dye",
+    "#minecraft:wool"
+  ],
+  "result": {
+    "id": "dyenamics:icy_blue_wool",
+    "count": 1
+  }
+}

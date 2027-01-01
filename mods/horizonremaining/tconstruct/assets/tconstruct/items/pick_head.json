@@ -1,0 +1,384 @@
+{
+  "model": {
+    "type": "minecraft:select",
+    "property": "minecraft:custom_model_data",
+    "index": 0,
+    "cases": [
+      {
+        "when": "amethyst",
+        "model": {
+          "type": "minecraft:model",
+          "model": "tconstruct:item/part/pick_head/pickaxe/head_rock"
+        }
+      },
+      {
+        "when": "amethyst_bronze",
+        "model": {
+          "type": "minecraft:model",
+          "model": "tconstruct:item/part/pick_head/pickaxe/head_tconstruct_amethyst_bronze"
+        }
+      },
+      {
+        "when": "ancient",
+        "model": {
+          "type": "minecraft:model",
+          "model": "tconstruct:item/part/pick_head/pickaxe/head_tconstruct_ancient"
+        }
+      },
+      {
+        "when": "blazing_bone",
+        "model": {
+          "type": "minecraft:model",
+          "model": "tconstruct:item/part/pick_head/pickaxe/head_tconstruct_blazing_bone"
+        }
+      },
+      {
+        "when": "bone",
+        "model": {
+          "type": "minecraft:model",
+          "model": "tconstruct:item/part/pick_head/pickaxe/head_tconstruct_bone"
+        }
+      },
+      {
+        "when": "bronze",
+        "model": {
+          "type": "minecraft:model",
+          "model": "tconstruct:item/part/pick_head/pickaxe/head_tconstruct_bronze"
+        }
+      },
+      {
+        "when": "chorus",
+        "model": {
+          "type": "minecraft:model",
+          "model": "tconstruct:item/part/pick_head/pickaxe/head_tconstruct_chorus"
+        }
+      },
+      {
+        "when": "cinderslime",
+        "model": {
+          "type": "minecraft:model",
+          "model": "tconstruct:item/part/pick_head/pickaxe/head_tconstruct_cinderslime"
+        }
+      },
+      {
+        "when": "cobalt",
+        "model": {
+          "type": "minecraft:model",
+          "model": "tconstruct:item/part/pick_head/pickaxe/head_tconstruct_cobalt"
+        }
+      },
+      {
+        "when": "constantan",
+        "model": {
+          "type": "minecraft:model",
+          "model": "tconstruct:item/part/pick_head/pickaxe/head_tconstruct_constantan"
+        }
+      },
+      {
+        "when": "copper",
+        "model": {
+          "type": "minecraft:model",
+          "model": "tconstruct:item/part/pick_head/pickaxe/head_tconstruct_copper"
+        }
+      },
+      {
+        "when": "electrum",
+        "model": {
+          "type": "minecraft:model",
+          "model": "tconstruct:item/part/pick_head/pickaxe/head_tconstruct_electrum"
+        }
+      },
+      {
+        "when": "ender_pearl",
+        "model": {
+          "type": "minecraft:model",
+          "model": "tconstruct:item/part/pick_head/pickaxe/head_rock"
+        }
+      },
+      {
+        "when": "fiery",
+        "model": {
+          "type": "minecraft:model",
+          "model": "tconstruct:item/part/pick_head/pickaxe/head_tconstruct_fiery"
+        }
+      },
+      {
+        "when": "flint",
+        "model": {
+          "type": "minecraft:model",
+          "model": "tconstruct:item/part/pick_head/pickaxe/head_tconstruct_flint"
+        }
+      },
+      {
+        "when": "glowstone",
+        "model": {
+          "type": "minecraft:model",
+          "model": "tconstruct:item/part/pick_head/pickaxe/head_rock"
+        }
+      },
+      {
+        "when": "hepatizon",
+        "model": {
+          "type": "minecraft:model",
+          "model": "tconstruct:item/part/pick_head/pickaxe/head_tconstruct_hepatizon"
+        }
+      },
+      {
+        "when": "invar",
+        "model": {
+          "type": "minecraft:model",
+          "model": "tconstruct:item/part/pick_head/pickaxe/head_tconstruct_invar"
+        }
+      },
+      {
+        "when": "iron",
+        "model": {
+          "type": "minecraft:model",
+          "model": "tconstruct:item/part/pick_head/pickaxe/head_tconstruct_iron"
+        }
+      },
+      {
+        "when": "ironwood",
+        "model": {
+          "type": "minecraft:model",
+          "model": "tconstruct:item/part/pick_head/pickaxe/head_tconstruct_ironwood"
+        }
+      },
+      {
+        "when": "knightly",
+        "model": {
+          "type": "minecraft:model",
+          "model": "tconstruct:item/part/pick_head/pickaxe/head_tconstruct_knightmetal"
+        }
+      },
+      {
+        "when": "knightmetal",
+        "model": {
+          "type": "minecraft:model",
+          "model": "tconstruct:item/part/pick_head/pickaxe/head_tconstruct_knightmetal"
+        }
+      },
+      {
+        "when": "knightslime",
+        "model": {
+          "type": "minecraft:model",
+          "model": "tconstruct:item/part/pick_head/pickaxe/head_tconstruct_knightslime"
+        }
+      },
+      {
+        "when": "kobold",
+        "model": {
+          "type": "minecraft:model",
+          "model": "tconstruct:item/part/pick_head/pickaxe/head_tconstruct_cobalt"
+        }
+      },
+      {
+        "when": "lead",
+        "model": {
+          "type": "minecraft:model",
+          "model": "tconstruct:item/part/pick_head/pickaxe/head_tconstruct_lead"
+        }
+      },
+      {
+        "when": "magnetite",
+        "model": {
+          "type": "minecraft:model",
+          "model": "tconstruct:item/part/pick_head/pickaxe/head_tconstruct_steel"
+        }
+      },
+      {
+        "when": "manyullyn",
+        "model": {
+          "type": "minecraft:model",
+          "model": "tconstruct:item/part/pick_head/pickaxe/head_tconstruct_manyullyn"
+        }
+      },
+      {
+        "when": "nahuatl",
+        "model": {
+          "type": "minecraft:model",
+          "model": "tconstruct:item/part/pick_head/pickaxe/head_tconstruct_nahuatl"
+        }
+      },
+      {
+        "when": "necronium",
+        "model": {
+          "type": "minecraft:model",
+          "model": "tconstruct:item/part/pick_head/pickaxe/head_tconstruct_necronium"
+        }
+      },
+      {
+        "when": "necrotic_bone",
+        "model": {
+          "type": "minecraft:model",
+          "model": "tconstruct:item/part/pick_head/pickaxe/head_tconstruct_necrotic_bone"
+        }
+      },
+      {
+        "when": "nicrosil",
+        "model": {
+          "type": "minecraft:model",
+          "model": "tconstruct:item/part/pick_head/pickaxe/head_tconstruct_nicrosil"
+        }
+      },
+      {
+        "when": "obsidian",
+        "model": {
+          "type": "minecraft:model",
+          "model": "tconstruct:item/part/pick_head/pickaxe/head_rock"
+        }
+      },
+      {
+        "when": "osmium",
+        "model": {
+          "type": "minecraft:model",
+          "model": "tconstruct:item/part/pick_head/pickaxe/head_tconstruct_osmium"
+        }
+      },
+      {
+        "when": "pewter",
+        "model": {
+          "type": "minecraft:model",
+          "model": "tconstruct:item/part/pick_head/pickaxe/head_tconstruct_pewter"
+        }
+      },
+      {
+        "when": "pig_iron",
+        "model": {
+          "type": "minecraft:model",
+          "model": "tconstruct:item/part/pick_head/pickaxe/head_tconstruct_pig_iron"
+        }
+      },
+      {
+        "when": "plated_slimewood",
+        "model": {
+          "type": "minecraft:model",
+          "model": "tconstruct:item/part/pick_head/pickaxe/head_tconstruct_plated_slimewood"
+        }
+      },
+      {
+        "when": "prismarine",
+        "model": {
+          "type": "minecraft:model",
+          "model": "tconstruct:item/part/pick_head/pickaxe/head_rock"
+        }
+      },
+      {
+        "when": "quartz",
+        "model": {
+          "type": "minecraft:model",
+          "model": "tconstruct:item/part/pick_head/pickaxe/head_rock"
+        }
+      },
+      {
+        "when": "queens_slime",
+        "model": {
+          "type": "minecraft:model",
+          "model": "tconstruct:item/part/pick_head/pickaxe/head_tconstruct_queens_slime"
+        }
+      },
+      {
+        "when": "rock",
+        "model": {
+          "type": "minecraft:model",
+          "model": "tconstruct:item/part/pick_head/pickaxe/head_tconstruct_rock_stone"
+        }
+      },
+      {
+        "when": "rose_gold",
+        "model": {
+          "type": "minecraft:model",
+          "model": "tconstruct:item/part/pick_head/pickaxe/head_tconstruct_rose_gold"
+        }
+      },
+      {
+        "when": "scorched_stone",
+        "model": {
+          "type": "minecraft:model",
+          "model": "tconstruct:item/part/pick_head/pickaxe/head_tconstruct_scorched_stone"
+        }
+      },
+      {
+        "when": "seared_stone",
+        "model": {
+          "type": "minecraft:model",
+          "model": "tconstruct:item/part/pick_head/pickaxe/head_tconstruct_seared_stone"
+        }
+      },
+      {
+        "when": "shulker",
+        "model": {
+          "type": "minecraft:model",
+          "model": "tconstruct:item/part/pick_head/pickaxe/head_tconstruct_chorus"
+        }
+      },
+      {
+        "when": "silver",
+        "model": {
+          "type": "minecraft:model",
+          "model": "tconstruct:item/part/pick_head/pickaxe/head_tconstruct_silver"
+        }
+      },
+      {
+        "when": "slimesteel",
+        "model": {
+          "type": "minecraft:model",
+          "model": "tconstruct:item/part/pick_head/pickaxe/head_tconstruct_slimesteel"
+        }
+      },
+      {
+        "when": "slimewood",
+        "model": {
+          "type": "minecraft:model",
+          "model": "tconstruct:item/part/pick_head/pickaxe/head_tconstruct_slimewood_greenheart"
+        }
+      },
+      {
+        "when": "steel",
+        "model": {
+          "type": "minecraft:model",
+          "model": "tconstruct:item/part/pick_head/pickaxe/head_tconstruct_steel"
+        }
+      },
+      {
+        "when": "steeleaf",
+        "model": {
+          "type": "minecraft:model",
+          "model": "tconstruct:item/part/pick_head/pickaxe/head_tconstruct_steeleaf"
+        }
+      },
+      {
+        "when": "treated_wood",
+        "model": {
+          "type": "minecraft:model",
+          "model": "tconstruct:item/part/pick_head/pickaxe/head_tconstruct_treated_wood"
+        }
+      },
+      {
+        "when": "venombone",
+        "model": {
+          "type": "minecraft:model",
+          "model": "tconstruct:item/part/pick_head/pickaxe/head_tconstruct_venombone"
+        }
+      },
+      {
+        "when": "whitestone",
+        "model": {
+          "type": "minecraft:model",
+          "model": "tconstruct:item/part/pick_head/pickaxe/head_tconstruct_whitestone"
+        }
+      },
+      {
+        "when": "wood",
+        "model": {
+          "type": "minecraft:model",
+          "model": "tconstruct:item/part/pick_head/pickaxe/head_tconstruct_wood"
+        }
+      }
+    ],
+    "fallback": {
+      "type": "minecraft:model",
+      "model": "tconstruct:item/part/pick_head/pickaxe/head"
+    }
+  }
+}

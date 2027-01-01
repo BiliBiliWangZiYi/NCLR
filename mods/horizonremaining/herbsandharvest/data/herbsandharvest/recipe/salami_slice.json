@@ -1,0 +1,11 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    "herbsandharvest:salami"
+  ],
+  "result": {
+    "id": "herbsandharvest:salami_slice",
+    "count": 8
+  }
+}

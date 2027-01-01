@@ -1,0 +1,11 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    "civilization:cattail_head"
+  ],
+  "result": {
+    "id": "civilization:cattail_fluff",
+    "count": 1
+  }
+}

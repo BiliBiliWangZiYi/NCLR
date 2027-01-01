@@ -1,0 +1,11 @@
+[package]
+name = "port-storagedrawers"
+version = "0.3.9"
+edition = "2024"
+publish = false
+license = "MIT"
+
+[dependencies]
+horizon-mod-api = { path="../../../crates/horizon-mod-api" }
+serde_json = "1"
+storagedrawers-recipe-engine = { path="src/engine" }

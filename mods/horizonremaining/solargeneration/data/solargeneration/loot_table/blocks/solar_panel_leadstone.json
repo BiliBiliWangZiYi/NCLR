@@ -1,0 +1,26 @@
+{
+  "pools": [
+    {
+      "condition": {
+        "type": "minecraft:survives_explosion"
+      },
+      "entries": [
+        {
+          "modifier": {
+            "include": [
+              "minecraft:custom_name",
+              "minecraft:custom_data"
+            ],
+            "source": "block_entity",
+            "type": "minecraft:copy_components"
+          },
+          "name": "solargeneration:solar_panel_leadstone",
+          "type": "minecraft:item"
+        }
+      ],
+      "rolls": 1
+    }
+  ],
+  "random_sequence": "solargeneration:blocks/solar_panel_leadstone",
+  "type": "minecraft:block"
+}

@@ -1,0 +1,21 @@
+{
+  "processors": [
+    {
+      "mobs": [
+        {
+          "entity": {
+            "id": "minecraft:piglin_brute"
+          },
+          "weight": 1.0
+        },
+        {
+          "entity": {
+            "id": "minecraft:skeleton"
+          },
+          "weight": 1.0
+        }
+      ],
+      "processor_type": "horizon:spawner_mobs"
+    }
+  ]
+}

@@ -1,0 +1,20 @@
+[package]
+# Port of Moog's End Structures 2.1.1 (FinnDog/Phantax; jar-declared LGPL-3.0, upstream
+# COPYING.md puts .nbt templates under All Rights Reserved — see LICENSE-NOTICE.md),
+# Minecraft 1.21.1 NeoForge; the port targets Horizon 26.3 at the pin in horizon-mod.toml.
+# Regenerated clean-room subset: every asset is produced by tools/gen_assets.py
+# (zero jar-derived bytes); src/runtime.rs pins the design census.
+#
+# Cargo's name and version are not the mod's identity: horizon-mod.toml is.
+name = "port-mes"
+version = "0.1.4"
+edition = "2024"
+license = "LGPL-3.0-only"
+description = "Moog's End Structures for Horizon: End structures carried as 26.3 worldgen data"
+publish = false
+
+[dependencies]
+# The pinned SDK's API crate, fetched into .horizon/sdk/ by any `cargo horizon-mod` command (the
+# launcher builds against its own copy of the same build). Any other registry dependency must be
+# pinned with `horizon-launcher native-lock .` before building.
+horizon-mod-api = { path = "../../../crates/horizon-mod-api" }

@@ -1,0 +1,10 @@
+{
+  "type": "neoforge:add_spawns",
+  "biomes": "#mocreatures_horizon:goat_habitat",
+  "spawners": {
+    "type": "mocreatures_horizon:goat_gray",
+    "weight": 2,
+    "minCount": 1,
+    "maxCount": 3
+  }
+}

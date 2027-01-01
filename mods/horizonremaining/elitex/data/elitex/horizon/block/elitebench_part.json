@@ -1,0 +1,1 @@
+{"template":"minecraft:stonecutter","properties":{"hardness":2.5,"occludes":false,"render_shape":"INVISIBLE","push_reaction":"IMMOVEABLE","sounds":"minecraft:iron_block"},"shapes":{"default":[[0.0,0.0,0.0,1.0,1.0,1.0]]},"collision_shapes":{"default":[[0.0,0.0,0.0,1.0,1.0,1.0]]},"item":false,"pick_item":"elitex:elitebench"}

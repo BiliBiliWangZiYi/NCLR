@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    "papillon_end:voidite_fragment",
+    "papillon_end:voidite_fragment",
+    "papillon_end:voidite_fragment",
+    "papillon_end:voidite_fragment",
+    "papillon_end:aurorite_shard",
+    "papillon_end:aurorite_shard",
+    "papillon_end:aurorite_shard",
+    "papillon_end:aurorite_shard"
+  ],
+  "result": {
+    "id": "papillon_end:voidite_ingot",
+    "count": 1
+  }
+}

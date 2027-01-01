@@ -1,0 +1,14 @@
+{
+  "category": "misc",
+  "ingredients": [
+    "theurgy:mercury_shard",
+    "theurgy:mercury_shard",
+    "theurgy:mercury_shard",
+    "theurgy:mercury_shard"
+  ],
+  "result": {
+    "count": 1,
+    "id": "theurgy:mercury_crystal"
+  },
+  "type": "minecraft:crafting_shapeless"
+}

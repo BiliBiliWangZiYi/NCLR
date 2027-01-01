@@ -1,0 +1,18 @@
+{
+  "category": "misc",
+  "key": {
+    "C": "#c:ingots/copper",
+    "I": "#c:ingots/iron",
+    "R": "#c:rods/wooden"
+  },
+  "pattern": [
+    "ICI",
+    "ICI",
+    "RCR"
+  ],
+  "result": {
+    "count": 1,
+    "id": "theurgy:sal_ammoniac_tank"
+  },
+  "type": "minecraft:crafting_shaped"
+}

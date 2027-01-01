@@ -1,0 +1,20 @@
+{
+  "template": "minecraft:ravager",
+  "width": 1.0,
+  "height": 3.2,
+  "attributes": {
+    "minecraft:max_health": 1.0,
+    "minecraft:attack_damage": 6.0,
+    "minecraft:movement_speed": 0.34,
+    "minecraft:follow_range": 32.0,
+    "minecraft:attack_knockback": 0.0,
+    "minecraft:step_height": 1.0
+  },
+  "allowed_in_peaceful": false,
+  "sounds": {
+    "ambient": "none",
+    "hurt": "minecraft:entity.vex.hurt",
+    "death": "minecraft:entity.vex.death",
+    "step": "none"
+  }
+}

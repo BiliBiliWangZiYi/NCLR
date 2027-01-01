@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "ICI",
+    "IGI",
+    " I "
+  ],
+  "key": {
+    "I": "minecraft:iron_ingot",
+    "C": "minecraft:chest",
+    "G": "buildrust:stone_gear"
+  },
+  "result": {
+    "id": "buildrust:hopper",
+    "count": 1
+  }
+}

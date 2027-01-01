@@ -1,0 +1,9 @@
+{
+  "better_menu.name": "Better Menu",
+  "better_menu.setting.quality": "3D quality",
+  "better_menu.setting.quality.auto": "Automatic",
+  "better_menu.setting.quality.high": "High",
+  "better_menu.setting.quality.medium": "Medium",
+  "better_menu.setting.quality.low": "Low",
+  "better_menu.setting.intro": "Build the camp at start"
+}

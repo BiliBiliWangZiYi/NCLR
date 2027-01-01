@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "group": "glass_table",
+  "pattern": [
+    "A",
+    "B"
+  ],
+  "key": {
+    "A": "mcwfurnitures:jungle_end_table",
+    "B": "minecraft:glass"
+  },
+  "result": {
+    "count": 1,
+    "id": "mcwfurnitures:jungle_glass_table"
+  }
+}

@@ -1,0 +1,8 @@
+[package]
+name = "port-mocreatures_horizon"
+version = "0.11.1"
+edition = "2024"
+publish = false
+
+[dependencies]
+horizon-mod-api = { path = "../../../crates/horizon-mod-api" }

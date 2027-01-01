@@ -1,0 +1,12 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "group": "bubblegum_dye",
+  "ingredients": [
+    "minecraft:pink_dye",
+    "minecraft:magenta_dye"
+  ],
+  "result": {
+    "id": "dyenamics:bubblegum_dye",
+    "count": 2
+  }
+}

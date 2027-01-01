@@ -1,0 +1,11 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "ingredients": [
+    "minecraft:redstone_lamp",
+    "minecraft:lever"
+  ],
+  "result": {
+    "id": "utilitarian:inverted_redstone_lamp",
+    "count": 1
+  }
+}

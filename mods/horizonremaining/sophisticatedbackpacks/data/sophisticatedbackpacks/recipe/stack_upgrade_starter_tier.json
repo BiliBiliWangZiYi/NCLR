@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "CCC",
+    "CBC",
+    "CCC"
+  ],
+  "key": {
+    "C": "minecraft:copper_block",
+    "B": "sophisticatedbackpacks:upgrade_base"
+  },
+  "result": {
+    "id": "sophisticatedbackpacks:stack_upgrade_starter_tier",
+    "count": 1
+  }
+}

@@ -1,0 +1,12 @@
+id = "smooth_scrolling"
+name = "Smooth Scrolling"
+version = "0.1.3"
+description = "Unofficial Rust port of Smooth Scrolling 3.0.2 by SmajloSlovakian (Smajslo), extended with Universal Smooth Scrolling for Horizon settings, menus, vanilla screens, and compatible mods."
+authors = ["sivorytks"]
+license = "GPL-3.0-only"
+credits = "Original Smooth Scrolling 3.0.2 mod by SmajloSlovakian (Smajslo)"
+homepage = "https://github.com/sivorytks/smooth-scrolling-horizon"
+issues = "https://github.com/sivorytks/smooth-scrolling-horizon/issues"
+api = "0.2"
+side = "client"
+capabilities = ["registries"]

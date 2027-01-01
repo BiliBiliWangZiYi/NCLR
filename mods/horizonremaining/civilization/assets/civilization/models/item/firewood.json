@@ -1,0 +1,109 @@
+{
+  "parent": "minecraft:block/block",
+  "loader": "civilization:split_firewood",
+  "textures": {
+    "bark": "civilization:block/tinder_rind",
+    "end": "civilization:block/firewood_end",
+    "grain": "civilization:block/firewood_grain",
+    "particle": "#bark"
+  },
+  "display": {
+    "gui": {
+      "rotation": [
+        -54,
+        -27,
+        34
+      ],
+      "scale": [
+        1.15,
+        1.15,
+        1.15
+      ]
+    },
+    "firstperson_righthand": {
+      "rotation": [
+        32,
+        163,
+        40
+      ],
+      "translation": [
+        -0.45,
+        3.1,
+        0
+      ],
+      "scale": [
+        0.6,
+        0.6,
+        0.6
+      ]
+    },
+    "firstperson_lefthand": {
+      "rotation": [
+        32,
+        163,
+        40
+      ],
+      "translation": [
+        -0.45,
+        3.1,
+        0
+      ],
+      "scale": [
+        0.6,
+        0.6,
+        0.6
+      ]
+    },
+    "thirdperson_righthand": {
+      "rotation": [
+        90,
+        55,
+        -46
+      ],
+      "translation": [
+        0,
+        3,
+        1
+      ],
+      "scale": [
+        0.75,
+        0.75,
+        0.75
+      ]
+    },
+    "thirdperson_lefthand": {
+      "rotation": [
+        90,
+        55,
+        -46
+      ],
+      "translation": [
+        0,
+        3,
+        1
+      ],
+      "scale": [
+        0.75,
+        0.75,
+        0.75
+      ]
+    },
+    "ground": {
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "translation": [
+        0,
+        2,
+        0
+      ],
+      "scale": [
+        0.65,
+        0.65,
+        0.65
+      ]
+    }
+  }
+}

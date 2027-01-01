@@ -1,0 +1,12 @@
+[package]
+name = "port-spider_man"
+version = "0.3.0"
+edition = "2024"
+
+[lib]
+path = "src/lib.rs"
+
+[dependencies]
+horizon-mod-api = { path = "../../../crates/horizon-mod-api" }
+
+# Its own workspace: the repository's workspaces above it are the development setup.

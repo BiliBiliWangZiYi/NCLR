@@ -1,0 +1,12 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "group": "grounds",
+  "ingredients": [
+    "herbsandharvest:garlic_clove"
+  ],
+  "result": {
+    "id": "herbsandharvest:minced_garlic",
+    "count": 4
+  }
+}

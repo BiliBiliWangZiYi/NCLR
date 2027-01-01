@@ -1,0 +1,19 @@
+{
+  "category": "misc",
+  "key": {
+    "A": "#c:gems/amethyst",
+    "D": "#c:gems/diamond",
+    "G": "#c:glass_blocks",
+    "S": "#theurgy:alchemical_sulfurs/precious"
+  },
+  "pattern": [
+    " GS",
+    " DG",
+    "A  "
+  ],
+  "result": {
+    "count": 1,
+    "id": "theurgy:sulfur_attuned_divination_rod_precious"
+  },
+  "type": "minecraft:crafting_shaped"
+}

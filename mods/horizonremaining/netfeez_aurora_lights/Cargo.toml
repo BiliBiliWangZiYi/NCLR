@@ -1,0 +1,7 @@
+[package]
+name = "port-netfeez_aurora_lights"
+version = "0.1.4"
+edition = "2024"
+
+[dependencies]
+horizon-mod-api = { path = "../../../crates/horizon-mod-api" }

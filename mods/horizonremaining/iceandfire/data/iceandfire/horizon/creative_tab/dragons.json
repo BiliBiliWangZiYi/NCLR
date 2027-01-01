@@ -1,0 +1,29 @@
+{
+  "title": "itemGroup.iceandfire.dragons",
+  "icon": "iceandfire:dragonegg_red",
+  "items": [
+    "iceandfire:dragonegg_red",
+    "iceandfire:dragonegg_green",
+    "iceandfire:dragonegg_bronze",
+    "iceandfire:dragonegg_gray",
+    "iceandfire:dragonegg_blue",
+    "iceandfire:dragonegg_white",
+    "iceandfire:dragonegg_sapphire",
+    "iceandfire:dragonegg_silver",
+    "iceandfire:dragonegg_electric",
+    "iceandfire:dragonegg_amethyst",
+    "iceandfire:dragonegg_copper",
+    "iceandfire:dragonegg_black",
+    "iceandfire:dragonscales_red",
+    "iceandfire:dragonscales_blue",
+    "iceandfire:fire_dragon_flesh",
+    "iceandfire:ice_dragon_flesh",
+    "iceandfire:dragonbone",
+    "iceandfire:fire_dragon_blood",
+    "iceandfire:ice_dragon_blood",
+    "iceandfire:fire_dragon_heart",
+    "iceandfire:ice_dragon_heart",
+    "iceandfire:dragon_skull_fire",
+    "iceandfire:dragon_skull_ice"
+  ]
+}

@@ -1,0 +1,6 @@
+{
+  "parent": "minecraft:item/handheld",
+  "textures": {
+    "layer0": "mocreatures_horizon:item/undead_scorpion_mattock"
+  }
+}

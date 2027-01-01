@@ -1,0 +1,1 @@
+{"type":"minecraft:crafting_shaped","category":"misc","pattern":["IWI","BDB","PPP"],"key":{"I":"minecraft:iron_ingot","W":"minecraft:water_bucket","B":"minecraft:smooth_stone","D":"minecraft:white_dye","P":"#minecraft:planks"},"result":{"id":"modern_house:white_sink"},"group":"modern_house:sink"}

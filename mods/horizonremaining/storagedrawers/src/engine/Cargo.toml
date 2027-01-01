@@ -1,0 +1,8 @@
+[package]
+name="storagedrawers-recipe-engine"
+version="0.1.0"
+edition="2024"
+[lib]
+path="lib.rs"
+[dependencies]
+serde_json="1"

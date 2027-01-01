@@ -1,0 +1,220 @@
+{
+  "type": "minecraft:multi_action",
+  "title": {
+    "translate": "codex.papillon_end.creatures.title"
+  },
+  "body": [
+    {
+      "type": "minecraft:item",
+      "item": {
+        "id": "papillon_end:void_ray_spawn_egg"
+      },
+      "description": {
+        "contents": {
+          "text": "",
+          "extra": [
+            {
+              "translate": "codex.papillon_end.creatures.void_ray.title",
+              "color": "light_purple",
+              "bold": true
+            },
+            {
+              "text": "\n"
+            },
+            {
+              "translate": "codex.papillon_end.creatures.void_ray"
+            }
+          ]
+        },
+        "width": 280
+      },
+      "show_tooltip": true
+    },
+    {
+      "type": "minecraft:item",
+      "item": {
+        "id": "papillon_end:crystal_enderman_spawn_egg"
+      },
+      "description": {
+        "contents": {
+          "text": "",
+          "extra": [
+            {
+              "translate": "codex.papillon_end.creatures.crystal_enderman.title",
+              "color": "light_purple",
+              "bold": true
+            },
+            {
+              "text": "\n"
+            },
+            {
+              "translate": "codex.papillon_end.creatures.crystal_enderman"
+            }
+          ]
+        },
+        "width": 280
+      },
+      "show_tooltip": true
+    },
+    {
+      "type": "minecraft:item",
+      "item": {
+        "id": "papillon_end:void_creeper_spawn_egg"
+      },
+      "description": {
+        "contents": {
+          "text": "",
+          "extra": [
+            {
+              "translate": "codex.papillon_end.creatures.void_creeper.title",
+              "color": "light_purple",
+              "bold": true
+            },
+            {
+              "text": "\n"
+            },
+            {
+              "translate": "codex.papillon_end.creatures.void_creeper"
+            }
+          ]
+        },
+        "width": 280
+      },
+      "show_tooltip": true
+    },
+    {
+      "type": "minecraft:item",
+      "item": {
+        "id": "papillon_end:obsidian_beetle_spawn_egg"
+      },
+      "description": {
+        "contents": {
+          "text": "",
+          "extra": [
+            {
+              "translate": "codex.papillon_end.creatures.obsidian_beetle.title",
+              "color": "light_purple",
+              "bold": true
+            },
+            {
+              "text": "\n"
+            },
+            {
+              "translate": "codex.papillon_end.creatures.obsidian_beetle"
+            }
+          ]
+        },
+        "width": 280
+      },
+      "show_tooltip": true
+    },
+    {
+      "type": "minecraft:item",
+      "item": {
+        "id": "papillon_end:frost_stalker_spawn_egg"
+      },
+      "description": {
+        "contents": {
+          "text": "",
+          "extra": [
+            {
+              "translate": "codex.papillon_end.creatures.frost_stalker.title",
+              "color": "light_purple",
+              "bold": true
+            },
+            {
+              "text": "\n"
+            },
+            {
+              "translate": "codex.papillon_end.creatures.frost_stalker"
+            }
+          ]
+        },
+        "width": 280
+      },
+      "show_tooltip": true
+    },
+    {
+      "type": "minecraft:item",
+      "item": {
+        "id": "papillon_end:cinder_wraith_spawn_egg"
+      },
+      "description": {
+        "contents": {
+          "text": "",
+          "extra": [
+            {
+              "translate": "codex.papillon_end.creatures.cinder_wraith.title",
+              "color": "light_purple",
+              "bold": true
+            },
+            {
+              "text": "\n"
+            },
+            {
+              "translate": "codex.papillon_end.creatures.cinder_wraith"
+            }
+          ]
+        },
+        "width": 280
+      },
+      "show_tooltip": true
+    },
+    {
+      "type": "minecraft:item",
+      "item": {
+        "id": "papillon_end:amber_golem_spawn_egg"
+      },
+      "description": {
+        "contents": {
+          "text": "",
+          "extra": [
+            {
+              "translate": "codex.papillon_end.creatures.amber_golem.title",
+              "color": "light_purple",
+              "bold": true
+            },
+            {
+              "text": "\n"
+            },
+            {
+              "translate": "codex.papillon_end.creatures.amber_golem"
+            }
+          ]
+        },
+        "width": 280
+      },
+      "show_tooltip": true
+    }
+  ],
+  "pause": false,
+  "actions": [
+    {
+      "label": {
+        "translate": "codex.papillon_end.back"
+      },
+      "width": 100,
+      "action": {
+        "type": "minecraft:show_dialog",
+        "dialog": "papillon_end:codex"
+      }
+    },
+    {
+      "label": {
+        "translate": "codex.papillon_end.next"
+      },
+      "width": 100,
+      "action": {
+        "type": "minecraft:show_dialog",
+        "dialog": "papillon_end:codex/building"
+      }
+    }
+  ],
+  "columns": 2,
+  "exit_action": {
+    "label": {
+      "translate": "codex.papillon_end.close"
+    },
+    "width": 100
+  }
+}

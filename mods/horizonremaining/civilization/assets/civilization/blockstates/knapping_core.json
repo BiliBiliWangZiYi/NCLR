@@ -1,0 +1,64 @@
+{
+  "variants": {
+    "material=flint,stage=0": {
+      "model": "civilization:block/knapping_core_flint_0"
+    },
+    "material=flint,stage=1": {
+      "model": "civilization:block/knapping_core_flint_1"
+    },
+    "material=flint,stage=2": {
+      "model": "civilization:block/knapping_core_flint_2"
+    },
+    "material=flint,stage=3": {
+      "model": "civilization:block/knapping_core_flint_3"
+    },
+    "material=flint,stage=4": {
+      "model": "civilization:block/knapping_core_flint_4"
+    },
+    "material=obsidian,stage=0": {
+      "model": "civilization:block/knapping_core_obsidian_0"
+    },
+    "material=obsidian,stage=1": {
+      "model": "civilization:block/knapping_core_obsidian_1"
+    },
+    "material=obsidian,stage=2": {
+      "model": "civilization:block/knapping_core_obsidian_2"
+    },
+    "material=obsidian,stage=3": {
+      "model": "civilization:block/knapping_core_obsidian_3"
+    },
+    "material=obsidian,stage=4": {
+      "model": "civilization:block/knapping_core_obsidian_4"
+    },
+    "material=basalt,stage=0": {
+      "model": "civilization:block/knapping_core_basalt_0"
+    },
+    "material=basalt,stage=1": {
+      "model": "civilization:block/knapping_core_basalt_1"
+    },
+    "material=basalt,stage=2": {
+      "model": "civilization:block/knapping_core_basalt_2"
+    },
+    "material=basalt,stage=3": {
+      "model": "civilization:block/knapping_core_basalt_3"
+    },
+    "material=basalt,stage=4": {
+      "model": "civilization:block/knapping_core_basalt_4"
+    },
+    "material=limestone,stage=0": {
+      "model": "civilization:block/knapping_core_limestone_0"
+    },
+    "material=limestone,stage=1": {
+      "model": "civilization:block/knapping_core_limestone_1"
+    },
+    "material=limestone,stage=2": {
+      "model": "civilization:block/knapping_core_limestone_2"
+    },
+    "material=limestone,stage=3": {
+      "model": "civilization:block/knapping_core_limestone_3"
+    },
+    "material=limestone,stage=4": {
+      "model": "civilization:block/knapping_core_limestone_4"
+    }
+  }
+}

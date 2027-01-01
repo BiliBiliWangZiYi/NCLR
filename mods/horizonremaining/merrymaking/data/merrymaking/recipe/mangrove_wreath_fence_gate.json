@@ -1,0 +1,12 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    "merrymaking:mangrove_picket_fence_gate",
+    "merrymaking:christmas_wreath"
+  ],
+  "result": {
+    "count": 1,
+    "id": "merrymaking:mangrove_wreath_fence_gate"
+  }
+}

@@ -1,0 +1,14 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "SPS"
+  ],
+  "key": {
+    "S": "#minecraft:wooden_slabs",
+    "P": "#minecraft:wooden_pressure_plates"
+  },
+  "result": {
+    "id": "cookingforblockheads:fruit_basket"
+  }
+}

@@ -1,0 +1,19 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    "herbsandharvest:pan",
+    "minecraft:porkchop",
+    "minecraft:apple",
+    "herbsandharvest:cornbread_stuffing",
+    "minecraft:honey_bottle",
+    "herbsandharvest:ground_cinnamon",
+    "herbsandharvest:chopped_rosemary",
+    "herbsandharvest:chopped_sage",
+    "herbsandharvest:ground_peppercorn"
+  ],
+  "result": {
+    "id": "herbsandharvest:unbaked_pork_meal",
+    "count": 1
+  }
+}

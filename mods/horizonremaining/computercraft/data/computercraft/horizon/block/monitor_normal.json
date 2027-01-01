@@ -1,0 +1,17 @@
+{
+  "template": "minecraft:stone",
+  "properties": {
+    "sounds": "minecraft:stone",
+    "map_color": 6,
+    "requires_tool": false
+  },
+  "state_properties": {
+    "facing": { "type": "enum", "values": ["north", "south", "west", "east"] },
+    "state": {
+      "type": "enum",
+      "values": ["none", "l", "r", "u", "d", "lr", "lu", "ld", "ru", "rd", "ud", "lru", "lrd", "lud", "rud", "lrud"]
+    }
+  },
+  "default_state": { "facing": "north", "state": "none" },
+  "item": true
+}

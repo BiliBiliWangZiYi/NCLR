@@ -1,0 +1,132 @@
+{
+  "model": {
+    "type": "minecraft:select",
+    "property": "minecraft:custom_model_data",
+    "index": 0,
+    "cases": [
+      {
+        "when": "bamboo",
+        "model": {
+          "type": "minecraft:model",
+          "model": "tconstruct:item/part/shield_core/armor/plate/shield/core_tconstruct_bamboo"
+        }
+      },
+      {
+        "when": "blazewood",
+        "model": {
+          "type": "minecraft:model",
+          "model": "tconstruct:item/part/shield_core/armor/plate/shield/core_tconstruct_blazewood"
+        }
+      },
+      {
+        "when": "blazing_bone",
+        "model": {
+          "type": "minecraft:model",
+          "model": "tconstruct:item/part/shield_core/armor/plate/shield/core_tconstruct_blazing_bone"
+        }
+      },
+      {
+        "when": "bone",
+        "model": {
+          "type": "minecraft:model",
+          "model": "tconstruct:item/part/shield_core/armor/plate/shield/core_tconstruct_bone"
+        }
+      },
+      {
+        "when": "cactus",
+        "model": {
+          "type": "minecraft:model",
+          "model": "tconstruct:item/part/shield_core/armor/plate/shield/core_tconstruct_cactus"
+        }
+      },
+      {
+        "when": "chorus",
+        "model": {
+          "type": "minecraft:model",
+          "model": "tconstruct:item/part/shield_core/armor/plate/shield/core_tconstruct_chorus"
+        }
+      },
+      {
+        "when": "ice",
+        "model": {
+          "type": "minecraft:model",
+          "model": "tconstruct:item/part/shield_core/armor/plate/shield/core_tconstruct_ice"
+        }
+      },
+      {
+        "when": "ironwood",
+        "model": {
+          "type": "minecraft:model",
+          "model": "tconstruct:item/part/shield_core/armor/plate/shield/core_tconstruct_ironwood"
+        }
+      },
+      {
+        "when": "nahuatl",
+        "model": {
+          "type": "minecraft:model",
+          "model": "tconstruct:item/part/shield_core/armor/plate/shield/core_tconstruct_nahuatl"
+        }
+      },
+      {
+        "when": "necronium",
+        "model": {
+          "type": "minecraft:model",
+          "model": "tconstruct:item/part/shield_core/armor/plate/shield/core_tconstruct_necronium"
+        }
+      },
+      {
+        "when": "necrotic_bone",
+        "model": {
+          "type": "minecraft:model",
+          "model": "tconstruct:item/part/shield_core/armor/plate/shield/core_tconstruct_necrotic_bone"
+        }
+      },
+      {
+        "when": "phantom",
+        "model": {
+          "type": "minecraft:model",
+          "model": "tconstruct:item/part/shield_core/armor/plate/shield/core_wood"
+        }
+      },
+      {
+        "when": "shulker",
+        "model": {
+          "type": "minecraft:model",
+          "model": "tconstruct:item/part/shield_core/armor/plate/shield/core_tconstruct_chorus"
+        }
+      },
+      {
+        "when": "slimewood",
+        "model": {
+          "type": "minecraft:model",
+          "model": "tconstruct:item/part/shield_core/armor/plate/shield/core_tconstruct_slimewood_greenheart"
+        }
+      },
+      {
+        "when": "treated_wood",
+        "model": {
+          "type": "minecraft:model",
+          "model": "tconstruct:item/part/shield_core/armor/plate/shield/core_tconstruct_treated_wood"
+        }
+      },
+      {
+        "when": "venombone",
+        "model": {
+          "type": "minecraft:model",
+          "model": "tconstruct:item/part/shield_core/armor/plate/shield/core_tconstruct_venombone"
+        }
+      },
+      {
+        "when": "wood",
+        "model": {
+          "type": "minecraft:model",
+          "model": "tconstruct:item/part/shield_core/armor/plate/shield/core_tconstruct_wood"
+        }
+      }
+    ],
+    "fallback": {
+      "type": "minecraft:model",
+      "model": "tconstruct:item/part/shield_core/armor/plate/shield/core"
+    }
+  }
+}

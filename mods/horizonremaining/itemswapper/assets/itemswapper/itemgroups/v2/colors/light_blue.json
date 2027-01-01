@@ -1,0 +1,43 @@
+{
+    "type": "palette",
+    "priority": 50,
+    "displayName": "text.itemswapper.palette.color.light_blue",
+    "items": [
+        "minecraft:light_blue_dye",
+        "minecraft:light_blue_concrete_powder",
+        "minecraft:light_blue_concrete",
+        "minecraft:light_blue_concrete_slab",
+        "minecraft:light_blue_concrete_stairs",
+        "minecraft:light_blue_terracotta",
+        "minecraft:light_blue_glazed_terracotta",
+        "minecraft:light_blue_wool",
+        "minecraft:light_blue_wool_slab",
+        "minecraft:light_blue_wool_stairs",
+        "minecraft:light_blue_carpet",
+        "minecraft:light_blue_stained_glass",
+        "minecraft:light_blue_stained_glass_pane",
+        "minecraft:light_blue_candle",
+        "minecraft:light_blue_banner",
+        "minecraft:light_blue_bed",
+        "minecraft:light_blue_harness",
+        "minecraft:light_blue_cushion"
+    ],
+    "shortcuts": [
+        {
+            "type": "link",
+            "target": "itemswapper:v2/colors/light_blue"
+        },
+        {
+            "type": "link",
+            "target": "itemswapper:v2/colors/cyan"
+        },
+        {
+            "type": "link",
+            "target": "itemswapper:v2/colors/green"
+        },
+        {
+            "type": "link",
+            "target": "itemswapper:v2/colors/lime"
+        }
+    ]
+}

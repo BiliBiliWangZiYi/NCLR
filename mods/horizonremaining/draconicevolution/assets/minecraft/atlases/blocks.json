@@ -1,0 +1,836 @@
+{
+  "sources": [
+    {
+      "type": "minecraft:single",
+      "resource": "draconicevolution:block/awakened_crafting_injector"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "draconicevolution:block/awakened_crafting_injector_bottom"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "draconicevolution:block/awakened_crafting_injector_top"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "draconicevolution:block/awakened_draconium_block"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "draconicevolution:block/basic_crafting_injector"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "draconicevolution:block/basic_crafting_injector_bottom"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "draconicevolution:block/basic_crafting_injector_top"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "draconicevolution:block/basic_io_crystal"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "draconicevolution:block/basic_relay_crystal"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "draconicevolution:block/basic_wireless_crystal"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "draconicevolution:block/celestial_manipulator"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "draconicevolution:block/celestial_manipulator_bottom"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "draconicevolution:block/celestial_manipulator_top"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "draconicevolution:block/chaos_crystal"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "draconicevolution:block/chaos_crystal_part"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "draconicevolution:block/chaotic_crafting_injector"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "draconicevolution:block/chaotic_crafting_injector_bottom"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "draconicevolution:block/chaotic_crafting_injector_top"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "draconicevolution:block/comet_spawner"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "draconicevolution:block/crafting_core"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "draconicevolution:block/crafting_core_bottom"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "draconicevolution:block/crafting_core_top"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "draconicevolution:block/creative_op_capacitor"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "draconicevolution:block/deepslate_draconium_ore"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "draconicevolution:block/disenchanter"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "draconicevolution:block/disenchanter_bottom"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "draconicevolution:block/disenchanter_top"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "draconicevolution:block/dislocation_inhibitor"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "draconicevolution:block/dislocator_pedestal"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "draconicevolution:block/dislocator_receptacle"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "draconicevolution:block/draconic_io_crystal"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "draconicevolution:block/draconic_relay_crystal"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "draconicevolution:block/draconic_wireless_crystal"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "draconicevolution:block/draconium_block"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "draconicevolution:block/draconium_chest"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "draconicevolution:block/draconium_chest_bottom"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "draconicevolution:block/draconium_chest_top"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "draconicevolution:block/end_draconium_ore"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "draconicevolution:block/energy_core"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "draconicevolution:block/energy_core_bottom"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "draconicevolution:block/energy_core_stabilizer"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "draconicevolution:block/energy_core_stabilizer_bottom"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "draconicevolution:block/energy_core_stabilizer_top"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "draconicevolution:block/energy_core_top"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "draconicevolution:block/energy_pylon"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "draconicevolution:block/energy_transfuser"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "draconicevolution:block/entity_detector"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "draconicevolution:block/entity_detector_advanced"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "draconicevolution:block/fluid_gate"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "draconicevolution:block/flux_gate"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "draconicevolution:block/generator"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "draconicevolution:block/grinder"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "draconicevolution:block/infused_obsidian"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "draconicevolution:block/nether_draconium_ore"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "draconicevolution:block/overworld_draconium_ore"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "draconicevolution:block/particle_generator"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "draconicevolution:block/placed_item"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "draconicevolution:block/portal"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "draconicevolution:block/potentiometer"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "draconicevolution:block/rain_sensor"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "draconicevolution:block/reactor_core"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "draconicevolution:block/reactor_core_bottom"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "draconicevolution:block/reactor_core_top"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "draconicevolution:block/reactor_injector"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "draconicevolution:block/reactor_injector_bottom"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "draconicevolution:block/reactor_injector_top"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "draconicevolution:block/reactor_stabilizer"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "draconicevolution:block/stabilized_spawner"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "draconicevolution:block/structure_block"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "draconicevolution:block/wyvern_crafting_injector"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "draconicevolution:block/wyvern_crafting_injector_bottom"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "draconicevolution:block/wyvern_crafting_injector_top"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "draconicevolution:block/wyvern_io_crystal"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "draconicevolution:block/wyvern_relay_crystal"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "draconicevolution:block/wyvern_wireless_crystal"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "draconicevolution:item/advanced_dislocator"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "draconicevolution:item/advanced_magnet"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "draconicevolution:item/awakened_core"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "draconicevolution:item/awakened_draconium_dust"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "draconicevolution:item/awakened_draconium_ingot"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "draconicevolution:item/awakened_draconium_nugget"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "draconicevolution:item/chaos_shard"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "draconicevolution:item/chaotic_axe"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "draconicevolution:item/chaotic_bow"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "draconicevolution:item/chaotic_capacitor"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "draconicevolution:item/chaotic_chestpiece"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "draconicevolution:item/chaotic_core"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "draconicevolution:item/chaotic_energy_core"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "draconicevolution:item/chaotic_hoe"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "draconicevolution:item/chaotic_pickaxe"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "draconicevolution:item/chaotic_shovel"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "draconicevolution:item/chaotic_staff"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "draconicevolution:item/chaotic_sword"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "draconicevolution:item/creative_capacitor"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "draconicevolution:item/crystal_binder"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "draconicevolution:item/dislocator"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "draconicevolution:item/draconic_axe"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "draconicevolution:item/draconic_bow"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "draconicevolution:item/draconic_capacitor"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "draconicevolution:item/draconic_chestpiece"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "draconicevolution:item/draconic_energy_core"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "draconicevolution:item/draconic_hoe"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "draconicevolution:item/draconic_pickaxe"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "draconicevolution:item/draconic_shovel"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "draconicevolution:item/draconic_staff"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "draconicevolution:item/draconic_sword"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "draconicevolution:item/draconium_core"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "draconicevolution:item/draconium_dust"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "draconicevolution:item/draconium_ingot"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "draconicevolution:item/draconium_nugget"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "draconicevolution:item/dragon_heart"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "draconicevolution:item/info_tablet"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "draconicevolution:item/item_chaotic_aoe"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "draconicevolution:item/item_chaotic_damage"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "draconicevolution:item/item_chaotic_energy"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "draconicevolution:item/item_chaotic_energy_link"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "draconicevolution:item/item_chaotic_flight"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "draconicevolution:item/item_chaotic_jump"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "draconicevolution:item/item_chaotic_large_shield_capacity"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "draconicevolution:item/item_chaotic_proj_accuracy"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "draconicevolution:item/item_chaotic_proj_damage"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "draconicevolution:item/item_chaotic_proj_grav_comp"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "draconicevolution:item/item_chaotic_proj_penetration"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "draconicevolution:item/item_chaotic_proj_velocity"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "draconicevolution:item/item_chaotic_shield_capacity"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "draconicevolution:item/item_chaotic_shield_control"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "draconicevolution:item/item_chaotic_shield_recovery"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "draconicevolution:item/item_chaotic_speed"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "draconicevolution:item/item_chaotic_tree_harvest"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "draconicevolution:item/item_chaotic_undying"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "draconicevolution:item/item_draconic_aoe"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "draconicevolution:item/item_draconic_auto_feed"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "draconicevolution:item/item_draconic_damage"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "draconicevolution:item/item_draconic_ender_collection"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "draconicevolution:item/item_draconic_energy"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "draconicevolution:item/item_draconic_energy_link"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "draconicevolution:item/item_draconic_flight"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "draconicevolution:item/item_draconic_jump"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "draconicevolution:item/item_draconic_large_shield_capacity"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "draconicevolution:item/item_draconic_proj_accuracy"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "draconicevolution:item/item_draconic_proj_anti_immune"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "draconicevolution:item/item_draconic_proj_damage"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "draconicevolution:item/item_draconic_proj_grav_comp"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "draconicevolution:item/item_draconic_proj_penetration"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "draconicevolution:item/item_draconic_proj_velocity"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "draconicevolution:item/item_draconic_shield_capacity"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "draconicevolution:item/item_draconic_shield_control"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "draconicevolution:item/item_draconic_shield_recovery"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "draconicevolution:item/item_draconic_speed"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "draconicevolution:item/item_draconic_tree_harvest"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "draconicevolution:item/item_draconic_undying"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "draconicevolution:item/item_draconium_aoe"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "draconicevolution:item/item_draconium_auto_feed"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "draconicevolution:item/item_draconium_damage"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "draconicevolution:item/item_draconium_energy"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "draconicevolution:item/item_draconium_jump"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "draconicevolution:item/item_draconium_speed"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "draconicevolution:item/item_wyvern_aoe"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "draconicevolution:item/item_wyvern_aqua_adapt"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "draconicevolution:item/item_wyvern_auto_feed"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "draconicevolution:item/item_wyvern_auto_fire"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "draconicevolution:item/item_wyvern_damage"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "draconicevolution:item/item_wyvern_ender_collection"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "draconicevolution:item/item_wyvern_energy"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "draconicevolution:item/item_wyvern_energy_link"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "draconicevolution:item/item_wyvern_flight"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "draconicevolution:item/item_wyvern_hill_step"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "draconicevolution:item/item_wyvern_jump"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "draconicevolution:item/item_wyvern_junk_filter"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "draconicevolution:item/item_wyvern_large_shield_capacity"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "draconicevolution:item/item_wyvern_mining_stability"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "draconicevolution:item/item_wyvern_night_vision"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "draconicevolution:item/item_wyvern_proj_accuracy"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "draconicevolution:item/item_wyvern_proj_damage"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "draconicevolution:item/item_wyvern_proj_grav_comp"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "draconicevolution:item/item_wyvern_proj_penetration"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "draconicevolution:item/item_wyvern_proj_velocity"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "draconicevolution:item/item_wyvern_shield_capacity"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "draconicevolution:item/item_wyvern_shield_control"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "draconicevolution:item/item_wyvern_shield_recovery"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "draconicevolution:item/item_wyvern_speed"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "draconicevolution:item/item_wyvern_tree_harvest"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "draconicevolution:item/item_wyvern_undying"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "draconicevolution:item/large_chaos_frag"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "draconicevolution:item/magnet"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "draconicevolution:item/medium_chaos_frag"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "draconicevolution:item/mob_soul"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "draconicevolution:item/module_core"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "draconicevolution:item/p2p_dislocator"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "draconicevolution:item/p2p_dislocator_unbound"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "draconicevolution:item/player_dislocator"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "draconicevolution:item/player_dislocator_unbound"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "draconicevolution:item/reactor_prt_focus_ring"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "draconicevolution:item/reactor_prt_in_rotor"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "draconicevolution:item/reactor_prt_out_rotor"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "draconicevolution:item/reactor_prt_rotor_full"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "draconicevolution:item/reactor_prt_stab_frame"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "draconicevolution:item/small_chaos_frag"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "draconicevolution:item/wyvern_axe"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "draconicevolution:item/wyvern_bow"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "draconicevolution:item/wyvern_capacitor"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "draconicevolution:item/wyvern_chestpiece"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "draconicevolution:item/wyvern_core"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "draconicevolution:item/wyvern_energy_core"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "draconicevolution:item/wyvern_hoe"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "draconicevolution:item/wyvern_pickaxe"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "draconicevolution:item/wyvern_shovel"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "draconicevolution:item/wyvern_sword"
+    }
+  ]
+}

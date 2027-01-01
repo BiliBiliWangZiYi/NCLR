@@ -1,0 +1,40 @@
+{
+  "type": "minecraft:block",
+  "pools": [
+    {
+      "entries": [
+        {
+          "type": "minecraft:alternatives",
+          "children": [
+            {
+              "type": "minecraft:item",
+              "condition": {
+                "type": "minecraft:any_of",
+                "terms": [
+                  "minecraft:tool/can_silk_touch",
+                  {
+                    "type": "minecraft:match_tool",
+                    "predicate": {
+                      "items": "minecraft:shears"
+                    }
+                  }
+                ]
+              },
+              "name": "papillon_end:amber_leaves"
+            },
+            {
+              "type": "minecraft:item",
+              "name": "minecraft:stick",
+              "condition": {
+                "type": "minecraft:random_chance",
+                "chance": 0.05
+              }
+            }
+          ]
+        }
+      ],
+      "rolls": 1
+    }
+  ],
+  "random_sequence": "papillon_end:blocks/amber_leaves"
+}

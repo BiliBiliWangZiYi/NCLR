@@ -1,0 +1,6 @@
+{
+  "model": {
+    "model": "powah:item/thermoelectric_plate",
+    "type": "minecraft:model"
+  }
+}

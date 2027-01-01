@@ -1,0 +1,8 @@
+{
+  "parent": "minecraft:block/cube_bottom_top",
+  "textures": {
+    "top": "draconicevolution:block/wyvern_crafting_injector_top",
+    "bottom": "draconicevolution:block/wyvern_crafting_injector_bottom",
+    "side": "draconicevolution:block/wyvern_crafting_injector"
+  }
+}

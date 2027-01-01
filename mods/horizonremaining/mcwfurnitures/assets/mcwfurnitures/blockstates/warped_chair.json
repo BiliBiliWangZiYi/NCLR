@@ -1,0 +1,19 @@
+{
+  "variants": {
+    "facing=north": {
+      "model": "mcwfurnitures:block/warped_chair"
+    },
+    "facing=east": {
+      "model": "mcwfurnitures:block/warped_chair",
+      "y": 90
+    },
+    "facing=south": {
+      "model": "mcwfurnitures:block/warped_chair",
+      "y": 180
+    },
+    "facing=west": {
+      "model": "mcwfurnitures:block/warped_chair",
+      "y": 270
+    }
+  }
+}

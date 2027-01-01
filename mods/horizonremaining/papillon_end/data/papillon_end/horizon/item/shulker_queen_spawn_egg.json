@@ -1,0 +1,8 @@
+{
+  "template": "minecraft:zombie_spawn_egg",
+  "components": {
+    "minecraft:entity_data": {
+      "id": "papillon_end:shulker_queen"
+    }
+  }
+}

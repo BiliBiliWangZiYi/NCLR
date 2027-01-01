@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "equipment",
+  "pattern": [
+    "LLL",
+    "L L",
+    "L L"
+  ],
+  "key": {
+    "L": "realistic_survival:flax"
+  },
+  "result": {
+    "id": "realistic_survival:linen_trousers",
+    "count": 1
+  }
+}

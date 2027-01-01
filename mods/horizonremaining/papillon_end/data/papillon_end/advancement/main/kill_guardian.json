@@ -1,0 +1,37 @@
+{
+  "criteria": {
+    "guardian": {
+      "trigger": "minecraft:player_killed_entity",
+      "conditions": {
+        "entity": {
+          "type": "minecraft:entity_properties",
+          "entity": "this",
+          "predicate": {
+            "minecraft:entity_type": "papillon_end:void_guardian"
+          }
+        }
+      }
+    }
+  },
+  "display": {
+    "icon": {
+      "id": "papillon_end:void_guardian_spawn_egg"
+    },
+    "title": {
+      "translate": "advancements.papillon_end.kill_guardian.title"
+    },
+    "description": {
+      "translate": "advancements.papillon_end.kill_guardian.description"
+    },
+    "frame": "challenge"
+  },
+  "requirements": [
+    [
+      "guardian"
+    ]
+  ],
+  "parent": "papillon_end:main/sanctuary_key",
+  "rewards": {
+    "experience": 500
+  }
+}

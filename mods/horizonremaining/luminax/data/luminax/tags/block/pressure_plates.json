@@ -1,0 +1,20 @@
+{
+  "values": [
+    "luminax:white_luminax_pressure_plate",
+    "luminax:light_gray_luminax_pressure_plate",
+    "luminax:gray_luminax_pressure_plate",
+    "luminax:black_luminax_pressure_plate",
+    "luminax:brown_luminax_pressure_plate",
+    "luminax:red_luminax_pressure_plate",
+    "luminax:orange_luminax_pressure_plate",
+    "luminax:yellow_luminax_pressure_plate",
+    "luminax:lime_luminax_pressure_plate",
+    "luminax:green_luminax_pressure_plate",
+    "luminax:cyan_luminax_pressure_plate",
+    "luminax:light_blue_luminax_pressure_plate",
+    "luminax:blue_luminax_pressure_plate",
+    "luminax:purple_luminax_pressure_plate",
+    "luminax:magenta_luminax_pressure_plate",
+    "luminax:pink_luminax_pressure_plate"
+  ]
+}

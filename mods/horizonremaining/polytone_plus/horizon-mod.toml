@@ -1,0 +1,9 @@
+license = "MIT"
+id = "polytone_plus"
+name = "Polytone Plus"
+version = "0.2.0"
+description = "Extends Horizon's Polytone support: post_shaders, global_expressions, end_of_frame, lightmaps, inline & color_modifier colormaps, particle/fluid/shader compat, and block sound_type & map_color."
+authors = ["NikitaRTN"]
+api = "0.2"
+side = "client"
+capabilities = ["registries"]

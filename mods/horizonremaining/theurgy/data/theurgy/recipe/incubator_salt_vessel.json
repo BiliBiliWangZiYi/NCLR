@@ -1,0 +1,18 @@
+{
+  "category": "misc",
+  "key": {
+    "S": "#c:stones",
+    "c": "#c:ingots/copper",
+    "s": "#theurgy:alchemical_salts"
+  },
+  "pattern": [
+    "csc",
+    "c c",
+    "SSS"
+  ],
+  "result": {
+    "count": 1,
+    "id": "theurgy:incubator_salt_vessel"
+  },
+  "type": "minecraft:crafting_shaped"
+}

@@ -1,0 +1,8 @@
+[package]
+name = "tweakeroo-core"
+version = "0.30.2-horizon.2"
+edition = "2024"
+license = "LGPL-3.0-or-later"
+
+[dependencies]
+serde_json = "1.0.151"

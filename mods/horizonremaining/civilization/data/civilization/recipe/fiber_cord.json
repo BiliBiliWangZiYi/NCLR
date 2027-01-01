@@ -1,0 +1,12 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    "civilization:plant_fiber",
+    "civilization:plant_fiber"
+  ],
+  "result": {
+    "id": "civilization:fiber_cord",
+    "count": 1
+  }
+}

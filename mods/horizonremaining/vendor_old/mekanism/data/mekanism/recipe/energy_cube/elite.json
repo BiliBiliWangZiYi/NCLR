@@ -1,0 +1,19 @@
+{
+  "category": "misc",
+  "key": {
+    "A": "mekanism:alloy_reinforced",
+    "E": "mekanism:energy_tablet",
+    "I": "minecraft:gold_ingot",
+    "P": "mekanism:advanced_energy_cube"
+  },
+  "pattern": [
+    "AEA",
+    "IPI",
+    "AEA"
+  ],
+  "result": {
+    "count": 1,
+    "id": "mekanism:elite_energy_cube"
+  },
+  "type": "minecraft:crafting_shaped"
+}

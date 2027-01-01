@@ -1,0 +1,37 @@
+{
+  "variants": {
+    "stage=unlit": {
+      "model": "civilization:block/hearth_unlit"
+    },
+    "stage=small": {
+      "model": "civilization:block/hearth_small"
+    },
+    "stage=roaring": {
+      "model": "civilization:block/hearth_roaring"
+    },
+    "stage=banked": {
+      "model": "civilization:block/hearth_banked"
+    },
+    "stage=ash": {
+      "model": "civilization:block/hearth_ash"
+    },
+    "stage=coals": {
+      "model": "civilization:block/hearth_coals"
+    },
+    "stage=hot_ash": {
+      "model": "civilization:block/hearth_hot_ash"
+    },
+    "stage=stack_1": {
+      "model": "civilization:block/firewood_1"
+    },
+    "stage=stack_2": {
+      "model": "civilization:block/firewood_2"
+    },
+    "stage=stack_3": {
+      "model": "civilization:block/firewood_3"
+    },
+    "stage=stack_4": {
+      "model": "civilization:block/firewood_4"
+    }
+  }
+}

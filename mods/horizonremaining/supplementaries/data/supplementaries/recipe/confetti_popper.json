@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    " P ",
+    "RGY",
+    " P "
+  ],
+  "key": {
+    "P": "minecraft:paper",
+    "R": "minecraft:red_dye",
+    "G": "minecraft:gunpowder",
+    "Y": "minecraft:yellow_dye"
+  },
+  "result": {
+    "id": "supplementaries:confetti_popper",
+    "count": 2
+  }
+}

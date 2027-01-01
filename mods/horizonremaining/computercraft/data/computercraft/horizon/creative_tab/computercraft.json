@@ -1,0 +1,21 @@
+{
+  "title": "CC: Tweaked",
+  "icon": "computercraft:computer_normal",
+  "items": [
+    "computercraft:computer_normal",
+    "computercraft:computer_advanced",
+    "computercraft:computer_command",
+    "computercraft:monitor_normal",
+    "computercraft:monitor_advanced",
+    "computercraft:disk_drive",
+    "computercraft:disk",
+    "computercraft:speaker",
+    "computercraft:printer",
+    "computercraft:redstone_relay",
+    "computercraft:wireless_modem_normal",
+    "computercraft:wireless_modem_advanced",
+    "computercraft:wired_modem",
+    "computercraft:wired_modem_full",
+    "computercraft:cable"
+  ]
+}

@@ -1,0 +1,272 @@
+{
+  "type": "minecraft:multi_action",
+  "title": {
+    "translate": "codex.papillon_end.relics.title"
+  },
+  "body": [
+    {
+      "type": "minecraft:item",
+      "item": {
+        "id": "papillon_end:void_amulet"
+      },
+      "description": {
+        "contents": {
+          "text": "",
+          "extra": [
+            {
+              "translate": "codex.papillon_end.relics.crypt.title",
+              "color": "light_purple",
+              "bold": true
+            },
+            {
+              "text": "\n"
+            },
+            {
+              "translate": "codex.papillon_end.relics.crypt"
+            }
+          ]
+        },
+        "width": 280
+      },
+      "show_tooltip": true
+    },
+    {
+      "type": "minecraft:item",
+      "item": {
+        "id": "papillon_end:ray_feather"
+      },
+      "description": {
+        "contents": {
+          "text": "",
+          "extra": [
+            {
+              "translate": "codex.papillon_end.relics.shipwreck.title",
+              "color": "light_purple",
+              "bold": true
+            },
+            {
+              "text": "\n"
+            },
+            {
+              "translate": "codex.papillon_end.relics.shipwreck"
+            }
+          ]
+        },
+        "width": 280
+      },
+      "show_tooltip": true
+    },
+    {
+      "type": "minecraft:item",
+      "item": {
+        "id": "papillon_end:frost_bow"
+      },
+      "description": {
+        "contents": {
+          "text": "",
+          "extra": [
+            {
+              "translate": "codex.papillon_end.relics.frost_temple.title",
+              "color": "light_purple",
+              "bold": true
+            },
+            {
+              "text": "\n"
+            },
+            {
+              "translate": "codex.papillon_end.relics.frost_temple"
+            }
+          ]
+        },
+        "width": 280
+      },
+      "show_tooltip": true
+    },
+    {
+      "type": "minecraft:item",
+      "item": {
+        "id": "papillon_end:runic_hammer"
+      },
+      "description": {
+        "contents": {
+          "text": "",
+          "extra": [
+            {
+              "translate": "codex.papillon_end.relics.forge.title",
+              "color": "light_purple",
+              "bold": true
+            },
+            {
+              "text": "\n"
+            },
+            {
+              "translate": "codex.papillon_end.relics.forge"
+            }
+          ]
+        },
+        "width": 280
+      },
+      "show_tooltip": true
+    },
+    {
+      "type": "minecraft:item",
+      "item": {
+        "id": "papillon_end:star_spyglass"
+      },
+      "description": {
+        "contents": {
+          "text": "",
+          "extra": [
+            {
+              "translate": "codex.papillon_end.relics.observatory.title",
+              "color": "light_purple",
+              "bold": true
+            },
+            {
+              "text": "\n"
+            },
+            {
+              "translate": "codex.papillon_end.relics.observatory"
+            }
+          ]
+        },
+        "width": 280
+      },
+      "show_tooltip": true
+    },
+    {
+      "type": "minecraft:item",
+      "item": {
+        "id": "papillon_end:ember_heart"
+      },
+      "description": {
+        "contents": {
+          "text": "",
+          "extra": [
+            {
+              "translate": "codex.papillon_end.relics.ember_altar.title",
+              "color": "light_purple",
+              "bold": true
+            },
+            {
+              "text": "\n"
+            },
+            {
+              "translate": "codex.papillon_end.relics.ember_altar"
+            }
+          ]
+        },
+        "width": 280
+      },
+      "show_tooltip": true
+    },
+    {
+      "type": "minecraft:item",
+      "item": {
+        "id": "papillon_end:amber_honey"
+      },
+      "description": {
+        "contents": {
+          "text": "",
+          "extra": [
+            {
+              "translate": "codex.papillon_end.relics.amber_hive.title",
+              "color": "light_purple",
+              "bold": true
+            },
+            {
+              "text": "\n"
+            },
+            {
+              "translate": "codex.papillon_end.relics.amber_hive"
+            }
+          ]
+        },
+        "width": 280
+      },
+      "show_tooltip": true
+    },
+    {
+      "type": "minecraft:item",
+      "item": {
+        "id": "papillon_end:golden_chorus_fruit"
+      },
+      "description": {
+        "contents": {
+          "text": "",
+          "extra": [
+            {
+              "translate": "codex.papillon_end.relics.greenhouse.title",
+              "color": "light_purple",
+              "bold": true
+            },
+            {
+              "text": "\n"
+            },
+            {
+              "translate": "codex.papillon_end.relics.greenhouse"
+            }
+          ]
+        },
+        "width": 280
+      },
+      "show_tooltip": true
+    },
+    {
+      "type": "minecraft:item",
+      "item": {
+        "id": "minecraft:arrow"
+      },
+      "description": {
+        "contents": {
+          "text": "",
+          "extra": [
+            {
+              "translate": "codex.papillon_end.relics.watchtower.title",
+              "color": "light_purple",
+              "bold": true
+            },
+            {
+              "text": "\n"
+            },
+            {
+              "translate": "codex.papillon_end.relics.watchtower"
+            }
+          ]
+        },
+        "width": 280
+      },
+      "show_tooltip": true
+    }
+  ],
+  "pause": false,
+  "actions": [
+    {
+      "label": {
+        "translate": "codex.papillon_end.back"
+      },
+      "width": 100,
+      "action": {
+        "type": "minecraft:show_dialog",
+        "dialog": "papillon_end:codex"
+      }
+    },
+    {
+      "label": {
+        "translate": "codex.papillon_end.next"
+      },
+      "width": 100,
+      "action": {
+        "type": "minecraft:show_dialog",
+        "dialog": "papillon_end:codex/creatures"
+      }
+    }
+  ],
+  "columns": 2,
+  "exit_action": {
+    "label": {
+      "translate": "codex.papillon_end.close"
+    },
+    "width": 100
+  }
+}

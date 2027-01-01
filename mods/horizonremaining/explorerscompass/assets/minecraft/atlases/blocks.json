@@ -1,0 +1,132 @@
+{
+  "sources": [
+    {
+      "type": "minecraft:single",
+      "resource": "explorerscompass:item/explorerscompass_00"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "explorerscompass:item/explorerscompass_01"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "explorerscompass:item/explorerscompass_02"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "explorerscompass:item/explorerscompass_03"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "explorerscompass:item/explorerscompass_04"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "explorerscompass:item/explorerscompass_05"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "explorerscompass:item/explorerscompass_06"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "explorerscompass:item/explorerscompass_07"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "explorerscompass:item/explorerscompass_08"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "explorerscompass:item/explorerscompass_09"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "explorerscompass:item/explorerscompass_10"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "explorerscompass:item/explorerscompass_11"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "explorerscompass:item/explorerscompass_12"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "explorerscompass:item/explorerscompass_13"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "explorerscompass:item/explorerscompass_14"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "explorerscompass:item/explorerscompass_15"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "explorerscompass:item/explorerscompass_16"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "explorerscompass:item/explorerscompass_17"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "explorerscompass:item/explorerscompass_18"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "explorerscompass:item/explorerscompass_19"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "explorerscompass:item/explorerscompass_20"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "explorerscompass:item/explorerscompass_21"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "explorerscompass:item/explorerscompass_22"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "explorerscompass:item/explorerscompass_23"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "explorerscompass:item/explorerscompass_24"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "explorerscompass:item/explorerscompass_25"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "explorerscompass:item/explorerscompass_26"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "explorerscompass:item/explorerscompass_27"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "explorerscompass:item/explorerscompass_28"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "explorerscompass:item/explorerscompass_29"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "explorerscompass:item/explorerscompass_30"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "explorerscompass:item/explorerscompass_31"
+    }
+  ]
+}

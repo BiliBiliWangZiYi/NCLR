@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:block",
+  "pools": [
+    {
+      "rolls": 1,
+      "condition": {
+        "type": "minecraft:survives_explosion"
+      },
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "utilitarian:no_raider_block"
+        }
+      ]
+    }
+  ],
+  "random_sequence": "utilitarian:blocks/no_raider_block"
+}

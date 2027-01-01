@@ -1,0 +1,78 @@
+{
+  "parent": "minecraft:block/block",
+  "textures": {
+    "part0": "realistic_survival:block/cask_rempli_part0",
+    "part1": "realistic_survival:block/cask_rempli_part1",
+    "particle": "realistic_survival:block/cask_rempli_part0"
+  },
+  "elements": [
+    {
+      "from": [
+        2,
+        0,
+        2
+      ],
+      "to": [
+        14,
+        15,
+        14
+      ],
+      "faces": {
+        "up": {
+          "texture": "#part0",
+          "uv": [
+            2,
+            2,
+            14,
+            14
+          ]
+        },
+        "down": {
+          "texture": "#part0",
+          "uv": [
+            2,
+            2,
+            14,
+            14
+          ]
+        },
+        "north": {
+          "texture": "#part1",
+          "uv": [
+            2,
+            1,
+            14,
+            16
+          ]
+        },
+        "south": {
+          "texture": "#part1",
+          "uv": [
+            2,
+            1,
+            14,
+            16
+          ]
+        },
+        "east": {
+          "texture": "#part1",
+          "uv": [
+            2,
+            1,
+            14,
+            16
+          ]
+        },
+        "west": {
+          "texture": "#part1",
+          "uv": [
+            2,
+            1,
+            14,
+            16
+          ]
+        }
+      }
+    }
+  ]
+}

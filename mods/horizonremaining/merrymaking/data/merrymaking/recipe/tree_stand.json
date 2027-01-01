@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "key": {
+    "B": "minecraft:water_bucket",
+    "G": "minecraft:green_dye",
+    "I": "minecraft:iron_ingot"
+  },
+  "pattern": [
+    "GBG",
+    "III"
+  ],
+  "result": {
+    "count": 1,
+    "id": "merrymaking:christmas_tree_stand"
+  }
+}

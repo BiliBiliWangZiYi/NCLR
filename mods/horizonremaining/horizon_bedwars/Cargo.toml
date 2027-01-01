@@ -1,0 +1,15 @@
+[package]
+name = "port-horizon_bedwars"
+version = "0.3.0"
+edition = "2024"
+license = "MIT"
+publish = false
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+horizon-mod-api = { path = "../../../crates/horizon-mod-api" }
+log = "0.4"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"

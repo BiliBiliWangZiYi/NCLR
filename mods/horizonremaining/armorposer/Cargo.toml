@@ -1,0 +1,19 @@
+[package]
+name = "port-armorposer"
+version = "0.1.0"
+edition = "2024"
+
+[dependencies]
+serde_json = { version = "1", features = ["preserve_order"] }
+# The pinned SDK's API crate, fetched into .horizon/sdk/ by any `cargo horizon-mod` command (the
+# launcher builds against its own copy of the same build).
+horizon-mod-api = { path = "../../../crates/horizon-mod-api" }
+# The game's NBT codec, for SNBT (user poses, the clipboard) and the packets' network NBT.
+# Shared translated libraries, copied in and adapted to NeoForge's screen.
+puzzleslib = { package = "armorposer_puzzleslib", path = "src/puzzleslib" }
+cloth = { package = "armorposer_cloth", path = "src/cloth" }
+configscreen = { package = "armorposer_configscreen", path = "src/configscreen" }
+
+# The SDK build this mod is made for: `cargo horizon-mod update` moves it.
+[package.metadata.horizon]
+sdk = "0342a42bd8279d6d5ba4b06ef6f3271b797f5667"

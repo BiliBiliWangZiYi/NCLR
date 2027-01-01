@@ -1,0 +1,107 @@
+{
+  "parent": "minecraft:block/block",
+  "render_type": "cutout",
+  "textures": {
+    "string": "merrymaking:block/compat/cobweb_string",
+    "particle": "merrymaking:block/compat/cobweb_half",
+    "charm": "merrymaking:block/compat/skele_head"
+  },
+  "elements": [
+    {
+      "from": [
+        1.5,
+        0,
+        14.2
+      ],
+      "to": [
+        2.5,
+        16,
+        14.2
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ],
+          "texture": "#string"
+        },
+        "south": {
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ],
+          "texture": "#string"
+        }
+      }
+    },
+    {
+      "from": [
+        0.5,
+        10.0,
+        14.28
+      ],
+      "to": [
+        3.5,
+        13.0,
+        14.28
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ],
+          "texture": "#charm"
+        },
+        "south": {
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ],
+          "texture": "#charm"
+        }
+      }
+    },
+    {
+      "from": [
+        0.5,
+        3.0,
+        14.28
+      ],
+      "to": [
+        3.5,
+        6.0,
+        14.28
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ],
+          "texture": "#charm"
+        },
+        "south": {
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ],
+          "texture": "#charm"
+        }
+      }
+    }
+  ]
+}

@@ -1,0 +1,8 @@
+{
+  "pack": {
+    "description": "The Bumblezone's carried worldgen values: the surface rule and the noise settings that name it",
+    "pack_format": 121,
+    "min_format": [121, 0],
+    "max_format": [121, 0]
+  }
+}

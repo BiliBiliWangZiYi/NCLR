@@ -1,0 +1,9 @@
+Classic Pipes 1.0.0
+Upstream authors: sofia-gros
+Upstream source: https://github.com/sofia-gros/horizon-mods
+Upstream native package: https://github.com/horizon-rust/horizon-mods/releases/download/pipes-1.0.0/pipes.hmod
+Declared license in horizon-mod.toml: MIT
+
+The SPDX license text is in LICENSE. The upstream native package did not include a
+separate license file, so the SPDX text and this attribution record are added for the
+WASM port distribution without changing the declared license.

@@ -1,0 +1,35 @@
+# Tinkers' Construct — Horizon package manifest (new mod API form).
+# Produced by the one-time production conversion from the authored
+# (Sunrise) edition's source: code and content are byte-identical to the
+# production tree (v110/integration @ 7e311c6f); only this manifest, the
+# Cargo surgery and the lib.rs entry differ, per the single-source rule.
+#
+# Version: 1.0.1 — the owner's version-alignment rule (Sunrise/Horizon
+# carry the same number; all four components release at 1.0.0). The
+# production tree's pre-release manifests carry 0.0.1 and the Horizon
+# prep draft carried that over; the Sunrise release prep of this same
+# crate carries 1.0.0. The discrepancy and the governing rule are
+# recorded in ../RELEASE-REPORT.md.
+id = "tconstruct"
+name = "Tinkers' Construct"
+version = "1.0.1"
+api = "0.2"
+side = "both"
+authors = ["sofia-gros"]
+license = "MIT"
+capabilities = ["registries"]
+description = "A clean-room port of Tinkers' Construct: materials, tools, the smeltery and the tinker stations, built on PlutoLib. Requires PlutoLib v1.0.0 or later. Built for v1.0.0; if a newer PlutoLib version does not work, use 1.0.0."
+homepage = "https://github.com/sofia-gros/horizon-mods"
+issues = "https://github.com/sofia-gros/horizon-mods/issues"
+# Extra owned namespace, carried over from the production content
+# manifest (tconstruct/content/horizon-mod.toml declared the same
+# list): the package ships data/forge/... content.
+namespaces = ["forge"]
+
+[dependencies.pluto_lib]
+version = ">=1.0.0"
+reason = "Uses PlutoLib's shared registries and processing API."
+
+# Scalar pins only: no [[native.*]] rows and no internals — Tinkers
+# declares no injections of its own (injection is PlutoLib's job), so
+# this package keeps its uses-table portability like the PlutoLib core.

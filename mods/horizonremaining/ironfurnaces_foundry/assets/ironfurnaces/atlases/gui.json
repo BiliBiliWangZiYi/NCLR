@@ -1,0 +1,80 @@
+{
+  "_comment": "Modified for the unofficial Iron Furnaces Horizon port (2026): expanded NeoForge-only GUI atlas to namespace-preserving vanilla single sources. Original copyright 2026 Astryxion; Apache-2.0; see LICENSE and NOTICE.",
+  "sources": [
+    {
+      "type": "minecraft:single",
+      "resource": "ironfurnaces:gui/augment",
+      "sprite": "ironfurnaces:augment"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "ironfurnaces:gui/furnace",
+      "sprite": "ironfurnaces:furnace"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "ironfurnaces:gui/furnace_allthemodium",
+      "sprite": "ironfurnaces:furnace_allthemodium"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "ironfurnaces:gui/furnace_factory",
+      "sprite": "ironfurnaces:furnace_factory"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "ironfurnaces:gui/furnace_generator",
+      "sprite": "ironfurnaces:furnace_generator"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "ironfurnaces:gui/furnace_generator_allthemodium",
+      "sprite": "ironfurnaces:furnace_generator_allthemodium"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "ironfurnaces:gui/furnace_generator_netherite",
+      "sprite": "ironfurnaces:furnace_generator_netherite"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "ironfurnaces:gui/furnace_generator_unobtainium",
+      "sprite": "ironfurnaces:furnace_generator_unobtainium"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "ironfurnaces:gui/furnace_generator_vibranium",
+      "sprite": "ironfurnaces:furnace_generator_vibranium"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "ironfurnaces:gui/furnace_netherite",
+      "sprite": "ironfurnaces:furnace_netherite"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "ironfurnaces:gui/furnace_unobtainium",
+      "sprite": "ironfurnaces:furnace_unobtainium"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "ironfurnaces:gui/furnace_vibranium",
+      "sprite": "ironfurnaces:furnace_vibranium"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "ironfurnaces:gui/heater",
+      "sprite": "ironfurnaces:heater"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "ironfurnaces:gui/jei",
+      "sprite": "ironfurnaces:jei"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "ironfurnaces:gui/widgets",
+      "sprite": "ironfurnaces:widgets"
+    }
+  ]
+}

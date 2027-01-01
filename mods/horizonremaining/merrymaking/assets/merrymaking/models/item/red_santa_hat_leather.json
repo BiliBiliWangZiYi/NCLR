@@ -1,0 +1,6 @@
+{
+  "parent": "minecraft:item/generated",
+  "textures": {
+    "layer0": "merrymaking:item/red_santa_hat_leather"
+  }
+}

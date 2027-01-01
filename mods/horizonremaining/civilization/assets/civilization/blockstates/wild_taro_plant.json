@@ -1,0 +1,8 @@
+{
+  "variants": {
+    "": {
+      "model": "civilization:block/wild_taro_plant",
+      "y": 0
+    }
+  }
+}

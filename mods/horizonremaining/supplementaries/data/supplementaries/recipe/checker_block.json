@@ -1,0 +1,15 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "QB",
+    "BQ"
+  ],
+  "key": {
+    "Q": "minecraft:quartz_block",
+    "B": "minecraft:coal_block"
+  },
+  "result": {
+    "id": "supplementaries:checker_block",
+    "count": 4
+  }
+}

@@ -1,0 +1,47 @@
+{
+  "parent": "minecraft:block/cube",
+  "ambientocclusion": false,
+  "textures": {
+    "up": "minecraft:block/mossy_cobblestone",
+    "down": "minecraft:block/mossy_cobblestone",
+    "north": "minecraft:block/mossy_cobblestone",
+    "east": "minecraft:block/mossy_cobblestone",
+    "south": "minecraft:block/mossy_cobblestone",
+    "west": "minecraft:block/mossy_cobblestone",
+    "particle": "minecraft:block/mossy_cobblestone"
+  },
+  "elements": [
+    {
+      "from": [
+        0,
+        6,
+        0
+      ],
+      "to": [
+        16,
+        10,
+        16
+      ],
+      "faces": {
+        "north": {
+          "texture": "#north"
+        },
+        "east": {
+          "texture": "#east"
+        },
+        "south": {
+          "texture": "#south"
+        },
+        "west": {
+          "texture": "#west"
+        },
+        "up": {
+          "texture": "#up"
+        },
+        "down": {
+          "texture": "#down"
+        }
+      }
+    }
+  ]
+}

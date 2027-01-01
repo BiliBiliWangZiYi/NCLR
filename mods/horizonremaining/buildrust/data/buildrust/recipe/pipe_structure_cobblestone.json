@@ -1,0 +1,11 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "ingredients": [
+    "minecraft:gravel",
+    "buildrust:pipe_items_cobblestone"
+  ],
+  "result": {
+    "id": "buildrust:pipe_structure_cobblestone",
+    "count": 1
+  }
+}

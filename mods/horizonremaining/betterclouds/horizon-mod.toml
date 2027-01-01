@@ -1,0 +1,12 @@
+id = "betterclouds"
+name = "Better Clouds (Unofficial)"
+version = "0.1.0"
+description = "Beautiful clouds in touch with the vanilla style."
+authors = ["sivorytks"]
+license = "MPL-2.0"
+credits = "Port of Better Clouds by Qendolin, orangishcat (MPL-2.0, https://modrinth.com/mod/better-clouds), started with Hopper. Not affiliated with Better Clouds."
+api = "0.2"
+side = "client"
+capabilities = ["registries"]
+
+# The Horizon build this project targets: Nightly 2026-12-06 (11cd443).

@@ -1,0 +1,14 @@
+id = "deepbore_quarry_native"
+name = "Deepbore Quarry"
+version = "0.3.1"
+description = "A machine that digs a square pit down to bedrock and fills a chest."
+authors = ["bioneisme"]
+license = "MIT"
+api = "0.2"
+side = "both"
+# registries: "May add blocks, items, mob effects and entity types to your worlds".
+capabilities = ["registries"]
+# The block, items, menu and files are in the namespace the mod has always used, so saved worlds keep their quarries.
+namespaces = ["deepbore_quarry"]
+
+# Built by the launcher against this Horizon commit's prebuilt game.

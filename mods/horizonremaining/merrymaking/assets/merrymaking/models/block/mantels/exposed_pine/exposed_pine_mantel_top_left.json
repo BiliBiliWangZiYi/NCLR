@@ -1,0 +1,8 @@
+{
+  "parent": "merrymaking:block/mantels/template/mantel_top_left",
+  "render_type": "cutout",
+  "textures": {
+    "wood": "merrymaking:block/compat/stripped_exposed_pine_log",
+    "particle": "#wood"
+  }
+}

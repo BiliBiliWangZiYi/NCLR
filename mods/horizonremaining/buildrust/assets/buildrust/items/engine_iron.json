@@ -1,0 +1,6 @@
+{
+  "model": {
+    "type": "minecraft:model",
+    "model": "buildrust:block/engine_iron_item"
+  }
+}

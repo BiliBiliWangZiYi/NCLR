@@ -1,0 +1,6 @@
+{
+  "template": "minecraft:cherry_leaves",
+  "properties": {
+    "light": 5
+  }
+}

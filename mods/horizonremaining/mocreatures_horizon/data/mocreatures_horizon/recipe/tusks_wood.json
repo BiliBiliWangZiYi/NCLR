@@ -1,0 +1,15 @@
+{
+  "result": {
+    "id": "mocreatures_horizon:tusks_wood"
+  },
+  "key": {
+    "#": "minecraft:lead",
+    "X": "#minecraft:planks"
+  },
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "X  ",
+    "X# ",
+    "XXX"
+  ]
+}

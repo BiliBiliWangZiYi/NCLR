@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    " a ",
+    "ana",
+    " a "
+  ],
+  "key": {
+    "a": "#c:ingots/brass",
+    "n": "minecraft:iron_nugget"
+  },
+  "result": {
+    "id": "alltheores:brass_gear",
+    "count": 1
+  }
+}

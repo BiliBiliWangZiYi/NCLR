@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    " I ",
+    "IGI",
+    " I "
+  ],
+  "key": {
+    "I": "minecraft:gold_ingot",
+    "G": "buildrust:iron_gear"
+  },
+  "result": {
+    "id": "buildrust:gold_gear",
+    "count": 1
+  }
+}

@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "building",
+  "pattern": [
+    "SSS",
+    "CCC",
+    "CCC"
+  ],
+  "key": {
+    "S": "minecraft:stone",
+    "C": "minecraft:terracotta"
+  },
+  "result": {
+    "id": "cookingforblockheads:connector"
+  }
+}

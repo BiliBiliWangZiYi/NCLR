@@ -1,0 +1,14 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "ABA"
+  ],
+  "key": {
+    "A": "minecraft:obsidian",
+    "B": "minecraft:glass"
+  },
+  "result": {
+    "id": "buildrust:pipe_items_obsidian",
+    "count": 8
+  }
+}

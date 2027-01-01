@@ -1,0 +1,26 @@
+{
+  "values": [
+    "seamlessores:granite_gold_ore",
+    "seamlessores:granite_diamond_ore",
+    "seamlessores:granite_emerald_ore",
+    "seamlessores:granite_redstone_ore",
+    "seamlessores:diorite_gold_ore",
+    "seamlessores:diorite_diamond_ore",
+    "seamlessores:diorite_emerald_ore",
+    "seamlessores:diorite_redstone_ore",
+    "seamlessores:andesite_gold_ore",
+    "seamlessores:andesite_diamond_ore",
+    "seamlessores:andesite_emerald_ore",
+    "seamlessores:andesite_redstone_ore",
+    "seamlessores:tuff_gold_ore",
+    "seamlessores:tuff_diamond_ore",
+    "seamlessores:tuff_emerald_ore",
+    "seamlessores:tuff_redstone_ore",
+    "seamlessores:dripstone_gold_ore",
+    "seamlessores:dripstone_diamond_ore",
+    "seamlessores:dripstone_emerald_ore",
+    "seamlessores:dripstone_redstone_ore",
+    "seamlessores:cinnabar_gold_ore",
+    "seamlessores:cinnabar_redstone_ore"
+  ]
+}

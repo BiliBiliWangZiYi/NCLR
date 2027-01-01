@@ -1,0 +1,9 @@
+license = "MIT"
+id = "login_guard"
+name = "Login Guard"
+version = "0.1.0"
+description = "Login and registration gate for Horizon servers: Argon2id passwords, limbo hold, /login and /register, operator account tools."
+authors = ["Vincas94"]
+api = "0.2"
+side = "server"
+capabilities = ["registries"]

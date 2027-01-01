@@ -1,0 +1,35 @@
+{
+  "type": "minecraft:dialog_list",
+  "title": {
+    "translate": "codex.papillon_end.intro.title"
+  },
+  "pause": false,
+  "columns": 2,
+  "button_width": 160,
+  "dialogs": [
+    "papillon_end:codex/start",
+    "papillon_end:codex/step1",
+    "papillon_end:codex/step2",
+    "papillon_end:codex/step3",
+    "papillon_end:codex/step4",
+    "papillon_end:codex/step5",
+    "papillon_end:codex/step6",
+    "papillon_end:codex/step7",
+    "papillon_end:codex/step8",
+    "papillon_end:codex/step9",
+    "papillon_end:codex/step10",
+    "papillon_end:codex/step11",
+    "papillon_end:codex/step12",
+    "papillon_end:codex/dungeons",
+    "papillon_end:codex/biomes",
+    "papillon_end:codex/relics",
+    "papillon_end:codex/creatures",
+    "papillon_end:codex/building"
+  ],
+  "exit_action": {
+    "label": {
+      "translate": "codex.papillon_end.close"
+    },
+    "width": 100
+  }
+}

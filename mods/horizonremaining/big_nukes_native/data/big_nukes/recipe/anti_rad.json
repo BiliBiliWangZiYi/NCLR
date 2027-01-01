@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    "minecraft:glass_bottle",
+    [
+      "minecraft:golden_carrot",
+      "big_nukes:irradiated_tissue"
+    ],
+    "minecraft:redstone"
+  ],
+  "result": {
+    "id": "big_nukes:anti_rad",
+    "count": 1
+  }
+}

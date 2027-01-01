@@ -1,0 +1,19 @@
+{
+  "block.advancedperipherals.block_reader": "Lettore di blocchi",
+  "block.advancedperipherals.chat_box": "Scatola per la chat",
+  "block.advancedperipherals.energy_detector": "Rilevatore di energia",
+  "block.advancedperipherals.environment_detector": "Rilevatore Ambientale",
+  "block.advancedperipherals.geo_scanner": "Geo Scanner",
+  "block.advancedperipherals.inventory_manager": "Gestore dell'inventario",
+  "block.advancedperipherals.nbt_storage": "Archivio NBT",
+  "block.advancedperipherals.peripheral_casing": "Involucro Periferico",
+  "block.advancedperipherals.player_detector": "Rilevatore di giocatori",
+  "item.advancedperipherals.chunk_controller": "Pezzo del controller",
+  "item.advancedperipherals.end_automata_core": "Nucleo d'automa end",
+  "item.advancedperipherals.husbandry_automata_core": "Nucleo d'automa agricolo",
+  "item.advancedperipherals.memory_card": "Carta di memoria",
+  "item.advancedperipherals.overpowered_end_automata_core": "Nucleo d'automa end potenziato",
+  "item.advancedperipherals.overpowered_husbandry_automata_core": "Nucleo d'automa agricolo potenziato",
+  "item.advancedperipherals.overpowered_weak_automata_core": "Nucleo d'automa debole potenziato",
+  "item.advancedperipherals.weak_automata_core": "Nucleo d'automa debole"
+}

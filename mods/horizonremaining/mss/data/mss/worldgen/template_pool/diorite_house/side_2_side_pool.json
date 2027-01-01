@@ -1,0 +1,18 @@
+{
+  "elements": [
+    {
+      "element": {
+        "element_type": "minecraft:single_pool_element",
+        "location": "mss:1_21_0/diorite_house_side_2",
+        "locations": {
+          "1.21-26.3": "mss:1_21_0/diorite_house_side_2"
+        },
+        "processors": "minecraft:empty",
+        "projection": "rigid"
+      },
+      "weight": 1
+    }
+  ],
+  "fallback": "minecraft:empty",
+  "name": "diorite_house_side_2_side_pool"
+}

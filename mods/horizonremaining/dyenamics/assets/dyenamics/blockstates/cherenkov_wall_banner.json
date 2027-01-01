@@ -1,0 +1,19 @@
+{
+  "variants": {
+    "facing=north": {
+      "model": "dyenamics:block/cherenkov_wall_banner"
+    },
+    "facing=east": {
+      "model": "dyenamics:block/cherenkov_wall_banner",
+      "y": 90
+    },
+    "facing=south": {
+      "model": "dyenamics:block/cherenkov_wall_banner",
+      "y": 180
+    },
+    "facing=west": {
+      "model": "dyenamics:block/cherenkov_wall_banner",
+      "y": 270
+    }
+  }
+}

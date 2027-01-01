@@ -1,0 +1,8 @@
+{
+  "parent": "minecraft:block/orientable",
+  "textures": {
+    "front": "mainframe:block/wireless_modem_front",
+    "side": "mainframe:block/wireless_modem_side",
+    "top": "mainframe:block/wireless_modem_side"
+  }
+}

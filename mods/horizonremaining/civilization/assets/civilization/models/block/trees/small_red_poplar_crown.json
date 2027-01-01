@@ -1,0 +1,8 @@
+{
+  "parent": "civilization:block/trees/small_canopy_coloured",
+  "textures": {
+    "bark": "minecraft:block/poplar_log",
+    "particle": "#bark",
+    "leaves": "minecraft:block/red_poplar_leaves"
+  }
+}

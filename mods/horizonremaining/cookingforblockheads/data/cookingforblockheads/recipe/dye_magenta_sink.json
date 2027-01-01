@@ -1,0 +1,11 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "building",
+  "ingredients": [
+    "#cookingforblockheads:sinks",
+    "minecraft:magenta_dye"
+  ],
+  "result": {
+    "id": "cookingforblockheads:magenta_sink"
+  }
+}

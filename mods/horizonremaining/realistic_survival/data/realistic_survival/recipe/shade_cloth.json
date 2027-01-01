@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "FFF",
+    "S S"
+  ],
+  "key": {
+    "F": "realistic_survival:flax",
+    "S": "minecraft:stick"
+  },
+  "result": {
+    "id": "realistic_survival:shade_cloth",
+    "count": 6
+  }
+}

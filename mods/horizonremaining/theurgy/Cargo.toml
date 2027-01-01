@@ -1,0 +1,19 @@
+[package]
+# Ported from: Theurgy 1.78.0 (klikli-dev/theurgy), Minecraft Java 1.21.1 NeoForge.
+# Local-only until the maintainer approves publishing (ARCHITECTURE.md §8). The Cargo
+# package name is not the mod's identity: the only identity is `id` in horizon-mod.toml.
+name = "port-theurgy"
+version = "0.2.35"
+edition = "2024"
+# This crate is the port's Rust code, and the code is MIT — the one SPDX expression a crate
+# can carry. The assets it carries beside the code (assets/, data/) are the upstream mod's,
+# under CC-BY-SA-4.0; LICENSE-NOTICE.md is the allocation and LICENSE-CC-BY-SA-4.0 is that
+# licence's text. A registry entry names the package as a whole: `MIT AND CC-BY-SA-4.0`.
+license = "MIT"
+description = "Theurgy for Horizon: calcination and distillation over a pyromantic brazier"
+
+[dependencies]
+# The pinned SDK's API crate, fetched into .horizon/sdk/ by any `cargo horizon-mod`
+# command (the launcher builds against its own copy of the same build). Any other
+# registry dependency must be pinned with `horizon-launcher native-lock .` first.
+horizon-mod-api = { path = "../../../crates/horizon-mod-api" }

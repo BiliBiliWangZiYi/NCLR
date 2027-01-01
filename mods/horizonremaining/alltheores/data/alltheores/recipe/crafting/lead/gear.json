@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    " a ",
+    "ana",
+    " a "
+  ],
+  "key": {
+    "a": "#c:ingots/lead",
+    "n": "minecraft:iron_nugget"
+  },
+  "result": {
+    "id": "alltheores:lead_gear",
+    "count": 1
+  }
+}

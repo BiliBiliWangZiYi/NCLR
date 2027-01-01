@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "www",
+    " g ",
+    "GpG"
+  ],
+  "key": {
+    "w": "minecraft:cobblestone",
+    "g": "minecraft:glass",
+    "G": "buildrust:stone_gear",
+    "p": "minecraft:piston"
+  },
+  "result": {
+    "id": "buildrust:engine_stone",
+    "count": 1
+  }
+}

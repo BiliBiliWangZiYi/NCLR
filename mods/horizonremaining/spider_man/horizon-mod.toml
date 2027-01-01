@@ -1,0 +1,9 @@
+license = "MIT"
+id = "spider_man"
+name = "Spider-Man"
+version = "0.3.0"
+description = "Web swinging, zips, wall running and parkour."
+authors = ["wyddy7"]
+api = "0.2"
+side = "client"
+capabilities = ["registries"]

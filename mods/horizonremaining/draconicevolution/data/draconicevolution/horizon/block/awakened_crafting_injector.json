@@ -1,0 +1,10 @@
+{
+  "template": "minecraft:iron_block",
+  "item": true,
+  "properties": {
+    "hardness": 10.0,
+    "explosion_resistance": 30.0,
+    "sounds": "minecraft:netherite_block",
+    "occludes": false
+  }
+}

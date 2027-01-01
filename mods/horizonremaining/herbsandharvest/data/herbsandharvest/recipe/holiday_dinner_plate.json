@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "QRQ",
+    "RQR",
+    "QRQ"
+  ],
+  "key": {
+    "Q": "minecraft:quartz",
+    "R": "minecraft:red_dye"
+  },
+  "result": {
+    "id": "herbsandharvest:holiday_dinner_plate",
+    "count": 4
+  }
+}

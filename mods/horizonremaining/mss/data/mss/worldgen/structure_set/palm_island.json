@@ -1,0 +1,15 @@
+{
+  "placement": {
+    "horizon:min_distance_from_world_origin": 250,
+    "salt": 998651362,
+    "separation": 76,
+    "spacing": 168,
+    "type": "minecraft:random_spread"
+  },
+  "structures": [
+    {
+      "structure": "mss:palm_island",
+      "weight": 1
+    }
+  ]
+}

@@ -1,0 +1,12 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    "minecraft:mossy_cobblestone_wall",
+    "merrymaking:garland_horizontal_lights"
+  ],
+  "result": {
+    "count": 1,
+    "id": "merrymaking:mossy_cobblestone_garland_lights_wall"
+  }
+}

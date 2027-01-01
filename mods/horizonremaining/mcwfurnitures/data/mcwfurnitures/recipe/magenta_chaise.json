@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "group": "chaise",
+  "pattern": [
+    "BBB",
+    "A A"
+  ],
+  "key": {
+    "A": "minecraft:oak_planks",
+    "B": "minecraft:magenta_wool"
+  },
+  "result": {
+    "count": 4,
+    "id": "mcwfurnitures:magenta_chaise"
+  }
+}

@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:block",
+  "pools": [
+    {
+      "rolls": 1,
+      "condition": {
+        "type": "minecraft:survives_explosion"
+      },
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "utilitarian:well_behaved_dropper"
+        }
+      ]
+    }
+  ],
+  "random_sequence": "utilitarian:blocks/well_behaved_dropper"
+}

@@ -1,0 +1,14 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    "herbsandharvest:rye_slice",
+    "herbsandharvest:cheddar_wedge",
+    "herbsandharvest:parmesan_wedge",
+    "herbsandharvest:butter"
+  ],
+  "result": {
+    "id": "herbsandharvest:grilled_cheese",
+    "count": 1
+  }
+}

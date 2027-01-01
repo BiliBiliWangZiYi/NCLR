@@ -1,0 +1,36 @@
+{
+  "criteria": {
+    "village": {
+      "trigger": "minecraft:location",
+      "conditions": {
+        "player": {
+          "type": "minecraft:entity_properties",
+          "entity": "this",
+          "predicate": {
+            "minecraft:location": {
+              "structures": "papillon_end:errant_town"
+            }
+          }
+        }
+      }
+    }
+  },
+  "display": {
+    "icon": {
+      "id": "minecraft:bell"
+    },
+    "title": {
+      "translate": "advancements.papillon_end.town.title"
+    },
+    "description": {
+      "translate": "advancements.papillon_end.town.description"
+    },
+    "frame": "task"
+  },
+  "requirements": [
+    [
+      "village"
+    ]
+  ],
+  "parent": "papillon_end:main/village"
+}

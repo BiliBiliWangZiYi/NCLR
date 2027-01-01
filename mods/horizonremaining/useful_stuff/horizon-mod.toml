@@ -1,0 +1,11 @@
+id = "useful_stuff"
+name = "Useful Stuff"
+version = "0.0.1"
+description = "Survival tools, customizable ammunition, a slingshot, quiver and torch pouch."
+authors = ["tjtjklra529"]
+license = "LicenseRef-Useful-Stuff-Horizon"
+credits = "Original mod by tjtjklra529 using MCreator. Horizon adaptation developed with AI assistance."
+homepage = "https://www.curseforge.com/minecraft/mc-mods/useful-stuff-tjtjklra529"
+api = "0.2"
+side = "both"
+capabilities = ["registries"]

@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    "minecraft:cooked_porkchop",
+    "herbsandharvest:bread_slice",
+    "herbsandharvest:bread_slice",
+    "herbsandharvest:swiss_wedge",
+    "herbsandharvest:raspberry_jam",
+    "herbsandharvest:butter",
+    "minecraft:honey_bottle"
+  ],
+  "result": {
+    "id": "herbsandharvest:monte_cristo",
+    "count": 1
+  }
+}

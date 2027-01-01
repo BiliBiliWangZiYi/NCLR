@@ -1,0 +1,292 @@
+{
+  "multipart": [
+    {
+      "when": {
+        "cheese": "cheddar",
+        "wedges": "4"
+      },
+      "apply": {
+        "model": "herbsandharvest:block/cheese/wedges/cheddar_4"
+      }
+    },
+    {
+      "when": {
+        "cheese": "cheddar",
+        "wedges": "3"
+      },
+      "apply": {
+        "model": "herbsandharvest:block/cheese/wedges/cheddar_3"
+      }
+    },
+    {
+      "when": {
+        "cheese": "cheddar",
+        "wedges": "2"
+      },
+      "apply": {
+        "model": "herbsandharvest:block/cheese/wedges/cheddar_2"
+      }
+    },
+    {
+      "when": {
+        "cheese": "cheddar",
+        "wedges": "1"
+      },
+      "apply": {
+        "model": "herbsandharvest:block/cheese/wedges/cheddar_1"
+      }
+    },
+    {
+      "when": {
+        "cheese": "swiss",
+        "wedges": "4"
+      },
+      "apply": {
+        "model": "herbsandharvest:block/cheese/wedges/swiss_4"
+      }
+    },
+    {
+      "when": {
+        "cheese": "swiss",
+        "wedges": "3"
+      },
+      "apply": {
+        "model": "herbsandharvest:block/cheese/wedges/swiss_3"
+      }
+    },
+    {
+      "when": {
+        "cheese": "swiss",
+        "wedges": "2"
+      },
+      "apply": {
+        "model": "herbsandharvest:block/cheese/wedges/swiss_2"
+      }
+    },
+    {
+      "when": {
+        "cheese": "swiss",
+        "wedges": "1"
+      },
+      "apply": {
+        "model": "herbsandharvest:block/cheese/wedges/swiss_1"
+      }
+    },
+    {
+      "when": {
+        "cheese": "parmesan",
+        "wedges": "4"
+      },
+      "apply": {
+        "model": "herbsandharvest:block/cheese/wedges/parmesan_4"
+      }
+    },
+    {
+      "when": {
+        "cheese": "parmesan",
+        "wedges": "3"
+      },
+      "apply": {
+        "model": "herbsandharvest:block/cheese/wedges/parmesan_3"
+      }
+    },
+    {
+      "when": {
+        "cheese": "parmesan",
+        "wedges": "2"
+      },
+      "apply": {
+        "model": "herbsandharvest:block/cheese/wedges/parmesan_2"
+      }
+    },
+    {
+      "when": {
+        "cheese": "parmesan",
+        "wedges": "1"
+      },
+      "apply": {
+        "model": "herbsandharvest:block/cheese/wedges/parmesan_1"
+      }
+    },
+    {
+      "when": {
+        "cheese": "gouda",
+        "wedges": "4"
+      },
+      "apply": {
+        "model": "herbsandharvest:block/cheese/wedges/gouda_4"
+      }
+    },
+    {
+      "when": {
+        "cheese": "gouda",
+        "wedges": "3"
+      },
+      "apply": {
+        "model": "herbsandharvest:block/cheese/wedges/gouda_3"
+      }
+    },
+    {
+      "when": {
+        "cheese": "gouda",
+        "wedges": "2"
+      },
+      "apply": {
+        "model": "herbsandharvest:block/cheese/wedges/gouda_2"
+      }
+    },
+    {
+      "when": {
+        "cheese": "gouda",
+        "wedges": "1"
+      },
+      "apply": {
+        "model": "herbsandharvest:block/cheese/wedges/gouda_1"
+      }
+    },
+    {
+      "when": {
+        "cheese": "chevre",
+        "wedges": "4"
+      },
+      "apply": {
+        "model": "herbsandharvest:block/cheese/wedges/chevre_4"
+      }
+    },
+    {
+      "when": {
+        "cheese": "chevre",
+        "wedges": "3"
+      },
+      "apply": {
+        "model": "herbsandharvest:block/cheese/wedges/chevre_3"
+      }
+    },
+    {
+      "when": {
+        "cheese": "chevre",
+        "wedges": "2"
+      },
+      "apply": {
+        "model": "herbsandharvest:block/cheese/wedges/chevre_2"
+      }
+    },
+    {
+      "when": {
+        "cheese": "chevre",
+        "wedges": "1"
+      },
+      "apply": {
+        "model": "herbsandharvest:block/cheese/wedges/chevre_1"
+      }
+    },
+    {
+      "when": {
+        "cheese": "ricotta",
+        "wedges": "4"
+      },
+      "apply": {
+        "model": "herbsandharvest:block/cheese/wedges/ricotta_4"
+      }
+    },
+    {
+      "when": {
+        "cheese": "ricotta",
+        "wedges": "3"
+      },
+      "apply": {
+        "model": "herbsandharvest:block/cheese/wedges/ricotta_3"
+      }
+    },
+    {
+      "when": {
+        "cheese": "ricotta",
+        "wedges": "2"
+      },
+      "apply": {
+        "model": "herbsandharvest:block/cheese/wedges/ricotta_2"
+      }
+    },
+    {
+      "when": {
+        "cheese": "ricotta",
+        "wedges": "1"
+      },
+      "apply": {
+        "model": "herbsandharvest:block/cheese/wedges/ricotta_1"
+      }
+    },
+    {
+      "when": {
+        "cheese": "caravane",
+        "wedges": "4"
+      },
+      "apply": {
+        "model": "herbsandharvest:block/cheese/wedges/caravane_4"
+      }
+    },
+    {
+      "when": {
+        "cheese": "caravane",
+        "wedges": "3"
+      },
+      "apply": {
+        "model": "herbsandharvest:block/cheese/wedges/caravane_3"
+      }
+    },
+    {
+      "when": {
+        "cheese": "caravane",
+        "wedges": "2"
+      },
+      "apply": {
+        "model": "herbsandharvest:block/cheese/wedges/caravane_2"
+      }
+    },
+    {
+      "when": {
+        "cheese": "caravane",
+        "wedges": "1"
+      },
+      "apply": {
+        "model": "herbsandharvest:block/cheese/wedges/caravane_1"
+      }
+    },
+    {
+      "when": {
+        "cheese": "feta",
+        "wedges": "4"
+      },
+      "apply": {
+        "model": "herbsandharvest:block/cheese/wedges/feta_4"
+      }
+    },
+    {
+      "when": {
+        "cheese": "feta",
+        "wedges": "3"
+      },
+      "apply": {
+        "model": "herbsandharvest:block/cheese/wedges/feta_3"
+      }
+    },
+    {
+      "when": {
+        "cheese": "feta",
+        "wedges": "2"
+      },
+      "apply": {
+        "model": "herbsandharvest:block/cheese/wedges/feta_2"
+      }
+    },
+    {
+      "when": {
+        "cheese": "feta",
+        "wedges": "1"
+      },
+      "apply": {
+        "model": "herbsandharvest:block/cheese/wedges/feta_1"
+      }
+    }
+  ]
+}

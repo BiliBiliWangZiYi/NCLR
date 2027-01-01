@@ -1,0 +1,9 @@
+{
+  "multipart": [
+    {
+      "apply": {
+        "model": "herbsandharvest:block/grape_vine_plant_full"
+      }
+    }
+  ]
+}

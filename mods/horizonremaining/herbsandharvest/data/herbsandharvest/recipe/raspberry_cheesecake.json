@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    "herbsandharvest:raspberry",
+    "herbsandharvest:graham_crackers",
+    "minecraft:egg",
+    "minecraft:sugar",
+    "herbsandharvest:cream_cheese",
+    "herbsandharvest:cream_bucket",
+    "herbsandharvest:salt"
+  ],
+  "result": {
+    "id": "herbsandharvest:raspberry_cheesecake",
+    "count": 1
+  }
+}

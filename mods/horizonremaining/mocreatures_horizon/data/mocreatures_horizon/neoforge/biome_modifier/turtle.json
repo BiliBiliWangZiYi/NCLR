@@ -1,0 +1,10 @@
+{
+  "type": "neoforge:add_spawns",
+  "biomes": "#mocreatures_horizon:turtle_habitat",
+  "spawners": {
+    "type": "mocreatures_horizon:turtle",
+    "weight": 12,
+    "minCount": 1,
+    "maxCount": 2
+  }
+}

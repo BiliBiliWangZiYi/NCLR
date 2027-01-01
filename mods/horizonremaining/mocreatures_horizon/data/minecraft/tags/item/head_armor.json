@@ -1,0 +1,14 @@
+{
+  "replace": false,
+  "values": [
+    "mocreatures_horizon:ancient_silver_helmet",
+    "mocreatures_horizon:fur_helmet",
+    "mocreatures_horizon:hide_helmet",
+    "mocreatures_horizon:reptile_helmet",
+    "mocreatures_horizon:dark_scorpion_helmet",
+    "mocreatures_horizon:earth_scorpion_helmet",
+    "mocreatures_horizon:fire_scorpion_helmet",
+    "mocreatures_horizon:frost_scorpion_helmet",
+    "mocreatures_horizon:undead_scorpion_helmet"
+  ]
+}

@@ -1,0 +1,6 @@
+{
+  "parent": "minecraft:block/template_single_face",
+  "textures": {
+    "texture": "papillon_end:block/void_mushroom_stem"
+  }
+}

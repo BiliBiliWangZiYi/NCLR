@@ -1,0 +1,11 @@
+Advanced Peripherals for Horizon
+Copyright 2026 igoriv91
+
+A port, written anew in Rust, of Advanced Peripherals 0.7.62b by IntelligenceModding (SirEndii, zyxkad and contributors),
+https://github.com/IntelligenceModding/AdvancedPeripherals, licensed under the Apache License 2.0 (see LICENSE).
+
+Taken from the original, and changed for this game version by tools/resources.py: textures, models, block states, recipes and
+translations. The player detector's figure and the icon are drawn by tools/art.ps1. None of its code was read or used. What its peripherals do comes from its documentation,
+https://docs.advanced-peripherals.de, and its configuration file.
+
+This port isn't made or supported by the original's authors. Please report its bugs here, not to them.

@@ -1,0 +1,12 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    "extendedae:ex_pattern_access_part",
+    "#c:ingots"
+  ],
+  "result": {
+    "count": 1,
+    "id": "extendedae:pattern_terminal_upgrade"
+  }
+}

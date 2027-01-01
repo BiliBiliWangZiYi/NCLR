@@ -1,0 +1,16 @@
+{
+  "variants": {
+    "etat=vide": {
+      "model": "realistic_survival:block/cask_vide"
+    },
+    "etat=rempli": {
+      "model": "realistic_survival:block/cask_rempli"
+    },
+    "etat=travail": {
+      "model": "realistic_survival:block/cask_travail"
+    },
+    "etat=pret": {
+      "model": "realistic_survival:block/cask_pret"
+    }
+  }
+}

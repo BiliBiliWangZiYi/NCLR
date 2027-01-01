@@ -1,0 +1,15 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "BCB"
+  ],
+  "key": {
+    "B": "herbsandharvest:rye",
+    "C": "minecraft:cocoa_beans"
+  },
+  "result": {
+    "id": "herbsandharvest:pumpernickel_loaf",
+    "count": 1
+  }
+}

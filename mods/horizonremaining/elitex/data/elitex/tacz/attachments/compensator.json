@@ -1,0 +1,1 @@
+{"index":{"name":"elitex.attachment.compensator.name","display":"elitex:compensator_display","data":"elitex:compensator_data","type":"muzzle"},"data":{"weight":0.18,"ads":{"addend":0.005},"aim_inaccuracy":{"multiplier":0.75},"recoil":{"pitch":{"multiplier":0.8}}}}

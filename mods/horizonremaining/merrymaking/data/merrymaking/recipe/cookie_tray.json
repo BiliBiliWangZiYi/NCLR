@@ -1,0 +1,19 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    "merrymaking:empty_tray",
+    "merrymaking:tree_christmas_cookie",
+    "merrymaking:tree_christmas_cookie",
+    "merrymaking:stocking_christmas_cookie",
+    "merrymaking:stocking_christmas_cookie",
+    "merrymaking:mitten_christmas_cookie",
+    "merrymaking:mitten_christmas_cookie",
+    "merrymaking:gingerbread_cookie",
+    "merrymaking:gingerbread_cookie"
+  ],
+  "result": {
+    "count": 1,
+    "id": "merrymaking:cookie_tray"
+  }
+}

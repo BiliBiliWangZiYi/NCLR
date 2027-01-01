@@ -1,0 +1,11 @@
+id = "perf_boost"
+name = "Performance Boost"
+version = "2.0.0"
+description = "Fast values for the costly video settings (yours come back when it is off), and a lower world resolution only while the GPU holds the frame rate back."
+authors = ["Nirokx"]
+license = "MIT"
+homepage = "https://github.com/Nirokx/horizon-perf-boost"
+issues = "https://github.com/Nirokx/horizon-perf-boost/issues"
+api = "0.2"
+side = "client"
+capabilities = ["registries"]

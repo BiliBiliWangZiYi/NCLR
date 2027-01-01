@@ -1,0 +1,12 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "group": "seeds",
+  "ingredients": [
+    "herbsandharvest:barley"
+  ],
+  "result": {
+    "id": "herbsandharvest:barley_seeds",
+    "count": 1
+  }
+}

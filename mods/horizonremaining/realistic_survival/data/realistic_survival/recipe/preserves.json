@@ -1,0 +1,14 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    "realistic_survival:jar",
+    "#realistic_survival:a_conserver",
+    "#realistic_survival:a_conserver",
+    "#realistic_survival:a_conserver"
+  ],
+  "result": {
+    "id": "realistic_survival:preserves",
+    "count": 1
+  }
+}

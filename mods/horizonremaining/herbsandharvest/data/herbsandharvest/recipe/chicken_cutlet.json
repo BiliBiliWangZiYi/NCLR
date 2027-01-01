@@ -1,0 +1,11 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    "minecraft:chicken"
+  ],
+  "result": {
+    "id": "herbsandharvest:chicken_cutlet",
+    "count": 4
+  }
+}

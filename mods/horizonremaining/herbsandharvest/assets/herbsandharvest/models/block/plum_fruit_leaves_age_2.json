@@ -1,0 +1,6 @@
+{
+  "parent": "minecraft:block/cube_all",
+  "textures": {
+    "all": "herbsandharvest:block/fruit_leaves_ripe"
+  }
+}

@@ -1,0 +1,25 @@
+{
+  "replace": false,
+  "values": [
+    "herbsandharvest:chopped_basil",
+    "herbsandharvest:chopped_bay_leaf",
+    "herbsandharvest:chopped_chive",
+    "herbsandharvest:chopped_cilantro",
+    "herbsandharvest:chopped_dill",
+    "herbsandharvest:chopped_lemongrass",
+    "herbsandharvest:chopped_mint",
+    "herbsandharvest:chopped_mustard",
+    "herbsandharvest:chopped_oregano",
+    "herbsandharvest:chopped_parsley",
+    "herbsandharvest:chopped_rosemary",
+    "herbsandharvest:chopped_sage",
+    "herbsandharvest:chopped_thyme",
+    "herbsandharvest:ground_cinnamon",
+    "herbsandharvest:ground_ginger",
+    "herbsandharvest:ground_peppercorn",
+    "herbsandharvest:ground_turmeric",
+    "herbsandharvest:minced_garlic",
+    "herbsandharvest:minced_onion",
+    "herbsandharvest:salt"
+  ]
+}

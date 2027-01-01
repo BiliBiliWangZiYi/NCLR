@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "equipment",
+  "key": {
+    "L": "minecraft:leather",
+    "W": "minecraft:green_wool"
+  },
+  "pattern": [
+    "LLL",
+    "LWL"
+  ],
+  "result": {
+    "count": 1,
+    "id": "merrymaking:reindeer_ears_leather"
+  }
+}

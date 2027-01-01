@@ -1,0 +1,29 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    [
+      "herbsandharvest:barley",
+      "herbsandharvest:oats_item",
+      "herbsandharvest:rice_item",
+      "herbsandharvest:rye"
+    ],
+    "minecraft:egg",
+    [
+      "herbsandharvest:camel_milk_bucket",
+      "herbsandharvest:goat_milk_bucket",
+      "herbsandharvest:sheep_milk_bucket",
+      "minecraft:milk_bucket"
+    ],
+    "minecraft:sugar",
+    "herbsandharvest:oil",
+    "minecraft:carrot",
+    "minecraft:carrot",
+    "herbsandharvest:ground_cinnamon",
+    "herbsandharvest:cream_cheese"
+  ],
+  "result": {
+    "id": "herbsandharvest:carrot_cake",
+    "count": 1
+  }
+}

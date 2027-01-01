@@ -1,0 +1,46 @@
+{
+  "variants": {
+    "axis=x,speed=rev": {
+      "model": "createconnected:block/shear_pin",
+      "x": 90,
+      "y": 90
+    },
+    "axis=x,speed=stop": {
+      "model": "createconnected:block/shear_pin",
+      "x": 90,
+      "y": 90
+    },
+    "axis=x,speed=fwd": {
+      "model": "createconnected:block/shear_pin",
+      "x": 90,
+      "y": 90
+    },
+    "axis=y,speed=rev": {
+      "model": "createconnected:block/shear_pin"
+    },
+    "axis=y,speed=stop": {
+      "model": "createconnected:block/shear_pin"
+    },
+    "axis=y,speed=fwd": {
+      "model": "createconnected:block/shear_pin"
+    },
+    "axis=z,speed=rev": {
+      "model": "createconnected:block/shear_pin",
+      "x": 90,
+      "y": 180
+    },
+    "axis=z,speed=stop": {
+      "model": "createconnected:block/shear_pin",
+      "x": 90,
+      "y": 180
+    },
+    "axis=z,speed=fwd": {
+      "model": "createconnected:block/shear_pin",
+      "x": 90,
+      "y": 180
+    },
+    "": {
+      "model": "createconnected:block/shear_pin"
+    }
+  }
+}

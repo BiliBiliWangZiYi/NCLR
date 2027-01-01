@@ -1,0 +1,9 @@
+{
+  "model": {
+    "type": "minecraft:model",
+    "model": "civilization:item/tinder_nest",
+    "tints": [
+      {"type": "minecraft:constant", "value": 15187512}
+    ]
+  }
+}

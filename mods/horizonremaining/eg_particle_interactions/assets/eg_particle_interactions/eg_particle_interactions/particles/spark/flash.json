@@ -1,0 +1,37 @@
+{
+    "components": {
+        "gravity/initial": {
+            "range": [
+                0.25,
+                0.38
+            ]
+        },
+        "lifetime": {
+            "range": [
+                4,
+                7
+            ]
+        },
+        "velocity/initial_randomness": [
+            0.2,
+            0.2,
+            0.2
+        ],
+        "physics/collision_size": 1,
+        "appearance": "spark/flash",
+        "events": [
+            {
+                "trigger": {
+                    "type": "tick"
+                },
+                "action": {
+                    "type": "age_based_scale",
+                    "lifetime_percentage_range": [
+                        0,
+                        1
+                    ]
+                }
+            }
+        ]
+    }
+}

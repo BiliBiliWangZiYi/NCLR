@@ -1,0 +1,40 @@
+{
+  "textures": {
+    "side": "createconnected:block/shear_pin_side",
+    "end": "createconnected:block/shear_pin_end"
+  },
+  "elements": [
+    {
+      "from": [
+        6,
+        0,
+        6
+      ],
+      "to": [
+        10,
+        16,
+        10
+      ],
+      "faces": {
+        "down": {
+          "texture": "end"
+        },
+        "up": {
+          "texture": "end"
+        },
+        "north": {
+          "texture": "side"
+        },
+        "south": {
+          "texture": "side"
+        },
+        "west": {
+          "texture": "side"
+        },
+        "east": {
+          "texture": "side"
+        }
+      }
+    }
+  ]
+}

@@ -1,0 +1,20 @@
+{
+  "values": [
+    "luminax:dim_white_luminax_slab",
+    "luminax:dim_light_gray_luminax_slab",
+    "luminax:dim_gray_luminax_slab",
+    "luminax:dim_black_luminax_slab",
+    "luminax:dim_brown_luminax_slab",
+    "luminax:dim_red_luminax_slab",
+    "luminax:dim_orange_luminax_slab",
+    "luminax:dim_yellow_luminax_slab",
+    "luminax:dim_lime_luminax_slab",
+    "luminax:dim_green_luminax_slab",
+    "luminax:dim_cyan_luminax_slab",
+    "luminax:dim_light_blue_luminax_slab",
+    "luminax:dim_blue_luminax_slab",
+    "luminax:dim_purple_luminax_slab",
+    "luminax:dim_magenta_luminax_slab",
+    "luminax:dim_pink_luminax_slab"
+  ]
+}

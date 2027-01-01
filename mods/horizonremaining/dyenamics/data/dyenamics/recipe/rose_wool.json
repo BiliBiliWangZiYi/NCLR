@@ -1,0 +1,13 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "building",
+  "group": "wool",
+  "ingredients": [
+    "dyenamics:rose_dye",
+    "#minecraft:wool"
+  ],
+  "result": {
+    "id": "dyenamics:rose_wool",
+    "count": 1
+  }
+}

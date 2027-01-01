@@ -1,0 +1,9 @@
+{
+  "parent": "minecraft:block/template_bed_head",
+  "textures": {
+    "particle": "dyenamics:block/spring_green_wool",
+    "east": "dyenamics:block/spring_green_wool",
+    "west": "dyenamics:block/spring_green_wool",
+    "up": "dyenamics:block/spring_green_wool"
+  }
+}

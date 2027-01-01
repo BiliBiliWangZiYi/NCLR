@@ -1,0 +1,24 @@
+{
+  "display": {
+    "icon": {
+      "id": "cobblemon:poke_bait"
+    },
+    "title": {
+      "translate": "advancements.cobblemon.use_poke_bait"
+    },
+    "description": {
+      "translate": "advancements.cobblemon.use_poke_bait.description"
+    }
+  },
+  "parent": "cobblemon:catching/craft_rod",
+  "criteria": {
+    "use_poke_bait": {
+      "trigger": "minecraft:impossible"
+    }
+  },
+  "requirements": [
+    [
+      "use_poke_bait"
+    ]
+  ]
+}

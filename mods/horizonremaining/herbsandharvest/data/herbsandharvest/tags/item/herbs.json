@@ -1,0 +1,19 @@
+{
+  "replace": false,
+  "values": [
+    "herbsandharvest:fresh_basil",
+    "herbsandharvest:fresh_bay_leaf",
+    "herbsandharvest:fresh_chive",
+    "herbsandharvest:fresh_cilantro",
+    "herbsandharvest:fresh_dill",
+    "herbsandharvest:fresh_lemongrass",
+    "herbsandharvest:fresh_mint",
+    "herbsandharvest:fresh_mustard",
+    "herbsandharvest:fresh_oregano",
+    "herbsandharvest:fresh_parsley",
+    "herbsandharvest:fresh_peppercorn",
+    "herbsandharvest:fresh_rosemary",
+    "herbsandharvest:fresh_sage",
+    "herbsandharvest:fresh_thyme"
+  ]
+}

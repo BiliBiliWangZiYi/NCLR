@@ -1,0 +1,15 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    "minecraft:oak_slab",
+    "minecraft:oak_slab",
+    "minecraft:oak_slab",
+    "minecraft:oak_slab",
+    "merrymaking:roof_tiles"
+  ],
+  "result": {
+    "count": 4,
+    "id": "merrymaking:oak_roof_slab"
+  }
+}

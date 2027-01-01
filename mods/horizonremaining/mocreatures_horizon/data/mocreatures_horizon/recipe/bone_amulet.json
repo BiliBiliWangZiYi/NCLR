@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "CXC",
+    "XTX",
+    "CXC"
+  ],
+  "key": {
+    "C": "minecraft:bone",
+    "X": "minecraft:gold_nugget",
+    "T": "minecraft:ender_pearl"
+  },
+  "result": {
+    "id": "mocreatures_horizon:bone_amulet"
+  }
+}

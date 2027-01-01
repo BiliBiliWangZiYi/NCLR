@@ -1,0 +1,9 @@
+{
+  "parent": "minecraft:block/template_bed_head",
+  "textures": {
+    "particle": "dyenamics:block/cherenkov_wool",
+    "east": "dyenamics:block/cherenkov_wool",
+    "west": "dyenamics:block/cherenkov_wool",
+    "up": "dyenamics:block/cherenkov_wool"
+  }
+}

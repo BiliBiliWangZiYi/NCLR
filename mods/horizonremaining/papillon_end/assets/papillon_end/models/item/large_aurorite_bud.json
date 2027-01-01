@@ -1,0 +1,15 @@
+{
+  "parent": "papillon_end:item/aurorite_bud",
+  "textures": {
+    "layer0": "papillon_end:block/large_aurorite_bud"
+  },
+  "display": {
+    "fixed": {
+      "translation": [
+        0,
+        4,
+        0
+      ]
+    }
+  }
+}

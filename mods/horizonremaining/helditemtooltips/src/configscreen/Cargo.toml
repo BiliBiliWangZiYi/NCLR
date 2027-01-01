@@ -1,0 +1,11 @@
+[package]
+name = "helditemtooltips_configscreen"
+version = "0.1.0"
+edition = "2024"
+license = "LGPL-2.1-only AND MPL-2.0"
+
+[dependencies]
+horizon-mod-api = { path = "../../../../../crates/horizon-mod-api" }
+puzzleslib = { package = "helditemtooltips_puzzleslib", path = "../puzzleslib" }
+cloth = { package = "helditemtooltips_cloth", path = "../cloth" }
+

@@ -1,0 +1,6 @@
+{
+  "parent": "minecraft:block/cross",
+  "textures": {
+    "cross": "merrymaking:block/pine_wreath_white"
+  }
+}

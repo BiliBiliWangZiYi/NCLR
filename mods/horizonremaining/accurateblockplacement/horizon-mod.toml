@@ -1,0 +1,14 @@
+id = "accurateblockplacement"
+name = "Accurate Block Placement"
+version = "1.4.9-h1"
+authors = ["Clayborn, Flourick, KadTheHunter and contributors (original)", "ItsTheLemon (Horizon port)"]
+license = "MIT"
+ported_from = { id = "accurateblockplacement", version = "1.4.9+mc-26.3-26.4", license = "MIT", url = "https://github.com/hschwar/AccurateBlockPlacement-Reborn" }
+# Cloth Config's textures and language files (LGPL-3.0, src/cloth).
+namespaces = ["accurateblockplacement_cloth"]
+api = "0.2"
+side = "client"
+capabilities = ["registries"]
+description = "Places one block on every new spot you aim at while you hold the use button. Unofficial Horizon port of Accurate Block Placement by Clayborn, Flourick, KadTheHunter and contributors, https://github.com/KadTheHunter/AccurateBlockPlacement-Reborn."
+credits = "Original mod: Accurate Block Placement by Clayborn, Flourick, KadTheHunter and contributors, https://modrinth.com/mod/accurate-block-placement-reborn"
+homepage = "https://github.com/ItsTheLemon/horizon-accurate-block-placement"

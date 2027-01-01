@@ -1,0 +1,14 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "XXX",
+    "XXX"
+  ],
+  "key": {
+    "X": "mocreatures_horizon:wyvstone"
+  },
+  "result": {
+    "id": "mocreatures_horizon:wyvstone_wall",
+    "count": 6
+  }
+}

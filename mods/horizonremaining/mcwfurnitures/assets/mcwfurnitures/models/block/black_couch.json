@@ -1,0 +1,7 @@
+{
+  "parent": "mcwfurnitures:block/tpl_couch",
+  "textures": {
+    "mat": "mcwfurnitures:block/mat_black",
+    "particle": "mcwfurnitures:block/mat_black"
+  }
+}

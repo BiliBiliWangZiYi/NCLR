@@ -1,0 +1,36 @@
+{
+  "criteria": {
+    "glacier": {
+      "trigger": "minecraft:location",
+      "conditions": {
+        "player": {
+          "type": "minecraft:entity_properties",
+          "entity": "this",
+          "predicate": {
+            "minecraft:location": {
+              "biomes": "papillon_end:star_glacier"
+            }
+          }
+        }
+      }
+    }
+  },
+  "display": {
+    "icon": {
+      "id": "papillon_end:star_snow"
+    },
+    "title": {
+      "translate": "advancements.papillon_end.star_glacier.title"
+    },
+    "description": {
+      "translate": "advancements.papillon_end.star_glacier.description"
+    },
+    "frame": "task"
+  },
+  "requirements": [
+    [
+      "glacier"
+    ]
+  ],
+  "parent": "papillon_end:main/all_biomes"
+}

@@ -1,0 +1,19 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "redstone",
+  "key": {
+    "G": "#c:ingots/gold",
+    "I": "#c:ingots/iron",
+    "O": "minecraft:observer",
+    "W": "#c:glass_blocks/cheap"
+  },
+  "pattern": [
+    "IWI",
+    "IOI",
+    " G "
+  ],
+  "result": {
+    "count": 1,
+    "id": "advancedperipherals:memory_card"
+  }
+}

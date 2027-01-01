@@ -1,0 +1,12 @@
+id = "betterhurtcam"
+name = "BetterHurtCam"
+version = "1.15.0-h1"
+authors = ["uku (original)", "ItsTheLemon (Horizon port)"]
+license = "MIT"
+api = "0.2"
+side = "client"
+namespaces = ["betterhurtcam_ukulib"]
+capabilities = ["registries"]
+description = "Tones down, changes or turns off the camera tilt when you get hurt. Unofficial Horizon port of BetterHurtCam by uku3lig, https://github.com/uku3lig/betterhurtcam."
+credits = "Original mod: BetterHurtCam by uku3lig, https://modrinth.com/mod/betterhurtcam"
+homepage = "https://github.com/ItsTheLemon/horizon-better-hurt-cam"

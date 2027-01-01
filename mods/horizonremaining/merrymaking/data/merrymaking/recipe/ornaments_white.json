@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    "minecraft:red_dye",
+    "minecraft:yellow_dye",
+    "minecraft:green_dye",
+    "minecraft:white_dye",
+    "minecraft:iron_nugget",
+    "minecraft:clay_ball"
+  ],
+  "result": {
+    "count": 8,
+    "id": "merrymaking:ornaments_white"
+  }
+}

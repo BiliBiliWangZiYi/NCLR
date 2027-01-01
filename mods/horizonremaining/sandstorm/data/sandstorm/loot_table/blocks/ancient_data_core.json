@@ -1,0 +1,22 @@
+{
+  "type": "minecraft:block",
+  "pools": [
+    {
+      "bonus_rolls": 0.0,
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "sandstorm:tech_disc",
+          "weight": 80
+        },
+        {
+          "type": "minecraft:item",
+          "name": "sandstorm:advanced_refraction_lens",
+          "weight": 20
+        }
+      ],
+      "rolls": 1.0
+    }
+  ],
+  "random_sequence": "sandstorm:blocks/ancient_data_core"
+}

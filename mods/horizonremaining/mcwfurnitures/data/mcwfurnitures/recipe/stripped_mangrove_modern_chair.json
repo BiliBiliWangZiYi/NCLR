@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "group": "modern_chair",
+  "pattern": [
+    "BA",
+    "CC"
+  ],
+  "key": {
+    "A": "minecraft:stripped_mangrove_log",
+    "B": "minecraft:mangrove_slab",
+    "C": "minecraft:mangrove_fence"
+  },
+  "result": {
+    "count": 1,
+    "id": "mcwfurnitures:stripped_mangrove_modern_chair"
+  }
+}

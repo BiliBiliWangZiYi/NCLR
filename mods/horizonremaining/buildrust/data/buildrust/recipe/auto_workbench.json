@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    " g ",
+    "gwg",
+    " g "
+  ],
+  "key": {
+    "g": "buildrust:wooden_gear",
+    "w": "minecraft:crafting_table"
+  },
+  "result": {
+    "id": "buildrust:auto_workbench",
+    "count": 1
+  }
+}

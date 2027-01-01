@@ -1,0 +1,13 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    "merrymaking:gingerbread_dough",
+    "merrymaking:candy_cane",
+    "merrymaking:icing"
+  ],
+  "result": {
+    "count": 1,
+    "id": "merrymaking:mantel_deco_gingerbread_house"
+  }
+}

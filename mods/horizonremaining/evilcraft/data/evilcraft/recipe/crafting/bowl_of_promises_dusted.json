@@ -1,0 +1,12 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "ingredients": [
+    "evilcraft:bowl_of_promises_empty",
+    "evilcraft:dark_gem_crushed",
+    "evilcraft:dark_gem_crushed"
+  ],
+  "result": {
+    "id": "evilcraft:bowl_of_promises_dusted",
+    "count": 1
+  }
+}

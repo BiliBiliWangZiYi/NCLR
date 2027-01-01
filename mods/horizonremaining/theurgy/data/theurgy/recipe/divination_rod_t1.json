@@ -1,0 +1,17 @@
+{
+  "category": "misc",
+  "key": {
+    "G": "#c:glass_blocks",
+    "R": "#c:rods/wooden"
+  },
+  "pattern": [
+    " GR",
+    " RG",
+    "R  "
+  ],
+  "result": {
+    "count": 1,
+    "id": "theurgy:divination_rod_t1"
+  },
+  "type": "minecraft:crafting_shaped"
+}

@@ -1,0 +1,15 @@
+{
+  "type": "minecraft:block",
+  "pools": [
+    {
+      "rolls": 1,
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "dyenamics:amber_candle"
+        }
+      ]
+    }
+  ],
+  "random_sequence": "dyenamics:blocks/amber_candle_cake"
+}

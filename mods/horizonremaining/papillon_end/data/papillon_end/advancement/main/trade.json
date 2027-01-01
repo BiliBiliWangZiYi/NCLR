@@ -1,0 +1,34 @@
+{
+  "criteria": {
+    "traded": {
+      "trigger": "minecraft:villager_trade",
+      "conditions": {
+        "villager": {
+          "type": "minecraft:entity_properties",
+          "entity": "this",
+          "predicate": {
+            "minecraft:entity_type": "papillon_end:errant"
+          }
+        }
+      }
+    }
+  },
+  "display": {
+    "icon": {
+      "id": "papillon_end:ender_shard"
+    },
+    "title": {
+      "translate": "advancements.papillon_end.trade.title"
+    },
+    "description": {
+      "translate": "advancements.papillon_end.trade.description"
+    },
+    "frame": "task"
+  },
+  "requirements": [
+    [
+      "traded"
+    ]
+  ],
+  "parent": "papillon_end:main/hamlet"
+}

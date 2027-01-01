@@ -1,0 +1,12 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "group": "dyed_bed",
+  "ingredients": [
+    "#minecraft:beds",
+    "dyenamics:persimmon_dye"
+  ],
+  "result": {
+    "id": "dyenamics:persimmon_bed",
+    "count": 1
+  }
+}

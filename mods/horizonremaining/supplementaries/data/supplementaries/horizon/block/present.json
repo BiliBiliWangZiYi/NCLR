@@ -1,0 +1,23 @@
+{
+  "template": "minecraft:white_wool",
+  "item": true,
+  "properties": {
+    "hardness": 0.6,
+    "explosion_resistance": 0.6,
+    "sounds": "minecraft:white_wool",
+    "requires_tool": false,
+    "occludes": false
+  },
+  "state_properties": {
+    "packed": {
+      "type": "enum",
+      "values": [
+        "false",
+        "true"
+      ]
+    }
+  },
+  "default_state": {
+    "packed": "false"
+  }
+}

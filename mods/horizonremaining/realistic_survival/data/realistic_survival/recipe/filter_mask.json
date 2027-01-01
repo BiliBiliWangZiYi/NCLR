@@ -1,0 +1,13 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    "#minecraft:wool",
+    "minecraft:charcoal",
+    "minecraft:string"
+  ],
+  "result": {
+    "id": "realistic_survival:filter_mask",
+    "count": 1
+  }
+}

@@ -1,0 +1,22 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    "minecraft:cooked_beef",
+    "herbsandharvest:pinto_beans",
+    [
+      "herbsandharvest:barley",
+      "herbsandharvest:oats_item",
+      "herbsandharvest:rice_item",
+      "herbsandharvest:rye"
+    ],
+    "herbsandharvest:sour_cream",
+    "herbsandharvest:guacamole",
+    "herbsandharvest:tomato",
+    "herbsandharvest:onion"
+  ],
+  "result": {
+    "id": "herbsandharvest:burrito",
+    "count": 3
+  }
+}

@@ -1,0 +1,45 @@
+{
+  "display": {
+    "icon": {
+      "id": "cobblemon:exp_candy_xl"
+    },
+    "title": {
+      "translate": "advancements.cobblemon.use_exp_candy"
+    },
+    "description": {
+      "translate": "advancements.cobblemon.use_exp_candy.description"
+    }
+  },
+  "parent": "cobblemon:agriculture/place_campfire_pot",
+  "criteria": {
+    "use_rare_candy": {
+      "trigger": "minecraft:impossible"
+    },
+    "use_xl_candy": {
+      "trigger": "minecraft:impossible"
+    },
+    "use_l_candy": {
+      "trigger": "minecraft:impossible"
+    },
+    "use_m_candy": {
+      "trigger": "minecraft:impossible"
+    },
+    "use_s_candy": {
+      "trigger": "minecraft:impossible"
+    },
+    "use_xs_candy": {
+      "trigger": "minecraft:impossible"
+    }
+  },
+  "requirements": [
+    [
+      "use_rare_candy",
+      "use_xl_candy",
+      "use_l_candy",
+      "use_m_candy",
+      "use_s_candy",
+      "use_xs_candy"
+    ]
+  ],
+  "sends_telemetry_event": false
+}

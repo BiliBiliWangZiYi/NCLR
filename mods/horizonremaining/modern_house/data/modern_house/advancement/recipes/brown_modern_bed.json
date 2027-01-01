@@ -1,0 +1,1 @@
+{"parent":"minecraft:recipes/root","criteria":{"tem":{"trigger":"minecraft:inventory_changed","conditions":{"items":[{"items":"minecraft:brown_wool"}]}}},"requirements":[["tem"]],"rewards":{"recipes":["modern_house:brown_modern_bed"]}}
