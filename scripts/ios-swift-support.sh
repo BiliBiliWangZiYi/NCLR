@@ -83,7 +83,7 @@ nclr_compile_ios_sources() {
         fi
         if grep -Fq '#import "NCLRDownloadCenter.h"' "$source" ||
             grep -Fq '#import "NCLRMultiplayerRooms.h"' "$source"; then
-            swift_sources+=("$ROOT/ios/NCLRDownloadCenter.swift" "$ROOT/ios/NCLRCommunitySession.swift"
+            swift_sources+=("$ROOT/ios/NCLRDownloadCenter.swift" "$ROOT/ios/NCLRCommunitySession.swift" "$ROOT/ios/NCLRCommunityInbox.swift"
                 "$ROOT/ios/NCLRCommunityViews.swift" "$ROOT/ios/NCLRProjectConversation.swift")
         fi
         if grep -Fq '#import "NCLRMultiplayerRooms.h"' "$source"; then

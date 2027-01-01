@@ -49,7 +49,7 @@ fi
 
 if grep -Eq '^[[:space:]]*#[[:space:]]*import[[:space:]]*[<"]NCLRDownloadCenter[.]h[>"]' "$MAIN_SOURCE"; then
     test -s "$ROOT/ios/NCLRDownloadCenter.swift"
-    for unit in NCLRCommunitySession NCLRCommunityViews NCLRProjectConversation; do
+    for unit in NCLRCommunitySession NCLRCommunityInbox NCLRCommunityViews NCLRProjectConversation; do
         test -s "$ROOT/ios/$unit.swift"
     done
     test -s "$ROOT/ios/NCLRDownloadCenter.h"

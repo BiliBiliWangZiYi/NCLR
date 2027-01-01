@@ -2504,6 +2504,124 @@ struct NCLRAccountNavigation<Content: View>: View {
     }
 }
 
+// Notification links use the same account, install paths and permission checks
+// as the download center. Going back returns to the existing inbox scroll position.
+struct InboxContext {
+    let gameHome: String
+    let resourceHome: String
+    let version: String
+    let colors: [String: UIColor]
+
+    var palette: NCLRAccountPalette {
+        NCLRAccountPalette(canvas: colors["canvas"] ?? .systemGroupedBackground,
+            surface: colors["surface"] ?? .secondarySystemGroupedBackground,
+            accent: colors["accent"] ?? .systemTeal, foreground: colors["toolbarForeground"] ?? .label,
+            secondary: colors["body"] ?? .secondaryLabel)
+    }
+}
+
+struct NCLRInboxDestination: View {
+    let target: InboxMessage.Destination
+    let context: InboxContext
+    let owner: UUID
+    @State private var configured = false
+    @ObservedObject private var session = NCLRCommunitySession.shared
+    @StateObject private var model = NCLRDownloadCenterModel()
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        let palette = context.palette
+        NCLRResourceNavigation(model: model, palette: palette) {
+            if session.generation == owner, session.user != nil {
+                destination(palette)
+                    .foregroundStyle(palette.foreground)
+                    .background { palette.canvas.ignoresSafeArea() }
+                    .toolbar {
+                        ToolbarItem(placement: .navigationBarLeading) {
+                            Button("返回通知") { dismiss() }.accessibilityIdentifier("nclr.inbox.back")
+                        }
+                    }
+            }
+        }
+        .onAppear {
+            guard !configured else { return }
+            configured = true
+            model.configure(gameHome: context.gameHome, resourceHome: context.resourceHome.isEmpty ? nil : context.resourceHome,
+                            gameVersion: context.version, initialCategory: NCLRResourceKind.mods.rawValue, route: nil)
+        }
+        .onChange(of: session.generation) { _ in dismiss() }
+    }
+
+    @ViewBuilder private func destination(_ palette: NCLRAccountPalette) -> some View {
+        switch target {
+        case let .profile(username):
+            if let member = NCLRCommunityMember(["username": username]) {
+                NCLRProfileView(member: member, model: model, palette: palette)
+            } else { Text("该用户不可见。") }
+        case let .project(slug):
+            project(slug, palette: palette)
+        case let .discussion(slug, comment):
+            project(slug, palette: palette, tab: .discussion, comment: comment)
+        case let .activity(id, comment):
+            CommunityDiscussion(slug: id, project: "社区动态", palette: palette, open: model.openProfile,
+                                activity: true, comment: comment) {
+                InboxLookup(id: id, path: "feed", authenticated: false, parse: NCLRProfileActivity.init) { post in
+                    NCLRActivityCard(item: post, showAuthor: true, model: model, palette: palette)
+                }
+            }
+            .padding(.horizontal, 16).padding(.bottom, 6)
+            .navigationTitle("动态讨论").navigationBarTitleDisplayMode(.inline)
+        case let .feedback(slug, thread):
+            if let thread {
+                InboxLookup(id: thread, path: "projects/\(slug)/feedback", authenticated: true,
+                            parse: CommunityFeedback.init) { item in
+                    CommunityFeedbackThread(item: item, project: slug, palette: palette, open: model.openProfile)
+                }
+            } else {
+                project(slug, palette: palette, tab: .feedback)
+            }
+        }
+    }
+
+    private func project(_ slug: String, palette: NCLRAccountPalette, tab: NCLRResourceDetailView.Tab = .details,
+                         comment: String? = nil) -> some View {
+        let resource = NCLRResource(id: slug, slug: slug, kind: .mods, name: slug, summary: "", author: nil,
+            iconURL: nil, projectURL: nil, categoryName: nil, downloads: nil, updatedAt: nil, gameVersions: [])
+        return NCLRResourceDetailView(resource: resource, model: model, palette: palette,
+            tab: tab, comment: comment, returnToInbox: { dismiss() })
+    }
+}
+
+private struct InboxLookup<Row: Identifiable, Content: View>: View where Row.ID == String {
+    let id: String
+    @StateObject private var pages: CommunityPages<Row>
+    @ViewBuilder let content: (Row) -> Content
+
+    init(id: String, path: String, authenticated: Bool, parse: @escaping (CommunityJSON) -> Row?,
+         @ViewBuilder content: @escaping (Row) -> Content) {
+        self.id = id
+        self.content = content
+        _pages = StateObject(wrappedValue: CommunityPages(path, authenticated: authenticated) { raw, _ in parse(raw) })
+    }
+
+    var body: some View {
+        Group {
+            if let row = pages.items.first(where: { $0.id == id }) {
+                content(row)
+            } else {
+                VStack {
+                    if pages.page > 0, !pages.hasMore, !pages.loading, pages.error == nil {
+                        Text("该内容已删除或不可见。").font(.subheadline)
+                    }
+                    CommunityPageFooter(pages: pages, empty: "")
+                }
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+            }
+        }
+        .task { if pages.page == 0 { await pages.locate(id) } }
+    }
+}
+
 private struct NCLRResourceNavigation<Content: View>: View {
     @ObservedObject var model: NCLRDownloadCenterModel
     let palette: NCLRAccountPalette
@@ -3940,7 +4058,20 @@ private struct NCLRResourceDetailView: View {
     @ObservedObject private var session = NCLRCommunitySession.shared
     @Environment(\.dismiss) private var dismiss
     @State private var tab = Tab.details
-    private enum Tab { case details, discussion, feedback }
+    enum Tab { case details, discussion, feedback }
+    private let comment: String?
+    private let returnToInbox: (() -> Void)?
+
+    init(resource: NCLRResource, model: NCLRDownloadCenterModel, palette: NCLRAccountPalette,
+         tab: Tab = .details, comment: String? = nil, returnToInbox: (() -> Void)? = nil) {
+        self.resource = resource
+        self.model = model
+        self.palette = palette
+        _tab = State(initialValue: tab)
+        self.comment = comment
+        self.returnToInbox = returnToInbox
+    }
+
     private var project: NCLRResource { model.detail(for: resource)?.resource ?? resource }
 
     var body: some View {
@@ -3963,7 +4094,7 @@ private struct NCLRResourceDetailView: View {
                         switch tab {
                         case .details: content
                         case .discussion:
-                            CommunityDiscussion(slug: resource.slug, project: project.name, palette: palette, open: model.openProfile)
+                            CommunityDiscussion(slug: resource.slug, project: project.name, palette: palette, open: model.openProfile, comment: comment)
                                 .id(session.generation).padding(.horizontal, 16).padding(.bottom, 6)
                         case .feedback:
                             CommunityFeedbackList(slug: resource.slug, project: project.name, palette: palette) { item in
@@ -4013,7 +4144,7 @@ private struct NCLRResourceDetailView: View {
 
     private func projectHeader(compact: Bool) -> some View {
         HStack(spacing: compact ? 5 : 10) {
-            Button { dismiss() } label: {
+            Button { if let returnToInbox { returnToInbox() } else { dismiss() } } label: {
                 Image(systemName: "chevron.left").font(.headline).frame(width: 44, height: 44)
                     .background(palette.surface, in: Circle())
             }.accessibilityLabel("返回").accessibilityIdentifier("nclr.community.back")

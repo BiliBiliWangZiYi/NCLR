@@ -1338,7 +1338,10 @@ private struct LauncherPage: View {
                         }
                         .frame(width: cardWidth * 2 + 8)
                         if !model.flag("appearancePreview") {
-                            HomeNoticeButton(store: .shared, colorScheme: interfaceColorScheme)
+                            HomeNoticeButton(store: .shared, colorScheme: interfaceColorScheme,
+                                context: InboxContext(gameHome: model.text("gameHome"),
+                                    resourceHome: model.text("resourceHome"), version: model.text("gameVersion"),
+                                    colors: model.colors))
                                 .frame(height: compactStats ? 46 : 56)
                         } else {
                             Color.clear.frame(width: 44, height: 44)

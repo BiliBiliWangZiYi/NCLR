@@ -29,19 +29,19 @@ private enum CommunityDraft: Identifiable {
     }
 
     @MainActor
-    func send(_ text: String, category: CommunityFeedbackCategory, slug: String) async throws {
+    func send(_ text: String, category: CommunityFeedbackCategory, scope: String) async throws {
         let session = NCLRCommunitySession.shared
         switch self {
         case .comment:
-            try await session.write("projects/\(slug)/comments", "POST", ["body": text])
+            try await session.write("\(scope)/comments", "POST", ["body": text])
         case let .reply(post):
-            try await session.write("projects/\(slug)/comments", "POST", ["body": text, "parent": post.id])
+            try await session.write("\(scope)/comments", "POST", ["body": text, "parent": post.id])
         case let .edit(post):
             try await session.write("comments/\(post.id)", "PATCH", ["body": text])
         case let .report(post):
             try await session.write("reports", "POST", ["kind": "comment", "target": post.id, "reason": text])
         case .feedback:
-            try await session.write("projects/\(slug)/feedback", "POST", ["body": text, "category": category.rawValue])
+            try await session.write("\(scope)/feedback", "POST", ["body": text, "category": category.rawValue])
         case let .followUp(id):
             try await session.write("feedback/\(id)", "POST", ["body": text])
         }
@@ -50,7 +50,7 @@ private enum CommunityDraft: Identifiable {
 
 private struct CommunityComposer: View {
     let draft: CommunityDraft
-    let slug: String
+    let scope: String
     let project: String
     let palette: NCLRAccountPalette
     let completed: (String) -> Void
@@ -125,7 +125,7 @@ private struct CommunityComposer: View {
             defer { task = nil }
             guard session.generation == id, !Task.isCancelled else { return }
             do {
-                try await draft.send(message, category: category, slug: slug)
+                try await draft.send(message, category: category, scope: scope)
                 guard session.generation == id, !Task.isCancelled else { return }
                 completed(message)
                 dismiss()
@@ -207,8 +207,10 @@ private struct CommunityWriteBar: View {
     }
 }
 
-struct CommunityDiscussion: View {
-    let slug: String
+struct CommunityDiscussion<Header: View>: View {
+    @ViewBuilder private let header: () -> Header
+    private let scope: String
+    @State private var focus: String?
     let project: String
     let palette: NCLRAccountPalette
     let open: (String) -> Void
@@ -219,12 +221,17 @@ struct CommunityDiscussion: View {
     @State private var deleting: CommunityPost?
     @State private var message: String?
 
-    init(slug: String, project: String, palette: NCLRAccountPalette, open: @escaping (String) -> Void) {
-        self.slug = slug
+    init(slug: String, project: String, palette: NCLRAccountPalette, open: @escaping (String) -> Void,
+         activity: Bool = false, comment: String? = nil,
+         @ViewBuilder header: @escaping () -> Header = { EmptyView() }) {
+        self.header = header
+        let scope = (activity ? "feed/" : "projects/") + slug
+        self.scope = scope
+        _focus = State(initialValue: comment)
         self.project = project
         self.palette = palette
         self.open = open
-        _pages = StateObject(wrappedValue: CommunityPages("projects/\(slug)/comments", authenticated: false) {
+        _pages = StateObject(wrappedValue: CommunityPages(scope + "/comments", authenticated: false) {
             raw, _ in CommunityPost(raw)
         })
     }
@@ -233,36 +240,37 @@ struct CommunityDiscussion: View {
         VStack(spacing: 8) {
             ScrollView {
                 LazyVStack(spacing: 10) {
-                    ForEach(CommunityPost.threads(pages.items)) { thread in
-                        VStack(alignment: .leading, spacing: 6) {
-                            comment(thread.root, nested: false)
-                            ForEach(thread.replies) { post in
-                                VStack(alignment: .leading, spacing: 4) {
-                                    if let parent = post.parent, parent != thread.id,
-                                       let target = thread.replies.first(where: { $0.id == parent }) {
-                                        Text("回复 @\(target.username)").font(.caption).foregroundStyle(palette.secondary)
-                                    }
-                                    comment(post, nested: true)
-                                }.padding(.horizontal, 9).padding(.vertical, 5).background(palette.foreground.opacity(0.055),
-                                    in: RoundedRectangle(cornerRadius: 12)).padding(.leading, 44)
+                    header()
+                    if let focus {
+                        if let item = pages.items.first(where: { $0.id == focus }) {
+                            comment(item, nested: false)
+                                .padding(.horizontal, 13).padding(.vertical, 10).communityPanel(palette)
+                        } else {
+                            CommunityPageFooter(pages: pages, empty: "找不到这条评论")
+                            if !pages.hasMore && !pages.loading && !pages.items.isEmpty {
+                                Text("这条评论已删除或不可见。").font(.footnote).foregroundStyle(palette.secondary)
                             }
-                        }.padding(.horizontal, 13).padding(.vertical, 10).communityPanel(palette)
+                        }
+                        Button("查看全部评论") { self.focus = nil }
+                            .communityButton(palette).accessibilityIdentifier("nclr.inbox.allComments")
+                    } else {
+                        threads
                     }
-                    CommunityPageFooter(pages: pages, empty: pages.disabled ? "该项目已关闭评论" : "还没有评论，来分享你的体验吧。")
                 }
-            }.refreshable { await pages.load() }
+            }.refreshable { await reloadComments() }
             if !pages.disabled {
                 CommunityWriteBar(palette: palette, followUp: false) { compose(.comment) }
             }
         }.buttonStyle(.plain)
-        .task { if pages.page == 0 { await pages.load() } }
+        .task { if pages.page == 0 { await reloadComments() } }
         .sheet(isPresented: $login) { CommunityLoginView(palette: palette) }
         .sheet(item: $draft) { draft in
-            CommunityComposer(draft: draft, slug: slug, project: project, palette: palette) { text in
+            CommunityComposer(draft: draft, scope: scope, project: project, palette: palette) { text in
                 switch draft {
                 case .report: message = "举报已提交。"
                 case .edit(var post): post.body = text; pages.update(post)
                 default:
+                    focus = nil
                     if pages.hasMore { message = "评论已发布，可在讨论末尾查看。" }
                     else { Task { await pages.refreshThroughLastPage() } }
                 }
@@ -276,12 +284,37 @@ struct CommunityDiscussion: View {
         .communityError($message)
     }
 
+    private func reloadComments() async {
+        if let focus { await pages.locate(focus) }
+        else { await pages.load() }
+    }
+
+    @ViewBuilder private var threads: some View {
+        ForEach(CommunityPost.threads(pages.items)) { thread in
+            VStack(alignment: .leading, spacing: 6) {
+                comment(thread.root, nested: false)
+                ForEach(thread.replies) { post in
+                    VStack(alignment: .leading, spacing: 4) {
+                        if let parent = post.parent, parent != thread.id,
+                           let target = thread.replies.first(where: { $0.id == parent }) {
+                            Text("回复 @\(target.username)").font(.caption).foregroundStyle(palette.secondary)
+                        }
+                        comment(post, nested: true)
+                    }.padding(.horizontal, 9).padding(.vertical, 5).background(palette.foreground.opacity(0.055),
+                        in: RoundedRectangle(cornerRadius: 12)).padding(.leading, 44)
+                }
+            }.padding(.horizontal, 13).padding(.vertical, 10).communityPanel(palette)
+        }
+        CommunityPageFooter(pages: pages, empty: pages.disabled ? "该项目已关闭评论" : "还没有评论，来分享你的体验吧。")
+    }
+
     private func delete(_ post: CommunityPost) {
         let id = session.generation
         Task {
             guard id == session.generation else { return }
             do {
                 try await session.write("comments/\(post.id)", "DELETE")
+                if focus == post.id { focus = nil }
                 pages.remove(post.id)
                 await pages.refreshThroughLastPage()
             } catch { message = error.localizedDescription }
@@ -400,7 +433,7 @@ struct CommunityFeedbackList: View {
             }.buttonStyle(.plain)
                 .task { await pages.load() }
                 .sheet(isPresented: $creating) {
-                    CommunityComposer(draft: .feedback, slug: slug, project: project, palette: palette) { _ in
+                    CommunityComposer(draft: .feedback, scope: "projects/\(slug)", project: project, palette: palette) { _ in
                         filter = nil
                         Task { await pages.load() }
                     }
@@ -511,7 +544,7 @@ struct CommunityFeedbackThread: View {
             }
         }
         .sheet(isPresented: $writing) {
-            CommunityComposer(draft: .followUp(item.id), slug: "", project: project, palette: palette) { _ in
+            CommunityComposer(draft: .followUp(item.id), scope: "", project: project, palette: palette) { _ in
                 Task { await pages.refreshThroughLastPage() }
             }
         }

@@ -202,7 +202,8 @@ private struct CommunityCredentials: Codable {
 @MainActor
 @objc(NCLRCommunitySession)
 final class NCLRCommunitySession: NSObject, ObservableObject {
-    static let shared = NCLRCommunitySession(vault: CommunityKeychain(), configuration: .ephemeral)
+    static let shared = NCLRCommunitySession(vault: CommunityKeychain(), configuration: .ephemeral,
+        inboxDirectory: FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask).first)
     @Published private(set) var user: CommunityUser?
     @Published private(set) var generation = UUID()
     @Published private(set) var offline = false
@@ -218,6 +219,7 @@ final class NCLRCommunitySession: NSObject, ObservableObject {
 
     private let vault: CommunityVault
     private let http: URLSession
+    private let inboxDirectory: URL?
     private var slot = ""
     private var credentials: CommunityCredentials?
     private var pending = [String: Task<CommunityCredentials, Error>]()
@@ -231,7 +233,9 @@ final class NCLRCommunitySession: NSObject, ObservableObject {
     private var pathMonitor: NWPathMonitor?
     private var unavailable = false
 
-    init(vault: CommunityVault, configuration: URLSessionConfiguration, monitor: Bool = true) {
+    init(vault: CommunityVault, configuration: URLSessionConfiguration, monitor: Bool = true,
+         inboxDirectory: URL? = nil) {
+        self.inboxDirectory = inboxDirectory
         self.vault = vault
         configuration.urlCache = nil
         configuration.httpCookieStorage = nil
@@ -288,6 +292,33 @@ final class NCLRCommunitySession: NSObject, ObservableObject {
         let key = Self.key(player)
         if key == slot { reset() }
         try? vault.store(nil, for: key)
+        clearInboxFile(key)
+    }
+
+    // Use the game account slot, never the user's name or bearer token, for the file name.
+    private func inboxFile(_ key: String) -> URL? {
+        inboxDirectory?.appendingPathComponent("nclr-inbox-v1-\(key).json")
+    }
+
+    var currentInboxFile: URL? { credentials == nil ? nil : inboxFile(slot) }
+
+    private func clearInboxFile(_ key: String) {
+        if let url = inboxFile(key) { try? FileManager.default.removeItem(at: url) }
+    }
+
+    // The inbox owns its private cache. Acknowledgements must not evict public
+    // project details or fall back to an old, unread copy in the generic GET cache.
+    func notifications(page: Int, owner: UUID) async throws -> CommunityJSON {
+        try check(owner)
+        if unavailable { throw CommunityError.offline }
+        return try await authorized("v1/notifications", page: page)
+    }
+
+    func acknowledgeNotification(_ id: String?, owner: UUID) async throws {
+        try check(owner)
+        if unavailable { throw CommunityError.offline }
+        let body: CommunityJSON = id.map { ["id": $0] } ?? ["all": true]
+        _ = try await authorized("v1/notifications/read", method: "POST", body: body)
     }
 
     // Capture the previous account before replacing credentials. A delayed
@@ -333,6 +364,7 @@ final class NCLRCommunitySession: NSObject, ObservableObject {
 
     private func expire() {
         try? vault.store(nil, for: slot)
+        clearInboxFile(slot)
         reset()
         authMessage = CommunityError.expired.localizedDescription
     }
@@ -423,6 +455,7 @@ final class NCLRCommunitySession: NSObject, ObservableObject {
         guard let identity else { throw CommunityError.invalid }
         let pair = try CommunityCredentials(response, user: identity)
         try vault.store(JSONEncoder().encode(pair), for: slot)
+        clearInboxFile(slot)
         reset()
         credentials = pair
         user = pair.user
@@ -432,6 +465,7 @@ final class NCLRCommunitySession: NSObject, ObservableObject {
         let old = credentials
         let rotating = pending[slot]
         try vault.store(nil, for: slot)
+        clearInboxFile(slot)
         let room = takeRoom()
         reset()
         guard let old else { return }
@@ -813,6 +847,18 @@ final class CommunityPages<Row: Identifiable>: ObservableObject {
             if case CommunityError.http(401...404, _) = error { clear() }
             failedPage = page == 0 ? 1 : number
             self.error = error.localizedDescription
+        }
+    }
+
+    // The website has paged lists but no single-comment, single-post or
+    // feedback-header lookup. Bound automatic work and leave paging available.
+    func locate(_ id: Row.ID) async {
+        await load()
+        while !Task.isCancelled, error == nil, !cached, hasMore, page < 3,
+              !items.contains(where: { $0.id == id }) {
+            let before = page
+            await next()
+            if page == before { break }
         }
     }
 
