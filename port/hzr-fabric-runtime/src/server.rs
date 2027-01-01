@@ -12,10 +12,14 @@ use std::collections::{BTreeMap, BTreeSet};
 const SERVER: &str = "net/minecraft/server/MinecraftServer";
 const SERVER_LEVEL: &str = "net/minecraft/server/level/ServerLevel";
 const SERVER_PLAYER: &str = "net/minecraft/server/level/ServerPlayer";
+const SERVER_PLAYER_GAME_MODE: &str = "net/minecraft/server/level/ServerPlayerGameMode";
 const CONNECTION: &str = "net/minecraft/server/network/ServerGamePacketListenerImpl";
 const PACKET_SENDER: &str = "net/fabricmc/fabric/api/networking/v1/PacketSender";
 const SERVER_CTX: &str = "net/fabricmc/fabric/api/networking/v1/ServerPlayNetworking$Context";
 const PLAYER_LIST: &str = "net/minecraft/server/players/PlayerList";
+const RELOADABLE_RESOURCES: &str = "net/minecraft/server/ReloadableServerResources";
+const BLOCK_STATE_BASE: &str = "net/minecraft/world/level/block/state/BlockBehaviour$BlockStateBase";
+const ENTITY_CALLBACKS: &str = "net/minecraft/server/level/ServerLevel$EntityCallbacks";
 const INTERACTION_RESULT: &str = "net/minecraft/world/InteractionResult";
 const HAND: &str = "net/minecraft/world/InteractionHand";
 const DIRECTION: &str = "net/minecraft/core/Direction";
@@ -519,17 +523,92 @@ fn mixin_hook_key(target: &str, method: &str, point: &str) -> Option<&'static st
         _ => return None,
     };
     Some(match (target, method) {
-        ("net/minecraft/server/MinecraftServer", "tickServer") => {
+        (SERVER, "tickServer") => {
             if direction { "server_tick_start" } else { "server_tick_end" }
         }
-        ("net/minecraft/server/MinecraftServer", "stopServer") => {
+        (SERVER, "stopServer") => {
             if direction { "server_stop_start" } else { "server_stop_end" }
         }
-        ("net/minecraft/server/level/ServerLevel", "tick") => {
+        (SERVER, "runServer") => {
+            if direction { "server_run_start" } else { "server_run_end" }
+        }
+        (SERVER, "reloadResources") => {
+            if direction { "data_reload_start" } else { "data_reload_end" }
+        }
+        (RELOADABLE_RESOURCES, "updateComponentsAndStaticRegistryTags") => {
+            if direction { "tags_loaded_start" } else { "tags_loaded_end" }
+        }
+        (SERVER_LEVEL, "tick") => {
             if direction { "level_tick_start" } else { "level_tick_end" }
         }
-        ("net/minecraft/server/level/ServerPlayer", "tick") => {
+        (SERVER_LEVEL, "close") => {
+            if direction { "level_unload_start" } else { "level_unload_end" }
+        }
+        (SERVER_PLAYER, "tick") => {
             if direction { "player_tick_start" } else { "player_tick_end" }
+        }
+        (SERVER_PLAYER, "restoreFrom") => {
+            if direction { "player_clone_start" } else { "player_clone_end" }
+        }
+        (SERVER_PLAYER, "die") => {
+            if direction { "player_death_start" } else { "player_death_end" }
+        }
+        (SERVER_PLAYER, "hurtServer") => {
+            if direction { "player_damage_start" } else { "player_damage_end" }
+        }
+        (PLAYER_LIST, "placeNewPlayer") => {
+            if direction { "player_join_start" } else { "player_join_end" }
+        }
+        (PLAYER_LIST, "remove") => {
+            if direction { "player_leave_start" } else { "player_leave_end" }
+        }
+        (PLAYER_LIST, "respawn") => {
+            if direction { "player_respawn_start" } else { "player_respawn_end" }
+        }
+        (SERVER_PLAYER_GAME_MODE, "useItemOn") => {
+            if direction { "use_block_start" } else { "use_block_end" }
+        }
+        (SERVER_PLAYER_GAME_MODE, "useItem") => {
+            if direction { "use_item_start" } else { "use_item_end" }
+        }
+        (SERVER_PLAYER_GAME_MODE, "handleBlockBreakAction") => {
+            if direction { "attack_block_start" } else { "attack_block_end" }
+        }
+        (SERVER_PLAYER_GAME_MODE, "destroyBlock") => {
+            if direction { "block_break_start" } else { "block_break_end" }
+        }
+        (CONNECTION, "handleInteract") => {
+            if direction { "use_entity_start" } else { "use_entity_end" }
+        }
+        (PLAYER, "attack") => {
+            if direction { "player_attack_start" } else { "player_attack_end" }
+        }
+        ("net/minecraft/world/item/ItemStack", "use") => {
+            if direction { "item_stack_use_start" } else { "item_stack_use_end" }
+        }
+        ("net/minecraft/world/item/ItemStack", "useOn") => {
+            if direction { "item_stack_use_on_start" } else { "item_stack_use_on_end" }
+        }
+        (BLOCK_STATE_BASE, "useItemOn" | "useWithoutItem") => {
+            if direction { "block_state_use_start" } else { "block_state_use_end" }
+        }
+        (LIVING_ENTITY, "hurtServer") => {
+            if direction { "living_damage_start" } else { "living_damage_end" }
+        }
+        (LIVING_ENTITY, "die") => {
+            if direction { "living_death_start" } else { "living_death_end" }
+        }
+        (ENTITY, "hurtServer") => {
+            if direction { "entity_hurt_start" } else { "entity_hurt_end" }
+        }
+        (ENTITY, "tick") => {
+            if direction { "entity_tick_start" } else { "entity_tick_end" }
+        }
+        (ENTITY_CALLBACKS, "onTrackingStart") => {
+            if direction { "entity_load_start" } else { "entity_load_end" }
+        }
+        (ENTITY_CALLBACKS, "onTrackingEnd") => {
+            if direction { "entity_unload_start" } else { "entity_unload_end" }
         }
         _ => return None,
     })
@@ -610,15 +689,19 @@ pub(super) fn load_mixin_hooks(
         let target_desc = format!("L{};", meta.target);
         let mut params = Vec::new();
         let mut arg_index = 0usize;
+        let mut receiver_param = injector == "modify_receiver";
         for arg in &signature.args {
-            if *arg == target_desc {
-                params.push(MixinParam::Target);
-            } else if *arg == "Lorg/spongepowered/asm/mixin/injection/callback/CallbackInfo;" {
+            if *arg == "Lorg/spongepowered/asm/mixin/injection/callback/CallbackInfo;" {
                 params.push(MixinParam::Callback { returnable: false });
             } else if *arg == "Lorg/spongepowered/asm/mixin/injection/callback/CallbackInfoReturnable;" {
                 params.push(MixinParam::Callback { returnable: true });
             } else if arg.ends_with("/Operation;") || arg.ends_with("Operation;") && arg.contains("mixin") {
                 params.push(MixinParam::Operation);
+            } else if receiver_param {
+                params.push(MixinParam::Target);
+                receiver_param = false;
+            } else if *arg == target_desc {
+                params.push(MixinParam::Target);
             } else if arg.starts_with('[') || arg.starts_with('L') || matches!(*arg, "Z" | "B" | "C" | "S" | "I" | "J" | "F" | "D") {
                 params.push(MixinParam::Arg(arg_index));
                 arg_index += 1;
@@ -3147,6 +3230,7 @@ fn mixin_invoke(
 struct MixinBefore {
     skip: Option<Value>,
     args: Option<Vec<Value>>,
+    receiver: Option<Value>,
 }
 
 fn mixin_before(
@@ -3156,15 +3240,17 @@ fn mixin_before(
     hooks: &[ServerMixinHook],
     target: Value,
     args: &[Value],
+    return_desc: &str,
 ) -> Result<MixinBefore> {
-    let mut out = MixinBefore { skip: None, args: None };
+    let mut out = MixinBefore { skip: None, args: None, receiver: None };
     let mut current = args.to_vec();
+    let mut receiver = target;
     h.server.mixin_depth += 1;
     let result: Result<()> = (|| {
         for hook in hooks {
             let before = match hook.injector.as_str() {
                 "inject" => matches!(hook.point.as_str(), "HEAD" | "INVOKE" | "INVOKE_ASSIGN" | "INVOKE_STRING" | "FIELD" | "NEW" | "CONSTANT" | "JUMP"),
-                "overwrite" | "redirect" | "wrap_method" | "modify_arg" | "modify_args" | "modify_variable" | "modify_constant" | "modify_receiver" => true,
+                "overwrite" | "redirect" | "wrap_method" | "modify_arg" | "modify_args" | "modify_variable" | "modify_constant" | "modify_receiver" | "wrap_with_condition" => true,
                 _ => false,
             };
             if !before {
@@ -3176,7 +3262,7 @@ fn mixin_before(
                 backend: backend.as_deref_mut().map(|b| &mut *b).unwrap_or(&mut null),
             };
             let (value, callback_value, cancelled) =
-                mixin_invoke(vm, &mut call, hook, target, &current, Null)?;
+                mixin_invoke(vm, &mut call, hook, receiver, &current, Null)?;
             match hook.injector.as_str() {
                 "inject" => {
                     if cancelled {
@@ -3192,13 +3278,24 @@ fn mixin_before(
                     out.skip = Some(value);
                     break;
                 }
+                "wrap_with_condition" => {
+                    if !value.boolean().unwrap_or(true) {
+                        out.skip = Some(Value::default_for(return_desc).unwrap_or(Null));
+                        break;
+                    }
+                }
                 "redirect" => {
                     if value != Null || !hook.descriptor.ends_with(")V") {
                         out.skip = Some(value);
                         break;
                     }
                 }
-                "modify_arg" | "modify_variable" | "modify_constant" | "modify_receiver" => {
+                "modify_receiver" => {
+                    if value != Null {
+                        receiver = value;
+                    }
+                }
+                "modify_arg" | "modify_variable" | "modify_constant" => {
                     if value != Null {
                         let index = hook
                             .params
@@ -3224,6 +3321,9 @@ fn mixin_before(
     result?;
     if out.skip.is_none() && current != args {
         out.args = Some(current);
+    }
+    if receiver != target {
+        out.receiver = Some(receiver);
     }
     Ok(out)
 }
@@ -3344,6 +3444,41 @@ fn mixin_member_dispatch(
     }
 }
 
+#[derive(Default)]
+struct MixinEventOutcome {
+    cancelled: bool,
+    value: Option<Value>,
+}
+
+fn server_mixin_event_outcome(
+    vm: &mut Vm,
+    h: &mut ServerCall,
+    key: &str,
+    target: Value,
+    args: &[Value],
+    current: Value,
+) -> Result<MixinEventOutcome> {
+    let hooks = h.server.mixin_hooks.get(key).cloned().unwrap_or_default();
+    if hooks.is_empty() {
+        return Ok(MixinEventOutcome::default());
+    }
+    let mut out = MixinEventOutcome::default();
+    for hook in hooks {
+        let (_, return_value, cancelled) = mixin_invoke(vm, h, &hook, target, args, current)?;
+        if cancelled {
+            out.cancelled = true;
+        }
+        if let Some(value) = return_value {
+            out.value = Some(value);
+        }
+        if out.cancelled && !hook.cancellable {
+            // A cancelled tick/stop callback stops the remaining handlers of the same point.
+            break;
+        }
+    }
+    Ok(out)
+}
+
 fn server_mixin_event(
     vm: &mut Vm,
     h: &mut ServerCall,
@@ -3351,23 +3486,41 @@ fn server_mixin_event(
     target: Value,
     args: &[Value],
 ) -> Result<()> {
-    let hooks = h.server.mixin_hooks.get(key).cloned().unwrap_or_default();
-    if hooks.is_empty() {
-        return Ok(());
-    }
-    let mut cancel = false;
-    for hook in hooks {
-        let (_, return_value, cancelled) = mixin_invoke(vm, h, &hook, target, args, Null)?;
-        if cancelled {
-            cancel = true;
-        }
-        let _ = return_value;
-        if cancel && !hook.cancellable {
-            // A cancelled tick/stop callback stops the remaining handlers of the same point.
-            break;
-        }
-    }
-    Ok(())
+    server_mixin_event_outcome(vm, h, key, target, args, Null).map(|_| ())
+}
+
+fn interaction_value(vm: &mut Vm, result: ServerInteractionResult) -> Result<Value> {
+    vm.intern(INTERACTION_RESULT, result.as_str())
+}
+
+fn player_list_object(vm: &mut Vm, server: Value) -> Result<Value> {
+    let list = vm.alloc(PLAYER_LIST)?;
+    vm.set(list, "#server", server)?;
+    Ok(list)
+}
+
+fn player_game_mode_object(vm: &mut Vm, player: Value, level: Value) -> Result<Value> {
+    let game_mode = vm.alloc(SERVER_PLAYER_GAME_MODE)?;
+    vm.set(game_mode, "player", player)?;
+    vm.set(game_mode, "level", level)?;
+    vm.set(game_mode, "#player", player)?;
+    vm.set(game_mode, "#level", level)?;
+    Ok(game_mode)
+}
+
+fn connection_object(vm: &mut Vm, server: Value, player: Value) -> Result<Value> {
+    let connection = vm.alloc(CONNECTION)?;
+    vm.set(connection, "player", player)?;
+    vm.set(connection, "#player", player)?;
+    vm.set(connection, "#server", server)?;
+    Ok(connection)
+}
+
+fn entity_callbacks_object(vm: &mut Vm, level: Value) -> Result<Value> {
+    let callbacks = vm.alloc(ENTITY_CALLBACKS)?;
+    vm.set(callbacks, "this$0", level)?;
+    vm.set(callbacks, "#level", level)?;
+    Ok(callbacks)
 }
 
 fn config_listener_object(vm: &mut Vm, server: Value, connection: u128) -> Result<Value> {
@@ -3451,6 +3604,9 @@ impl Runtime {
             let vm = &mut self.vm;
             let h = &mut call;
             let server = ensure_server(h, vm, dedicated)?;
+            if phase == "starting" {
+                server_mixin_event(vm, h, "server_run_start", server, &[])?;
+            }
             if phase == "stopping" {
                 server_mixin_event(vm, h, "server_stop_start", server, &[])?;
             }
@@ -3458,6 +3614,7 @@ impl Runtime {
             server_event(vm, h, &key, &[server])?;
             if phase == "stopped" {
                 server_mixin_event(vm, h, "server_stop_end", server, &[])?;
+                server_mixin_event(vm, h, "server_run_end", server, &[])?;
                 h.server.active = false;
                 h.server.players.clear();
                 h.server.entities.clear();
@@ -3584,10 +3741,13 @@ impl Runtime {
             set_intern(vm, sender, "#uuid", "java/util/UUID", &format!("{:032x}", info.uuid))?;
             vm.set(sender, "#player", player)?;
             vm.set(sender, "#server", server)?;
+            let list = player_list_object(vm, server)?;
+            server_mixin_event(vm, h, "player_join_start", list, &[Null, player, Null])?;
             let key = format!("{PLAY}.JOIN");
             server_event(vm, h, &key, &[listener, sender, server])?;
             let key = format!("{PLAYER_EVENTS}.JOIN");
             server_event(vm, h, &key, &[player])?;
+            server_mixin_event(vm, h, "player_join_end", list, &[Null, player, Null])?;
             Ok(())
         };
         self.collect(&[])?;
@@ -3616,12 +3776,15 @@ impl Runtime {
             vm.set(listener, "#player", player)?;
             vm.set(listener, "player", player)?;
             vm.set(listener, "#server", server)?;
+            let list = player_list_object(vm, server)?;
+            server_mixin_event(vm, h, "player_leave_start", list, &[player])?;
             let key = format!("{PLAY}.DISCONNECT");
             server_event(vm, h, &key, &[listener, server])?;
             let key = format!("{PLAYER_EVENTS}.LEAVE");
             server_event(vm, h, &key, &[player])?;
             h.server.players.remove(&info.uuid);
             h.server.entities.remove(&info.entity_id);
+            server_mixin_event(vm, h, "player_leave_end", list, &[player])?;
             Ok(())
         };
         self.collect(&[])?;
@@ -3668,42 +3831,99 @@ impl Runtime {
                 cache_state(vm, level, pos, block_state)?;
             }
             vm.set(pos_value, "#state", block_state)?;
-            let key = format!("{USE_BLOCK}.EVENT");
-            let mut result = call_interaction(h, vm, &key, &[p, level, hand, hit])?;
-            if result == ServerInteractionResult::Pass {
-                if let Some(block) = state_block(vm, block_state) {
-                    let kind = vm.kind(block)?.to_owned();
-                    if let Some(method) = find_override(vm, &kind, "useItemOn", BLOCK_USE_ITEM_ON) {
-                        let stack = held_stack(vm, p)?;
-                        let value = vm.call(
-                            h,
-                            block,
-                            &method,
-                            &[stack, block_state, level, pos_value, p, hand, hit],
-                        )?;
-                        result = interaction_result(vm, value);
-                    } else if let Some(method) =
-                        find_override(vm, &kind, "useWithoutItem", BLOCK_USE_WITHOUT_ITEM)
-                    {
-                        let value = vm.call(
-                            h,
-                            block,
-                            &method,
-                            &[block_state, level, pos_value, p, hit],
-                        )?;
-                        result = interaction_result(vm, value);
-                    } else if let Some(method) =
-                        find_override(vm, &kind, "use", BLOCK_USE_OLD)
-                    {
-                        let value = vm.call(
-                            h,
-                            block,
-                            &method,
-                            &[block_state, level, pos_value, p, hand, hit],
-                        )?;
-                        result = interaction_result(vm, value);
+            let held = held_stack(vm, p)?;
+            let game_mode = player_game_mode_object(vm, p, level)?;
+            let mut result = ServerInteractionResult::Pass;
+            let start = server_mixin_event_outcome(
+                vm,
+                h,
+                "use_block_start",
+                game_mode,
+                &[p, level, held, hand, hit],
+                Null,
+            )?;
+            let block_start = server_mixin_event_outcome(
+                vm,
+                h,
+                "block_state_use_start",
+                block_state,
+                &[held, level, p, hand, hit],
+                Null,
+            )?;
+            let mut overridden = false;
+            for outcome in [&start, &block_start] {
+                if let Some(value) = outcome.value {
+                    result = interaction_result(vm, value);
+                    overridden = true;
+                    break;
+                }
+                if outcome.cancelled {
+                    result = ServerInteractionResult::Pass;
+                    overridden = true;
+                    break;
+                }
+            }
+            if !overridden {
+                let key = format!("{USE_BLOCK}.EVENT");
+                result = call_interaction(h, vm, &key, &[p, level, hand, hit])?;
+                if result == ServerInteractionResult::Pass {
+                    if let Some(block) = state_block(vm, block_state) {
+                        let kind = vm.kind(block)?.to_owned();
+                        if let Some(method) = find_override(vm, &kind, "useItemOn", BLOCK_USE_ITEM_ON) {
+                            let value = vm.call(
+                                h,
+                                block,
+                                &method,
+                                &[held, block_state, level, pos_value, p, hand, hit],
+                            )?;
+                            result = interaction_result(vm, value);
+                        } else if let Some(method) =
+                            find_override(vm, &kind, "useWithoutItem", BLOCK_USE_WITHOUT_ITEM)
+                        {
+                            let value = vm.call(
+                                h,
+                                block,
+                                &method,
+                                &[block_state, level, pos_value, p, hit],
+                            )?;
+                            result = interaction_result(vm, value);
+                        } else if let Some(method) =
+                            find_override(vm, &kind, "use", BLOCK_USE_OLD)
+                        {
+                            let value = vm.call(
+                                h,
+                                block,
+                                &method,
+                                &[block_state, level, pos_value, p, hand, hit],
+                            )?;
+                            result = interaction_result(vm, value);
+                        }
                     }
                 }
+            }
+            let current = interaction_value(vm, result)?;
+            let end = server_mixin_event_outcome(
+                vm,
+                h,
+                "use_block_end",
+                game_mode,
+                &[p, level, held, hand, hit],
+                current,
+            )?;
+            if let Some(value) = end.value {
+                result = interaction_result(vm, value);
+            }
+            let current = interaction_value(vm, result)?;
+            let block_end = server_mixin_event_outcome(
+                vm,
+                h,
+                "block_state_use_end",
+                block_state,
+                &[held, level, p, hand, hit],
+                current,
+            )?;
+            if let Some(value) = block_end.value {
+                result = interaction_result(vm, value);
             }
             result
         };
@@ -3747,15 +3967,45 @@ impl Runtime {
                 cache_state(vm, level, pos, block_state)?;
             }
             vm.set(pos_value, "#state", block_state)?;
-            let key = format!("{ATTACK_BLOCK}.EVENT");
-            let mut result = call_interaction(h, vm, &key, &[p, level, hand, pos_value, dir])?;
-            if result == ServerInteractionResult::Pass {
-                if let Some(block) = state_block(vm, block_state) {
-                    let kind = vm.kind(block)?.to_owned();
-                    if let Some(method) = find_override(vm, &kind, "attack", BLOCK_ATTACK) {
-                        let _ = vm.call(h, block, &method, &[block_state, level, pos_value, p])?;
+            let game_mode = player_game_mode_object(vm, p, level)?;
+            let mixin_args = [pos_value, Null, dir, I(0), I(0)];
+            let start = server_mixin_event_outcome(
+                vm,
+                h,
+                "attack_block_start",
+                game_mode,
+                &mixin_args,
+                Null,
+            )?;
+            let overridden = start.value.is_some() || start.cancelled;
+            let mut result = match start.value {
+                Some(value) => interaction_result(vm, value),
+                None if start.cancelled => ServerInteractionResult::Fail,
+                None => ServerInteractionResult::Pass,
+            };
+            if !overridden {
+                let key = format!("{ATTACK_BLOCK}.EVENT");
+                result = call_interaction(h, vm, &key, &[p, level, hand, pos_value, dir])?;
+                if result == ServerInteractionResult::Pass {
+                    if let Some(block) = state_block(vm, block_state) {
+                        let kind = vm.kind(block)?.to_owned();
+                        if let Some(method) = find_override(vm, &kind, "attack", BLOCK_ATTACK) {
+                            let _ = vm.call(h, block, &method, &[block_state, level, pos_value, p])?;
+                        }
                     }
                 }
+            }
+            let current = interaction_value(vm, result)?;
+            let end = server_mixin_event_outcome(
+                vm,
+                h,
+                "attack_block_end",
+                game_mode,
+                &mixin_args,
+                current,
+            )?;
+            if let Some(value) = end.value {
+                result = interaction_result(vm, value);
             }
             result
         };
@@ -3800,19 +4050,76 @@ impl Runtime {
                 }
             }
             let hand = vm.intern(HAND, hand_name(hand))?;
-            let key = format!("{USE_ITEM}.EVENT");
-            let mut result = call_interaction(h, vm, &key, &[p, level, hand])?;
-            if result == ServerInteractionResult::Pass {
-                let stack = held_stack(vm, p)?;
-                if let Some(item) = vm.obj(stack).ok().and_then(|obj| obj.get("#item")) {
-                    if item != Null && item != Void {
-                        let kind = vm.kind(item)?.to_owned();
-                        if let Some(method) = find_override(vm, &kind, "use", ITEM_USE) {
-                            let value = vm.call(h, item, &method, &[level, p, hand])?;
-                            result = interaction_result(vm, value);
+            let held = held_stack(vm, p)?;
+            let game_mode = player_game_mode_object(vm, p, level)?;
+            let start = server_mixin_event_outcome(
+                vm,
+                h,
+                "use_item_start",
+                game_mode,
+                &[p, level, held],
+                Null,
+            )?;
+            let item_start = server_mixin_event_outcome(
+                vm,
+                h,
+                "item_stack_use_start",
+                held,
+                &[level, p, hand],
+                Null,
+            )?;
+            let mut result = ServerInteractionResult::Pass;
+            let mut overridden = false;
+            for outcome in [&start, &item_start] {
+                if let Some(value) = outcome.value {
+                    result = interaction_result(vm, value);
+                    overridden = true;
+                    break;
+                }
+                if outcome.cancelled {
+                    result = ServerInteractionResult::Pass;
+                    overridden = true;
+                    break;
+                }
+            }
+            if !overridden {
+                let key = format!("{USE_ITEM}.EVENT");
+                result = call_interaction(h, vm, &key, &[p, level, hand])?;
+                if result == ServerInteractionResult::Pass {
+                    if let Some(item) = vm.obj(held).ok().and_then(|obj| obj.get("#item")) {
+                        if item != Null && item != Void {
+                            let kind = vm.kind(item)?.to_owned();
+                            if let Some(method) = find_override(vm, &kind, "use", ITEM_USE) {
+                                let value = vm.call(h, item, &method, &[level, p, hand])?;
+                                result = interaction_result(vm, value);
+                            }
                         }
                     }
                 }
+            }
+            let current = interaction_value(vm, result)?;
+            let end = server_mixin_event_outcome(
+                vm,
+                h,
+                "use_item_end",
+                game_mode,
+                &[p, level, held],
+                current,
+            )?;
+            if let Some(value) = end.value {
+                result = interaction_result(vm, value);
+            }
+            let current = interaction_value(vm, result)?;
+            let item_end = server_mixin_event_outcome(
+                vm,
+                h,
+                "item_stack_use_end",
+                held,
+                &[level, p, hand],
+                current,
+            )?;
+            if let Some(value) = item_end.value {
+                result = interaction_result(vm, value);
             }
             result
         };
@@ -3860,33 +4167,67 @@ impl Runtime {
             vm.set(hit, "#entity", target)?;
             let loc = vec3_object(vm, 0.0, 0.0, 0.0)?; vm.set(hit, "#location", loc)?;
             set_intern(vm, hit, "#type", HIT_TYPE, "ENTITY")?;
-            let key = format!("{USE_ENTITY}.EVENT");
-            let mut result = call_interaction(h, vm, &key, &[p, level, hand, target, hit])?;
-            if result == ServerInteractionResult::Pass {
-                let kind = vm.kind(target)?.to_owned();
-                if let Some(method) = find_override(vm, &kind, "interact", ENTITY_INTERACT) {
-                    let value = if method.desc.contains("Lnet/minecraft/world/phys/Vec3;") {
-                        let location = vec3_object(vm, 0.0, 0.0, 0.0)?;
-                        vm.call(h, target, &method, &[p, hand, location])?
-                    } else {
-                        vm.call(h, target, &method, &[p, hand])?
-                    };
-                    result = interaction_result(vm, value);
-                }
+            let connection = connection_object(vm, server, p)?;
+            let packet = vm.alloc("net/minecraft/network/protocol/game/ServerboundInteractPacket")?;
+            vm.set(packet, "#entity", target)?;
+            vm.set(packet, "#player", p)?;
+            let start = server_mixin_event_outcome(
+                vm,
+                h,
+                "use_entity_start",
+                connection,
+                &[packet],
+                Null,
+            )?;
+            let mut result = ServerInteractionResult::Pass;
+            let mut overridden = false;
+            if let Some(value) = start.value {
+                result = interaction_result(vm, value);
+                overridden = true;
+            } else if start.cancelled {
+                overridden = true;
             }
-            if result == ServerInteractionResult::Pass {
-                let stack = held_stack(vm, p)?;
-                if let Some(item) = vm.obj(stack).ok().and_then(|obj| obj.get("#item")) {
-                    if item != Null && item != Void {
-                        let kind = vm.kind(item)?.to_owned();
-                        if let Some(method) =
-                            find_override(vm, &kind, "interactLivingEntity", ITEM_INTERACT_LIVING)
-                        {
-                            let value = vm.call(h, item, &method, &[stack, p, target, hand])?;
-                            result = interaction_result(vm, value);
+            if !overridden {
+                let key = format!("{USE_ENTITY}.EVENT");
+                result = call_interaction(h, vm, &key, &[p, level, hand, target, hit])?;
+                if result == ServerInteractionResult::Pass {
+                    let kind = vm.kind(target)?.to_owned();
+                    if let Some(method) = find_override(vm, &kind, "interact", ENTITY_INTERACT) {
+                        let value = if method.desc.contains("Lnet/minecraft/world/phys/Vec3;") {
+                            let location = vec3_object(vm, 0.0, 0.0, 0.0)?;
+                            vm.call(h, target, &method, &[p, hand, location])?
+                        } else {
+                            vm.call(h, target, &method, &[p, hand])?
+                        };
+                        result = interaction_result(vm, value);
+                    }
+                }
+                if result == ServerInteractionResult::Pass {
+                    let stack = held_stack(vm, p)?;
+                    if let Some(item) = vm.obj(stack).ok().and_then(|obj| obj.get("#item")) {
+                        if item != Null && item != Void {
+                            let kind = vm.kind(item)?.to_owned();
+                            if let Some(method) =
+                                find_override(vm, &kind, "interactLivingEntity", ITEM_INTERACT_LIVING)
+                            {
+                                let value = vm.call(h, item, &method, &[stack, p, target, hand])?;
+                                result = interaction_result(vm, value);
+                            }
                         }
                     }
                 }
+            }
+            let current = interaction_value(vm, result)?;
+            let end = server_mixin_event_outcome(
+                vm,
+                h,
+                "use_entity_end",
+                connection,
+                &[packet],
+                current,
+            )?;
+            if let Some(value) = end.value {
+                result = interaction_result(vm, value);
             }
             result
         };
@@ -3923,13 +4264,28 @@ impl Runtime {
             cache_state(vm, level, pos, state)?;
             vm.set(pos_value, "#state", state)?;
             let be = block_entity_object(vm, pos_value, state, level, "minecraft:air")?;
-            let key = format!("{BLOCK_BREAK}.BEFORE");
-            let mut allow = true;
-            for handler in event_handlers(h, &key) {
-                let value = vm.apply(h, handler, &[level, p, pos_value, state, be])?;
-                if !value.boolean().unwrap_or(true) {
-                    allow = false;
-                    break;
+            let game_mode = player_game_mode_object(vm, p, level)?;
+            let mixin_start = server_mixin_event_outcome(
+                vm,
+                h,
+                "block_break_start",
+                game_mode,
+                &[pos_value],
+                Null,
+            )?;
+            let mut allow = match mixin_start.value {
+                Some(value) => value.boolean().unwrap_or(true),
+                None if mixin_start.cancelled => false,
+                None => true,
+            };
+            if allow {
+                let key = format!("{BLOCK_BREAK}.BEFORE");
+                for handler in event_handlers(h, &key) {
+                    let value = vm.apply(h, handler, &[level, p, pos_value, state, be])?;
+                    if !value.boolean().unwrap_or(true) {
+                        allow = false;
+                        break;
+                    }
                 }
             }
             if allow {
@@ -4005,6 +4361,15 @@ impl Runtime {
             for handler in event_handlers(h, &key) {
                 vm.apply(h, handler, &[level, p, pos_value, state, be])?;
             }
+            let game_mode = player_game_mode_object(vm, p, level)?;
+            let _ = server_mixin_event_outcome(
+                vm,
+                h,
+                "block_break_end",
+                game_mode,
+                &[pos_value],
+                I(!canceled as i32),
+            )?;
             key
         };
         let _ = key;
@@ -4077,27 +4442,56 @@ impl Runtime {
             }
             vm.set(pos_value, "#state", block_state)?;
             let held = held_stack(vm, p)?;
+            let ctx = vm.alloc(USE_ON_CONTEXT)?;
+            vm.set(ctx, "#level", level)?;
+            vm.set(ctx, "#player", p)?;
+            vm.set(ctx, "#hand", hand)?;
+            vm.set(ctx, "#stack", held)?;
+            vm.set(ctx, "#hit", hit)?;
+            vm.set(ctx, "#pos", pos_value)?;
+            let direction = vm.intern(DIRECTION, direction_from(face))?;
+            vm.set(ctx, "#direction", direction)?;
+            let location = vec3_object(vm, hit_location[0], hit_location[1], hit_location[2])?;
+            vm.set(ctx, "#location", location)?;
+            vm.set(ctx, "#inside", I(inside as i32))?;
+            let start = server_mixin_event_outcome(
+                vm,
+                h,
+                "item_stack_use_on_start",
+                held,
+                &[ctx],
+                Null,
+            )?;
             let mut result = ServerInteractionResult::Pass;
-            if let Some(item) = vm.obj(held).ok().and_then(|obj| obj.get("#item")) {
-                if item != Null && item != Void {
-                    let kind = vm.kind(item)?.to_owned();
-                    if let Some(method) = find_override(vm, &kind, "useOn", ITEM_USE_ON) {
-                        let ctx = vm.alloc(USE_ON_CONTEXT)?;
-                        vm.set(ctx, "#level", level)?;
-                        vm.set(ctx, "#player", p)?;
-                        vm.set(ctx, "#hand", hand)?;
-                        vm.set(ctx, "#stack", held)?;
-                        vm.set(ctx, "#hit", hit)?;
-                        vm.set(ctx, "#pos", pos_value)?;
-                        let direction = vm.intern(DIRECTION, direction_from(face))?;
-                        vm.set(ctx, "#direction", direction)?;
-                        let location = vec3_object(vm, hit_location[0], hit_location[1], hit_location[2])?;
-                        vm.set(ctx, "#location", location)?;
-                        vm.set(ctx, "#inside", I(inside as i32))?;
-                        let value = vm.call(h, item, &method, &[ctx])?;
-                        result = interaction_result(vm, value);
+            let mut overridden = false;
+            if let Some(value) = start.value {
+                result = interaction_result(vm, value);
+                overridden = true;
+            } else if start.cancelled {
+                overridden = true;
+            }
+            if !overridden {
+                if let Some(item) = vm.obj(held).ok().and_then(|obj| obj.get("#item")) {
+                    if item != Null && item != Void {
+                        let kind = vm.kind(item)?.to_owned();
+                        if let Some(method) = find_override(vm, &kind, "useOn", ITEM_USE_ON) {
+                            let value = vm.call(h, item, &method, &[ctx])?;
+                            result = interaction_result(vm, value);
+                        }
                     }
                 }
+            }
+            let current = interaction_value(vm, result)?;
+            let end = server_mixin_event_outcome(
+                vm,
+                h,
+                "item_stack_use_on_end",
+                held,
+                &[ctx],
+                current,
+            )?;
+            if let Some(value) = end.value {
+                result = interaction_result(vm, value);
             }
             result
         };
@@ -4219,15 +4613,33 @@ impl Runtime {
             let level = server_level(h, vm, server, dimension)?;
             let target = entity_object(vm, h, entity, server, level)?;
             sync_entity_position(vm, h.backend, target)?;
+            let start = server_mixin_event_outcome(
+                vm,
+                h,
+                "entity_tick_start",
+                target,
+                &[],
+                Null,
+            )?;
             let kind = vm.kind(target)?.to_owned();
             let mut called = false;
-            if let Some(method) = find_override(vm, &kind, "tick", &["()V"]) {
-                let _ = vm.call(h, target, &method, &[])?;
-                called = true;
-            } else if let Some(method) = find_override(vm, &kind, "baseTick", &["()V"]) {
-                let _ = vm.call(h, target, &method, &[])?;
-                called = true;
+            if !start.cancelled {
+                if let Some(method) = find_override(vm, &kind, "tick", &["()V"]) {
+                    let _ = vm.call(h, target, &method, &[])?;
+                    called = true;
+                } else if let Some(method) = find_override(vm, &kind, "baseTick", &["()V"]) {
+                    let _ = vm.call(h, target, &method, &[])?;
+                    called = true;
+                }
             }
+            let _ = server_mixin_event_outcome(
+                vm,
+                h,
+                "entity_tick_end",
+                target,
+                &[],
+                Null,
+            )?;
             called
         };
         self.collect(&[])?;
@@ -4261,20 +4673,52 @@ impl Runtime {
             let level = server_level(h, vm, server, dimension)?;
             let victim = entity_object(vm, h, entity, server, level)?;
             let source = damage_source_object(vm, h, damage, server, level)?;
-            let kind = vm.kind(victim)?.to_owned();
-            if let Some(method) = find_override(vm, &kind, "hurtServer", ENTITY_HURT) {
-                let value = vm.call(h, victim, &method, &[level, source, F(amount)])?;
+            let args = [level, source, F(amount)];
+            let start = server_mixin_event_outcome(
+                vm,
+                h,
+                "entity_hurt_start",
+                victim,
+                &args,
+                Null,
+            )?;
+            let mut result = if let Some(value) = start.value {
                 Some(value.boolean().unwrap_or(true))
-            } else if let Some(method) = find_override(vm, &kind, "hurt", ENTITY_HURT) {
-                let value = if method.desc.contains("ServerLevel") {
-                    vm.call(h, victim, &method, &[level, source, F(amount)])?
-                } else {
-                    vm.call(h, victim, &method, &[source, F(amount)])?
-                };
-                Some(value.boolean().unwrap_or(true))
+            } else if start.cancelled {
+                Some(false)
             } else {
                 None
+            };
+            if result.is_none() {
+                let kind = vm.kind(victim)?.to_owned();
+                if let Some(method) = find_override(vm, &kind, "hurtServer", ENTITY_HURT) {
+                    let value = vm.call(h, victim, &method, &[level, source, F(amount)])?;
+                    result = Some(value.boolean().unwrap_or(true));
+                } else if let Some(method) = find_override(vm, &kind, "hurt", ENTITY_HURT) {
+                    let value = if method.desc.contains("ServerLevel") {
+                        vm.call(h, victim, &method, &[level, source, F(amount)])?
+                    } else {
+                        vm.call(h, victim, &method, &[source, F(amount)])?
+                    };
+                    result = Some(value.boolean().unwrap_or(true));
+                }
             }
+            let current = match result {
+                Some(value) => I(value as i32),
+                None => Null,
+            };
+            let end = server_mixin_event_outcome(
+                vm,
+                h,
+                "entity_hurt_end",
+                victim,
+                &args,
+                current,
+            )?;
+            if let Some(value) = end.value {
+                result = Some(value.boolean().unwrap_or(true));
+            }
+            result
         };
         self.collect(&[])?;
         Ok(result)
@@ -4442,10 +4886,13 @@ impl Runtime {
             let server = ensure_server(h, vm, dedicated)?;
             let level = server_level(h, vm, server, dimension)?;
             let value = entity_object(vm, h, entity, server, level)?;
+            let callbacks = entity_callbacks_object(vm, level)?;
+            let _ = server_mixin_event(vm, h, "entity_load_start", callbacks, &[value])?;
             let key = format!("{ENTITY_EVENTS}.ENTITY_LOAD");
             for handler in event_handlers(h, &key) {
                 vm.apply(h, handler, &[value, level])?;
             }
+            let _ = server_mixin_event(vm, h, "entity_load_end", callbacks, &[value])?;
         }
         self.collect(&[])?;
         Ok(())
@@ -4473,10 +4920,13 @@ impl Runtime {
             let server = ensure_server(h, vm, dedicated)?;
             let level = server_level(h, vm, server, dimension)?;
             let value = entity_object(vm, h, entity, server, level)?;
+            let callbacks = entity_callbacks_object(vm, level)?;
+            let _ = server_mixin_event(vm, h, "entity_unload_start", callbacks, &[value])?;
             let key = format!("{ENTITY_EVENTS}.ENTITY_UNLOAD");
             for handler in event_handlers(h, &key) {
                 vm.apply(h, handler, &[value, level])?;
             }
+            let _ = server_mixin_event(vm, h, "entity_unload_end", callbacks, &[value])?;
             h.server.entities.remove(&entity.id);
         }
         self.collect(&[])?;
@@ -4556,22 +5006,59 @@ impl Runtime {
             let level = server_level(h, vm, server, dimension)?;
             let victim = entity_object(vm, h, entity, server, level)?;
             let source = damage_source_object(vm, h, damage, server, level)?;
-            let key = format!("{LIVING_EVENTS}.ALLOW_DAMAGE");
-            let mut allow = true;
-            let kind = vm.kind(victim)?.to_owned();
-            if let Some(method) = find_override(vm, &kind, "hurtServer", ENTITY_HURT) {
-                let answer = vm.call(h, victim, &method, &[level, source, F(amount)])?;
-                if !answer.boolean().unwrap_or(true) {
-                    allow = false;
+            let player_target = entity.kind == "minecraft:player"
+                || h.server.players.values().any(|p| {
+                    vm.obj(*p).ok().and_then(|o| o.get("#id")) == Some(I(entity.id))
+                });
+            let args = [level, source, F(amount)];
+            let mut start = server_mixin_event_outcome(
+                vm,
+                h,
+                "living_damage_start",
+                victim,
+                &args,
+                Null,
+            )?;
+            if player_target {
+                let player_start = server_mixin_event_outcome(
+                    vm,
+                    h,
+                    "player_damage_start",
+                    victim,
+                    &args,
+                    Null,
+                )?;
+                start.cancelled |= player_start.cancelled;
+                if player_start.value.is_some() {
+                    start.value = player_start.value;
                 }
-            } else if let Some(method) = find_override(vm, &kind, "hurt", ENTITY_HURT) {
-                let answer = if method.desc.contains("ServerLevel") {
-                    vm.call(h, victim, &method, &[level, source, F(amount)])?
-                } else {
-                    vm.call(h, victim, &method, &[source, F(amount)])?
-                };
-                if !answer.boolean().unwrap_or(true) {
-                    allow = false;
+            }
+            let mut allow = true;
+            let mut overridden = false;
+            if let Some(value) = start.value {
+                allow = value.boolean().unwrap_or(true);
+                overridden = true;
+            } else if start.cancelled {
+                allow = false;
+                overridden = true;
+            }
+            let key = format!("{LIVING_EVENTS}.ALLOW_DAMAGE");
+            if !overridden {
+                let kind = vm.kind(victim)?.to_owned();
+                if let Some(method) = find_override(vm, &kind, "hurtServer", ENTITY_HURT) {
+                    let answer = vm.call(h, victim, &method, &[level, source, F(amount)])?;
+                    if !answer.boolean().unwrap_or(true) {
+                        allow = false;
+                    }
+                } else if let Some(method) = find_override(vm, &kind, "hurt", ENTITY_HURT) {
+                    let answer = if method.desc.contains("ServerLevel") {
+                        vm.call(h, victim, &method, &[level, source, F(amount)])?
+                    } else {
+                        vm.call(h, victim, &method, &[source, F(amount)])?
+                    };
+                    if !answer.boolean().unwrap_or(true) {
+                        allow = false;
+                    }
                 }
             }
             if allow {
@@ -4628,6 +5115,30 @@ impl Runtime {
                     &[victim, source, F(original), F(amount), I(blocked as i32)],
                 )?;
             }
+            let player_target = entity.kind == "minecraft:player"
+                || h.server.players.values().any(|p| {
+                    vm.obj(*p).ok().and_then(|o| o.get("#id")) == Some(I(entity.id))
+                });
+            let args = [level, source, F(amount)];
+            let current = I(!blocked as i32);
+            let _ = server_mixin_event_outcome(
+                vm,
+                h,
+                "living_damage_end",
+                victim,
+                &args,
+                current,
+            )?;
+            if player_target {
+                let _ = server_mixin_event_outcome(
+                    vm,
+                    h,
+                    "player_damage_end",
+                    victim,
+                    &args,
+                    current,
+                )?;
+            }
         }
         self.collect(&[])?;
         Ok(())
@@ -4660,21 +5171,58 @@ impl Runtime {
             let level = server_level(h, vm, server, dimension)?;
             let victim = entity_object(vm, h, entity, server, level)?;
             let source = damage_source_object(vm, h, damage, server, level)?;
-            let mut keys = vec![format!("{LIVING_EVENTS}.ALLOW_DEATH")];
-            if entity.kind == "minecraft:player" || h.server.players.values().any(|p| vm.obj(*p).ok().and_then(|o| o.get("#id")) == Some(I(entity.id))) {
-                keys.push(format!("{PLAYER_EVENTS}.ALLOW_DEATH"));
+            let player_target = entity.kind == "minecraft:player"
+                || h.server.players.values().any(|p| {
+                    vm.obj(*p).ok().and_then(|o| o.get("#id")) == Some(I(entity.id))
+                });
+            let args = [source];
+            let mut start = server_mixin_event_outcome(
+                vm,
+                h,
+                "living_death_start",
+                victim,
+                &args,
+                Null,
+            )?;
+            if player_target {
+                let player_start = server_mixin_event_outcome(
+                    vm,
+                    h,
+                    "player_death_start",
+                    victim,
+                    &args,
+                    Null,
+                )?;
+                start.cancelled |= player_start.cancelled;
+                if player_start.value.is_some() {
+                    start.value = player_start.value;
+                }
             }
             let mut allow = true;
-            for key in keys {
-                for handler in event_handlers(h, &key) {
-                    let answer = vm.apply(h, handler, &[victim, source, F(amount)])?;
-                    if !answer.boolean().unwrap_or(true) {
-                        allow = false;
+            let mut overridden = false;
+            if let Some(value) = start.value {
+                allow = value.boolean().unwrap_or(true);
+                overridden = true;
+            } else if start.cancelled {
+                allow = false;
+                overridden = true;
+            }
+            if !overridden {
+                let mut keys = vec![format!("{LIVING_EVENTS}.ALLOW_DEATH")];
+                if player_target {
+                    keys.push(format!("{PLAYER_EVENTS}.ALLOW_DEATH"));
+                }
+                for key in keys {
+                    for handler in event_handlers(h, &key) {
+                        let answer = vm.apply(h, handler, &[victim, source, F(amount)])?;
+                        if !answer.boolean().unwrap_or(true) {
+                            allow = false;
+                            break;
+                        }
+                    }
+                    if !allow {
                         break;
                     }
-                }
-                if !allow {
-                    break;
                 }
             }
             allow
@@ -4712,6 +5260,29 @@ impl Runtime {
             for handler in event_handlers(h, &key) {
                 vm.apply(h, handler, &[victim, source])?;
             }
+            let player_target = entity.kind == "minecraft:player"
+                || h.server.players.values().any(|p| {
+                    vm.obj(*p).ok().and_then(|o| o.get("#id")) == Some(I(entity.id))
+                });
+            let args = [source];
+            let _ = server_mixin_event_outcome(
+                vm,
+                h,
+                "living_death_end",
+                victim,
+                &args,
+                Null,
+            )?;
+            if player_target {
+                let _ = server_mixin_event_outcome(
+                    vm,
+                    h,
+                    "player_death_end",
+                    victim,
+                    &args,
+                    Null,
+                )?;
+            }
         }
         self.collect(&[])?;
         Ok(())
@@ -4743,9 +5314,28 @@ impl Runtime {
             let new_player = player_object(vm, h, new, server, level)?;
             let old_level = server_level(h, vm, server, &old.dimension)?;
             let old_player = player_snapshot_object(vm, old, server, old_level)?;
-            let key = format!("{PLAYER_EVENTS}.COPY_FROM");
-            for handler in event_handlers(h, &key) {
-                vm.apply(h, handler, &[new_player, old_player, I(alive as i32)])?;
+            let args = [old_player, I(alive as i32)];
+            let start = server_mixin_event_outcome(
+                vm,
+                h,
+                "player_clone_start",
+                new_player,
+                &args,
+                Null,
+            )?;
+            if !start.cancelled {
+                let key = format!("{PLAYER_EVENTS}.COPY_FROM");
+                for handler in event_handlers(h, &key) {
+                    vm.apply(h, handler, &[new_player, old_player, I(alive as i32)])?;
+                }
+                let _ = server_mixin_event_outcome(
+                    vm,
+                    h,
+                    "player_clone_end",
+                    new_player,
+                    &args,
+                    Null,
+                )?;
             }
         }
         self.collect(&[])?;
@@ -4779,9 +5369,30 @@ impl Runtime {
             let old_info = old.unwrap_or(new);
             let old_level = server_level(h, vm, server, &old_info.dimension)?;
             let old_player = player_snapshot_object(vm, old_info, server, old_level)?;
-            let key = format!("{PLAYER_EVENTS}.AFTER_RESPAWN");
-            for handler in event_handlers(h, &key) {
-                vm.apply(h, handler, &[new_player, old_player, I(alive as i32)])?;
+            let list = player_list_object(vm, server)?;
+            let args = [old_player, I(alive as i32)];
+            let start = server_mixin_event_outcome(
+                vm,
+                h,
+                "player_respawn_start",
+                list,
+                &args,
+                new_player,
+            )?;
+            if !start.cancelled {
+                let key = format!("{PLAYER_EVENTS}.AFTER_RESPAWN");
+                for handler in event_handlers(h, &key) {
+                    vm.apply(h, handler, &[new_player, old_player, I(alive as i32)])?;
+                }
+                let current = start.value.unwrap_or(new_player);
+                let _ = server_mixin_event_outcome(
+                    vm,
+                    h,
+                    "player_respawn_end",
+                    list,
+                    &args,
+                    current,
+                )?;
             }
         }
         self.collect(&[])?;
@@ -4920,19 +5531,37 @@ impl Runtime {
             let dedicated = h.server.dedicated;
             let server = ensure_server(h, vm, dedicated)?;
             let level = server_level(h, vm, server, dimension)?;
-            for key in [
-                format!("{LEVEL_EVENTS}.UNLOAD"),
-                format!("{WORLD_EVENTS}.UNLOAD"),
-            ] {
-                for handler in event_handlers(h, &key) {
-                    vm.apply(h, handler, &[server, level])?;
+            let start = server_mixin_event_outcome(
+                vm,
+                h,
+                "level_unload_start",
+                level,
+                &[],
+                Null,
+            )?;
+            if !start.cancelled {
+                for key in [
+                    format!("{LEVEL_EVENTS}.UNLOAD"),
+                    format!("{WORLD_EVENTS}.UNLOAD"),
+                ] {
+                    for handler in event_handlers(h, &key) {
+                        vm.apply(h, handler, &[server, level])?;
+                    }
                 }
+                let _ = server_mixin_event_outcome(
+                    vm,
+                    h,
+                    "level_unload_end",
+                    level,
+                    &[],
+                    Null,
+                )?;
+                let dimension = dimension_or_default(dimension);
+                if h.server.overworld == level {
+                    h.server.overworld = Null;
+                }
+                h.server.levels.remove(dimension);
             }
-            let dimension = dimension_or_default(dimension);
-            if h.server.overworld == level {
-                h.server.overworld = Null;
-            }
-            h.server.levels.remove(dimension);
         }
         self.collect(&[])?;
         Ok(())
@@ -4964,8 +5593,34 @@ impl Runtime {
             let p = player_object(vm, h, player, server, level)?;
             let hand = vm.intern(HAND, hand_name(hand))?;
             let target = entity_object(vm, h, entity, server, level)?;
-            let key = format!("{ATTACK_ENTITY}.EVENT");
-            call_interaction(h, vm, &key, &[p, level, hand, target, Null])?
+            let args = [target];
+            let start = server_mixin_event_outcome(
+                vm,
+                h,
+                "player_attack_start",
+                p,
+                &args,
+                Null,
+            )?;
+            if start.cancelled {
+                ServerInteractionResult::Pass
+            } else {
+                let key = format!("{ATTACK_ENTITY}.EVENT");
+                let mut result = call_interaction(h, vm, &key, &[p, level, hand, target, Null])?;
+                let current = interaction_value(vm, result)?;
+                let end = server_mixin_event_outcome(
+                    vm,
+                    h,
+                    "player_attack_end",
+                    p,
+                    &args,
+                    current,
+                )?;
+                if let Some(value) = end.value {
+                    result = interaction_result(vm, value);
+                }
+                result
+            }
         };
         self.collect(&[])?;
         Ok(result)
@@ -4983,9 +5638,29 @@ impl Runtime {
             let mut call = ServerCall { host: &mut self.host, backend };
             let (vm, h) = (&mut self.vm, &mut call);
             let access = registry_access_object(vm)?;
-            let key = format!("{COMMON_LIFECYCLE}.TAGS_LOADED");
-            for handler in event_handlers(h, &key) {
-                vm.apply(h, handler, &[access, I(client as i32)])?;
+            let resources = vm.alloc(RELOADABLE_RESOURCES)?;
+            vm.set(resources, "#access", access)?;
+            let start = server_mixin_event_outcome(
+                vm,
+                h,
+                "tags_loaded_start",
+                resources,
+                &[],
+                Null,
+            )?;
+            if !start.cancelled {
+                let key = format!("{COMMON_LIFECYCLE}.TAGS_LOADED");
+                for handler in event_handlers(h, &key) {
+                    vm.apply(h, handler, &[access, I(client as i32)])?;
+                }
+                let _ = server_mixin_event_outcome(
+                    vm,
+                    h,
+                    "tags_loaded_end",
+                    resources,
+                    &[],
+                    Null,
+                )?;
             }
         }
         self.collect(&[])?;
@@ -5026,6 +5701,15 @@ impl Runtime {
             let (vm, h) = (&mut self.vm, &mut call);
             let dedicated = h.server.dedicated;
             let server = ensure_server(h, vm, dedicated)?;
+            let packs = vm.sequence("java/util/ArrayList", &[])?;
+            let _ = server_mixin_event_outcome(
+                vm,
+                h,
+                "data_reload_start",
+                server,
+                &[packs],
+                Null,
+            )?;
             load_data_recipes(h, vm)?;
             load_data_worldgen(h, vm)?;
             let manager = resource_manager_object(vm, "SERVER_DATA")?;
@@ -5099,6 +5783,14 @@ impl Runtime {
             for handler in event_handlers(h, &format!("{LIFECYCLE}.END_DATA_PACK_RELOAD")) {
                 vm.apply(h, handler, &[server, manager, I(success as i32)])?;
             }
+            let _ = server_mixin_event_outcome(
+                vm,
+                h,
+                "data_reload_end",
+                server,
+                &[packs],
+                I(success as i32),
+            )?;
         }
         self.collect(&[])?;
         Ok(())
@@ -5755,11 +6447,7 @@ pub(super) fn binding(
 ) -> Result<Option<Value>> {
     let c = m.owner.as_str();
     let n = m.name.as_str();
-    let c_match = match vm.kind(o).ok() {
-        Some(SERVER_PLAYER) if matches!(c, PLAYER | ENTITY | LIVING_ENTITY) => SERVER_PLAYER,
-        Some(SERVER_LEVEL) if c == LEVEL => SERVER_LEVEL,
-        _ => c,
-    };
+    let mut o = o;
     let member_hooks = mixin_member_hooks_for(h, c, n);
     if !member_hooks.is_empty() && h.server.mixin_depth < 8 {
         let mut null = NullServerHost;
@@ -5775,12 +6463,21 @@ pub(super) fn binding(
     };
     let mut modified_args: Option<Vec<Value>> = None;
     if !mixin_hooks.is_empty() {
-        let before = mixin_before(vm, h, &mut backend, &mixin_hooks, o, a)?;
+        let return_desc = m.desc.rsplit(')').next().unwrap_or("V");
+        let before = mixin_before(vm, h, &mut backend, &mixin_hooks, o, a, return_desc)?;
         if let Some(value) = before.skip {
             return Ok(Some(value));
         }
+        if let Some(receiver) = before.receiver {
+            o = receiver;
+        }
         modified_args = before.args;
     }
+    let c_match = match vm.kind(o).ok() {
+        Some(SERVER_PLAYER) if matches!(c, PLAYER | ENTITY | LIVING_ENTITY) => SERVER_PLAYER,
+        Some(SERVER_LEVEL) if c == LEVEL => SERVER_LEVEL,
+        _ => c,
+    };
     let a: &[Value] = modified_args.as_deref().unwrap_or(a);
     let value = match (c_match, n, a) {
         (INTERACTION_RESULT, "consumesAction" | "isAccepted", []) => {

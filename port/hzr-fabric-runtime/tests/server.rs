@@ -838,3 +838,190 @@ fn server_guest_lifecycle_hooks_commands_and_payloads() {
         "{state}"
     );
 }
+
+#[test]
+fn server_mixin_extended_injectors_apply_to_bound_methods() {
+    let Some(classes) = guest_classes() else {
+        eprintln!("skipping server guest test: NCLR_SERVER_GUEST_CLASSES unavailable");
+        return;
+    };
+    let mut classes = classes;
+    let receiver_desc = "(Lnet/minecraft/server/level/ServerPlayer;)Lnet/minecraft/server/level/ServerPlayer;";
+    let mut receiver = hzr_java_runtime::mixin::ClassFile::new(
+        "test/ReceiverMixin",
+        "java/lang/Object",
+        0x0421,
+    )
+    .unwrap();
+    let mixin_tick = receiver
+        .methodref("ServerGuest", "mixinTick", "()V", false)
+        .unwrap();
+    receiver.add_method(
+        0x0009,
+        "onReceiver",
+        receiver_desc,
+        Some(hzr_java_runtime::mixin::Code {
+            max_stack: 1,
+            max_locals: 1,
+            code: vec![
+                0xb8,
+                (mixin_tick >> 8) as u8,
+                mixin_tick as u8,
+                0x2a,
+                0xb0,
+            ],
+            handlers: Vec::new(),
+            attributes: Vec::new(),
+        }),
+    );
+    classes.insert(&receiver.to_bytes().unwrap()).unwrap();
+
+    let mut wrap = hzr_java_runtime::mixin::ClassFile::new(
+        "test/WrapConditionMixin",
+        "java/lang/Object",
+        0x0421,
+    )
+    .unwrap();
+    wrap.add_method(
+        0x0009,
+        "onWrap",
+        "(I)Z",
+        Some(hzr_java_runtime::mixin::Code {
+            max_stack: 1,
+            max_locals: 1,
+            code: vec![0x03, 0xac],
+            handlers: Vec::new(),
+            attributes: Vec::new(),
+        }),
+    );
+    classes.insert(&wrap.to_bytes().unwrap()).unwrap();
+
+    let mut expression = hzr_java_runtime::mixin::ClassFile::new(
+        "test/ExpressionMixin",
+        "java/lang/Object",
+        0x0421,
+    )
+    .unwrap();
+    expression.add_method(
+        0x0009,
+        "onExpression",
+        "(I)I",
+        Some(hzr_java_runtime::mixin::Code {
+            max_stack: 1,
+            max_locals: 1,
+            code: vec![0x10, 0x07, 0xac],
+            handlers: Vec::new(),
+            attributes: Vec::new(),
+        }),
+    );
+    classes.insert(&expression.to_bytes().unwrap()).unwrap();
+
+    let mut resources = BTreeMap::new();
+    resources.insert(
+        "assets/serverguest/nclr/fabric_runtime/server_mixins.json".into(),
+        serde_json::to_vec(&serde_json::json!([
+            {
+                "class": "test/ReceiverMixin",
+                "handler": "onReceiver",
+                "descriptor": receiver_desc,
+                "target": "net/minecraft/server/level/ServerPlayer",
+                "method": "getGameMode",
+                "point": "INVOKE",
+                "static": true,
+                "injector": "modify_receiver"
+            },
+            {
+                "class": "test/WrapConditionMixin",
+                "handler": "onWrap",
+                "descriptor": "(I)Z",
+                "target": "net/minecraft/server/level/ServerPlayer",
+                "method": "hasPermissions",
+                "point": "INVOKE",
+                "static": true,
+                "injector": "wrap_with_condition"
+            },
+            {
+                "class": "test/ExpressionMixin",
+                "handler": "onExpression",
+                "descriptor": "(I)I",
+                "target": "net/minecraft/server/level/ServerPlayer",
+                "method": "getPermissionLevel",
+                "point": "RETURN",
+                "static": true,
+                "injector": "modify_expression"
+            }
+        ]))
+        .unwrap(),
+    );
+    let entries = Entrypoints {
+        namespace: "serverguest".into(),
+        namespaces: ["serverguest".to_owned()].into_iter().collect(),
+        main: vec!["ServerGuest".into()],
+        client: Vec::new(),
+        server: vec!["ServerGuest".into()],
+        environment: None,
+    };
+    let mut rt = Runtime::load_server_with_resources(
+        classes,
+        &entries,
+        ["serverguest".to_owned()].into_iter().collect::<BTreeSet<_>>(),
+        VirtualFs::default(),
+        resources,
+        BTreeMap::new(),
+        |warning| eprintln!("warning: {warning}"),
+    )
+    .expect("load server guest");
+
+    let player = ServerPlayerInfo {
+        uuid: 0x4321,
+        name: "Alex".into(),
+        entity_id: 88,
+        dimension: "minecraft:overworld".into(),
+    };
+    let mut host = TestHost::default();
+    host.permission = Some(2);
+    rt.server_player_join_with_host(&player, &mut host).unwrap();
+    let player_object = *rt.host.server.players.get(&player.uuid).unwrap();
+    use hzr_java_runtime::Value::I;
+    let player_owner = "net/minecraft/server/level/ServerPlayer";
+    let mode = rt
+        .vm
+        .call(
+            &mut rt.host,
+            player_object,
+            &Method::new(player_owner, "getGameMode", "()Lnet/minecraft/world/level/GameType;"),
+            &[],
+        )
+        .unwrap();
+    assert_eq!(rt.vm.text(mode).unwrap(), "SURVIVAL");
+    let permission = rt
+        .vm
+        .call(
+            &mut rt.host,
+            player_object,
+            &Method::new(player_owner, "getPermissionLevel", "()I"),
+            &[],
+        )
+        .unwrap();
+    assert_eq!(permission.int().unwrap(), 7);
+    let allowed = rt
+        .vm
+        .call(
+            &mut rt.host,
+            player_object,
+            &Method::new(player_owner, "hasPermissions", "(I)Z"),
+            &[I(0)],
+        )
+        .unwrap();
+    assert_eq!(allowed.int().unwrap(), 0);
+    let state = rt
+        .vm
+        .call_static(
+            &mut rt.host,
+            &Method::new("ServerGuest", "report", "()Ljava/lang/String;"),
+            &[],
+        )
+        .unwrap();
+    let state = rt.vm.text(state).unwrap().to_owned();
+    assert!(state.contains("mixinTicks=1"), "{state}");
+}

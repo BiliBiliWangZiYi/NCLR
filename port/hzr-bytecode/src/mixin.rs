@@ -4497,6 +4497,96 @@ pub fn server_mixin_hooks(bytes: &[u8], config: &MixinConfig) -> Result<Vec<Serv
                 }
             }
         }
+        for info_receiver in &method.modify_receivers {
+            let point = info_receiver
+                .ats
+                .first()
+                .map(|at| at.value.to_ascii_uppercase())
+                .unwrap_or_else(|| "INVOKE".into());
+            let at_target = info_receiver.ats.first().and_then(server_at_target);
+            let selectors = server_selectors(&info_receiver.methods, &info_receiver.desc_targets);
+            for selector in &selectors {
+                let method_name = server_selector_name(selector);
+                if method_name.len() > 128 {
+                    continue;
+                }
+                for target in &info.targets {
+                    push(ServerMixinHook {
+                        target: target.clone(),
+                        method: method_name.clone(),
+                        point: point.clone(),
+                        handler: method.name.clone(),
+                        descriptor: method.descriptor.clone(),
+                        static_handler,
+                        injector: "modify_receiver".into(),
+                        at_target: at_target.clone(),
+                        member: None,
+                        cancellable: false,
+                        priority: info_receiver.order,
+                    })?;
+                }
+            }
+        }
+        for info_condition in &method.wrap_conditions {
+            let point = info_condition
+                .ats
+                .first()
+                .map(|at| at.value.to_ascii_uppercase())
+                .unwrap_or_else(|| "INVOKE".into());
+            let at_target = info_condition.ats.first().and_then(server_at_target);
+            let selectors = server_selectors(&info_condition.methods, &info_condition.desc_targets);
+            for selector in &selectors {
+                let method_name = server_selector_name(selector);
+                if method_name.len() > 128 {
+                    continue;
+                }
+                for target in &info.targets {
+                    push(ServerMixinHook {
+                        target: target.clone(),
+                        method: method_name.clone(),
+                        point: point.clone(),
+                        handler: method.name.clone(),
+                        descriptor: method.descriptor.clone(),
+                        static_handler,
+                        injector: "wrap_with_condition".into(),
+                        at_target: at_target.clone(),
+                        member: None,
+                        cancellable: false,
+                        priority: info_condition.order,
+                    })?;
+                }
+            }
+        }
+        for info_expr in &method.modify_expressions {
+            let point = info_expr
+                .ats
+                .first()
+                .map(|at| at.value.to_ascii_uppercase())
+                .unwrap_or_else(|| "INVOKE".into());
+            let at_target = info_expr.ats.first().and_then(server_at_target);
+            let selectors = server_selectors(&info_expr.methods, &info_expr.desc_targets);
+            for selector in &selectors {
+                let method_name = server_selector_name(selector);
+                if method_name.len() > 128 {
+                    continue;
+                }
+                for target in &info.targets {
+                    push(ServerMixinHook {
+                        target: target.clone(),
+                        method: method_name.clone(),
+                        point: point.clone(),
+                        handler: method.name.clone(),
+                        descriptor: method.descriptor.clone(),
+                        static_handler,
+                        injector: "modify_expression".into(),
+                        at_target: at_target.clone(),
+                        member: None,
+                        cancellable: false,
+                        priority: info_expr.order,
+                    })?;
+                }
+            }
+        }
         for info_op in &method.wrap_operations {
             let point = info_op
                 .ats
@@ -22834,6 +22924,70 @@ mod tests {
                 "missing {reserved:#x}: {codes:?}"
             );
         }
+    }
+
+    #[test]
+    fn server_mixin_hooks_preserve_extras_injectors() {
+        let mut mixin = mixin_class("test/ExtrasServerMixin", "net/minecraft/server/level/ServerPlayer");
+        let receiver_desc = "(Lnet/minecraft/server/level/ServerPlayer;)Lnet/minecraft/server/level/ServerPlayer;";
+        mixin.add_method(0x0009, "onReceiver", receiver_desc, Some(code(&[0xb0], 1, 1)));
+        mixin
+            .annotate_method(
+                "onReceiver",
+                receiver_desc,
+                Annotation::new(MODIFY_RECEIVER)
+                    .value("method", AnnotationValue::String("getGameMode".into()))
+                    .value("at", AnnotationValue::Annotation(at("INVOKE"))),
+            )
+            .unwrap();
+        let condition_desc = "(I)Z";
+        mixin.add_method(0x0009, "onCondition", condition_desc, Some(code(&[0x03, 0xac], 1, 1)));
+        mixin
+            .annotate_method(
+                "onCondition",
+                condition_desc,
+                Annotation::new(WRAP_WITH_CONDITION)
+                    .value("method", AnnotationValue::String("hasPermissions".into()))
+                    .value("at", AnnotationValue::Annotation(at("INVOKE"))),
+            )
+            .unwrap();
+        let expression_desc = "(I)I";
+        mixin.add_method(0x0009, "onExpression", expression_desc, Some(code(&[0x2b, 0xac], 1, 1)));
+        mixin
+            .annotate_method(
+                "onExpression",
+                expression_desc,
+                Annotation::new(MODIFY_EXPRESSION_VALUE)
+                    .value("method", AnnotationValue::String("getPermissionLevel".into()))
+                    .value("at", AnnotationValue::Annotation(at("RETURN"))),
+            )
+            .unwrap();
+        let config = config(
+            "test.mixins.json",
+            vec!["test/ExtrasServerMixin"],
+            1000,
+        );
+        let hooks = server_mixin_hooks(&mixin.to_bytes().unwrap(), &config).unwrap();
+        let receiver = hooks
+            .iter()
+            .find(|hook| hook.injector == "modify_receiver")
+            .expect("modify_receiver hook");
+        assert_eq!(receiver.method, "getGameMode");
+        assert_eq!(receiver.point, "INVOKE");
+        assert_eq!(receiver.handler, "onReceiver");
+        assert!(receiver.static_handler);
+        let condition = hooks
+            .iter()
+            .find(|hook| hook.injector == "wrap_with_condition")
+            .expect("wrap_with_condition hook");
+        assert_eq!(condition.method, "hasPermissions");
+        assert_eq!(condition.point, "INVOKE");
+        let expression = hooks
+            .iter()
+            .find(|hook| hook.injector == "modify_expression")
+            .expect("modify_expression hook");
+        assert_eq!(expression.method, "getPermissionLevel");
+        assert_eq!(expression.point, "RETURN");
     }
 
 }
