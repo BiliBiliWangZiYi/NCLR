@@ -169,6 +169,12 @@ nclr_stage_touchpad_resources() {
     if nclr_uses_touchpad_layout "$source"; then
         # Finder metadata on imported artwork cannot be signed in an iOS bundle.
         cp -RX "$ROOT/assets/bedrock-touch" "$app/touchpad-assets"
+        local scene
+        for scene in village survival; do
+            if [ -n "${HORIZON_DIR:-}" ] && [ -f "$HORIZON_DIR/docs/media/$scene.jpg" ]; then
+                cp -X "$HORIZON_DIR/docs/media/$scene.jpg" "$app/layout-$scene.jpg"
+            fi
+        done
     fi
 }
 

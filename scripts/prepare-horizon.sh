@@ -165,6 +165,7 @@ overlays=(
     nclr-jank-stability
     nclr-p2p-lobby
     nclr-frame-reaudit
+    nclr-keypad-outlines
 )
 
 exec python3 "$ROOT/scripts/prepare_horizon.py" "$@" --pin "$PIN" \

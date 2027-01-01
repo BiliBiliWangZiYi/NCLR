@@ -1830,9 +1830,10 @@ private struct LauncherPage: View {
                 control("scene", height: 44)
             }
             if let preview = model.values["preview"] as? UIView {
+                let aspect = (model.values["previewAspect"] as? NSNumber).map { CGFloat($0.doubleValue) } ?? 16.0 / 9.0
                 ExistingPageView(view: preview)
-                    .aspectRatio(16.0 / 9.0, contentMode: .fit)
-                    .frame(maxWidth: 240 * 16.0 / 9.0, maxHeight: 240)
+                    .aspectRatio(aspect, contentMode: .fit)
+                    .frame(maxWidth: 240 * aspect, maxHeight: 240)
                     .frame(maxWidth: .infinity)
             }
             if model.flag("touchpad") {

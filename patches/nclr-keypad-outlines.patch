@@ -1,0 +1,401 @@
+diff --git a/crates/horizon-client/src/game/interface/hud.rs b/crates/horizon-client/src/game/interface/hud.rs
+index e969bb6..5461adf 100644
+--- a/crates/horizon-client/src/game/interface/hud.rs
++++ b/crates/horizon-client/src/game/interface/hud.rs
+@@ -113 +113,2 @@ impl Game<'_> {
+-                        .draw_keypad_button(batch, &self.gui.atlas, [x, y, w, h], label, true);
++                        .draw_keypad_button(batch, &self.gui.atlas, [x, y, w, h], label,
++                            self.ios_menu_pointer.button_pressed(index as u8));
+@@ -133 +134,7 @@ impl Game<'_> {
+-            self.touch.draw_keyboard_overlay(batch, &self.gui.atlas, bounds);
++            if self.title.is_none() && self.touch.uses_launcher_keypad()
++                && matches!(self.screen, Screen::Inventory | Screen::Creative | Screen::Paused)
++            {
++                self.touch.draw_menu_keyboard(batch, &self.gui.atlas, bounds, self.screen != Screen::Paused);
++            } else {
++                self.touch.draw_keyboard_overlay(batch, &self.gui.atlas, bounds);
++            }
+diff --git a/crates/horizon-client/src/game/interface/pointer_capture.rs b/crates/horizon-client/src/game/interface/pointer_capture.rs
+index d0288f8..7c00f7a 100644
+--- a/crates/horizon-client/src/game/interface/pointer_capture.rs
++++ b/crates/horizon-client/src/game/interface/pointer_capture.rs
+@@ -196,0 +197,3 @@ impl Game<'_> {
++        if self.touch.uses_launcher_keypad() && matches!(self.screen, Screen::Inventory | Screen::Creative | Screen::Paused) {
++            return Some(self.touch.settings.menu_keyboard_rect(self.screen != Screen::Paused, width, height));
++        }
+diff --git a/crates/horizon-client/src/ios_menu_pointer.rs b/crates/horizon-client/src/ios_menu_pointer.rs
+index a371e7d..6320b77 100644
+--- a/crates/horizon-client/src/ios_menu_pointer.rs
++++ b/crates/horizon-client/src/ios_menu_pointer.rs
+@@ -211,0 +212,4 @@ impl Pointer {
++    pub fn button_pressed(&self, index: u8) -> bool {
++        self.contacts.values().any(|contact| contact.button == Some(index))
++    }
++
+diff --git a/crates/horizon-client-render/src/touch/draw.rs b/crates/horizon-client-render/src/touch/draw.rs
+index 7197646..3eeb31c 100644
+--- a/crates/horizon-client-render/src/touch/draw.rs
++++ b/crates/horizon-client-render/src/touch/draw.rs
+@@ -32 +32 @@ impl TouchControls {
+-            styled_button(
++            self.draw_styled_button(
+@@ -39 +38,0 @@ impl TouchControls {
+-                self.settings.button_style,
+@@ -97 +96 @@ impl TouchControls {
+-            styled_button(b, a, bounds, &self.label(control), pressed, color, self.settings.button_style);
++            self.draw_control_button(b, a, control, bounds, pressed, color);
+@@ -123 +122 @@ impl TouchControls {
+-                    styled_button(b, a, bounds, caption, pressed, colour, self.settings.button_style);
++                    self.draw_styled_button(b, a, bounds, caption, pressed, colour);
+@@ -165,9 +164,8 @@ impl TouchControls {
+-        styled_button(
+-            b,
+-            a,
+-            bounds,
+-            &lang::get("horizon.touch.keyboard"),
+-            false,
+-            rgba(255, 255, 255, alpha(self.placement(Control::Keyboard).opacity)),
+-            self.settings.button_style,
+-        );
++        let tint = rgba(255, 255, 255, alpha(self.placement(Control::Keyboard).opacity));
++        self.draw_control_button(b, a, Control::Keyboard, bounds, false, tint);
++    }
++
++    pub fn draw_menu_keyboard(&self, batch: &mut HudBatch, atlas: &HudAtlas, bounds: [f32; 4], inventory: bool) {
++        let keyboard = self.settings.menu_keyboard[usize::from(!inventory)];
++        keypad_button(batch, atlas, bounds, "键盘", false,
++            rgba(255, 255, 255, alpha(keyboard.opacity)), self.settings.button_style);
+@@ -182 +180 @@ impl TouchControls {
+-        styled_button(
++        self.draw_styled_button(
+@@ -189 +186,0 @@ impl TouchControls {
+-            self.settings.button_style,
+@@ -220,0 +218,5 @@ impl TouchControls {
++        if self.uses_launcher_keypad()
++            && let Some(caption) = self.settings.launcher_captions[control as usize].as_deref()
++        {
++            return caption.to_owned();
++        }
+@@ -257,0 +260 @@ impl TouchControls {
++                Control::Keyboard if self.uses_launcher_keypad() => "键盘",
+@@ -320 +323 @@ impl TouchControls {
+-                styled_button(b, a, bounds, label, pressed, color, self.settings.button_style);
++                self.draw_styled_button(b, a, bounds, label, pressed, color);
+@@ -325,6 +328,52 @@ impl TouchControls {
+-        let [r, g, blue, opacity] = color.to_le_bytes();
+-        ring(b, a, middle, size / 2.0, color);
+-        disc(b, a, middle, size / 2.0, rgba(0, 0, 0, opacity / 3));
+-        let knob = knob(middle, state.left, size);
+-        disc(b, a, knob, size * 0.17, rgba(r, g, blue, opacity / 2));
+-        ring(b, a, knob, size * 0.17, color);
++        if self.uses_launcher_keypad() {
++            let opacity = color.to_le_bytes()[3];
++            keypad_outline(b, a, [x, y, width, height], false, false, opacity);
++            let [cx, cy] = knob(middle, state.left, size);
++            let radius = size * 0.17;
++            keypad_outline(b, a, [cx - radius, cy - radius, radius * 2.0, radius * 2.0],
++                false, anchor.is_some(), opacity);
++        } else {
++            let [r, g, blue, opacity] = color.to_le_bytes();
++            ring(b, a, middle, size / 2.0, color);
++            disc(b, a, middle, size / 2.0, rgba(0, 0, 0, opacity / 3));
++            let knob = knob(middle, state.left, size);
++            disc(b, a, knob, size * 0.17, rgba(r, g, blue, opacity / 2));
++            ring(b, a, knob, size * 0.17, color);
++        }
++    }
++
++    fn draw_control_button(
++        &self,
++        b: &mut HudBatch,
++        a: &HudAtlas,
++        control: Control,
++        bounds: [f32; 4],
++        pressed: bool,
++        color: u32,
++    ) {
++        if self.uses_launcher_keypad() {
++            if let Some(name) = self.settings.launcher_art[control as usize]
++                .as_deref()
++                .filter(|name| a.sprites.contains_key(*name))
++            {
++                b.sprite_scaled(a, name, bounds[0], bounds[1], bounds[2], bounds[3], color);
++                return;
++            }
++        }
++        self.draw_styled_button(b, a, bounds, &self.label(control), pressed, color);
++    }
++
++    fn draw_styled_button(
++        &self,
++        b: &mut HudBatch,
++        a: &HudAtlas,
++        bounds: [f32; 4],
++        label: &str,
++        pressed: bool,
++        color: u32,
++    ) {
++        if self.uses_launcher_keypad() {
++            keypad_button(b, a, bounds, label, pressed, color, self.settings.button_style);
++        } else {
++            styled_button(b, a, bounds, label, pressed, color, self.settings.button_style);
++        }
+@@ -520,0 +570,34 @@ pub(super) fn styled_button(
++/// A keypad button in the transparent outline skin. The outline leaves the
++/// interior empty, while the game hit rectangle and label box stay unchanged.
++pub(super) fn keypad_button(
++    b: &mut HudBatch,
++    a: &HudAtlas,
++    bounds: [f32; 4],
++    label: &str,
++    pressed: bool,
++    color: u32,
++    style: u8,
++) {
++    let [left, top, width, height] = bounds;
++    let opacity = color.to_le_bytes()[3];
++    if opacity == 0 || width <= 0.0 || height <= 0.0 {
++        return;
++    }
++    let square = style == 1;
++    keypad_outline(b, a, bounds, square, pressed, opacity);
++    if label.is_empty() {
++        return;
++    }
++    let short = width.min(height);
++    let text_width = HudBatch::text_width(a, label);
++    let available = if square { width * 0.85 } else { short * 0.79 };
++    let face_height = if square { height } else { short };
++    let text_height = (b.height * 0.0355).min(face_height * 0.53);
++    let scale = (available / (text_width + 1.0).max(1.0)).min(text_height / 8.0);
++    let center_x = left + width * 0.5;
++    let center_y = top + height * 0.5;
++    let start = b.vertices.len();
++    b.text(a, label, center_x - text_width * 0.5, center_y - 4.0, color, true);
++    b.scale_since(start, center_x, center_y, scale, scale);
++}
++
+@@ -531,0 +615,39 @@ fn square_outline(b: &mut HudBatch, a: &HudAtlas, [x, y, w, h]: [f32; 4], t: f32
++fn keypad_outline(
++    batch: &mut HudBatch,
++    atlas: &HudAtlas,
++    [left, top, width, height]: [f32; 4],
++    square: bool,
++    pressed: bool,
++    opacity: u8,
++) {
++    let short = width.min(height);
++    if opacity == 0 || short <= 0.0 {
++        return;
++    }
++    let stroke = (batch.height * if pressed { 0.0061 } else { 0.00437 }).min(short * 0.10);
++    let center = [left + width * 0.5, top + height * 0.5];
++    let radius = if square { (short * 0.112).min(batch.height * 0.01435) } else { short * 0.5 };
++    let [dx, dy] = if square { [width * 0.5 - radius, height * 0.5 - radius] } else { [0.0; 2] };
++    let tint = if pressed { rgba(237, 242, 247, opacity) }
++        else { rgba(212, 218, 223, (u16::from(opacity) * 156 / 255) as u8) };
++    let edge = rgba(17, 26, 32, opacity / 3);
++    let segment = |origin: [f32; 2], direction: [f32; 2]| {
++        [radius, (radius - stroke).max(0.0), (radius - stroke * 1.42).max(0.0)]
++            .map(|distance| [origin[0] + direction[0] * distance, origin[1] + direction[1] * distance])
++    };
++    let mut previous = segment([center[0] + dx, center[1] - dy], [1.0, 0.0]);
++    for (index, [offset_x, offset_y]) in [[dx, dy], [-dx, dy], [-dx, -dy], [dx, -dy]].into_iter().enumerate() {
++        let origin = [center[0] + offset_x, center[1] + offset_y];
++        let step = if square { 4 } else { 1 };
++        for sample in (0..=16).step_by(step) {
++            if !square && sample == 0 {
++                continue;
++            }
++            let next = segment(origin, circle_points()[index * 16 + sample]);
++            batch.fill_quad(atlas, [previous[0], next[0], next[1], previous[1]], tint);
++            batch.fill_quad(atlas, [previous[1], next[1], next[2], previous[2]], edge);
++            previous = next;
++        }
++    }
++}
++
+@@ -611,0 +734,70 @@ mod tests {
++    #[test]
++    fn keypad_preview_keeps_the_game_hit_rect_when_switching_shape() {
++        let home = tempfile::tempdir().unwrap();
++        std::fs::write(home.path().join("keymap.json"), br#"{
++            "layout": {
++                "jump":{"x":0.86,"y":0.78,"size":0.15,"width":0.25},
++                "Q":{"x":0.31,"y":0.41,"size":0.1}
++            },
++            "leftHanded":true, "buttonSize":1.2
++        }"#).unwrap();
++        let mut controls = TouchControls::load_ios_controller(Some(home.path()), Some("keypad"));
++        for [width, height] in [[2622, 1206], [2048, 1536], [1334, 750]] {
++            controls.viewport(width, height);
++            let aspect = width as f32 / height as f32;
++            let original = controls.placement(Control::Jump).rect(aspect);
++            for style in [0, 1] {
++                controls.settings.button_style = style;
++                let rect = controls.placement(Control::Jump).rect(aspect);
++                assert_eq!(rect, original);
++                assert!((rect[0] + rect[2] * 0.5 - 0.14).abs() < 0.0001);
++                assert!((rect[1] + rect[3] * 0.5 - 0.78).abs() < 0.0001);
++                assert!((rect[2] * aspect - 0.30).abs() < 0.0001);
++                assert!((rect[3] - 0.18).abs() < 0.0001);
++                assert!((controls.extra_placement(0).center[0] - 0.31).abs() < 0.0001);
++                assert_eq!(controls.control_at([rect[0] + 0.001, 0.78]), Some(Control::Jump));
++            }
++        }
++    }
++
++    #[test]
++    fn keypad_outline_has_no_fill_and_keeps_labels_inside_the_face() {
++        let atlas = atlas();
++        let render = |style, pressed, opacity, caption: &str, factor: u32| {
++            let mut batch = HudBatch::new([720 * factor, 320 * factor],
++                crate::hud::GuiScale { requested: 1, unicode: false });
++            let bounds = [100.0, 80.0, 80.0, 32.0].map(|value| value * factor as f32);
++            keypad_button(&mut batch, &atlas, bounds, caption, pressed, rgba(255,255,255,opacity), style);
++            batch.vertices
++        };
++        for style in [0, 1] {
++            let idle = render(style, false, 255, "", 1);
++            let held = render(style, true, 255, "", 1);
++            let zoomed = render(style, false, 255, "", 2);
++            assert!(!idle.is_empty());
++            assert_eq!(idle.len(), held.len());
++            assert_eq!(idle.len(), zoomed.len());
++            assert!(held[0].color.to_le_bytes()[3] > idle[0].color.to_le_bytes()[3]);
++            assert!(render(style, true, 0, "SPACE", 1).is_empty());
++            for (vertex, scaled) in idle.iter().zip(&zoomed) {
++                assert_eq!(vertex.pos.map(|v| v * 2.0), scaled.pos);
++            }
++            for vertex in idle.iter().chain(&held) {
++                let [px, py] = vertex.pos;
++                let dx = (px - 140.0).abs();
++                let dy = (py - 96.0).abs();
++                if style == 1 {
++                    assert!(dx >= 36.0 || dy >= 12.0);
++                } else {
++                    assert!((13.0..=16.001).contains(&dx.hypot(dy)));
++                }
++            }
++            let labelled = render(style, false, 255, "Ctrl+Shift+F3", 1);
++            assert!(labelled.len() > idle.len());
++            let limit = if style == 1 { 34.1 } else { 12.75 };
++            for vertex in &labelled[idle.len()..] {
++                assert!((vertex.pos[0] - 140.0).abs() <= limit);
++            }
++        }
++    }
++
+diff --git a/crates/horizon-client-render/src/touch/layout.rs b/crates/horizon-client-render/src/touch/layout.rs
+index 5c6a830..1791934 100644
+--- a/crates/horizon-client-render/src/touch/layout.rs
++++ b/crates/horizon-client-render/src/touch/layout.rs
+@@ -274 +273,0 @@ pub struct Settings {
+-    /// Button look: 0 disc, 1 square outline, 2 minimal filled disc.
+@@ -275,0 +275,4 @@ pub struct Settings {
++    #[serde(skip)]
++    pub launcher_captions: [Option<String>; CONTROLS],
++    #[serde(skip)]
++    pub launcher_art: [Option<String>; CONTROLS],
+@@ -389,0 +393,2 @@ impl Default for Settings {
++            launcher_captions: Default::default(),
++            launcher_art: Default::default(),
+@@ -543 +548 @@ impl Settings {
+-            self.button_style = (style as u8).min(2);
++            self.button_style = u8::from(style == 1);
+@@ -649,0 +655,13 @@ impl Settings {
++        self.launcher_captions = Default::default();
++        self.launcher_art = Default::default();
++        let caption = |id: &str| {
++            json.get("labels")
++                .and_then(|labels| labels.get(id)?.as_str())
++                .filter(|text| !text.trim().is_empty())
++                .map(|text| text.chars().take(12).collect::<String>())
++        };
++        let art = |id: &str| {
++            json.get("art")
++                .and_then(|images| images.get(id)?.as_str())
++                .map(crate::touch::touchpad::uploaded_art_name)
++        };
+@@ -731,0 +750,2 @@ impl Settings {
++                self.launcher_captions[control as usize] = caption(id);
++                self.launcher_art[control as usize] = art(id);
+@@ -756,11 +775,0 @@ impl Settings {
+-                    let art = json
+-                        .get("art")
+-                        .and_then(|v| v.get(id))
+-                        .and_then(|v| v.as_str())
+-                        .map(crate::touch::touchpad::uploaded_art_name);
+-                    let caption = json
+-                        .get("labels")
+-                        .and_then(|v| v.get(id))
+-                        .and_then(|v| v.as_str())
+-                        .map(|text| text.chars().take(12).collect::<String>())
+-                        .filter(|text| !text.trim().is_empty());
+@@ -770,2 +779,2 @@ impl Settings {
+-                        label_text: caption,
+-                        art,
++                        label_text: caption(id),
++                        art: art(id),
+@@ -839 +848 @@ impl Settings {
+-        self.button_style = self.button_style.min(2);
++        self.button_style = u8::from(self.button_style == 1);
+@@ -1036,0 +1046,23 @@ mod tests {
++    #[test]
++    fn old_keypad_styles_keep_their_shape_and_bindings() {
++        let path = temp_file("keypad-outlines");
++        for (input, expected) in [(0, 0), (1, 1), (2, 0)] {
++            let data = serde_json::json!({
++                "buttonStyle": input, "buttonSize": 2.5, "leftHanded": true,
++                "layout": {"jump": {"x":0.83,"y":0.72,"size":0.10,"width":0.18}},
++                "labels": {"jump":"UP"}, "art": {"jump":"jump.png"}
++            });
++            std::fs::write(&path, data.to_string()).unwrap();
++            let mut settings = Settings::default();
++            settings.apply_launcher_keymap(&path);
++            assert_eq!(settings.button_style, expected);
++            assert_eq!(settings.button_scale, 2.5);
++            assert_eq!(settings.launcher_captions[Control::Jump as usize].as_deref(), Some("UP"));
++            assert!(settings.launcher_art[Control::Jump as usize].is_some());
++            let jump = settings.placement(Control::Jump);
++            assert!((jump.center[0] - 0.17).abs() < 0.0001);
++            assert_eq!(jump.effective_width(), 0.18);
++        }
++        std::fs::remove_file(path).unwrap();
++    }
++
+diff --git a/crates/horizon-client-render/src/touch/touchpad.rs b/crates/horizon-client-render/src/touch/touchpad.rs
+index 4623ba3..cf3d47f 100644
+--- a/crates/horizon-client-render/src/touch/touchpad.rs
++++ b/crates/horizon-client-render/src/touch/touchpad.rs
+@@ -1823,9 +1823,21 @@ impl TouchControls {
+-        super::draw::styled_button(
+-            batch,
+-            atlas,
+-            bounds,
+-            label,
+-            pressed,
+-            rgba(255, 255, 255, 255),
+-            self.settings.button_style,
+-        );
++        if self.uses_launcher_keypad() {
++            super::draw::keypad_button(
++                batch,
++                atlas,
++                bounds,
++                label,
++                pressed,
++                rgba(255, 255, 255, 255),
++                self.settings.button_style,
++            );
++        } else {
++            super::draw::styled_button(
++                batch,
++                atlas,
++                bounds,
++                label,
++                pressed,
++                rgba(255, 255, 255, 255),
++                self.settings.button_style,
++            );
++        }
