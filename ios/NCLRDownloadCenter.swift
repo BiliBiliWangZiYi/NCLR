@@ -3539,32 +3539,89 @@ private struct NCLRMemberRow: View {
     let role: String?
     @ObservedObject var model: NCLRDownloadCenterModel
     let palette: NCLRAccountPalette
+    var showsProfileBackdrop = false
     @Environment(\.dynamicTypeSize) private var typeSize
+    @State private var resolvedProfile: NCLRCommunityProfile?
+    @State private var backdrop: UIImage?
+
+    private var shown: NCLRCommunityMember {
+        guard showsProfileBackdrop, let resolvedProfile, !resolvedProfile.isPrivate else { return member }
+        return resolvedProfile.member
+    }
+
+    private var showsBackdrop: Bool {
+        showsProfileBackdrop && backdrop != nil
+    }
+
+    private var actionColor: Color {
+        showsBackdrop ? Color(red: 0.56, green: 0.96, blue: 0.84) : palette.accent
+    }
 
     var body: some View {
-        Button { model.navigationPath.append(.profile(member)) } label: {
+        let person = shown
+        Button { model.navigationPath.append(.profile(person)) } label: {
             HStack(spacing: 12) {
-                NCLRMemberAvatar(member: member, size: 38, palette: palette)
+                NCLRMemberAvatar(member: person, size: 38, palette: palette)
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(member.name).font(.subheadline.weight(.semibold)).foregroundStyle(palette.foreground)
-                    if member.name != member.username || role == nil {
-                        Text("@\(member.username)").font(.caption).foregroundStyle(.secondary)
+                    Text(person.name).font(.subheadline.weight(.semibold))
+                        .foregroundStyle(showsBackdrop ? Color.white : palette.foreground)
+                    if person.name != person.username || role == nil {
+                        Text("@\(person.username)").font(.caption)
+                            .foregroundStyle(showsBackdrop ? Color.white.opacity(0.78) : palette.secondary)
                     }
-                    if typeSize.isAccessibilitySize, let role { Text(role).font(.caption) }
+                    if typeSize.isAccessibilitySize, let role {
+                        Text(role).font(.caption).foregroundStyle(actionColor)
+                    }
                 }
                 Spacer(minLength: 4)
                 if let role, !typeSize.isAccessibilitySize {
-                    Text(role).font(.footnote.weight(.medium))
+                    Text(role).font(.footnote.weight(.medium)).foregroundStyle(actionColor)
                 }
                 Image(systemName: "chevron.right").font(.caption.weight(.semibold))
+                    .foregroundStyle(actionColor)
                     .accessibilityHidden(true)
             }
             .foregroundStyle(palette.accent)
             .padding(.horizontal, 14).padding(.vertical, 10)
+            .background {
+                if showsProfileBackdrop {
+                    ZStack {
+                        palette.surface
+                        if let backdrop {
+                            GeometryReader { geometry in
+                                Image(uiImage: backdrop).resizable().scaledToFill()
+                                    .frame(width: geometry.size.width, height: geometry.size.height)
+                            }
+                            .clipped()
+                            LinearGradient(
+                                colors: [Color.black.opacity(0.58), Color.black.opacity(0.70)],
+                                startPoint: .leading, endPoint: .trailing
+                            )
+                        }
+                    }
+                    .accessibilityHidden(true)
+                }
+            }
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
         .accessibilityHint("查看作者主页")
+        // Project payloads identify the author but omit profile artwork. Resolve
+        // the public profile so this row matches the author's own homepage.
+        .task(id: member.username) {
+            resolvedProfile = nil
+            backdrop = nil
+            guard showsProfileBackdrop else { return }
+            let session = NCLRCommunitySession.shared
+            guard let result = try? await session.publicProfile(member.username, recent: true),
+                  let profile = try? NCLRCommunityProfile(result.json, username: member.username),
+                  !profile.isPrivate, !Task.isCancelled else { return }
+            resolvedProfile = profile
+            guard let cover = profile.background,
+                  let data = try? await session.publicImage(cover),
+                  let image = UIImage(data: data), !Task.isCancelled else { return }
+            backdrop = image
+        }
     }
 }
 
@@ -4220,14 +4277,17 @@ private struct NCLRResourceDetailView: View {
                 if details.resource.publisher != nil || !details.maintainers.isEmpty {
                     VStack(spacing: 0) {
                         if let publisher = details.resource.publisher {
-                            NCLRMemberRow(member: publisher, role: "发布者", model: model, palette: palette)
+                            NCLRMemberRow(member: publisher, role: "发布者", model: model, palette: palette,
+                                          showsProfileBackdrop: true)
                         }
                         ForEach(details.maintainers) { member in
-                            Divider().padding(.leading, 62)
-                            NCLRMemberRow(member: member, role: "维护者", model: model, palette: palette)
+                            Divider().overlay(Color.gray.opacity(0.4)).padding(.leading, 62)
+                            NCLRMemberRow(member: member, role: "维护者", model: model, palette: palette,
+                                          showsProfileBackdrop: true)
                         }
                     }
                     .background(palette.surface, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+                    .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
                 }
 
                 if !details.resource.summary.isEmpty {
