@@ -1,0 +1,9 @@
+{
+  "type": "minecraft:stonecutting",
+  "ingredient": "minecraft:deepslate_bricks",
+  "result": {
+    "count": 1,
+    "id": "mcwbridges:deepslate_brick_bridge"
+  },
+  "group": "stonecutting"
+}

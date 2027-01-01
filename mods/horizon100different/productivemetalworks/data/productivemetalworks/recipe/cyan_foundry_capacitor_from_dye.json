@@ -1,0 +1,11 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    "#productivemetalworks:foundry_capacitors",
+    "minecraft:cyan_dye"
+  ],
+  "result": {
+    "id": "productivemetalworks:cyan_foundry_capacitor"
+  }
+}

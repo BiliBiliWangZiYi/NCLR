@@ -1,0 +1,11 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "building",
+  "ingredients": [
+    "allthecompressed:coal_block_9x"
+  ],
+  "result": {
+    "count": 9,
+    "id": "allthecompressed:coal_block_8x"
+  }
+}

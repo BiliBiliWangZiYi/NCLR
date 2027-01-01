@@ -1,0 +1,11 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    "productivemetalworks:meat_ingot"
+  ],
+  "result": {
+    "id": "productivemetalworks:meat_nugget",
+    "count": 9
+  }
+}

@@ -1,0 +1,10 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "ingredients": [
+    "productivetrees:white_ipe_log"
+  ],
+  "result": {
+    "id": "productivetrees:white_ipe_planks",
+    "count": 4
+  }
+}

@@ -1,0 +1,11 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    "allthemodium:raw_allthemodium_block"
+  ],
+  "result": {
+    "id": "allthemodium:raw_allthemodium",
+    "count": 9
+  }
+}

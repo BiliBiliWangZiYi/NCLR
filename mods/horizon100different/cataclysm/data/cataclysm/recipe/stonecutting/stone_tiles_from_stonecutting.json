@@ -1,0 +1,11 @@
+{
+  "type": "minecraft:stonecutting",
+  "ingredient": [
+    "minecraft:stone_bricks",
+    "minecraft:stone"
+  ],
+  "result": {
+    "id": "cataclysm:stone_tiles",
+    "count": 1
+  }
+}

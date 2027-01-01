@@ -1,0 +1,11 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    "allthemodium:raw_vibranium_block"
+  ],
+  "result": {
+    "id": "allthemodium:raw_vibranium",
+    "count": 9
+  }
+}

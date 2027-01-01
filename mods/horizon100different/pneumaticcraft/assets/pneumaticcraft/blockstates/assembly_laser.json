@@ -1,0 +1,16 @@
+{
+  "variants": {
+    "east": {
+      "model": "pneumaticcraft:block/assembly_base"
+    },
+    "north": {
+      "model": "pneumaticcraft:block/assembly_base"
+    },
+    "south": {
+      "model": "pneumaticcraft:block/assembly_base"
+    },
+    "west": {
+      "model": "pneumaticcraft:block/assembly_base"
+    }
+  }
+}

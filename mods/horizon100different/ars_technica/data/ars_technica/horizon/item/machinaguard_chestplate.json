@@ -1,0 +1,38 @@
+{
+  "template": "minecraft:netherite_chestplate",
+  "max_stack_size": 1,
+  "rarity": "epic",
+  "components": {
+    "minecraft:max_damage": 480,
+    "minecraft:enchantable": {
+      "value": 30
+    },
+    "minecraft:attribute_modifiers": [
+      {
+        "type": "minecraft:armor",
+        "id": "minecraft:armor.chestplate",
+        "amount": 10.0,
+        "operation": "add_value",
+        "slot": "chest"
+      },
+      {
+        "type": "minecraft:armor_toughness",
+        "id": "minecraft:armor.chestplate",
+        "amount": 4.0,
+        "operation": "add_value",
+        "slot": "chest"
+      },
+      {
+        "type": "minecraft:knockback_resistance",
+        "id": "minecraft:armor.chestplate",
+        "amount": 0.05,
+        "operation": "add_value",
+        "slot": "chest"
+      }
+    ],
+    "minecraft:equippable": {
+      "slot": "chest",
+      "equip_sound": "minecraft:item.armor.equip_netherite"
+    }
+  }
+}

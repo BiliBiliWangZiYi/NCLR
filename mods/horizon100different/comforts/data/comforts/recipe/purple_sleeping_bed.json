@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "group": "comforts:sleeping_bag",
+  "key": {
+    "#": "minecraft:purple_wool"
+  },
+  "pattern": [
+    " # ",
+    " # ",
+    " # "
+  ],
+  "result": {
+    "count": 1,
+    "id": "comforts:purple_sleeping_bed"
+  }
+}

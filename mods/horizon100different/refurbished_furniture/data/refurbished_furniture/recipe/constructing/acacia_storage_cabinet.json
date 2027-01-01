@@ -1,0 +1,21 @@
+{
+  "type": "refurbished_furniture:workbench_constructing",
+  "materials": [
+    {
+      "count": 8,
+      "ingredient": {
+        "item": "minecraft:acacia_planks"
+      }
+    },
+    {
+      "count": 1,
+      "ingredient": {
+        "item": "minecraft:iron_ingot"
+      }
+    }
+  ],
+  "result": {
+    "count": 1,
+    "id": "refurbished_furniture:acacia_storage_cabinet"
+  }
+}

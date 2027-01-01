@@ -1,0 +1,15 @@
+{
+  "block.seedheart.seed_heart": "Tohum Kalbi",
+  "item.seedheart.seed_heart": "Tohum Kalbi",
+  "itemGroup.seedheart": "Tohum Kalbi",
+  "container.seedheart.seed_heart": "Tohum Kalbi",
+  "gui.seedheart.max": "MAKS",
+  "gui.seedheart.tooltip.dome": "Seviye %s / 5",
+  "gui.seedheart.tooltip.slot": "Buraya tohum koyun. Yalnızca geliştirmek için kullanılır",
+  "gui.seedheart.tooltip.bar": "Seviye %s için: %s / %s",
+  "gui.seedheart.tooltip.bar_max": "Kalp tamamen büyüdü",
+  "gui.seedheart.tooltip.light": "Seviye %s: %sx%s alan, x%s büyüme",
+  "gui.seedheart.tooltip.zone": "Alanı göster",
+  "item.seedheart.seed_heart.level": "Tohum Kalbi (Sv. %s)",
+  "item.seedheart.seed_heart.level_progress": "Tohum Kalbi (Sv. %s • %s/%s)"
+}

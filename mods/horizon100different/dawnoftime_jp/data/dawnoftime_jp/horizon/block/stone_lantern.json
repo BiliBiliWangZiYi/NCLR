@@ -1,0 +1,102 @@
+{
+  "template": "minecraft:carved_pumpkin",
+  "properties": {
+    "hardness": 2.0,
+    "explosion_resistance": 2.0,
+    "requires_tool": false,
+    "sounds": "minecraft:stone_bricks",
+    "light": 15,
+    "occludes": false
+  },
+  "item": true,
+  "shapes": {
+    "property": "facing",
+    "values": {
+      "north": [
+        [
+          0.1875,
+          0.0312,
+          0.0,
+          0.9062,
+          1.0,
+          1.0
+        ]
+      ],
+      "east": [
+        [
+          0.0,
+          0.0312,
+          0.1875,
+          1.0,
+          1.0,
+          0.9062
+        ]
+      ],
+      "south": [
+        [
+          0.0938,
+          0.0312,
+          0.0,
+          0.8125,
+          1.0,
+          1.0
+        ]
+      ],
+      "west": [
+        [
+          0.0,
+          0.0312,
+          0.0938,
+          1.0,
+          1.0,
+          0.8125
+        ]
+      ]
+    }
+  },
+  "collision_shapes": {
+    "property": "facing",
+    "values": {
+      "north": [
+        [
+          0.1875,
+          0.0312,
+          0.0,
+          0.9062,
+          1.0,
+          1.0
+        ]
+      ],
+      "east": [
+        [
+          0.0,
+          0.0312,
+          0.1875,
+          1.0,
+          1.0,
+          0.9062
+        ]
+      ],
+      "south": [
+        [
+          0.0938,
+          0.0312,
+          0.0,
+          0.8125,
+          1.0,
+          1.0
+        ]
+      ],
+      "west": [
+        [
+          0.0,
+          0.0312,
+          0.0938,
+          1.0,
+          1.0,
+          0.8125
+        ]
+      ]
+    }
+  }
+}

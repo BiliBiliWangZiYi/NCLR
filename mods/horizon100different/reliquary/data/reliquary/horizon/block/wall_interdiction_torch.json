@@ -1,0 +1,11 @@
+{
+  "template": "minecraft:wall_torch",
+  "item": false,
+  "properties": {
+    "hardness": 0.0,
+    "explosion_resistance": 0.0,
+    "sounds": "minecraft:oak_planks",
+    "light": 14,
+    "occludes": false
+  }
+}

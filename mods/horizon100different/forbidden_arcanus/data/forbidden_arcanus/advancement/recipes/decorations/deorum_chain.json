@@ -1,0 +1,43 @@
+{
+  "parent": "minecraft:recipes/root",
+  "criteria": {
+    "has_ingots/deorum": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": {
+        "items": [
+          {
+            "items": "forbidden_arcanus:deorum_ingot"
+          }
+        ]
+      }
+    },
+    "has_nuggets/deorum": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": {
+        "items": [
+          {
+            "items": "forbidden_arcanus:deorum_nugget"
+          }
+        ]
+      }
+    },
+    "has_the_recipe": {
+      "trigger": "minecraft:recipe_unlocked",
+      "conditions": {
+        "recipes": "forbidden_arcanus:deorum_chain"
+      }
+    }
+  },
+  "requirements": [
+    [
+      "has_the_recipe",
+      "has_ingots/deorum",
+      "has_nuggets/deorum"
+    ]
+  ],
+  "rewards": {
+    "recipes": [
+      "forbidden_arcanus:deorum_chain"
+    ]
+  }
+}

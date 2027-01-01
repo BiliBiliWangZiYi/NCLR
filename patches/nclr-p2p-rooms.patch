@@ -1,0 +1,1853 @@
+diff --git a/crates/horizon-client/assets/horizon/lang/en_us.json b/crates/horizon-client/assets/horizon/lang/en_us.json
+--- a/crates/horizon-client/assets/horizon/lang/en_us.json
++++ b/crates/horizon-client/assets/horizon/lang/en_us.json
+@@ -502,2 +502 @@
+-  "nclr.direct.incompatible.legacy": "The room did not provide details. Match the game version and required .hmod versions with the host, then restart the game and rejoin.",
+-  "nclr.direct.incompatible.partial": "These loaded .hmod entries were missing from the room precheck, which sends at most 32 entries. Compare the enabled shared mods with the host.\n%s",
++  "nclr.direct.incompatible.legacy": "No details were provided. Match the game version and make sure this instance has the same enabled Side::Both and Side::Server .hmod versions as the host, then restart and rejoin.",
+@@ -1367,0 +1367,6 @@
++  "horizon.mods.room.mismatch": "This room's mods are incompatible, so the connection to the host's world was refused. Fix the entries below, then restart the game and click the room again.",
++  "horizon.mods.room.missing": "Install or enable these mods required by the host (Side::Both / Side::Server):\n%s",
++  "horizon.mods.room.extra": "Disable these extra Side::Both mods in this instance; the host does not load them:\n%s",
++  "horizon.mods.room.side": "%s runs on a different side: the host requires %s, but this game loads it as %s. A both-side host mod must also load as both on this device. Switch mod packs and restart the game.",
++  "horizon.mods.room.unreadable": "The room's .hmod list could not be read. Make sure both sides use the same launcher and game version, then restart and retry.\n%s",
++  "horizon.mods.room.unverified": "The host did not send the room's .hmod verification list, so compatibility could not be verified. Ask the host to update the launcher and create the room again.",
+diff --git a/crates/horizon-client/assets/horizon/lang/zh_cn.json b/crates/horizon-client/assets/horizon/lang/zh_cn.json
+--- a/crates/horizon-client/assets/horizon/lang/zh_cn.json
++++ b/crates/horizon-client/assets/horizon/lang/zh_cn.json
+@@ -496,0 +497,6 @@
++  "horizon.mods.room.mismatch": "房间模组不兼容，无法连接房主的世界。请按以下提示补齐、停用或调整对应模组，重启游戏后重新点击房间加入。",
++  "horizon.mods.room.missing": "缺少或未启用以下房主必需模组（Side::Both / Side::Server）：\n%s",
++  "horizon.mods.room.extra": "本机额外启用了以下双端（Side::Both）模组，房主没有加载，请在当前实例中停用：\n%s",
++  "horizon.mods.room.side": "%s 的加载端不一致：房主要求 %s，本机加载为 %s。房主设为 both 的模组必须在本机同样以 both 加载并启用，请切换模组包并重启游戏。",
++  "horizon.mods.room.unreadable": "无法读取房间的 .hmod 清单。请确认双方使用相同的启动器和游戏版本，重启游戏后再试。\n%s",
++  "horizon.mods.room.unverified": "房主没有发送房间的 .hmod 校验清单，无法确认双方模组是否兼容。请让房主更新启动器后重新创建房间。",
+@@ -498,2 +504 @@
+-  "nclr.direct.incompatible.legacy": "游戏版本或必需的 .hmod 不一致。房间未提供差异详情，请核对游戏版本和当前实例启用的双端模组及版本，调整后重启游戏再加入。",
+-  "nclr.direct.incompatible.partial": "以下 .hmod 已加载，但房间预检清单未包含它们。预检最多发送 32 项，请与房主核对双方启用的双端模组。\n%s",
++  "nclr.direct.incompatible.legacy": "游戏版本或必需的 .hmod 清单不一致。房间未提供差异详情，请核对游戏版本，并确认当前实例已安装、启用与房主版本一致的 Side::Both / Side::Server 模组，重启游戏后再加入。",
+diff --git a/crates/horizon-client/src/client_lib.rs b/crates/horizon-client/src/client_lib.rs
+--- a/crates/horizon-client/src/client_lib.rs
++++ b/crates/horizon-client/src/client_lib.rs
+@@ -174,0 +175 @@ pub mod realms;
++pub mod room_session;
+diff --git a/crates/horizon-client/src/game/network/friends.rs b/crates/horizon-client/src/game/network/friends.rs
+--- a/crates/horizon-client/src/game/network/friends.rs
++++ b/crates/horizon-client/src/game/network/friends.rs
+@@ -4,0 +5 @@ use horizon_client::{Result, hud::HudBatch, text::Text, ui, widgets};
++use horizon_client::room_session::{self, RoomReporter};
+@@ -20,0 +22,2 @@ pub(super) struct Sharing {
++    reporter: Option<RoomReporter>,
++    reported_code: Option<String>,
+@@ -46,0 +50,63 @@ impl Game<'_> {
++
++    /// A launcher-created community room opens its chosen local save once,
++    /// as soon as the title exists and no other world entry is pending.
++    pub(super) fn tick_room_host_entry(&mut self) {
++        if self.room_world_requested
++            || self.title.is_none()
++            || self.pending_entry.is_some()
++            || self.integrated.is_some()
++            || self.remote.is_some()
++            || self.pending_save.is_some()
++        {
++            return;
++        }
++        let Some(session) = room_session::host() else {
++            return;
++        };
++        let Some(world) = session.world.clone() else {
++            return;
++        };
++        self.room_world_requested = true;
++        let saves = match std::env::current_dir() {
++            Ok(dir) => dir.join("saves"),
++            Err(error) => {
++                self.fail_room_host_entry(
++                    &session,
++                    format!("无法定位联机房间 #{} 的存档目录：{error}", session.room_id),
++                );
++                return;
++            }
++        };
++        if !horizon_client::title::is_save_folder(&saves, &world) {
++            self.fail_room_host_entry(
++                &session,
++                format!(
++                    "联机房间 #{} 使用的本地存档“{world}”不存在，请回到启动器重新创建房间。",
++                    session.room_id
++                ),
++            );
++            return;
++        }
++        if let Err(error) = self.open_existing_world(&world) {
++            self.fail_room_host_entry(
++                &session,
++                format!("联机房间 #{} 无法打开本地存档“{world}”：{error}", session.room_id),
++            );
++        }
++    }
++
++    fn fail_room_host_entry(
++        &mut self,
++        session: &room_session::Session,
++        message: String,
++    ) {
++        log::warn!("Horizon: {message}");
++        if let Some(reporter) = RoomReporter::start(session) {
++            reporter.failed();
++        }
++        self.direct_notice = message.clone();
++        if let Some(title) = self.title.as_mut() {
++            title.failed(message);
++        }
++    }
++
+@@ -65,0 +132,5 @@ impl Game<'_> {
++        let community = room_session::host();
++        let room = Room::create(port, horizon_client::net::direct_version());
++        if community.is_some() {
++            room.set_auto_admit(true);
++        }
+@@ -67 +138 @@ impl Game<'_> {
+-            room: Room::create(port, horizon_client::net::direct_version()),
++            room,
+@@ -72,0 +144,2 @@ impl Game<'_> {
++            reporter: community.and_then(|session| RoomReporter::start(&session)),
++            reported_code: None,
+@@ -88,0 +162,13 @@ impl Game<'_> {
++        if self.friends.is_none() {
++            if self.friends_shown() && room_session::is_host() {
++                if let Err(error) = self.direct_start() {
++                    self.direct_notice = error.to_string();
++                    if let Some(session) = room_session::host()
++                        && let Some(reporter) = RoomReporter::start(&session)
++                    {
++                        reporter.failed();
++                    }
++                }
++            }
++            return;
++        }
+@@ -97,0 +184,3 @@ impl Game<'_> {
++            if let Some(reporter) = s.reporter.as_ref() {
++                reporter.failed();
++            }
+@@ -103,0 +193,6 @@ impl Game<'_> {
++            if let (Some(code), Some(reporter)) = (state.code.as_deref(), s.reporter.as_ref())
++                && s.reported_code.as_deref() != Some(code)
++            {
++                reporter.open(code);
++                s.reported_code = Some(code.to_owned());
++            }
+@@ -107 +202 @@ impl Game<'_> {
+-                if !s.announced.contains(&id) {
++                if player.state == "申请加入" && !s.announced.contains(&id) {
+diff --git a/crates/horizon-client/src/game/network/friends_off.rs b/crates/horizon-client/src/game/network/friends_off.rs
+--- a/crates/horizon-client/src/game/network/friends_off.rs
++++ b/crates/horizon-client/src/game/network/friends_off.rs
+@@ -17,0 +18,2 @@ impl Game<'_> {
++    pub(super) fn tick_room_host_entry(&mut self) {}
++
+diff --git a/crates/horizon-client/src/game/runtime/window_handler.rs b/crates/horizon-client/src/game/runtime/window_handler.rs
+--- a/crates/horizon-client/src/game/runtime/window_handler.rs
++++ b/crates/horizon-client/src/game/runtime/window_handler.rs
+@@ -516,0 +517,2 @@ impl Game<'_> {
++        #[cfg(feature = "friends")]
++        self.tick_room_host_entry();
+diff --git a/crates/horizon-client/src/game.rs b/crates/horizon-client/src/game.rs
+--- a/crates/horizon-client/src/game.rs
++++ b/crates/horizon-client/src/game.rs
+@@ -2195,0 +2196,3 @@ struct Game<'a> {
++    /// The launcher supplied a host room context and its save was requested.
++    #[cfg(feature = "friends")]
++    room_world_requested: bool,
+@@ -12475,0 +12479,2 @@ impl<'a> Game<'a> {
++            #[cfg(feature = "friends")]
++            room_world_requested: false,
+diff --git a/crates/horizon-client/src/lan/conn.rs b/crates/horizon-client/src/lan/conn.rs
+--- a/crates/horizon-client/src/lan/conn.rs
++++ b/crates/horizon-client/src/lan/conn.rs
+@@ -2214,0 +2215,2 @@ fn configure(
++    let room_host = crate::room_session::is_host();
++    let mut room_client_mods: Option<Vec<horizon_protocol::mod_list::Entry>> = None;
+@@ -2257,0 +2260,9 @@ fn configure(
++                    if room_host {
++                        send(
++                            c,
++                            cfg::Clientbound::CustomPayload(cfg::CustomPayload {
++                                channel: horizon_protocol::mod_list::ROOM_CHANNEL.into(),
++                                data: horizon_protocol::mod_list::encode_room(&server_mods),
++                            }),
++                        )?;
++                    }
+@@ -2277,0 +2289,18 @@ fn configure(
++            cfg::Serverbound::CustomPayload(p)
++                if p.channel == horizon_protocol::mod_list::ROOM_CHANNEL =>
++            {
++                match horizon_protocol::mod_list::decode_room(&p.data) {
++                    Ok(list) => room_client_mods = Some(list),
++                    Err(error) => {
++                        let text = mod_room_unreadable(&error);
++                        let reason = super::data::component_nbt(&text.component());
++                        let _ = send(c, cfg::Clientbound::Disconnect(cfg::Disconnect { reason }));
++                        lost(
++                            shared,
++                            &format!("{name} ({})", uuid_string(uuid)),
++                            &text.plain(),
++                        );
++                        return Ok(None);
++                    }
++                }
++            }
+@@ -2353,11 +2382,38 @@ fn configure(
+-    let difference = horizon_protocol::mod_list::compare(&server_mods, &client_mods);
+-    if !difference.is_empty() {
+-        let text = mod_mismatch(&difference);
+-        let reason = super::data::component_nbt(&text.component());
+-        let _ = send(c, cfg::Clientbound::Disconnect(cfg::Disconnect { reason }));
+-        lost(
+-            shared,
+-            &format!("{name} ({})", uuid_string(uuid)),
+-            &text.plain(),
+-        );
+-        return Ok(None);
++    if room_host {
++        let Some(room_client_mods) = room_client_mods else {
++            let text = mod_room_unverified();
++            let reason = super::data::component_nbt(&text.component());
++            let _ = send(c, cfg::Clientbound::Disconnect(cfg::Disconnect { reason }));
++            lost(
++                shared,
++                &format!("{name} ({})", uuid_string(uuid)),
++                &text.plain(),
++            );
++            return Ok(None);
++        };
++        let difference =
++            horizon_protocol::mod_list::compare_room(&server_mods, &room_client_mods);
++        if !difference.is_empty() {
++            let text = mod_room_mismatch(&difference);
++            let reason = super::data::component_nbt(&text.component());
++            let _ = send(c, cfg::Clientbound::Disconnect(cfg::Disconnect { reason }));
++            lost(
++                shared,
++                &format!("{name} ({})", uuid_string(uuid)),
++                &text.plain(),
++            );
++            return Ok(None);
++        }
++    } else {
++        let difference = horizon_protocol::mod_list::compare(&server_mods, &client_mods);
++        if !difference.is_empty() {
++            let text = mod_mismatch(&difference);
++            let reason = super::data::component_nbt(&text.component());
++            let _ = send(c, cfg::Clientbound::Disconnect(cfg::Disconnect { reason }));
++            lost(
++                shared,
++                &format!("{name} ({})", uuid_string(uuid)),
++                &text.plain(),
++            );
++            return Ok(None);
++        }
+@@ -2674,0 +2731,72 @@ pub(crate) fn mod_mismatch(
++fn side_label(side: horizon_protocol::mod_list::Side) -> &'static str {
++    match side {
++        horizon_protocol::mod_list::Side::Both => "both",
++        horizon_protocol::mod_list::Side::Server => "server",
++        horizon_protocol::mod_list::Side::Client => "client",
++    }
++}
++
++/// A community room's authoritative Both/Server mod difference, rendered on
++/// the joining client in its own language.
++pub(crate) fn mod_room_mismatch(
++    difference: &horizon_protocol::mod_list::RoomDifference,
++) -> crate::text::Text {
++    use crate::{lang::Language, text::Text};
++    let english = Language::load(&[], crate::lang::DEFAULT);
++    let translated = |key: &str, args: &[Text]| {
++        Text::translate_with_fallback(key, english.get(key).unwrap(), args)
++    };
++    let mut text = translated("horizon.mods.room.mismatch", &[]);
++    for (key, names) in [
++        ("horizon.mods.room.missing", &difference.missing),
++        ("horizon.mods.room.extra", &difference.extra),
++    ] {
++        if !names.is_empty() {
++            text = text
++                .append("\n")
++                .append(translated(key, &[Text::literal(names.join("\n"))]));
++        }
++    }
++    for changed in &difference.changed {
++        text = text.append("\n").append(translated(
++            "horizon.mods.version",
++            &[
++                Text::literal(&changed.id),
++                Text::literal(&changed.server),
++                Text::literal(&changed.client),
++            ],
++        ));
++    }
++    for side in &difference.side {
++        text = text.append("\n").append(translated(
++            "horizon.mods.room.side",
++            &[
++                Text::literal(&side.id),
++                Text::literal(side_label(side.server)),
++                Text::literal(side_label(side.client)),
++            ],
++        ));
++    }
++    text
++}
++
++pub(crate) fn mod_room_unreadable(error: &horizon_protocol::Error) -> crate::text::Text {
++    use crate::{lang::Language, text::Text};
++    let english = Language::load(&[], crate::lang::DEFAULT);
++    Text::translate_with_fallback(
++        "horizon.mods.room.unreadable",
++        english.get("horizon.mods.room.unreadable").unwrap(),
++        &[Text::literal(error.to_string())],
++    )
++}
++
++pub(crate) fn mod_room_unverified() -> crate::text::Text {
++    use crate::{lang::Language, text::Text};
++    let english = Language::load(&[], crate::lang::DEFAULT);
++    Text::translate_with_fallback(
++        "horizon.mods.room.unverified",
++        english.get("horizon.mods.room.unverified").unwrap(),
++        &[],
++    )
++}
++
+diff --git a/crates/horizon-client/src/multiplayer.rs b/crates/horizon-client/src/multiplayer.rs
+--- a/crates/horizon-client/src/multiplayer.rs
++++ b/crates/horizon-client/src/multiplayer.rs
+@@ -100,0 +101,27 @@ type Icons = Arc<Mutex<HashMap<String, Arc<Vec<u8>>>>>;
++/// The launcher-authenticated community room that this game launch is for.
++/// Its signaling code is used directly and never written to servers.dat.
++#[derive(Clone, Debug, PartialEq, Eq)]
++pub struct RoomEntry {
++    pub room_id: String,
++    pub host_name: String,
++    pub code: String,
++    pub required_mods: usize,
++}
++
++fn room_entry() -> Option<RoomEntry> {
++    let guest = crate::room_session::guest()?;
++    Some(RoomEntry {
++        room_id: guest.room_id.clone(),
++        host_name: guest.host_name.clone().unwrap_or_default(),
++        code: guest.code.clone()?,
++        required_mods: guest.required_mods.len(),
++    })
++}
++
++fn room_narration(room: &RoomEntry) -> String {
++    format!(
++        "联机房间 #{}，房主 {}，{} 个必需模组",
++        room.room_id, room.host_name, room.required_mods
++    )
++}
++
+@@ -135,0 +163,4 @@ pub enum Screen {
++        /// The active launch's community room, shown as a virtual first row.
++        room: Option<RoomEntry>,
++        /// The community room row is selected (saved/LAN selection stays in `selected`).
++        room_selected: bool,
+@@ -307,0 +339 @@ pub fn has_title_entry() -> bool {
++#[derive(Debug)]
+@@ -611,0 +644,19 @@ fn entry_address(
++fn selected_connection(
++    servers: &[ServerEntry],
++    lan: &Scanner,
++    selected: Option<usize>,
++    room: Option<&RoomEntry>,
++    room_selected: bool,
++) -> Option<(String, bool, Option<String>, Option<i32>)> {
++    if room_selected {
++        let room = room?;
++        return Some((
++            format!("{}{}", crate::net::FRIEND, room.code),
++            false,
++            None,
++            None,
++        ));
++    }
++    selected.and_then(|index| entry_address(servers, lan, index))
++}
++
+@@ -669,0 +721 @@ enum Row {
++    Room,
+@@ -689,3 +741,4 @@ fn lan_narration(motd: &str) -> Text {
+-fn rows(servers: usize, lan: usize) -> impl Iterator<Item = Row> {
+-    (0..servers)
+-        .map(Row::Server)
++fn rows(servers: usize, lan: usize, room: bool) -> impl Iterator<Item = Row> {
++    room.then_some(Row::Room)
++        .into_iter()
++        .chain((0..servers).map(Row::Server))
+@@ -696,2 +749,2 @@ fn rows(servers: usize, lan: usize) -> impl Iterator<Item = Row> {
+-fn content_height(servers: usize, lan: usize) -> f32 {
+-    (servers + 1 + lan) as f32 * ROW_HEIGHT + 4.0
++fn content_height(servers: usize, lan: usize, room: bool) -> f32 {
++    (servers + 1 + lan + usize::from(room)) as f32 * ROW_HEIGHT + 4.0
+@@ -702,0 +756 @@ fn row_at(
++    room: bool,
+@@ -715 +769 @@ fn row_at(
+-    rows(servers, lan).nth(index as usize)
++    rows(servers, lan, room).nth(index as usize)
+@@ -759,0 +814 @@ fn ping_tooltip(
++    room: bool,
+@@ -764 +819 @@ fn ping_tooltip(
+-    let Row::Server(i) = row_at(servers.len(), 0, cursor, size, scroll)? else {
++    let Row::Server(i) = row_at(servers.len(), 0, room, cursor, size, scroll)? else {
+@@ -769 +824 @@ fn ping_tooltip(
+-    let y = top + 4.0 - scroll.trunc() + i as f32 * ROW_HEIGHT;
++    let y = top + 4.0 - scroll.trunc() + (i + usize::from(room)) as f32 * ROW_HEIGHT;
+@@ -796,0 +852 @@ fn player_list_tooltip(
++    room: bool,
+@@ -802 +858 @@ fn player_list_tooltip(
+-    let Row::Server(i) = row_at(servers.len(), 0, cursor, size, scroll)? else {
++    let Row::Server(i) = row_at(servers.len(), 0, room, cursor, size, scroll)? else {
+@@ -820 +876 @@ fn player_list_tooltip(
+-    let y = top + 4.0 - scroll.trunc() + i as f32 * ROW_HEIGHT;
++    let y = top + 4.0 - scroll.trunc() + (i + usize::from(room)) as f32 * ROW_HEIGHT;
+@@ -841,0 +898 @@ impl Screen {
++            room,
+@@ -854 +911 @@ impl Screen {
+-            content_height(servers.len(), lan.games().len()),
++            content_height(servers.len(), lan.games().len(), room.is_some()),
+@@ -857 +914,2 @@ impl Screen {
+-        let mut lines = match ping_tooltip(servers, &pings, size, scroll.amount, cursor) {
++        let has_room = room.is_some();
++        let mut lines = match ping_tooltip(servers, &pings, has_room, size, scroll.amount, cursor) {
+@@ -859,4 +917,6 @@ impl Screen {
+-            None => player_list_tooltip(servers, &pings, size, scroll.amount, cursor, |t| {
+-                atlas.font.width_text(t)
+-            })
+-            .unwrap_or_default(),
++            None => {
++                player_list_tooltip(servers, &pings, has_room, size, scroll.amount, cursor, |t| {
++                    atlas.font.width_text(t)
++                })
++                .unwrap_or_default()
++            }
+@@ -865 +925,2 @@ impl Screen {
+-            && let Some(Row::Server(i)) = row_at(servers.len(), 0, cursor, size, scroll.amount)
++            && let Some(Row::Server(i)) =
++                row_at(servers.len(), 0, has_room, cursor, size, scroll.amount)
+@@ -894,0 +956,2 @@ impl Screen {
++            room: room_entry(),
++            room_selected: false,
+@@ -907 +970,5 @@ impl Screen {
+-                servers, selected, ..
++                servers,
++                selected,
++                room,
++                room_selected,
++                ..
+@@ -920 +987 @@ impl Screen {
+-                        selected.is_some(),
++                        selected.is_some() || (*room_selected && room.is_some()),
+@@ -1356,0 +1424,2 @@ impl Screen {
++                room,
++                room_selected,
+@@ -1372,0 +1442 @@ impl Screen {
++                let has_room = room.is_some();
+@@ -1374 +1444 @@ impl Screen {
+-                let content = content_height(servers.len(), games.len());
++                let content = content_height(servers.len(), games.len(), has_room);
+@@ -1384 +1454,2 @@ impl Screen {
+-                let hovered = row_at(servers.len(), games.len(), cursor, (w, h), scroll.amount);
++                let hovered =
++                    row_at(servers.len(), games.len(), has_room, cursor, (w, h), scroll.amount);
+@@ -1389 +1460 @@ impl Screen {
+-                    let all: Vec<Row> = rows(servers.len(), games.len()).collect();
++                    let all: Vec<Row> = rows(servers.len(), games.len(), has_room).collect();
+@@ -1391,0 +1463 @@ impl Screen {
++                            Row::Room => room.as_ref().map_or_else(String::new, room_narration),
+@@ -1406,8 +1478,12 @@ impl Screen {
+-                    let selected = selected.and_then(|s| {
+-                        let row = if s < servers.len() {
+-                            Row::Server(s)
+-                        } else {
+-                            Row::Lan(s - servers.len())
+-                        };
+-                        all.iter().position(|r| *r == row)
+-                    });
++                    let selected = if *room_selected && has_room {
++                        all.iter().position(|r| *r == Row::Room)
++                    } else {
++                        selected.and_then(|s| {
++                            let row = if s < servers.len() {
++                                Row::Server(s)
++                            } else {
++                                Row::Lan(s - servers.len())
++                            };
++                            all.iter().position(|r| *r == row)
++                        })
++                    };
+@@ -1431 +1507 @@ impl Screen {
+-                    rows(servers.len(), games.len())
++                    rows(servers.len(), games.len(), has_room)
+@@ -1439,0 +1516,3 @@ impl Screen {
++                let room_label = room
++                    .as_ref()
++                    .map(|room| format!("联机房间 #{}", room.room_id));
+@@ -1442,4 +1521,6 @@ impl Screen {
+-                    let index = match row {
+-                        Row::Server(k) => Some(k),
+-                        Row::Lan(k) => Some(servers.len() + k),
+-                        Row::LanHeader => None,
++                    let selectable = !matches!(row, Row::LanHeader);
++                    let selected_row = match row {
++                        Row::Room => *room_selected && has_room,
++                        Row::Server(k) => *selected == Some(k),
++                        Row::Lan(k) => *selected == Some(servers.len() + k),
++                        Row::LanHeader => false,
+@@ -1447 +1528 @@ impl Screen {
+-                    if index.is_some()
++                    if selectable
+@@ -1452,0 +1534 @@ impl Screen {
++                            Row::Room => room_label.as_deref().unwrap_or(""),
+@@ -1462 +1544 @@ impl Screen {
+-                    if index.is_some() && *selected == index {
++                    if selected_row {
+@@ -1475,0 +1558,31 @@ impl Screen {
++                        Row::Room => {
++                            let Some(room) = room else { continue };
++                            draw_server_icon(atlas, batch, None, i, cx, cy);
++                            let title = format!("联机房间 #{}", room.room_id);
++                            batch.text(atlas, &title, cx + 35.0, cy + 1.0, u32::MAX, true);
++                            let host = if room.host_name.is_empty() {
++                                "房主"
++                            } else {
++                                room.host_name.as_str()
++                            };
++                            let summary = format!("{host} · 必需模组 {} 个", room.required_mods);
++                            batch.text(atlas, &summary, cx + 35.0, cy + 12.0, gray, true);
++                            if hovered == Some(row) {
++                                let (rx, ry) = (cursor.0 - cx, cursor.1 - cy);
++                                batch.fill(atlas, cx, cy, 32.0, 32.0, 0xA0909090);
++                                let lit = if over_right_half(rx, ry) {
++                                    "_highlighted"
++                                } else {
++                                    ""
++                                };
++                                batch.sprite_scaled(
++                                    atlas,
++                                    &format!("gui/sprites/server_list/join{lit}"),
++                                    cx,
++                                    cy,
++                                    32.0,
++                                    32.0,
++                                    u32::MAX,
++                                );
++                            }
++                        }
+@@ -1875,0 +1989,2 @@ impl Screen {
++                room,
++                room_selected,
+@@ -1877 +1992,2 @@ impl Screen {
+-            } => match selected.and_then(|i| entry_address(servers, lan, i)) {
++            } => match selected_connection(servers, lan, *selected, room.as_ref(), *room_selected)
++            {
+@@ -1954,0 +2071,2 @@ impl Screen {
++                    room,
++                    room_selected,
+@@ -1960 +2078 @@ impl Screen {
+-                    selected.and_then(|i| entry_address(servers, lan, i))
++                    selected_connection(servers, lan, *selected, room.as_ref(), *room_selected)
+@@ -2048,0 +2167,2 @@ impl Screen {
++                    room,
++                    room_selected,
+@@ -2054,0 +2175 @@ impl Screen {
++                let has_room = room.is_some();
+@@ -2056 +2177 @@ impl Screen {
+-                let content = content_height(servers.len(), games);
++                let content = content_height(servers.len(), games, has_room);
+@@ -2060 +2181,8 @@ impl Screen {
+-                let row = row_at(servers.len(), games, (x, y), (w, h), scroll.amount);
++                let row = row_at(
++                    servers.len(),
++                    games,
++                    has_room,
++                    (x, y),
++                    (w, h),
++                    scroll.amount,
++                );
+@@ -2065 +2193,5 @@ impl Screen {
+-                    let row_top = top + 2.0 - scroll.amount.trunc() + k as f32 * ROW_HEIGHT;
++                    *room_selected = false;
++                    let row_top = top
++                        + 2.0
++                        - scroll.amount.trunc()
++                        + (k + usize::from(has_room)) as f32 * ROW_HEIGHT;
+@@ -2089,0 +2222,16 @@ impl Screen {
++                if matches!(row, Some(Row::Room)) {
++                    *selected = None;
++                    if *room_selected {
++                        if let Some(room) = room.as_ref() {
++                            return Outcome::Connect {
++                                address: format!("{}{}", crate::net::FRIEND, room.code),
++                                protocol: None,
++                                lan: false,
++                                server_name: None,
++                            };
++                        }
++                    } else {
++                        *room_selected = true;
++                        return Outcome::None;
++                    }
++                }
+@@ -2096,0 +2245 @@ impl Screen {
++                        *room_selected = false;
+@@ -2099 +2248 @@ impl Screen {
+-                    None => None,
++                    Some(Row::Room) | None => None,
+@@ -2113,0 +2263 @@ impl Screen {
++                    *room_selected = false;
+@@ -2289,0 +2440,2 @@ impl Screen {
++            room,
++            room_selected,
+@@ -2295 +2447,3 @@ impl Screen {
+-        let total = servers.len() + lan.games().len();
++        let has_room = room.is_some();
++        let offset = usize::from(has_room);
++        let total = servers.len() + lan.games().len() + offset;
+@@ -2299,2 +2453,6 @@ impl Screen {
+-        let next = match *selected {
+-            Some(k) if shift => {
++        if shift {
++            if *room_selected {
++                return true;
++            }
++            let Some(k) = *selected else { return true };
++            if k < servers.len() {
+@@ -2306,3 +2464 @@ impl Screen {
+-                    Some(to)
+-                } else {
+-                    Some(k)
++                    *selected = Some(to);
+@@ -2310,0 +2467,8 @@ impl Screen {
++            return true;
++        }
++        let current = if *room_selected && has_room {
++            Some(0)
++        } else {
++            selected.map(|k| k + offset)
++        };
++        let next = match current {
+@@ -2313 +2476,0 @@ impl Screen {
+-            None if shift => None,
+@@ -2316,2 +2479,9 @@ impl Screen {
+-        *selected = next;
+-        if let Some(k) = next {
++        let (next_selected, next_room, row) = if next == Some(0) && has_room {
++            (None, true, 0)
++        } else {
++            let k = next.map(|pos| pos - offset).unwrap_or(0);
++            (next.map(|pos| pos - offset), false, if k < servers.len() { k + offset } else { k + 1 + offset })
++        };
++        *selected = next_selected;
++        *room_selected = next_room;
++        if next_selected.is_some() {
+@@ -2320 +2489,0 @@ impl Screen {
+-            let row = if k < servers.len() { k } else { k + 1 };
+@@ -2322 +2491 @@ impl Screen {
+-            let content = content_height(servers.len(), lan.games().len());
++            let content = content_height(servers.len(), lan.games().len(), has_room);
+@@ -2337,0 +2507 @@ impl Screen {
++            room,
+@@ -2343 +2513 @@ impl Screen {
+-                let content = content_height(servers.len(), lan.games().len());
++                let content = content_height(servers.len(), lan.games().len(), room.is_some());
+@@ -2357,0 +2528 @@ impl Screen {
++            room,
+@@ -2364 +2535,2 @@ impl Screen {
+-            scroll.drag(y, top, bottom, content_height(servers.len(), games));
++            let has_room = room.is_some();
++            scroll.drag(y, top, bottom, content_height(servers.len(), games, has_room));
+@@ -2367 +2539 @@ impl Screen {
+-                    row_at(servers.len(), games, (left + 1.0, y), (w, h), scroll.amount)
++                    row_at(servers.len(), games, has_room, (left + 1.0, y), (w, h), scroll.amount)
+@@ -2464,0 +2637 @@ impl Screen {
++            room,
+@@ -2479 +2652 @@ impl Screen {
+-            content_height(servers.len(), lan.games().len()),
++            content_height(servers.len(), lan.games().len(), room.is_some()),
+@@ -2486 +2659 @@ impl Screen {
+-                let row = (servers.len() + 1 + k) as f32;
++                let row = (servers.len() + 1 + k + usize::from(room.is_some())) as f32;
+@@ -2888,0 +3062,2 @@ mod tests {
++            room: None,
++            room_selected: false,
+@@ -2974 +3149 @@ mod tests {
+-            ping_tooltip(&servers, pings, size, scroll, cursor).map(|t| t.plain())
++            ping_tooltip(&servers, pings, false, size, scroll, cursor).map(|t| t.plain())
+@@ -3155 +3330 @@ mod tests {
+-            player_list_tooltip(&servers, pings, size, 0.0, cursor, |_| 20.0)
++            player_list_tooltip(&servers, pings, false, size, 0.0, cursor, |_| 20.0)
+@@ -3186 +3361 @@ mod tests {
+-        let all: Vec<Row> = rows(2, 1).collect();
++        let all: Vec<Row> = rows(2, 1, false).collect();
+@@ -3192,2 +3367,100 @@ mod tests {
+-        assert_eq!(rows(0, 0).collect::<Vec<_>>(), [Row::LanHeader]);
+-        assert_eq!(content_height(0, 0), 40.0);
++        assert_eq!(rows(0, 0, false).collect::<Vec<_>>(), [Row::LanHeader]);
++        assert_eq!(content_height(0, 0, false), 40.0);
++        assert_eq!(
++            rows(1, 1, true).collect::<Vec<_>>(),
++            [
++                Row::Room,
++                Row::Server(0),
++                Row::LanHeader,
++                Row::Lan(0)
++            ]
++        );
++        assert_eq!(content_height(1, 1, false), 112.0);
++        assert_eq!(content_height(1, 1, true), 148.0);
++    }
++
++    #[test]
++    fn community_room_row_selects_then_connects_without_touching_servers_dat() {
++        let root = tempfile::tempdir().unwrap();
++        let saves = root.path().join("saves");
++        std::fs::create_dir_all(&saves).unwrap();
++        let mut screen = Screen::list(&saves);
++        let Screen::List { room, .. } = &mut screen else {
++            panic!("expected server list");
++        };
++        *room = Some(RoomEntry {
++            room_id: "12345678".into(),
++            host_name: "房主甲".into(),
++            code: "654321".into(),
++            required_mods: 3,
++        });
++        let size = (427.0, 240.0);
++        assert!(matches!(
++            click(&mut screen, None, 200.0, 35.0, size, &saves),
++            Outcome::None
++        ));
++        match &screen {
++            Screen::List {
++                selected,
++                room_selected,
++                ..
++            } => {
++                assert_eq!(*selected, None);
++                assert!(*room_selected);
++            }
++            _ => panic!("selection changed screen"),
++        }
++        match click(&mut screen, None, 200.0, 35.0, size, &saves) {
++            Outcome::Connect {
++                address, protocol, lan, ..
++            } => {
++                assert_eq!(address, format!("{}654321", crate::net::FRIEND));
++                assert_eq!(protocol, None);
++                assert!(!lan);
++            }
++            other => panic!("expected direct room connect, got {other:?}"),
++        }
++        assert!(!servers_file(&saves).exists());
++    }
++
++    #[test]
++    fn community_room_join_button_and_keyboard_use_the_virtual_row() {
++        let root = tempfile::tempdir().unwrap();
++        let saves = root.path().join("saves");
++        std::fs::create_dir_all(&saves).unwrap();
++        let mut screen = Screen::list(&saves);
++        let Screen::List { room, .. } = &mut screen else {
++            panic!("expected server list");
++        };
++        *room = Some(RoomEntry {
++            room_id: "87654321".into(),
++            host_name: "Host".into(),
++            code: "123456".into(),
++            required_mods: 0,
++        });
++        let size = (427.0, 240.0);
++        assert!(screen.arrow(false, false, size, &saves));
++        assert!(matches!(
++            &screen,
++            Screen::List {
++                room_selected: true,
++                selected: None,
++                ..
++            }
++        ));
++        match click(&mut screen, Some(40), 0.0, 0.0, size, &saves) {
++            Outcome::Connect { address, .. } => {
++                assert_eq!(address, format!("{}123456", crate::net::FRIEND));
++            }
++            other => panic!("expected Join Server to connect, got {other:?}"),
++        }
++        assert!(!servers_file(&saves).exists());
++        let narration = room_narration(&RoomEntry {
++            room_id: "87654321".into(),
++            host_name: "Host".into(),
++            code: "123456".into(),
++            required_mods: 7,
++        });
++        assert!(narration.contains("87654321"));
++        assert!(narration.contains("Host"));
++        assert!(narration.contains("7 个必需模组"));
+@@ -3201,3 +3473,0 @@ mod tests {
+-        assert_eq!(row_at(3, 0, (100.0, 35.0), size, 0.0), Some(Row::Server(0)));
+-        assert_eq!(row_at(3, 0, (100.0, 70.9), size, 0.0), Some(Row::Server(0)));
+-        assert_eq!(row_at(3, 0, (100.0, 71.0), size, 0.0), Some(Row::Server(1)));
+@@ -3205 +3475,13 @@ mod tests {
+-            row_at(3, 0, (100.0, 35.0), size, 36.0),
++            row_at(3, 0, false, (100.0, 35.0), size, 0.0),
++            Some(Row::Server(0))
++        );
++        assert_eq!(
++            row_at(3, 0, false, (100.0, 70.9), size, 0.0),
++            Some(Row::Server(0))
++        );
++        assert_eq!(
++            row_at(3, 0, false, (100.0, 71.0), size, 0.0),
++            Some(Row::Server(1))
++        );
++        assert_eq!(
++            row_at(3, 0, false, (100.0, 35.0), size, 36.0),
+@@ -3209 +3491 @@ mod tests {
+-            row_at(3, 0, (100.0, 143.0), size, 0.0),
++            row_at(3, 0, false, (100.0, 143.0), size, 0.0),
+@@ -3212,2 +3494,9 @@ mod tests {
+-        assert_eq!(row_at(3, 0, (60.0, 40.0), size, 0.0), None);
+-        assert_eq!(row_at(3, 0, (100.0, 32.0), size, 0.0), None);
++        assert_eq!(row_at(3, 0, false, (60.0, 40.0), size, 0.0), None);
++        assert_eq!(
++            row_at(3, 0, false, (100.0, 32.0), size, 0.0),
++            None
++        );
++        assert_eq!(
++            row_at(1, 0, true, (100.0, 35.0), size, 0.0),
++            Some(Row::Room)
++        );
+diff --git a/crates/horizon-client/src/net.rs b/crates/horizon-client/src/net.rs
+--- a/crates/horizon-client/src/net.rs
++++ b/crates/horizon-client/src/net.rs
+@@ -1040 +1040,4 @@ pub fn logged_reason(reason: &str, key: Option<&str>) -> String {
+-/// Only both-side requirements belong here. The full handshake remains authoritative.
++/// The mods this client actually loaded that a room host must know about:
++/// both-side and server-side entries, up to the signaling protocol's 1024
++/// item cap. The full configuration handshake remains authoritative for
++/// extras, side mismatches and malformed lists.
+@@ -1042,7 +1045,21 @@ pub fn direct_version() -> hzr_p2p::Version {
+-    let required = horizon_protocol::mod_list::local().into_iter()
+-        .filter(|m| m.side == horizon_protocol::mod_list::Side::Both)
+-        .map(|m| format!("{}:{}", m.id, m.version))
+-        .filter(|s| s.len() <= 96 && s.bytes().all(|c| c.is_ascii_alphanumeric() || b"_.-+:".contains(&c)))
+-        .take(32).collect();
+-    hzr_p2p::Version { wire: 1, protocol: PROTOCOL_VERSION,
+-        game: horizon_protocol::GAME_VERSION.to_owned(), required }
++    let mut ids = std::collections::BTreeSet::new();
++    let mut required = Vec::new();
++    for m in horizon_protocol::mod_list::local() {
++        if m.side == horizon_protocol::mod_list::Side::Client
++            || required.len() >= 1024
++        {
++            continue;
++        }
++        let valid = (1..=64).contains(&m.id.len())
++            && (1..=64).contains(&m.version.len())
++            && !m.id.chars().chain(m.version.chars()).any(char::is_control);
++        if valid && ids.insert(m.id.clone()) {
++            required.push(format!("{}:{}", m.id, m.version));
++        }
++    }
++    hzr_p2p::Version {
++        wire: 1,
++        protocol: PROTOCOL_VERSION,
++        game: horizon_protocol::GAME_VERSION.to_owned(),
++        required,
++    }
+@@ -1052 +1069,3 @@ pub fn direct_version() -> hzr_p2p::Version {
+-/// the full local session, never with just the first 32 advertised entries.
++/// the full local loaded list, never with a truncated signaling slice. Extra
++/// both-side mods and side mismatches are decided by the room handshake,
++/// which sees both complete lists.
+@@ -1058 +1077 @@ fn friend_refusal(
+-    use horizon_protocol::mod_list::{self, Entry, Side};
++    use horizon_protocol::mod_list::{self, Side};
+@@ -1082,37 +1101,22 @@ fn friend_refusal(
+-            // Only validated id:version pairs reach this point.
+-            let host: Vec<_> = required
+-                .iter()
+-                .filter_map(|s| s.split_once(':'))
+-                .map(|(id, version)| Entry {
+-                    id: id.into(),
+-                    version: version.into(),
+-                    side: Side::Both,
+-                })
+-                .collect();
+-            // Restrict both sides to the named requirements. Anything else
+-            // could be a matching mod or an extra, which only the game can tell.
+-            let matching: Vec<_> = local
+-                .iter()
+-                .filter(|m| m.side == Side::Both && host.iter().any(|h| h.id == m.id))
+-                .cloned()
+-                .collect();
+-            let diff = mod_list::compare(&host, &matching);
+-            let omitted: Vec<_> = host
+-                .iter()
+-                .filter(|m| matching.contains(m))
+-                .map(|m| format!("{} {}", m.id, m.version))
+-                .collect();
+-            let mut text = Vec::new();
+-            if !diff.is_empty() {
+-                let component = crate::lan::conn::mod_mismatch(&diff);
+-                text.push(json_text(&component.component_view(), lang));
+-            }
+-            if !omitted.is_empty() {
+-                text.push(
+-                    Reason::keyed_arg(
+-                        "nclr.direct.incompatible.partial",
+-                        lang,
+-                        &omitted.join("\n"),
+-                    )
+-                    .text,
+-                );
++            let mut diff = mod_list::RoomDifference::default();
++            // Only validated id:version pairs reach the wire. The host's
++            // unmet list does not name a side; the member's loaded entry
++            // can satisfy it as either Both or Server.
++            for entry in &required {
++                let Some((id, version)) = entry.split_once(':') else {
++                    continue;
++                };
++                match local
++                    .iter()
++                    .find(|m| m.side != Side::Client && m.id == id)
++                {
++                    None => diff.missing.push(format!("{id} {version}")),
++                    Some(m) if m.version != version => diff.changed.push(
++                        mod_list::VersionDifference {
++                            id: id.into(),
++                            server: version.into(),
++                            client: m.version.clone(),
++                        },
++                    ),
++                    Some(_) => {}
++                }
+@@ -1119,0 +1124,2 @@ fn friend_refusal(
++            let component = crate::lan::conn::mod_room_mismatch(&diff);
++            let text = json_text(&component.component_view(), lang);
+@@ -1122 +1128 @@ fn friend_refusal(
+-                ..Reason::plain(text.join("\n"))
++                ..Reason::plain(text)
+@@ -2464,0 +2471,5 @@ fn configure(
++    // A launcher-launched room guest must verify the host's complete
++    // Both/Server mod list before entering play. Ordinary LAN and public
++    // server joins keep the existing behavior.
++    let room_expected = crate::room_session::is_active();
++    let mut room_verified = !room_expected;
+@@ -2555,0 +2567,25 @@ fn configure(
++            cfg::Clientbound::CustomPayload(p)
++                if p.channel == horizon_protocol::mod_list::ROOM_CHANNEL =>
++            {
++                let host_mods = horizon_protocol::mod_list::decode_room(&p.data).map_err(|error| {
++                    let component = crate::lan::conn::mod_room_unreadable(&error);
++                    Reason {
++                        text: json_text(&component.component_view(), lang),
++                        key: Some("horizon.mods.mismatch".into()),
++                        exception: None,
++                    }
++                })?;
++                let difference = horizon_protocol::mod_list::compare_room(
++                    &host_mods,
++                    &horizon_protocol::mod_list::local(),
++                );
++                if !difference.is_empty() {
++                    let component = crate::lan::conn::mod_room_mismatch(&difference);
++                    return Err(Reason {
++                        text: json_text(&component.component_view(), lang),
++                        key: Some("horizon.mods.mismatch".into()),
++                        exception: None,
++                    });
++                }
++                room_verified = true;
++            }
+@@ -2617,0 +2654,8 @@ fn configure(
++                    if room_expected {
++                        reply(cfg::Serverbound::CustomPayload(cfg::CustomPayload {
++                            channel: horizon_protocol::mod_list::ROOM_CHANNEL.into(),
++                            data: horizon_protocol::mod_list::encode_room(
++                                &horizon_protocol::mod_list::local(),
++                            ),
++                        }))?;
++                    }
+@@ -2689,0 +2734,8 @@ fn configure(
++                if !room_verified {
++                    let component = crate::lan::conn::mod_room_unverified();
++                    return Err(Reason {
++                        text: json_text(&component.component_view(), lang),
++                        key: Some("horizon.mods.mismatch".into()),
++                        exception: None,
++                    });
++                }
+@@ -3071 +3123 @@ mod tests {
+-    fn hmod_precheck_uses_loaded_versions_and_never_infers_extras() {
++    fn hmod_precheck_covers_server_mods_and_never_infers_extras() {
+@@ -3080 +3132 @@ mod tests {
+-        let mut local: Vec<_> = (0..32)
++        let mut local: Vec<_> = (0..40)
+@@ -3086 +3138,3 @@ mod tests {
+-            entry("zoo".into(), "2", Side::Both),
++            entry("zoo".into(), "2", Side::Server),
++            entry("server_ok".into(), "3", Side::Server),
++            entry("extra_both".into(), "1", Side::Both),
+@@ -3095,9 +3149,7 @@ mod tests {
+-        let reason = refusal(&["ruby:1.0+build.2", "absent:3", "hud:4", "zoo:2"]);
+-        let host = [entry("ruby".into(), "1.0+build.2", Side::Both)];
+-        let difference = horizon_protocol::mod_list::compare(&host, &local);
+-        let text = crate::lan::conn::mod_mismatch(&difference);
+-        let tag = crate::lan::data::component_nbt(&text.component());
+-        let full = Reason::tag(&tag, zh.map());
+-        assert_eq!(full.key.as_deref(), Some("horizon.mods.mismatch"));
+-        assert!(full.text.contains("请在本机停用") && full.text.contains("other_31 1"));
+-        assert!(!full.text.contains("private"));
++        let reason = refusal(&[
++            "ruby:1.0+build.2",
++            "absent:3",
++            "hud:4",
++            "zoo:2",
++            "server_ok:3",
++        ]);
+@@ -3106 +3158 @@ mod tests {
+-            "请安装或启用",
++            "缺少或未启用",
+@@ -3113,2 +3164,0 @@ mod tests {
+-            "32 项",
+-            "zoo 2",
+@@ -3118 +3168,10 @@ mod tests {
+-        for part in ["private", "other_", "请在本机停用", "%s"] {
++        for part in [
++            "zoo 2",
++            "server_ok 3",
++            "private",
++            "other_",
++            "extra_both",
++            "请在本机停用",
++            "32 项",
++            "%s",
++        ] {
+@@ -3121 +3180 @@ mod tests {
+-        assert!(!refusal(&["zoo:2"]).text.contains("请安装或启用"));
++        assert!(!refusal(&["zoo:2", "server_ok:3"]).text.contains("缺少或未启用"));
+@@ -3129,0 +3189,28 @@ mod tests {
++    fn hmod_precheck_lists_more_than_thirty_two_requirements_without_partial_warning() {
++        use horizon_protocol::mod_list::{Entry, Side};
++        use hzr_p2p::{JoinError, Mismatch};
++        let zh = crate::lang::Language::load(&[], "zh_cn");
++        let local: Vec<_> = (0..400)
++            .filter(|i| i % 2 == 0)
++            .map(|i| Entry {
++                id: format!("mod_{i:04}"),
++                version: "1".into(),
++                side: if i % 4 == 0 { Side::Both } else { Side::Server },
++            })
++            .collect();
++        let required: Vec<_> = (0..400).map(|i| format!("mod_{i:04}:1")).collect();
++        let detail = Mismatch::Hmods { required };
++        assert!(detail.valid());
++        let reason = friend_refusal(
++            JoinError::Incompatible(Some(detail)),
++            zh.map(),
++            &local,
++        );
++        assert!(reason.text.contains("mod_0001 1"));
++        assert!(reason.text.contains("mod_0399 1"));
++        assert!(!reason.text.contains("mod_0000 1"));
++        assert!(!reason.text.contains("32 项"));
++        assert!(!reason.text.contains("预检清单未包含"));
++    }
++
++    #[test]
+diff --git a/crates/horizon-client/src/room_session.rs b/crates/horizon-client/src/room_session.rs
+new file mode 100644
+--- /dev/null
++++ b/crates/horizon-client/src/room_session.rs
+@@ -0,0 +1,568 @@
++//! Launcher-owned context for a community P2P room.
++//!
++//! The launcher writes one small JSON file for the launch it is about to
++//! start and removes it on return. It contains room context only and never a
++//! community account token. Hosts additionally carry the one-shot room token
++//! that authenticates engine status reports.
++
++use serde::{Deserialize, Serialize};
++use std::{
++    fs,
++    path::PathBuf,
++    sync::{
++        mpsc::{sync_channel, RecvTimeoutError, SyncSender},
++        Arc, Mutex, OnceLock,
++    },
++    time::{Duration, SystemTime},
++};
++
++const MAX_REQUIRED_MODS: usize = 1024;
++const MAX_MOD_TEXT: usize = 64;
++const REPORT_INTERVAL: Duration = Duration::from_secs(45);
++const REPORT_URL_BASE: &str = "https://nclauncher.top/api/v1/launcher/rooms";
++
++#[derive(Clone, Copy, Debug, Deserialize, Serialize, PartialEq, Eq)]
++#[serde(rename_all = "lowercase")]
++pub enum RoomSide {
++    Both,
++    Server,
++}
++
++impl RoomSide {
++    pub fn as_str(self) -> &'static str {
++        match self {
++            Self::Both => "both",
++            Self::Server => "server",
++        }
++    }
++}
++
++#[derive(Clone, Debug, Deserialize, Serialize, PartialEq, Eq)]
++#[serde(deny_unknown_fields)]
++pub struct RequiredMod {
++    pub id: String,
++    pub version: String,
++    pub side: RoomSide,
++}
++
++#[derive(Clone, Copy, Debug, Deserialize, Serialize, PartialEq, Eq)]
++#[serde(rename_all = "lowercase")]
++pub enum Role {
++    Host,
++    Guest,
++}
++
++#[derive(Clone, Debug, Deserialize, Serialize, PartialEq, Eq)]
++#[serde(deny_unknown_fields)]
++pub struct Session {
++    pub room_id: String,
++    pub role: Role,
++    #[serde(default, skip_serializing_if = "Option::is_none")]
++    pub room_token: Option<String>,
++    #[serde(default, skip_serializing_if = "Option::is_none")]
++    pub world: Option<String>,
++    #[serde(default, skip_serializing_if = "Option::is_none")]
++    pub instance_id: Option<String>,
++    #[serde(default, skip_serializing_if = "Option::is_none")]
++    pub game_version: Option<String>,
++    #[serde(default)]
++    pub required_mods: Vec<RequiredMod>,
++    #[serde(default, skip_serializing_if = "Option::is_none")]
++    pub code: Option<String>,
++    #[serde(default, skip_serializing_if = "Option::is_none")]
++    pub host_name: Option<String>,
++}
++
++fn clean_text(value: &str, max: usize) -> bool {
++    !value.is_empty() && value.len() <= max && !value.chars().any(char::is_control)
++}
++
++fn valid_required_mods(mods: &[RequiredMod]) -> Result<(), String> {
++    if mods.len() > MAX_REQUIRED_MODS {
++        return Err("too many required mods".into());
++    }
++    let mut ids = std::collections::BTreeSet::new();
++    for m in mods {
++        if !clean_text(&m.id, MAX_MOD_TEXT) || !clean_text(&m.version, MAX_MOD_TEXT) {
++            return Err("invalid required mod id or version".into());
++        }
++        if !ids.insert(m.id.as_str()) {
++            return Err("duplicate required mod id".into());
++        }
++    }
++    Ok(())
++}
++
++fn valid_world_folder(world: &str) -> bool {
++    clean_text(world, 255)
++        && world != "."
++        && world != ".."
++        && !world.contains("..")
++        && !world.contains('/')
++        && !world.contains('\\')
++}
++
++fn valid_room_token(token: &str) -> bool {
++    token.len() == 43
++        && token
++            .bytes()
++            .all(|b| b.is_ascii_alphanumeric() || b == b'_' || b == b'-')
++}
++
++impl Session {
++    fn validate(&self) -> Result<(), String> {
++        if self.room_id.len() != 8 || !self.room_id.bytes().all(|b| b.is_ascii_digit()) {
++            return Err("room_id must be 8 digits".into());
++        }
++        if let Some(version) = &self.game_version
++            && !clean_text(version, 64)
++        {
++            return Err("invalid game_version".into());
++        }
++        valid_required_mods(&self.required_mods)?;
++        match self.role {
++            Role::Host => {
++                let token = self
++                    .room_token
++                    .as_deref()
++                    .ok_or("host session needs a room_token")?;
++                if !valid_room_token(token) {
++                    return Err("invalid room_token".into());
++                }
++                let world = self
++                    .world
++                    .as_deref()
++                    .ok_or("host session needs a world folder")?;
++                if !valid_world_folder(world) {
++                    return Err("invalid world folder".into());
++                }
++                let instance = self
++                    .instance_id
++                    .as_deref()
++                    .ok_or("host session needs an instance_id")?;
++                if !clean_text(instance, 160) {
++                    return Err("invalid instance_id".into());
++                }
++                if self.code.is_some() || self.host_name.is_some() {
++                    return Err("host session cannot carry guest fields".into());
++                }
++            }
++            Role::Guest => {
++                if self.room_token.is_some() || self.world.is_some() || self.instance_id.is_some() {
++                    return Err("guest session cannot carry host fields".into());
++                }
++                let code = self.code.as_deref().ok_or("guest session needs a code")?;
++                if code.len() != 6 || !code.bytes().all(|b| b.is_ascii_digit()) {
++                    return Err("guest code must be 6 digits".into());
++                }
++                let host_name = self
++                    .host_name
++                    .as_deref()
++                    .ok_or("guest session needs host_name")?;
++                if !clean_text(host_name, 80) {
++                    return Err("invalid host_name".into());
++                }
++            }
++        }
++        Ok(())
++    }
++
++    pub fn required_entries(&self) -> Vec<horizon_protocol::mod_list::Entry> {
++        self.required_mods
++            .iter()
++            .map(|m| horizon_protocol::mod_list::Entry {
++                id: m.id.clone(),
++                version: m.version.clone(),
++                side: match m.side {
++                    RoomSide::Both => horizon_protocol::mod_list::Side::Both,
++                    RoomSide::Server => horizon_protocol::mod_list::Side::Server,
++                },
++            })
++            .collect()
++    }
++}
++
++pub fn parse(text: &str) -> Result<Session, String> {
++    let session: Session = serde_json::from_str(text).map_err(|e| e.to_string())?;
++    session.validate()?;
++    Ok(session)
++}
++
++#[derive(Clone, PartialEq, Eq)]
++struct CacheKey {
++    path: PathBuf,
++    modified: Option<SystemTime>,
++    len: u64,
++}
++
++type Cache = Option<(CacheKey, Option<Arc<Session>>)>;
++
++fn cache() -> &'static Mutex<Cache> {
++    static CACHE: OnceLock<Mutex<Cache>> = OnceLock::new();
++    CACHE.get_or_init(|| Mutex::new(None))
++}
++
++pub fn current() -> Option<Arc<Session>> {
++    let path = PathBuf::from(std::env::var_os("HORIZON_ROOM_STATE_FILE")?);
++    let metadata = match fs::metadata(&path) {
++        Ok(metadata) => metadata,
++        Err(_) => {
++            *cache().lock().unwrap_or_else(|e| e.into_inner()) = None;
++            return None;
++        }
++    };
++    let key = CacheKey {
++        path: path.clone(),
++        modified: metadata.modified().ok(),
++        len: metadata.len(),
++    };
++    let mut cached = cache().lock().unwrap_or_else(|e| e.into_inner());
++    if let Some((cached_key, session)) = cached.as_ref()
++        && *cached_key == key
++    {
++        return session.clone();
++    }
++    let session = fs::read_to_string(&path)
++        .ok()
++        .and_then(|text| parse(&text).ok())
++        .map(Arc::new);
++    *cached = Some((key, session.clone()));
++    session
++}
++
++pub fn is_active() -> bool {
++    current().is_some()
++}
++
++pub fn host() -> Option<Arc<Session>> {
++    current().filter(|s| s.role == Role::Host)
++}
++
++pub fn guest() -> Option<Arc<Session>> {
++    current().filter(|s| s.role == Role::Guest)
++}
++
++pub fn is_host() -> bool {
++    host().is_some()
++}
++
++pub fn is_guest() -> bool {
++    guest().is_some()
++}
++
++#[derive(Clone, Debug, Serialize, PartialEq, Eq)]
++pub struct ReportedMod {
++    pub id: String,
++    pub version: String,
++    pub side: &'static str,
++}
++
++fn validate_loaded(
++    entries: Vec<horizon_protocol::mod_list::Entry>,
++) -> Result<Vec<ReportedMod>, String> {
++    let mut ids = std::collections::BTreeSet::new();
++    let mut reported = Vec::new();
++    for m in entries
++        .into_iter()
++        .filter(|m| m.side != horizon_protocol::mod_list::Side::Client)
++    {
++        if !clean_text(&m.id, MAX_MOD_TEXT) || !clean_text(&m.version, MAX_MOD_TEXT) {
++            return Err("loaded mod has an invalid id or version".into());
++        }
++        if !ids.insert(m.id.clone()) {
++            return Err("loaded mods repeat an id".into());
++        }
++        let side = match m.side {
++            horizon_protocol::mod_list::Side::Both => "both",
++            horizon_protocol::mod_list::Side::Server => "server",
++            horizon_protocol::mod_list::Side::Client => unreachable!(),
++        };
++        reported.push(ReportedMod {
++            id: m.id,
++            version: m.version,
++            side,
++        });
++        if reported.len() > MAX_REQUIRED_MODS {
++            return Err("more than 1024 required mods".into());
++        }
++    }
++    Ok(reported)
++}
++
++/// The host engine's loaded `Both` and `Server` mods, in their installed order.
++pub fn loaded_report_mods() -> Result<Vec<ReportedMod>, String> {
++    validate_loaded(horizon_protocol::mod_list::local())
++}
++
++fn report_url(room_id: &str) -> String {
++    format!("{REPORT_URL_BASE}/{room_id}/report")
++}
++
++fn open_body(code: &str, mods: &[ReportedMod]) -> String {
++    serde_json::json!({
++        "status": "open",
++        "code": code,
++        "requiredMods": mods,
++    })
++    .to_string()
++}
++
++fn terminal_body(status: &str) -> String {
++    serde_json::json!({ "status": status }).to_string()
++}
++
++enum ReportCommand {
++    Open(String),
++    Failed,
++    Closed,
++}
++
++/// A host's background status reporter. Network I/O never runs on the game
++/// tick, and dropping the reporter makes one best-effort `closed` report.
++pub struct RoomReporter {
++    tx: SyncSender<ReportCommand>,
++    terminal: std::sync::atomic::AtomicBool,
++}
++
++impl RoomReporter {
++    pub fn start(session: &Session) -> Option<Self> {
++        if session.role != Role::Host {
++            return None;
++        }
++        let token = session.room_token.clone()?;
++        let url = report_url(&session.room_id);
++        let mods = loaded_report_mods();
++        let (tx, rx) = sync_channel(16);
++        std::thread::Builder::new()
++            .name("nclr-room-report".into())
++            .spawn(move || room_report_worker(url, token, mods, rx))
++            .ok()?;
++        Some(Self {
++            tx,
++            terminal: std::sync::atomic::AtomicBool::new(false),
++        })
++    }
++
++    pub fn open(&self, code: &str) {
++        if code.len() == 6 && code.bytes().all(|b| b.is_ascii_digit()) {
++            let _ = self.tx.try_send(ReportCommand::Open(code.to_owned()));
++        }
++    }
++
++    pub fn failed(&self) {
++        if !self
++            .terminal
++            .swap(true, std::sync::atomic::Ordering::AcqRel)
++        {
++            let _ = self.tx.try_send(ReportCommand::Failed);
++        }
++    }
++}
++
++impl Drop for RoomReporter {
++    fn drop(&mut self) {
++        if !self
++            .terminal
++            .swap(true, std::sync::atomic::Ordering::AcqRel)
++        {
++            let _ = self.tx.try_send(ReportCommand::Closed);
++        }
++    }
++}
++
++fn post_report(agent: &ureq::Agent, url: &str, token: &str, body: &str) -> bool {
++    let result = agent
++        .post(url)
++        .timeout(Duration::from_secs(8))
++        .set("Content-Type", "application/json")
++        .set("X-NCLR-Room-Token", token)
++        .send_string(body);
++    match result {
++        Ok(response) => (200..300).contains(&response.status()),
++        Err(ureq::Error::Status(code, _)) => {
++            log::warn!("NCLR room status report refused: HTTP {code}");
++            false
++        }
++        Err(ureq::Error::Transport(error)) => {
++            log::warn!("NCLR room status report failed: {}", error.kind());
++            false
++        }
++    }
++}
++
++fn room_report_worker(
++    url: String,
++    token: String,
++    mods: Result<Vec<ReportedMod>, String>,
++    rx: std::sync::mpsc::Receiver<ReportCommand>,
++) {
++    let agent = ureq::AgentBuilder::new()
++        .redirects(0)
++        .timeout(Duration::from_secs(8))
++        .build();
++    let mut opened: Option<String> = None;
++    loop {
++        let command = match rx.recv_timeout(REPORT_INTERVAL) {
++            Ok(command) => command,
++            Err(RecvTimeoutError::Timeout) => {
++                if let Some(code) = opened.as_deref() {
++                    match &mods {
++                        Ok(mods) => {
++                            let _ = post_report(&agent, &url, &token, &open_body(code, mods));
++                        }
++                        Err(reason) => {
++                            log::warn!("NCLR room cannot report required mods: {reason}");
++                            let _ = post_report(
++                                &agent,
++                                &url,
++                                &token,
++                                &terminal_body("failed"),
++                            );
++                            opened = None;
++                        }
++                    }
++                }
++                continue;
++            }
++            Err(RecvTimeoutError::Disconnected) => ReportCommand::Closed,
++        };
++        match command {
++            ReportCommand::Open(code) => {
++                let Ok(loaded) = &mods else {
++                    if let Err(reason) = &mods {
++                        log::warn!("NCLR room cannot report required mods: {reason}");
++                    }
++                    let _ = post_report(&agent, &url, &token, &terminal_body("failed"));
++                    return;
++                };
++                opened = Some(code.clone());
++                let _ = post_report(&agent, &url, &token, &open_body(&code, loaded));
++            }
++            ReportCommand::Failed => {
++                let _ = post_report(&agent, &url, &token, &terminal_body("failed"));
++                return;
++            }
++            ReportCommand::Closed => {
++                let _ = post_report(&agent, &url, &token, &terminal_body("closed"));
++                return;
++            }
++        }
++    }
++}
++
++#[cfg(test)]
++mod tests {
++    use super::*;
++
++    fn host_json() -> serde_json::Value {
++        serde_json::json!({
++            "room_id": "12345678",
++            "role": "host",
++            "room_token": "A".repeat(43),
++            "world": "Survival World",
++            "instance_id": "26.3-main",
++            "game_version": "26.3",
++            "required_mods": [
++                {"id": "ruby", "version": "1.0+build.2", "side": "both"},
++                {"id": "admin", "version": "2.0", "side": "server"}
++            ]
++        })
++    }
++
++    #[test]
++    fn host_and_guest_contexts_round_trip() {
++        let host = parse(&host_json().to_string()).unwrap();
++        assert_eq!(host.role, Role::Host);
++        assert_eq!(host.required_mods.len(), 2);
++        assert_eq!(host.required_entries()[1].side, horizon_protocol::mod_list::Side::Server);
++        let guest = serde_json::json!({
++            "room_id": "12345678",
++            "role": "guest",
++            "code": "654321",
++            "host_name": "房主",
++            "game_version": "26.3",
++            "required_mods": [{"id": "ruby", "version": "1.0", "side": "both"}]
++        });
++        let guest = parse(&guest.to_string()).unwrap();
++        assert_eq!(guest.role, Role::Guest);
++        assert!(guest.room_token.is_none());
++    }
++
++    #[test]
++    fn invalid_contexts_are_refused_whole() {
++        let mut cases = Vec::new();
++        let mut bad = host_json();
++        bad["room_id"] = "1234".into();
++        cases.push(bad);
++        let mut bad = host_json();
++        bad["world"] = "../escape".into();
++        cases.push(bad);
++        let mut bad = host_json();
++        bad["room_token"] = "short".into();
++        cases.push(bad);
++        let mut bad = host_json();
++        bad["token"] = "unknown field".into();
++        cases.push(bad);
++        let mut bad = host_json();
++        bad["required_mods"] = serde_json::json!([
++            {"id": "ruby", "version": "1", "side": "both"},
++            {"id": "ruby", "version": "2", "side": "server"}
++        ]);
++        cases.push(bad);
++        let mut bad = host_json();
++        bad["required_mods"] = serde_json::json!([
++            {"id": "bad\nid", "version": "1", "side": "both"}
++        ]);
++        cases.push(bad);
++        let mut bad = host_json();
++        bad["required_mods"] = serde_json::Value::Array(
++            (0..=MAX_REQUIRED_MODS)
++                .map(|i| serde_json::json!({"id": format!("m{i}"), "version": "1", "side": "both"}))
++                .collect(),
++        );
++        cases.push(bad);
++        for case in cases {
++            assert!(parse(&case.to_string()).is_err(), "{case}");
++        }
++    }
++
++    #[test]
++    fn loaded_mods_filter_client_only_and_validate_identities() {
++        use horizon_protocol::mod_list::{Entry, Side};
++        let loaded = validate_loaded(vec![
++            Entry { id: "ruby".into(), version: "1".into(), side: Side::Both },
++            Entry { id: "hud".into(), version: "1".into(), side: Side::Client },
++            Entry { id: "admin".into(), version: "2".into(), side: Side::Server },
++        ])
++        .unwrap();
++        assert_eq!(loaded.len(), 2);
++        assert_eq!(loaded[1].side, "server");
++        assert!(validate_loaded(vec![Entry {
++            id: "x".repeat(MAX_MOD_TEXT + 1),
++            version: "1".into(),
++            side: Side::Both,
++        }])
++        .is_err());
++        assert!(validate_loaded(vec![
++            Entry { id: "dup".into(), version: "1".into(), side: Side::Both },
++            Entry { id: "dup".into(), version: "1".into(), side: Side::Server },
++        ])
++        .is_err());
++    }
++
++    #[test]
++    fn report_bodies_carry_no_token_and_use_the_room_endpoint() {
++        let mods = vec![ReportedMod {
++            id: "ruby".into(),
++            version: "1".into(),
++            side: "both",
++        }];
++        assert_eq!(report_url("12345678"), "https://nclauncher.top/api/v1/launcher/rooms/12345678/report");
++        let open: serde_json::Value = serde_json::from_str(&open_body("123456", &mods)).unwrap();
++        assert_eq!(open["status"], "open");
++        assert_eq!(open["code"], "123456");
++        assert_eq!(open["requiredMods"][0]["side"], "both");
++        assert!(!open_body("123456", &mods).contains("token"));
++        assert_eq!(terminal_body("closed"), r#"{"status":"closed"}"#);
++    }
++}
+diff --git a/crates/horizon-protocol/src/mod_list.rs b/crates/horizon-protocol/src/mod_list.rs
+--- a/crates/horizon-protocol/src/mod_list.rs
++++ b/crates/horizon-protocol/src/mod_list.rs
+@@ -11,0 +12,4 @@ pub const CHANNEL: &str = "horizon:mod_list";
++/// Community P2P room handshake, both ways. Unlike [`CHANNEL`], this carries
++/// both `Both` and `Server` requirements, and a missing reply is a refusal
++/// because the host's server-side mods must be verified before joining.
++pub const ROOM_CHANNEL: &str = "horizon:mod_list_room";
+@@ -102,0 +107,54 @@ pub fn decode(data: &[u8]) -> Result<Vec<Entry>> {
++/// Host requirements for a community P2P room: both shared and server-side
++/// mods cross, while client-only mods stay private.
++pub fn encode_room(entries: &[Entry]) -> Vec<u8> {
++    let required: Vec<_> = entries.iter().filter(|e| e.side != Side::Client).collect();
++    let mut w = Writer::new();
++    w.varint(required.len() as i32);
++    for e in required {
++        w.string(&e.id);
++        w.string(&e.version);
++        w.u8(match e.side {
++            Side::Both => 0,
++            Side::Server => 1,
++            Side::Client => unreachable!("client-only mods were filtered"),
++        });
++    }
++    w.data
++}
++
++/// A room mod list; refused whole when it breaks a cap, repeats an id, or
++/// names an unknown side.
++pub fn decode_room(data: &[u8]) -> Result<Vec<Entry>> {
++    let mut r = Reader::new(data);
++    let count = r.varint()?;
++    if !(0..=MAX_ENTRIES as i32).contains(&count) {
++        return Err(Error::new(format!("room mod list: {count} mods")));
++    }
++    let mut ids = std::collections::BTreeSet::new();
++    let entries = (0..count)
++        .map(|_| {
++            let id = r.string(MAX_TEXT)?;
++            let version = r.string(MAX_TEXT)?;
++            let side = match r.u8()? {
++                0 => Side::Both,
++                1 => Side::Server,
++                other => return Err(Error::new(format!("room mod list: invalid side {other}"))),
++            };
++            if id.chars().chain(version.chars()).any(char::is_control)
++                || id.is_empty()
++                || version.is_empty()
++                || !ids.insert(id.clone())
++            {
++                return Err(Error::new(
++                    "room mod list: empty identity, control character or duplicate id",
++                ));
++            }
++            Ok(Entry { id, version, side })
++        })
++        .collect::<Result<Vec<_>>>()?;
++    if r.remaining() > 0 {
++        return Err(Error::new("room mod list: trailing bytes"));
++    }
++    Ok(entries)
++}
++
+@@ -126,0 +185,63 @@ impl Difference {
++/// A room handshake's side and version disagreement for one mod.
++#[derive(Clone, Debug, PartialEq, Eq)]
++pub struct SideDifference {
++    pub id: String,
++    pub server: Side,
++    pub client: Side,
++}
++
++/// How a member's loaded mods differ from a community room host's.
++#[derive(Clone, Debug, Default, PartialEq, Eq)]
++pub struct RoomDifference {
++    /// The host requires it (both or server side) and the member doesn't load it.
++    pub missing: Vec<String>,
++    /// The member loads a shared mod the host doesn't have; its `Server` extras stay private.
++    pub extra: Vec<String>,
++    pub changed: Vec<VersionDifference>,
++    /// The host needs a `Both` mod on both sides, but the member loads it server-only.
++    pub side: Vec<SideDifference>,
++}
++impl RoomDifference {
++    pub fn is_empty(&self) -> bool {
++        self.missing.is_empty()
++            && self.extra.is_empty()
++            && self.changed.is_empty()
++            && self.side.is_empty()
++    }
++}
++
++/// Compare a community room host's `Both`/`Server` requirements with what
++/// the member actually loaded. The host's server-side mods are required on
++/// the member too, as requested by NCLR rooms. A member's extra server-only
++/// mod changes nothing it shows or owns and is ignored.
++pub fn compare_room(server: &[Entry], client: &[Entry]) -> RoomDifference {
++    let mut difference = RoomDifference::default();
++    for s in server.iter().filter(|s| s.side != Side::Client) {
++        match client.iter().find(|c| c.side != Side::Client && c.id == s.id) {
++            None => difference.missing.push(format!("{} {}", s.id, s.version)),
++            Some(c) => {
++                if s.version != c.version {
++                    difference.changed.push(VersionDifference {
++                        id: s.id.clone(),
++                        server: s.version.clone(),
++                        client: c.version.clone(),
++                    });
++                }
++                if s.side == Side::Both && c.side == Side::Server {
++                    difference.side.push(SideDifference {
++                        id: s.id.clone(),
++                        server: s.side,
++                        client: c.side,
++                    });
++                }
++            }
++        }
++    }
++    for c in client.iter().filter(|c| c.side == Side::Both) {
++        if !server.iter().any(|s| s.id == c.id && s.side != Side::Client) {
++            difference.extra.push(format!("{} {}", c.id, c.version));
++        }
++    }
++    difference
++}
++
+@@ -287,0 +409,71 @@ mod tests {
++    #[test]
++    fn room_lists_carry_both_and_server_requirements_but_not_client_mods() {
++        let list = [
++            entry("ruby", "1.0", Side::Both),
++            entry("minimap", "2.0", Side::Client),
++            entry("admin", "3.0", Side::Server),
++        ];
++        let sent = decode_room(&encode_room(&list)).unwrap();
++        assert_eq!(sent.len(), 2);
++        assert_eq!(sent[0], list[0]);
++        assert_eq!(sent[1], list[2]);
++        assert_eq!(decode_room(&encode_room(&[])).unwrap(), []);
++    }
++
++    #[test]
++    fn room_lists_round_trip_the_full_pack_limit() {
++        let list: Vec<_> = (0..MAX_ENTRIES)
++            .map(|i| {
++                entry(
++                    &format!("mod{i:04}_{}", "a".repeat(MAX_TEXT))[..MAX_TEXT],
++                    &"1".repeat(MAX_TEXT),
++                    if i % 2 == 0 { Side::Both } else { Side::Server },
++                )
++            })
++            .collect();
++        let encoded = encode_room(&list);
++        assert_eq!(decode_room(&encoded).unwrap(), list);
++        let mut too_many = list.clone();
++        too_many.push(entry("overflow", "1", Side::Both));
++        assert!(decode_room(&encode_room(&too_many)).is_err());
++        let duplicate = [entry("ruby", "1", Side::Both), entry("ruby", "2", Side::Server)];
++        assert!(decode_room(&encode_room(&duplicate)).is_err());
++        let mut bad_side = encode_room(&[entry("ruby", "1", Side::Both)]);
++        *bad_side.last_mut().unwrap() = 2;
++        assert!(decode_room(&bad_side).is_err());
++        let mut trailing = encode_room(&[]);
++        trailing.push(0);
++        assert!(decode_room(&trailing).is_err());
++    }
++
++    #[test]
++    fn room_comparison_requires_server_mods_and_rejects_extra_both_mods() {
++        let host = [
++            entry("ruby", "1", Side::Both),
++            entry("admin", "2", Side::Server),
++            entry("glass", "3", Side::Both),
++        ];
++        let same = compare_room(&host, &host);
++        assert!(same.is_empty());
++        let member = [
++            entry("ruby", "1", Side::Both),
++            entry("admin", "2", Side::Both),
++            entry("glass", "2", Side::Server),
++            entry("extra_both", "1", Side::Both),
++            entry("private_server", "1", Side::Server),
++            entry("hud", "1", Side::Client),
++        ];
++        let difference = compare_room(&host, &member);
++        assert_eq!(difference.missing, Vec::<String>::new());
++        assert_eq!(difference.extra, ["extra_both 1"]);
++        assert_eq!(difference.changed.len(), 1);
++        assert_eq!(difference.changed[0].id, "glass");
++        assert_eq!(difference.side.len(), 1);
++        assert_eq!(difference.side[0].id, "glass");
++        assert_eq!(difference.side[0].server, Side::Both);
++        assert_eq!(difference.side[0].client, Side::Server);
++        let missing = compare_room(&host, &[entry("ruby", "1", Side::Both)]);
++        assert_eq!(missing.missing, ["admin 2", "glass 3"]);
++        assert!(compare_room(&host, &[entry("hud", "1", Side::Client)]).extra.is_empty());
++    }
++
+diff --git a/crates/horizon-protocol/src/packets/custom_payload.rs b/crates/horizon-protocol/src/packets/custom_payload.rs
+--- a/crates/horizon-protocol/src/packets/custom_payload.rs
++++ b/crates/horizon-protocol/src/packets/custom_payload.rs
+@@ -69 +69 @@ fn uses_registered_payload_codec(channel: &str, play: bool, clientbound: bool) -
+-        crate::mod_list::CHANNEL => !play && !clientbound,
++        crate::mod_list::CHANNEL | crate::mod_list::ROOM_CHANNEL => !play && !clientbound,

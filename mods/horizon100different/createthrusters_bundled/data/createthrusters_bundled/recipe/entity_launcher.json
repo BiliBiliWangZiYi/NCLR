@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "B B",
+    "ICI",
+    " S "
+  ],
+  "key": {
+    "B": "createthrusters_bundled:blackstone_alloy",
+    "I": "minecraft:iron_ingot",
+    "C": "minecraft:crossbow",
+    "S": "minecraft:string"
+  },
+  "result": {
+    "id": "createthrusters_bundled:entity_launcher",
+    "count": 1
+  }
+}

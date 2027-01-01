@@ -1,0 +1,9 @@
+license = "MIT"
+id = "mekanisticrouters"
+name = "Mekanistic Routers"
+version = "0.1.0-alpha.1"
+description = "Unofficial Horizon port of Mekanistic Routers (MIT). Clean-room Rust rewrite matching ATM10 Aeronautics behavior."
+authors = ["Matyrobbrt", "Dawnforger (Horizon port)"]
+api = "0.2"
+side = "both"
+capabilities = ["registries"]

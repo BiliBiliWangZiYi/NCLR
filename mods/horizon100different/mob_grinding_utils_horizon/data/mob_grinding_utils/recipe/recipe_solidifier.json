@@ -1,0 +1,19 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    " P ",
+    "CHC",
+    " T "
+  ],
+  "key": {
+    "P": "minecraft:piston",
+    "C": "mob_grinding_utils:entity_conveyor",
+    "H": "minecraft:hopper",
+    "T": "mob_grinding_utils:tank"
+  },
+  "result": {
+    "id": "mob_grinding_utils:xpsolidifier",
+    "count": 1
+  }
+}

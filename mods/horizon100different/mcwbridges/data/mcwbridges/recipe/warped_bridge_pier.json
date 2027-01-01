@@ -1,0 +1,15 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "group": "wooden_piers",
+  "pattern": [
+    "WFW"
+  ],
+  "key": {
+    "F": "minecraft:warped_fence",
+    "W": "minecraft:warped_stem"
+  },
+  "result": {
+    "count": 3,
+    "id": "mcwbridges:warped_bridge_pier"
+  }
+}

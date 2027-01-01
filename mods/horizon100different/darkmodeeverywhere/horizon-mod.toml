@@ -1,0 +1,15 @@
+id = "darkmodeeverywhere"
+name = "Dark Mode Everywhere"
+version = "0.1.1"
+description = """Darkens GUI screens everywhere with the upstream darkening rule: a client HUD
+hook shades the open screen's container panel by upstream's DivideFactor 5.5, with the
+jar's enabled toggle and five-mode selector (Light, Dark, Perfect Dark, Less Perfect Dark,
+Toasted Light) as client settings and a /darkmodeeverywhere command. All art is regenerated
+(0 jar-derived asset bytes)."""
+authors = ["Buuz135 (upstream)", "AdLf0208"]
+api = "0.2"
+side = "client"
+capabilities = ["registries"]
+license = "MIT"
+homepage = "https://github.com/TeamAOF/DarkModeEverywhere"
+issues = "https://github.com/TeamAOF/DarkModeEverywhere/issues"

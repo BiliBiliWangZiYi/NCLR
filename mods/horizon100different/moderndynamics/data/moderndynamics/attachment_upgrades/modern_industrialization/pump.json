@@ -1,0 +1,6 @@
+{
+  "addFluidTransfer": 1,
+  "item": "modern_industrialization:pump",
+  "multiplyFluidTransfer": 1,
+  "slotLimit": 9
+}

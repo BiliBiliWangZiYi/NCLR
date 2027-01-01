@@ -1,0 +1,14 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "MMM",
+    "MMM"
+  ],
+  "key": {
+    "M": "minecraft:acacia_planks"
+  },
+  "result": {
+    "id": "dawnoftime_jp:acacia_wall",
+    "count": 6
+  }
+}

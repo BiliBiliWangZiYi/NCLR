@@ -1,0 +1,11 @@
+{
+  "type": "refurbished_furniture:toaster_heating",
+  "category": "food",
+  "ingredient": {
+    "item": "refurbished_furniture:bread_slice"
+  },
+  "result": {
+    "id": "refurbished_furniture:toast"
+  },
+  "time": 300
+}

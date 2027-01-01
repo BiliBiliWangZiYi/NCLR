@@ -1,0 +1,19 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "group": "relic",
+  "pattern": [
+    " A ",
+    "BCB",
+    " A "
+  ],
+  "key": {
+    "A": "minecraft:glowstone_dust",
+    "B": "minecraft:redstone",
+    "C": "minecraft:echo_shard"
+  },
+  "result": {
+    "id": "reliquified_artifacts:mimi_dust",
+    "count": 1
+  }
+}

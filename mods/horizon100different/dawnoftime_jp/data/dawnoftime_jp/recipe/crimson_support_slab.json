@@ -1,0 +1,14 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "SMS"
+  ],
+  "key": {
+    "M": "minecraft:crimson_planks",
+    "S": "minecraft:stick"
+  },
+  "result": {
+    "id": "dawnoftime_jp:crimson_support_slab",
+    "count": 4
+  }
+}

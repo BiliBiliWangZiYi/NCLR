@@ -1,0 +1,12 @@
+{
+  "type": "minecraft:stonecutting",
+  "ingredient": [
+    "minecraft:stone_bricks",
+    "minecraft:stone",
+    "minecraft:chiseled_stone_bricks"
+  ],
+  "result": {
+    "id": "cataclysm:chiseled_stone_brick_pillar",
+    "count": 1
+  }
+}

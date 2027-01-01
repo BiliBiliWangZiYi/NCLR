@@ -1,0 +1,15 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "building",
+  "pattern": [
+    "###",
+    "###"
+  ],
+  "key": {
+    "#": "forbidden_arcanus:deorum_glass"
+  },
+  "result": {
+    "count": 16,
+    "id": "forbidden_arcanus:deorum_glass_pane"
+  }
+}

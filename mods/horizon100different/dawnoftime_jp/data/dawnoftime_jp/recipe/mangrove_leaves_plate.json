@@ -1,0 +1,13 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "MM"
+  ],
+  "key": {
+    "M": "minecraft:mangrove_leaves"
+  },
+  "result": {
+    "id": "dawnoftime_jp:mangrove_leaves_plate",
+    "count": 4
+  }
+}

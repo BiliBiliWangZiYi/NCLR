@@ -1,0 +1,75 @@
+{
+  "template": "minecraft:barrel",
+  "properties": {
+    "hardness": 2.0,
+    "explosion_resistance": 6.0,
+    "light": 7,
+    "sounds": "minecraft:spruce_planks",
+    "requires_tool": false,
+    "occludes": false
+  },
+  "shapes": {
+    "default": [
+      [
+        0.0,
+        0.0,
+        0.0,
+        1.0,
+        0.375,
+        1.0
+      ],
+      [
+        0.125,
+        0.375,
+        0.125,
+        0.875,
+        1.0,
+        0.875
+      ]
+    ]
+  },
+  "collision_shapes": {
+    "default": [
+      [
+        0.0,
+        0.0,
+        0.0,
+        1.0,
+        0.375,
+        1.0
+      ],
+      [
+        0.125,
+        0.375,
+        0.125,
+        0.875,
+        1.0,
+        0.875
+      ]
+    ]
+  },
+  "state_properties": {
+    "stage": {
+      "type": "enum",
+      "values": [
+        "0",
+        "1",
+        "2",
+        "3",
+        "4",
+        "5"
+      ]
+    },
+    "in_water": {
+      "type": "enum",
+      "values": [
+        "false",
+        "true"
+      ]
+    }
+  },
+  "default_state": {
+    "stage": "0",
+    "in_water": "false"
+  }
+}

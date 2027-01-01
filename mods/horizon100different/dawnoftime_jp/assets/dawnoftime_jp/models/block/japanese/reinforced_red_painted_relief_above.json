@@ -1,0 +1,7 @@
+{
+  "parent": "dawnoftime_jp:block/general/relief_above",
+  "textures": {
+    "side": "dawnoftime_jp:block/reinforced_red_painted_relief_side",
+    "face": "dawnoftime_jp:block/reinforced_red_painted_relief_face"
+  }
+}

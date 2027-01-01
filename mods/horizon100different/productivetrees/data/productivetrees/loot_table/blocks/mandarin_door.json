@@ -1,0 +1,25 @@
+{
+  "type": "minecraft:block",
+  "pools": [
+    {
+      "rolls": 1,
+      "condition": {
+        "type": "minecraft:survives_explosion"
+      },
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "productivetrees:mandarin_door",
+          "condition": {
+            "type": "minecraft:match_block",
+            "blocks": "productivetrees:mandarin_door",
+            "state": {
+              "half": "lower"
+            }
+          }
+        }
+      ]
+    }
+  ],
+  "random_sequence": "productivetrees:blocks/mandarin_door"
+}

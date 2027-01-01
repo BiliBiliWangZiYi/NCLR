@@ -1,0 +1,10 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "ingredients": [
+    "productivetrees:buddhas_hand_log"
+  ],
+  "result": {
+    "id": "productivetrees:buddhas_hand_planks",
+    "count": 4
+  }
+}

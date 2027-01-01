@@ -1,0 +1,19 @@
+{
+  "variants": {
+    "facing=north": {
+      "model": "excessive_utilities:block/slightly_larger_chest"
+    },
+    "facing=south": {
+      "model": "excessive_utilities:block/slightly_larger_chest",
+      "y": 180
+    },
+    "facing=east": {
+      "model": "excessive_utilities:block/slightly_larger_chest",
+      "y": 90
+    },
+    "facing=west": {
+      "model": "excessive_utilities:block/slightly_larger_chest",
+      "y": 270
+    }
+  }
+}

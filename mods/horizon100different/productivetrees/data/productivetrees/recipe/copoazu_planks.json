@@ -1,0 +1,10 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "ingredients": [
+    "productivetrees:copoazu_log"
+  ],
+  "result": {
+    "id": "productivetrees:copoazu_planks",
+    "count": 4
+  }
+}

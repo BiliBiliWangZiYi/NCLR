@@ -1,0 +1,29 @@
+id = "invtweaks"
+name = "Inventory HUD Tweaks"
+version = "0.1.10"
+description = """A port of Inventory Tweaks - ReFoxed for Horizon. Server-side inventory mechanics:
+`/invtweaks sort` condenses partial stacks of the same item up to the item's reported maximum
+stack size, then reorders the acting player's main inventory (slots 9-35) into item-id order and
+leaves the hotbar (slots 0-8) locked, matching upstream's default `D /LOCKED` rule; `/invtweaks
+throw <item:id>` throws every stack of that item from the player's eyes, matching upstream's
+Ctrl+Shift+drop ThrowAll; `/invtweaks quickstack` moves a player's main-inventory stacks into the
+matching slots of their open container through the stamped MenuRef/ItemPlace::MenuSlot transaction
+surface, leaving non-matching items and the hotbar alone; `/invtweaks sortcontainer` reorders the
+open container's own slots into item-id order and leaves the player's inventory untouched, matching
+upstream's `PacketSortInv` external/under-cursor sort. A per-world `rules.txt` locks main slots
+(`/LOCKED`) through `/invtweaks lock <slot>` and `/invtweaks rules`; `/FROZEN` slots written by
+`/invtweaks freeze <slot>` are merged into that same locked set, so they are excluded from the sort,
+quick-stack sources and throw-all targets while the totals and condensing guards stay intact,
+matching upstream's `Sorting.lockedPlayerSlots` category rules.
+Stacks keep their components and counts; guards refuse writes that would lose items. Upstream's GUI
+buttons, auto-refill, keybinds, JEI plugin and the remaining config categories are not ported;
+notes.md records each gap and why."""
+authors = ["LobsterJonn (current maintainer)", "MutantGumdrop", "Yuitakaa", "StanleyMines", "Landmaster (original author)", "JimeoWan", "Kobata", "AdLf0208"]
+license = "Apache-2.0"
+# A native mod: Rust in src/, compiled by the launcher against the game build [native] pins,
+# beside data/ and assets/. The id is the resource namespace and the only identity.
+api = "0.2"
+side = "both"
+# The one shared value every manifest carries ("May add blocks, items, mob effects and entity
+# types"). This mod registers no content, so nothing is claimed beyond it.
+capabilities = ["registries"]

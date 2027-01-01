@@ -1,0 +1,9 @@
+{
+  "replace": false,
+  "values": [
+    "createthrusters_bundled:blackstone_casing",
+    "createthrusters_bundled:blackstone_encased_cogwheel",
+    "createthrusters_bundled:blackstone_encased_large_cogwheel",
+    "createthrusters_bundled:blackstone_encased_shaft"
+  ]
+}

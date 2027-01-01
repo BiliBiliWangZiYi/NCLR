@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    " x ",
+    "xix",
+    "ibi"
+  ],
+  "key": {
+    "b": "dawnoftime_jp:limestone_bricks",
+    "i": "minecraft:blue_dye",
+    "x": "minecraft:gold_nugget"
+  },
+  "result": {
+    "count": 4,
+    "id": "dawnoftime_jp:french_emblem"
+  }
+}

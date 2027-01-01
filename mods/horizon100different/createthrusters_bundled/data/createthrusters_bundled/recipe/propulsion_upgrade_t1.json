@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    " C ",
+    "CMC",
+    " C "
+  ],
+  "key": {
+    "C": "minecraft:copper_ingot",
+    "M": "createthrusters_bundled:computation_mechanism"
+  },
+  "result": {
+    "id": "createthrusters_bundled:propulsion_upgrade_t1",
+    "count": 1
+  }
+}

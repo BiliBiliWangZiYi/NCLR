@@ -1,0 +1,20 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "group": "stevescarts",
+  "pattern": [
+    "BSB",
+    "SES",
+    "X#X"
+  ],
+  "key": {
+    "E": "minecraft:enchanting_table",
+    "B": "minecraft:book",
+    "S": "minecraft:bookshelf",
+    "X": "stevescarts:component_reinforced_metal",
+    "#": "stevescarts:component_blank_upgrade"
+  },
+  "result": {
+    "id": "stevescarts:upgrade_module_knowledge"
+  }
+}

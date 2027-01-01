@@ -1,0 +1,19 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "group": "stevescarts",
+  "pattern": [
+    "O#O",
+    "MXM",
+    "O#O"
+  ],
+  "key": {
+    "O": "minecraft:bricks",
+    "#": "minecraft:obsidian",
+    "X": "minecraft:lava_bucket",
+    "M": "stevescarts:component_chest_lock"
+  },
+  "result": {
+    "id": "stevescarts:module_extreme_melter"
+  }
+}

@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    " W ",
+    "WIW",
+    " W "
+  ],
+  "key": {
+    "W": "minecraft:oak_planks",
+    "I": "minecraft:iron_nugget"
+  },
+  "result": {
+    "id": "createthrusters_bundled:ratchet_cogwheel",
+    "count": 2
+  }
+}

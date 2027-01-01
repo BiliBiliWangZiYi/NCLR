@@ -1,0 +1,19 @@
+{
+  "variants": {
+    "facing=east": {
+      "model": "immersiveengineering:block/silo",
+      "y": 90
+    },
+    "facing=north": {
+      "model": "immersiveengineering:block/silo"
+    },
+    "facing=south": {
+      "model": "immersiveengineering:block/silo",
+      "y": 180
+    },
+    "facing=west": {
+      "model": "immersiveengineering:block/silo",
+      "y": 270
+    }
+  }
+}

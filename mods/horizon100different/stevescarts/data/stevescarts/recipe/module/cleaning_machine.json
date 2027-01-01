@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "group": "stevescarts",
+  "pattern": [
+    "#X#",
+    "# #",
+    "# #"
+  ],
+  "key": {
+    "X": "stevescarts:component_cleaning_core",
+    "#": "stevescarts:component_cleaning_tube"
+  },
+  "result": {
+    "id": "stevescarts:module_cleaning_machine"
+  }
+}

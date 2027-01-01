@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "group": "bamboo_bridges",
+  "pattern": [
+    "PFP",
+    "WWW"
+  ],
+  "key": {
+    "F": "minecraft:string",
+    "P": "minecraft:stick",
+    "W": "minecraft:bamboo"
+  },
+  "result": {
+    "count": 1,
+    "id": "mcwbridges:dry_bamboo_bridge"
+  }
+}

@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "III",
+    "IBI",
+    "III"
+  ],
+  "key": {
+    "I": "minecraft:iron_block",
+    "B": "sophisticatedstorage:stack_upgrade_tier_1"
+  },
+  "result": {
+    "id": "sophisticatedstorage:stack_upgrade_tier_2",
+    "count": 1
+  }
+}

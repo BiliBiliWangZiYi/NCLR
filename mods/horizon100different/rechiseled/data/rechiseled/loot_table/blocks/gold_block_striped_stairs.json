@@ -1,0 +1,1 @@
+{"type":"minecraft:block","pools":[{"rolls":1,"condition":{"type":"minecraft:survives_explosion"},"entries":[{"name":"rechiseled:gold_block_striped_stairs","type":"minecraft:item"}]}],"random_sequence":"rechiseled:blocks/gold_block_striped_stairs"}

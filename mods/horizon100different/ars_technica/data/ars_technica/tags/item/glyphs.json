@@ -1,0 +1,16 @@
+{
+  "replace": false,
+  "values": [
+    "ars_technica:glyph_apply",
+    "ars_technica:glyph_carve",
+    "ars_technica:glyph_fuse",
+    "ars_technica:glyph_insert",
+    "ars_technica:glyph_obliterate",
+    "ars_technica:glyph_pack",
+    "ars_technica:glyph_polish",
+    "ars_technica:glyph_press",
+    "ars_technica:glyph_superheat",
+    "ars_technica:glyph_telefeast",
+    "ars_technica:glyph_whirl"
+  ]
+}

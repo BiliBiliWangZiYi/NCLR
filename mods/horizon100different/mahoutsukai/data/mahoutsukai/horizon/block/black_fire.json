@@ -1,0 +1,12 @@
+{
+  "template": "minecraft:poppy",
+  "item": false,
+  "properties": {
+    "hardness": 0.0,
+    "explosion_resistance": 0.0,
+    "light": 10,
+    "sounds": "minecraft:white_wool",
+    "requires_tool": false,
+    "occludes": false
+  }
+}

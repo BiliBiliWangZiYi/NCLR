@@ -1,0 +1,19 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "group": "stevescarts",
+  "pattern": [
+    "# #",
+    "#J#",
+    "XRX"
+  ],
+  "key": {
+    "X": "#minecraft:planks",
+    "#": "minecraft:note_block",
+    "J": "minecraft:jukebox",
+    "R": "minecraft:redstone"
+  },
+  "result": {
+    "id": "stevescarts:module_note_sequencer"
+  }
+}

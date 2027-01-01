@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "CGC",
+    "GCG",
+    "CGC"
+  ],
+  "key": {
+    "C": "#minecraft:coals",
+    "G": "#c:glass_blocks"
+  },
+  "result": {
+    "id": "mob_grinding_utils:tinted_glass",
+    "count": 4
+  }
+}

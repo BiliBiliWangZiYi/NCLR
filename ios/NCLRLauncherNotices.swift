@@ -161,8 +161,44 @@ final class LauncherNoticeStore: ObservableObject {
 import SwiftUI
 import UIKit
 
+private struct NoticePalette {
+    let scheme: ColorScheme
+    let ink: Color
+    let muted: Color
+    let accent: Color
+    let important: Color
+    let card: Color
+    let sunken: Color
+    let separator: Color
+    let rim: Color
+
+    init(_ scheme: ColorScheme) {
+        self.scheme = scheme
+        if scheme == .dark {
+            ink = Color.white
+            muted = Color(red: 0.76, green: 0.79, blue: 0.84)
+            accent = Color(red: 0.37, green: 1, blue: 0.86)
+            important = Color(red: 1, green: 0.72, blue: 0.38)
+            card = Color.white.opacity(0.085)
+            sunken = Color.white.opacity(0.055)
+            separator = Color.white.opacity(0.14)
+            rim = Color.white.opacity(0.18)
+        } else {
+            ink = Color(red: 0.075, green: 0.105, blue: 0.15)
+            muted = Color(red: 0.28, green: 0.32, blue: 0.38)
+            accent = Color(red: 0.02, green: 0.39, blue: 0.31)
+            important = Color(red: 0.64, green: 0.22, blue: 0.045)
+            card = Color.white.opacity(0.84)
+            sunken = Color.black.opacity(0.05)
+            separator = Color.black.opacity(0.11)
+            rim = Color.black.opacity(0.08)
+        }
+    }
+}
+
 struct HomeNoticeButton: View {
     @ObservedObject var store: LauncherNoticeStore
+    let colorScheme: ColorScheme
     @State private var presented = false
     private let timer = Timer.publish(every: 60, on: .main, in: .common).autoconnect()
 
@@ -192,7 +228,9 @@ struct HomeNoticeButton: View {
             if UIApplication.shared.applicationState == .active { refresh() }
         }
         .fullScreenCover(isPresented: $presented) {
-            let panel = LauncherNoticePanel(store: store, presented: $presented)
+            let palette = NoticePalette(colorScheme)
+            let panel = LauncherNoticePanel(store: store, presented: $presented, palette: palette)
+                .environment(\.colorScheme, colorScheme)
             if #available(iOS 16.4, *) {
                 panel.presentationBackground(.clear)
             } else {
@@ -209,7 +247,7 @@ struct HomeNoticeButton: View {
 private struct LauncherNoticePanel: View {
     @ObservedObject var store: LauncherNoticeStore
     @Binding var presented: Bool
-    @Environment(\.colorScheme) private var scheme
+    let palette: NoticePalette
 
     var body: some View {
         ZStack(alignment: .trailing) {
@@ -221,25 +259,27 @@ private struct LauncherNoticePanel: View {
                     Text("通知").font(.title2.bold()).accessibilityAddTraits(.isHeader)
                     if !store.items.isEmpty {
                         Text(store.items.count.formatted()).font(.caption.bold()).monospacedDigit()
-                            .foregroundStyle(.secondary)
+                            .foregroundStyle(palette.muted)
                             .padding(.horizontal, 8).padding(.vertical, 3)
-                            .background(.primary.opacity(0.08), in: Capsule())
+                            .background(palette.ink.opacity(0.08), in: Capsule())
                             .padding(.leading, 4)
                     }
                     Spacer()
                     if store.refreshing {
-                        ProgressView().tint(.secondary).frame(width: 44, height: 44)
+                        ProgressView().tint(palette.muted).frame(width: 44, height: 44)
                     } else {
                         Button { Task { await store.refresh(force: true) } } label: {
-                            Image(systemName: "arrow.clockwise").frame(width: 44, height: 44)
+                            Image(systemName: "arrow.clockwise").foregroundStyle(palette.ink)
+                                .frame(width: 44, height: 44)
                         }
                         .accessibilityLabel("刷新通知")
                         .accessibilityIdentifier("nclr.notices.refresh")
                     }
                     Button { presented = false } label: {
                         Image(systemName: "xmark").font(.system(size: 14, weight: .bold))
+                            .foregroundStyle(palette.ink)
                             .frame(width: 31, height: 31)
-                            .background(.primary.opacity(0.08), in: Circle())
+                            .background(palette.ink.opacity(0.08), in: Circle())
                             .frame(width: 44, height: 44).contentShape(Rectangle())
                     }
                     .accessibilityIdentifier("nclr.notices.close")
@@ -248,7 +288,7 @@ private struct LauncherNoticePanel: View {
                 }
                 .buttonStyle(.plain)
                 .padding(.leading, 22).padding(.trailing, 10).padding(.vertical, 7)
-                Divider()
+                Rectangle().fill(palette.separator).frame(height: 1)
                 if store.items.isEmpty {
                     empty
                 } else {
@@ -256,10 +296,10 @@ private struct LauncherNoticePanel: View {
                         LazyVStack(alignment: .leading, spacing: 12) {
                             if store.failed {
                                 Label("暂时无法更新，正在显示上次的通知", systemImage: "wifi.slash")
-                                    .font(.footnote).foregroundStyle(.secondary).padding(.horizontal, 6)
+                                    .font(.footnote).foregroundStyle(palette.muted).padding(.horizontal, 6)
                             }
                             ForEach(store.items) { notice in
-                                NoticeCard(notice: notice, session: store.session)
+                                NoticeCard(notice: notice, session: store.session, palette: palette)
                             }
                         }
                         .padding(14)
@@ -267,11 +307,12 @@ private struct LauncherNoticePanel: View {
                 }
             }
             .frame(maxWidth: 472, maxHeight: 620)
-            .foregroundStyle(.primary)
+            .foregroundStyle(palette.ink)
+            .tint(palette.accent)
             .background(.regularMaterial)
             .clipShape(RoundedRectangle(cornerRadius: 26, style: .continuous))
             .overlay(RoundedRectangle(cornerRadius: 26, style: .continuous)
-                .strokeBorder(.white.opacity(0.18)).allowsHitTesting(false))
+                .strokeBorder(palette.rim).allowsHitTesting(false))
             .shadow(color: .black.opacity(0.18), radius: 22, y: 8)
             .padding(.horizontal, 16).padding(.vertical, 12)
         }
@@ -295,20 +336,20 @@ private struct LauncherNoticePanel: View {
         VStack(spacing: 12) {
             Image(systemName: store.failed ? "wifi.slash" : "bell")
                 .font(.system(size: 29, weight: .medium))
-                .foregroundStyle(store.failed ? Color.secondary : Color.mint)
+                .foregroundStyle(store.failed ? palette.muted : palette.accent)
                 .frame(width: 68, height: 68)
-                .background(.primary.opacity(0.055), in: Circle())
+                .background(palette.ink.opacity(0.055), in: Circle())
             if store.refreshing {
-                Text("正在获取通知…").foregroundStyle(.secondary)
+                Text("正在获取通知…").foregroundStyle(palette.muted)
             } else if store.failed {
                 Text("暂时无法获取通知").font(.headline)
-                Text("请检查网络连接，稍后再试。").font(.subheadline).foregroundStyle(.secondary)
+                Text("请检查网络连接，稍后再试。").font(.subheadline).foregroundStyle(palette.muted)
                 Button("重试") { Task { await store.refresh(force: true) } }
-                    .buttonStyle(.bordered).tint(scheme == .dark ? .mint : .teal)
+                    .buttonStyle(.bordered).tint(palette.accent)
                     .accessibilityIdentifier("nclr.notices.retry")
             } else {
                 Text("暂无通知").font(.headline)
-                Text("有新通知时，首页铃铛会显示红点。").font(.subheadline).foregroundStyle(.secondary)
+                Text("有新通知时，首页铃铛会显示红点。").font(.subheadline).foregroundStyle(palette.muted)
             }
         }
         .multilineTextAlignment(.center)
@@ -320,11 +361,8 @@ private struct LauncherNoticePanel: View {
 private struct NoticeCard: View {
     let notice: LauncherNotice
     let session: URLSession
+    let palette: NoticePalette
     @State private var expanded = false
-    @Environment(\.colorScheme) private var scheme
-    private var accent: Color {
-        scheme == .dark ? Color(red: 0.37, green: 1, blue: 0.86) : Color(red: 0.02, green: 0.39, blue: 0.31)
-    }
 
     private func badge(_ title: String, _ symbol: String, _ color: Color) -> some View {
         HStack(spacing: 4) {
@@ -339,30 +377,31 @@ private struct NoticeCard: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 9) {
             HStack(spacing: 6) {
-                if notice.pinned { badge("置顶", "pin.fill", accent) }
+                if notice.pinned { badge("置顶", "pin.fill", palette.accent) }
                 if notice.level == "important" {
-                    badge("重要", "exclamationmark.circle.fill",
-                          scheme == .dark ? .orange : Color(red: 0.68, green: 0.25, blue: 0.06))
+                    badge("重要", "exclamationmark.circle.fill", palette.important)
                 }
                 if notice.pinned || notice.level == "important" { Spacer(minLength: 0) }
-                Text(notice.date.formatted(date: .abbreviated, time: .shortened)).foregroundStyle(.secondary)
+                Text(notice.date.formatted(date: .abbreviated, time: .shortened))
+                    .foregroundStyle(palette.muted)
             }
             .font(.caption.weight(.medium))
             let photos = notice.images.prefix(9).compactMap(\.source)
             HStack(alignment: .top, spacing: 12) {
                 VStack(alignment: .leading, spacing: 9) {
-                    Text(notice.title).font(.headline).fixedSize(horizontal: false, vertical: true)
-                    Text(notice.body).font(.subheadline).lineSpacing(3).textSelection(.enabled)
+                    Text(notice.title).font(.headline).foregroundStyle(palette.ink)
                         .fixedSize(horizontal: false, vertical: true)
+                    Text(notice.body).font(.subheadline).lineSpacing(3).textSelection(.enabled)
+                        .foregroundStyle(palette.ink).fixedSize(horizontal: false, vertical: true)
                     if let action = notice.link {
                         Link(destination: action.url) {
                             HStack(spacing: 6) {
                                 Text(action.label)
                                 Image(systemName: "arrow.up.right").font(.caption.bold())
                             }
-                            .font(.subheadline.weight(.semibold)).foregroundStyle(accent)
+                            .font(.subheadline.weight(.semibold)).foregroundStyle(palette.accent)
                             .frame(minHeight: 36).padding(.horizontal, 14)
-                            .background(accent.opacity(0.12), in: Capsule())
+                            .background(palette.accent.opacity(0.12), in: Capsule())
                             .frame(minHeight: 44)
                         }
                     }
@@ -370,7 +409,7 @@ private struct NoticeCard: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
                 if let cover = photos.first, !expanded {
                     Button { expanded = true } label: {
-                        NoticePhoto(source: cover, session: session, thumbnail: true)
+                        NoticePhoto(source: cover, session: session, palette: palette, thumbnail: true)
                             .frame(width: 126, height: 96)
                             .overlay(alignment: .bottomTrailing) {
                                 HStack(spacing: 4) {
@@ -387,23 +426,26 @@ private struct NoticeCard: View {
                 }
             }
             if expanded && !photos.isEmpty {
-                Button("收起配图") { expanded = false }.font(.subheadline).tint(accent)
-                    .frame(minHeight: 44).accessibilityIdentifier("nclr.notices.collapse")
+                Button { expanded = false } label: {
+                    Text("收起配图").font(.subheadline.weight(.medium))
+                        .foregroundStyle(palette.accent).frame(minHeight: 44)
+                }
+                .buttonStyle(.plain).accessibilityIdentifier("nclr.notices.collapse")
                 ForEach(photos, id: \.self) { source in
-                    NoticePhoto(source: source, session: session, thumbnail: false)
+                    NoticePhoto(source: source, session: session, palette: palette, thumbnail: false)
                 }
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(16)
-        .background((scheme == .dark ? Color.white.opacity(0.085) : Color.white.opacity(0.84)),
-                    in: RoundedRectangle(cornerRadius: 17, style: .continuous))
+        .background(palette.card, in: RoundedRectangle(cornerRadius: 17, style: .continuous))
     }
 }
 
 private struct NoticePhoto: View {
     let source: URL
     let session: URLSession
+    let palette: NoticePalette
     let thumbnail: Bool
     @State private var image: UIImage?
     @State private var failed = false
@@ -417,13 +459,13 @@ private struct NoticePhoto: View {
                     Image(uiImage: image).resizable().scaledToFit().accessibilityLabel("通知配图")
                 }
             } else if failed {
-                Text("图片暂不可用").font(.caption).foregroundStyle(.secondary)
+                Text("图片暂不可用").font(.caption).foregroundStyle(palette.muted)
             } else {
-                ProgressView()
+                ProgressView().tint(palette.muted)
             }
         }
         .frame(maxWidth: .infinity, minHeight: thumbnail ? 96 : 54)
-        .background(.primary.opacity(0.05))
+        .background(palette.sunken)
         .clipShape(RoundedRectangle(cornerRadius: 12))
         .task(id: source) {
             image = nil

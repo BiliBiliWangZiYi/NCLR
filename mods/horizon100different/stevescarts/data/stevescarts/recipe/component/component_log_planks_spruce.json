@@ -1,0 +1,15 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "group": "stevescarts",
+  "pattern": [
+    "X"
+  ],
+  "key": {
+    "X": "stevescarts:component_spruce_log"
+  },
+  "result": {
+    "id": "minecraft:spruce_planks",
+    "count": 2
+  }
+}

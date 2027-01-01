@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "group": "allthemodium",
+  "pattern": [
+    "aaa",
+    "aaa",
+    "aaa"
+  ],
+  "key": {
+    "a": "allthemodium:vibranium_nugget"
+  },
+  "result": {
+    "id": "allthemodium:vibranium_ingot",
+    "count": 1
+  }
+}

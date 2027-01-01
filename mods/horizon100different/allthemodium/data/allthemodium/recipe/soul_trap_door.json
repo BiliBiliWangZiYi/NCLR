@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "group": "allthemodium",
+  "pattern": [
+    "   ",
+    "aaa",
+    "aaa"
+  ],
+  "key": {
+    "a": "allthemodium:soul_planks"
+  },
+  "result": {
+    "id": "allthemodium:soul_trap_door",
+    "count": 2
+  }
+}

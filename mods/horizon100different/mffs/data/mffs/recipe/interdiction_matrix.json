@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "SSS",
+    "FFF",
+    "FEF"
+  ],
+  "key": {
+    "E": "minecraft:ender_chest",
+    "F": "mffs:focus_matrix",
+    "S": "mffs:shock_module"
+  },
+  "result": {
+    "count": 1,
+    "id": "mffs:interdiction_matrix"
+  }
+}

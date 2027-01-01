@@ -1,0 +1,8 @@
+{
+  "parent": "dawnoftime_jp:block/general/plate_inner",
+  "textures": {
+    "side": "dawnoftime_jp:block/charred_spruce_planks",
+    "top": "dawnoftime_jp:block/charred_spruce_planks",
+    "frieze": "dawnoftime_jp:block/charred_spruce_planks"
+  }
+}

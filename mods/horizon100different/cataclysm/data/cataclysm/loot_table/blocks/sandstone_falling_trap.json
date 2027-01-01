@@ -1,0 +1,15 @@
+{
+  "type": "minecraft:block",
+  "pools": [
+    {
+      "rolls": 1,
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "cataclysm:sandstone_falling_trap"
+        }
+      ]
+    }
+  ],
+  "random_sequence": "cataclysm:blocks/sandstone_falling_trap"
+}

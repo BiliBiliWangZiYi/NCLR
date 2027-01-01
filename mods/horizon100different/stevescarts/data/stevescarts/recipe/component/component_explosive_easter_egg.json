@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "group": "stevescarts",
+  "pattern": [
+    "###",
+    "#X#",
+    "#G#"
+  ],
+  "key": {
+    "X": "minecraft:egg",
+    "#": "minecraft:gunpowder",
+    "G": "minecraft:green_dye"
+  },
+  "result": {
+    "id": "stevescarts:component_explosive_easter_egg"
+  }
+}

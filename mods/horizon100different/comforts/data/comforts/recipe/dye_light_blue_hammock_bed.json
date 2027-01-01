@@ -1,0 +1,29 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "building",
+  "group": "comforts:hammock",
+  "ingredients": [
+    "minecraft:light_blue_dye",
+    [
+      "comforts:white_hammock_bed",
+      "comforts:orange_hammock_bed",
+      "comforts:magenta_hammock_bed",
+      "comforts:yellow_hammock_bed",
+      "comforts:lime_hammock_bed",
+      "comforts:pink_hammock_bed",
+      "comforts:gray_hammock_bed",
+      "comforts:light_gray_hammock_bed",
+      "comforts:cyan_hammock_bed",
+      "comforts:purple_hammock_bed",
+      "comforts:blue_hammock_bed",
+      "comforts:brown_hammock_bed",
+      "comforts:green_hammock_bed",
+      "comforts:red_hammock_bed",
+      "comforts:black_hammock_bed"
+    ]
+  ],
+  "result": {
+    "count": 1,
+    "id": "comforts:light_blue_hammock_bed"
+  }
+}

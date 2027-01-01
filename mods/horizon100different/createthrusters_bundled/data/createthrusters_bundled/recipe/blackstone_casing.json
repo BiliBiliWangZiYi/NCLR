@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "BSB",
+    "SPS",
+    "BSB"
+  ],
+  "key": {
+    "B": "createthrusters_bundled:blackstone_alloy",
+    "S": "createthrusters_bundled:blackstone_sheet",
+    "P": "minecraft:polished_blackstone"
+  },
+  "result": {
+    "id": "createthrusters_bundled:blackstone_casing",
+    "count": 2
+  }
+}

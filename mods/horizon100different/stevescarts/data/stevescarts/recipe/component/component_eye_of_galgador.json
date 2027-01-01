@@ -1,0 +1,19 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "group": "stevescarts",
+  "pattern": [
+    "X#X",
+    "TET",
+    "X#X"
+  ],
+  "key": {
+    "X": "minecraft:magma_cream",
+    "#": "minecraft:fermented_spider_eye",
+    "E": "minecraft:ender_eye",
+    "T": "minecraft:ghast_tear"
+  },
+  "result": {
+    "id": "stevescarts:component_eye_of_galgador"
+  }
+}

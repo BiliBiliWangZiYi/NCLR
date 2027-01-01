@@ -1,0 +1,9 @@
+{
+  "type": "minecraft:stonecutting",
+  "ingredient": "minecraft:blackstone",
+  "result": {
+    "count": 1,
+    "id": "mcwbridges:blackstone_bridge"
+  },
+  "group": "stonecutting"
+}

@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "WWW",
+    "WwW",
+    "WWW"
+  ],
+  "key": {
+    "W": "dawnoftime_jp:red_painted_oak_planks",
+    "w": "dawnoftime_jp:lime_wattle_and_daub"
+  },
+  "result": {
+    "count": 6,
+    "id": "dawnoftime_jp:red_oak_timber_frame_squared"
+  }
+}

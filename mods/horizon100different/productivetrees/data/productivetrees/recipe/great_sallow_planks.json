@@ -1,0 +1,10 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "ingredients": [
+    "productivetrees:great_sallow_log"
+  ],
+  "result": {
+    "id": "productivetrees:great_sallow_planks",
+    "count": 4
+  }
+}

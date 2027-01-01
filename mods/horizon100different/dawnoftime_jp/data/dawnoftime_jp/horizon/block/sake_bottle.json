@@ -1,0 +1,35 @@
+{
+  "template": "minecraft:glass",
+  "properties": {
+    "hardness": 0.4,
+    "explosion_resistance": 0.4,
+    "requires_tool": false,
+    "sounds": "minecraft:glass",
+    "occludes": false
+  },
+  "item": true,
+  "shapes": {
+    "default": [
+      [
+        0.375,
+        0.0,
+        0.3438,
+        0.625,
+        0.4062,
+        0.625
+      ]
+    ]
+  },
+  "collision_shapes": {
+    "default": [
+      [
+        0.375,
+        0.0,
+        0.3438,
+        0.625,
+        0.4062,
+        0.625
+      ]
+    ]
+  }
+}

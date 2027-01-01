@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "building",
+  "pattern": [
+    "###",
+    "#X#",
+    "###"
+  ],
+  "key": {
+    "#": "forbidden_arcanus:darkstone",
+    "X": "minecraft:blast_furnace"
+  },
+  "result": {
+    "count": 1,
+    "id": "forbidden_arcanus:clibano_core"
+  }
+}

@@ -1,0 +1,19 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "group": "stevescarts",
+  "pattern": [
+    "DXD",
+    "XEX",
+    "D#D"
+  ],
+  "key": {
+    "D": "minecraft:diamond",
+    "X": "minecraft:glowstone_dust",
+    "E": "minecraft:emerald_block",
+    "#": "stevescarts:upgrade_batteries"
+  },
+  "result": {
+    "id": "stevescarts:upgrade_power_crystal"
+  }
+}

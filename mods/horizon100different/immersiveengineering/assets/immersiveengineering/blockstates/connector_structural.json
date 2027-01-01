@@ -1,0 +1,27 @@
+{
+  "variants": {
+    "facing=down": {
+      "model": "immersiveengineering:block/connector_structural",
+      "x": 90
+    },
+    "facing=east": {
+      "model": "immersiveengineering:block/connector_structural",
+      "y": 90
+    },
+    "facing=north": {
+      "model": "immersiveengineering:block/connector_structural"
+    },
+    "facing=south": {
+      "model": "immersiveengineering:block/connector_structural",
+      "y": 180
+    },
+    "facing=up": {
+      "model": "immersiveengineering:block/connector_structural",
+      "x": 270
+    },
+    "facing=west": {
+      "model": "immersiveengineering:block/connector_structural",
+      "y": 270
+    }
+  }
+}

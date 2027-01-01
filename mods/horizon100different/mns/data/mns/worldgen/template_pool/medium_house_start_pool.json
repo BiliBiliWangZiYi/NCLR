@@ -1,0 +1,19 @@
+{
+  "elements": [
+    {
+      "element": {
+        "element_type": "minecraft:single_pool_element",
+        "location": "mns:1_21_5/houses/medium_house_1",
+        "locations": {
+          "1.21-1.21.4": "mns:1_21_0/houses/medium_house_1",
+          "1.21.5-26.3": "mns:1_21_5/houses/medium_house_1"
+        },
+        "processors": "mns:piglin_spawners",
+        "projection": "rigid"
+      },
+      "weight": 1
+    }
+  ],
+  "fallback": "minecraft:empty",
+  "name": "mns:medium_house_start_pool"
+}

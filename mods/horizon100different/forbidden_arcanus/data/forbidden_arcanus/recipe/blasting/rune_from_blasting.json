@@ -1,0 +1,11 @@
+{
+  "type": "minecraft:blasting",
+  "category": "misc",
+  "ingredient": "#forbidden_arcanus:runic_stones",
+  "result": {
+    "count": 1,
+    "id": "forbidden_arcanus:rune"
+  },
+  "experience": 1.0,
+  "cookingtime": 100
+}

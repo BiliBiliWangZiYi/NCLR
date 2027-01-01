@@ -1,0 +1,13 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "###"
+  ],
+  "key": {
+    "#": "productivetrees:coffea_planks"
+  },
+  "result": {
+    "id": "productivetrees:coffea_slab",
+    "count": 6
+  }
+}

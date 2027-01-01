@@ -1,0 +1,6 @@
+{
+  "parent": "minecraft:block/cube_all",
+  "textures": {
+    "all": "mob_grinding_utils:block/absorption_hopper"
+  }
+}

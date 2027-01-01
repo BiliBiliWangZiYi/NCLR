@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "key": {
+    "B": "minecraft:blaze_powder",
+    "F": "minecraft:nether_brick_fence",
+    "R": "minecraft:blaze_rod",
+    "U": "minecraft:crying_obsidian"
+  },
+  "pattern": [
+    "RBR",
+    "FUF"
+  ],
+  "result": {
+    "id": "gliders:nether_upgrade",
+    "count": 1
+  }
+}

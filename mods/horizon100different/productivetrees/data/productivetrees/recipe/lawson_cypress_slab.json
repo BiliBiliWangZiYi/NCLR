@@ -1,0 +1,13 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "###"
+  ],
+  "key": {
+    "#": "productivetrees:lawson_cypress_planks"
+  },
+  "result": {
+    "id": "productivetrees:lawson_cypress_slab",
+    "count": 6
+  }
+}

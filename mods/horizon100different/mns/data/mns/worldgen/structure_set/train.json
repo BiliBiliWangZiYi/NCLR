@@ -1,0 +1,14 @@
+{
+  "placement": {
+    "salt": 111029383,
+    "separation": 83,
+    "spacing": 107,
+    "type": "minecraft:random_spread"
+  },
+  "structures": [
+    {
+      "structure": "mns:train",
+      "weight": 1
+    }
+  ]
+}

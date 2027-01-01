@@ -1,0 +1,8 @@
+{
+  "parent": "dawnoftime_jp:block/general/small_plate_inner",
+  "textures": {
+    "side": "minecraft:block/cobblestone",
+    "top": "minecraft:block/cobblestone",
+    "frieze": "minecraft:block/cobblestone"
+  }
+}

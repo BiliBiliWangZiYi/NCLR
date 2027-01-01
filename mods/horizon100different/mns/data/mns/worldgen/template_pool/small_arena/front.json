@@ -1,0 +1,19 @@
+{
+  "elements": [
+    {
+      "element": {
+        "element_type": "minecraft:single_pool_element",
+        "location": "mns:1_21_5/small_arena/front",
+        "locations": {
+          "1.21-1.21.4": "mns:1_21_0/small_arena/front",
+          "1.21.5-26.3": "mns:1_21_5/small_arena/front"
+        },
+        "processors": "mns:small_arena_spawners",
+        "projection": "rigid"
+      },
+      "weight": 1
+    }
+  ],
+  "fallback": "minecraft:empty",
+  "name": "mns:small_arena/front"
+}

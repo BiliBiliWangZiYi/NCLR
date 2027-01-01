@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "###",
+    "#X#",
+    "###"
+  ],
+  "key": {
+    "#": "forbidden_arcanus:obsidiansteel_ingot",
+    "X": "minecraft:skeleton_skull"
+  },
+  "result": {
+    "count": 1,
+    "id": "forbidden_arcanus:obsidian_skull"
+  }
+}

@@ -9,10 +9,16 @@ NS_ASSUME_NONNULL_BEGIN
                          accent:(UIColor *)accent foreground:(UIColor *)foreground secondary:(UIColor *)secondary;
 @end
 
+@interface NCLRCommunitySession : NSObject
++ (void)selectPlayer:(nullable NSString *)key;
++ (void)forgetPlayer:(NSString *)key;
+@end
+
 @interface NCLRAccountWardrobeController : UIViewController
 - (instancetype)initWithPalette:(NCLRAccountPalette *)palette
                   actionHandler:(void (^)(NSString *action, NSDictionary *values))handler;
-- (void)showAccounts:(NSArray<NSDictionary *> *)accounts revealKey:(nullable NSString *)revealKey;
+- (void)showAccounts:(NSArray<NSDictionary *> *)accounts scene:(UIView *)scene
+            gameHome:(NSString *)gameHome resourceHome:(nullable NSString *)resourceHome gameVersion:(NSString *)version;
 - (void)showAvatar:(UIImage *)avatar forAccountKey:(NSString *)key preview:(UIView *)preview;
 - (void)setShowsReturnToLauncher:(BOOL)showsReturn;
 @end

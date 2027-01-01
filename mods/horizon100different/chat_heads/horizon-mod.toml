@@ -1,0 +1,11 @@
+id = "chat_heads"
+name = "Chat Heads"
+version = "0.1.1"
+description = "See who you're chatting with: the sender's head next to their name in chat. A Horizon port of Chat Heads by dzwdz."
+authors = ["OrangeRosee"]
+license = "MPL-2.0"
+api = "0.2"
+# Client only: servers and other players don't need it, and it takes no part in the join handshake.
+side = "client"
+capabilities = ["registries"]
+ported_from = { id = "chat_heads", version = "1.3.4", license = "MPL-2.0", url = "https://modrinth.com/mod/chat-heads" }

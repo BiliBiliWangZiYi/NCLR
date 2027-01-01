@@ -1,0 +1,7 @@
+{
+  "parent": "dawnoftime_jp:block/general/small_plate_outer",
+  "textures": {
+    "top": "dawnoftime_jp:block/yellow_wattle_and_daub",
+    "frieze": "dawnoftime_jp:block/yellow_wattle_and_daub"
+  }
+}

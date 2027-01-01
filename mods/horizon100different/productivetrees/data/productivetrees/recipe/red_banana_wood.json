@@ -1,0 +1,14 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "##",
+    "##"
+  ],
+  "key": {
+    "#": "productivetrees:red_banana_log"
+  },
+  "result": {
+    "id": "productivetrees:red_banana_wood",
+    "count": 3
+  }
+}

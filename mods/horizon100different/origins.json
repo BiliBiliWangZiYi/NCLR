@@ -1,0 +1,2064 @@
+{
+  "catalog": "2026-12-31T10:09:28Z",
+  "generated": "2026-12-31",
+  "projects": [
+    {
+      "id": "accelerateddecay",
+      "name": "Accelerated Decay",
+      "version": "0.2.4",
+      "game": "26.3",
+      "side": "both",
+      "kind": "native-mod",
+      "license": "GPL-3.0-only",
+      "authors": [
+        "ErrorMikey",
+        "AdLf0208"
+      ],
+      "source": "https://github.com/AdLf0208/accelerated_decay",
+      "horizon": "7ec3f5b46c2cd06bff377e8080bffef3e7edff19",
+      "file": {
+        "name": "accelerateddecay.hmod",
+        "url": "https://github.com/horizon-rust/horizon-mods/releases/download/accelerateddecay-0.2.4/accelerateddecay.hmod",
+        "size": 35657,
+        "sha256": "50347a323109273a329cdbedab09bf47a2a295946c31b6c3666ad24ff67fd917"
+      }
+    },
+    {
+      "id": "allthearcanistgear",
+      "name": "All The Arcanist Gear",
+      "version": "0.1.4",
+      "game": "26.3",
+      "side": "both",
+      "kind": "native-mod",
+      "license": "LGPL-3.0-or-later",
+      "authors": [
+        "Jarva, AdLf0208"
+      ],
+      "source": "https://github.com/AdLf0208/allthearcanistgear",
+      "horizon": "7ec3f5b46c2cd06bff377e8080bffef3e7edff19",
+      "file": {
+        "name": "allthearcanistgear.hmod",
+        "url": "https://github.com/horizon-rust/horizon-mods/releases/download/allthearcanistgear-0.1.4/allthearcanistgear.hmod",
+        "size": 52771,
+        "sha256": "0c9a6771e84ca6a541e59f43097831b95b565f9eb7f38b10f5e58f680bae0250"
+      }
+    },
+    {
+      "id": "allthecompressed",
+      "name": "AllTheCompressed",
+      "version": "0.1.0-alpha.1",
+      "game": "26.4.1",
+      "side": "both",
+      "kind": "native-mod",
+      "license": "MIT",
+      "authors": [
+        "Pdiddy973",
+        "Dawnforger"
+      ],
+      "source": "https://github.com/Dawnforger/atm10-aeronautics-horizon",
+      "horizon": "0342a42bd8279d6d5ba4b06ef6f3271b797f5667",
+      "file": {
+        "name": "allthecompressed-0.1.0-alpha.1.hmod",
+        "url": "https://github.com/horizon-rust/horizon-mods/releases/download/allthecompressed-0.1.0-alpha.1/allthecompressed-0.1.0-alpha.1.hmod",
+        "size": 5108262,
+        "sha256": "434348e866e230d97f4be6ffbc681aacb523140bd4c6b0e767ae1aa67bd51388"
+      }
+    },
+    {
+      "id": "allthemodium",
+      "name": "Allthemodium",
+      "version": "0.1.0-alpha.1",
+      "game": "26.4.1",
+      "side": "both",
+      "kind": "native-mod",
+      "license": "MIT",
+      "authors": [
+        "Dawnforger"
+      ],
+      "source": "https://github.com/Dawnforger/atm10-aeronautics-horizon",
+      "horizon": "0342a42bd8279d6d5ba4b06ef6f3271b797f5667",
+      "file": {
+        "name": "allthemodium-0.1.0-alpha.1.hmod",
+        "url": "https://github.com/horizon-rust/horizon-mods/releases/download/allthemodium-0.1.0-alpha.1/allthemodium-0.1.0-alpha.1.hmod",
+        "size": 592708,
+        "sha256": "d22ed81eecf77b17f30ef1a8483db1e43b6eb221254bed287e8caf9021ad6600"
+      }
+    },
+    {
+      "id": "apothic_enchanting",
+      "name": "Apothic Enchanting",
+      "version": "0.1.2",
+      "game": "26.4.1",
+      "side": "both",
+      "kind": "native-mod",
+      "license": "MIT",
+      "authors": [
+        "Shadows-of-Fire, AdLf0208"
+      ],
+      "source": "https://github.com/AdLf0208/apothic_enchanting",
+      "horizon": "ee172b7b26ebc080a62d0914363e5e3c4de68c84",
+      "file": {
+        "name": "apothic_enchanting.hmod",
+        "url": "https://github.com/horizon-rust/horizon-mods/releases/download/apothic_enchanting-0.1.2/apothic_enchanting.hmod",
+        "size": 45506,
+        "sha256": "f29ecd61ca2d0eb6a1959d1095aba3d0ce8fd111f07a136c160b18b9455fc9cf"
+      }
+    },
+    {
+      "id": "armorstatues",
+      "name": "Armor Statues",
+      "version": "0.4.0",
+      "game": "26.3",
+      "side": "both",
+      "kind": "native-mod",
+      "license": "MPL-2.0",
+      "authors": [
+        "lavoide",
+        "Fuzs"
+      ],
+      "source": "https://github.com/lavoide/horizon-ports/tree/main/armorstatues",
+      "horizon": "dd67b76ff23e28c6d8e21859df600d31572f81a0",
+      "file": {
+        "name": "armorstatues.hmod",
+        "url": "https://github.com/horizon-rust/horizon-mods/releases/download/armorstatues-0.4.0/armorstatues.hmod",
+        "size": 24650,
+        "sha256": "18fb5f59e5693b44c546c429b88758cb8b9385a3473a963942778d57728e43bc"
+      }
+    },
+    {
+      "id": "ars_technica",
+      "name": "Ars Technica",
+      "version": "0.1.0-alpha.1",
+      "game": "26.4.1",
+      "side": "both",
+      "kind": "native-mod",
+      "license": "LGPL-3.0-only",
+      "authors": [
+        "zeroregard",
+        "Dawnforger"
+      ],
+      "source": "https://github.com/Dawnforger/atm10-aeronautics-horizon",
+      "horizon": "0342a42bd8279d6d5ba4b06ef6f3271b797f5667",
+      "file": {
+        "name": "ars_technica-0.1.0-alpha.1.hmod",
+        "url": "https://github.com/horizon-rust/horizon-mods/releases/download/ars_technica-0.1.0-alpha.1/ars_technica-0.1.0-alpha.1.hmod",
+        "size": 3087743,
+        "sha256": "f3e80ed84c6ad0a40bcbbd3027b04e9b61265e09ade04cb97f39c8ee9c8c7d55"
+      }
+    },
+    {
+      "id": "betterdays",
+      "name": "BetterDays",
+      "version": "0.4.0",
+      "game": "26.3",
+      "side": "both",
+      "kind": "native-mod",
+      "license": "LGPL-3.0-or-later",
+      "authors": [
+        "lavoide",
+        "wendall911"
+      ],
+      "source": "https://github.com/lavoide/horizon-ports/tree/main/betterdays",
+      "horizon": "dd67b76ff23e28c6d8e21859df600d31572f81a0",
+      "file": {
+        "name": "betterdays.hmod",
+        "url": "https://github.com/horizon-rust/horizon-mods/releases/download/betterdays-0.4.0/betterdays.hmod",
+        "size": 21359,
+        "sha256": "18712adff0e1414c3256cd9d04d90b433914e57d9cff052442576b243a451cb4"
+      }
+    },
+    {
+      "id": "betterthanmending",
+      "name": "BetterThanMending",
+      "version": "0.4.0",
+      "game": "26.3",
+      "side": "both",
+      "kind": "native-mod",
+      "license": "GPL-3.0-only",
+      "authors": [
+        "lavoide",
+        "legobmw99"
+      ],
+      "source": "https://github.com/lavoide/horizon-ports/tree/main/betterthanmending",
+      "horizon": "dd67b76ff23e28c6d8e21859df600d31572f81a0",
+      "file": {
+        "name": "betterthanmending.hmod",
+        "url": "https://github.com/horizon-rust/horizon-mods/releases/download/betterthanmending-0.4.0/betterthanmending.hmod",
+        "size": 21845,
+        "sha256": "1593a3a7862d3053a0bd0c6f378c20c53cc0cedf04a1dc31ce9f5ffc0f959449"
+      }
+    },
+    {
+      "id": "blockrunner",
+      "name": "Block Runner",
+      "version": "0.4.0",
+      "game": "26.3",
+      "side": "both",
+      "kind": "native-mod",
+      "license": "MPL-2.0",
+      "authors": [
+        "lavoide",
+        "Fuzs"
+      ],
+      "source": "https://github.com/lavoide/horizon-ports/tree/main/blockrunner",
+      "horizon": "dd67b76ff23e28c6d8e21859df600d31572f81a0",
+      "file": {
+        "name": "blockrunner.hmod",
+        "url": "https://github.com/horizon-rust/horizon-mods/releases/download/blockrunner-0.4.0/blockrunner.hmod",
+        "size": 11386,
+        "sha256": "5b7593b942d7665a52ec60ebdf845fe40826b6e894c555d17265e4aba7db648c"
+      }
+    },
+    {
+      "id": "botanypots",
+      "name": "Botany Pots",
+      "version": "0.2.42",
+      "game": "26.3",
+      "side": "both",
+      "kind": "native-mod",
+      "license": "LGPL-2.1-only",
+      "authors": [
+        "Darkhax",
+        "AdLf0208"
+      ],
+      "source": "https://github.com/AdLf0208/botany_pots",
+      "horizon": "c666da0ce8ba97d5542e9d321d40f9df10455e29",
+      "file": {
+        "name": "botanypots.hmod",
+        "url": "https://github.com/horizon-rust/horizon-mods/releases/download/botanypots-0.2.42/botanypots.hmod",
+        "size": 550063,
+        "sha256": "71ffd07267f1b63166392cfc47dd1cc9a353dc7d9b60fe186c51774d4dfabb2f"
+      }
+    },
+    {
+      "id": "chat_heads",
+      "name": "Chat Heads",
+      "version": "0.1.1",
+      "game": "26.3",
+      "side": "client",
+      "kind": "native-mod",
+      "license": "MPL-2.0",
+      "authors": [
+        "OrangeRosee"
+      ],
+      "source": "https://github.com/OrangeRosee/chat_heads",
+      "horizon": "8c402229c92778294e2a729623355f8427372a3c",
+      "file": {
+        "name": "chat_heads-0.1.1.hmod",
+        "url": "https://github.com/horizon-rust/horizon-mods/releases/download/chat_heads-0.1.1/chat_heads-0.1.1.hmod",
+        "size": 24701,
+        "sha256": "8dac58292e99b764005a194b9e30485d430bb33af5850a27f7dae1526e93d1b8"
+      }
+    },
+    {
+      "id": "comforts",
+      "name": "Comforts",
+      "version": "0.2.14",
+      "game": "26.3",
+      "side": "both",
+      "kind": "native-mod",
+      "license": "LGPL-3.0-or-later",
+      "authors": [
+        "illusivesoulworks",
+        "AdLf0208"
+      ],
+      "source": "https://github.com/AdLf0208/comforts",
+      "horizon": "7ec3f5b46c2cd06bff377e8080bffef3e7edff19",
+      "file": {
+        "name": "comforts.hmod",
+        "url": "https://github.com/horizon-rust/horizon-mods/releases/download/comforts-0.2.14/comforts.hmod",
+        "size": 174807,
+        "sha256": "0b73e5eccbad6adde39a495b4912257a76c257e0878f32cd6cbe62f48ee7bd0b"
+      }
+    },
+    {
+      "id": "crafting_on_a_stick",
+      "name": "Crafting On A Stick",
+      "version": "0.1.0-alpha.1",
+      "game": "26.4.1",
+      "side": "both",
+      "kind": "native-mod",
+      "license": "GPL-3.0-only",
+      "authors": [
+        "OfekN",
+        "Dawnforger"
+      ],
+      "source": "https://github.com/Dawnforger/atm10-aeronautics-horizon",
+      "horizon": "0342a42bd8279d6d5ba4b06ef6f3271b797f5667",
+      "file": {
+        "name": "crafting_on_a_stick-0.1.0-alpha.1.hmod",
+        "url": "https://github.com/horizon-rust/horizon-mods/releases/download/crafting_on_a_stick-0.1.0-alpha.1/crafting_on_a_stick-0.1.0-alpha.1.hmod",
+        "size": 67976,
+        "sha256": "cd94552adb7a57c925e956a0d072ef7166acca0d44165e9c8081f5f1e56fb4cb"
+      }
+    },
+    {
+      "id": "create_hypertube",
+      "name": "Create: Hypertube",
+      "version": "0.2.19",
+      "game": "26.3",
+      "side": "both",
+      "kind": "native-mod",
+      "license": "Apache-2.0",
+      "authors": [
+        "Rok",
+        "AdLf0208"
+      ],
+      "source": "https://github.com/AdLf0208/create_hypertubes",
+      "horizon": "c666da0ce8ba97d5542e9d321d40f9df10455e29",
+      "file": {
+        "name": "create_hypertube.hmod",
+        "url": "https://github.com/horizon-rust/horizon-mods/releases/download/create_hypertube-0.2.19/create_hypertube.hmod",
+        "size": 186422,
+        "sha256": "e5ca752990e73d54f0bf078c4dfeb20e6a7f59a4cb6009897ffee686df454311"
+      }
+    },
+    {
+      "id": "createenchantmentindustry",
+      "name": "Create Enchantment Industry",
+      "version": "0.1.4",
+      "game": "26.3",
+      "side": "both",
+      "kind": "native-mod",
+      "license": "LGPL-3.0-or-later",
+      "authors": [
+        "Lucky_Levi78",
+        "AdLf0208"
+      ],
+      "source": "https://github.com/AdLf0208/createenchantmentindustry",
+      "horizon": "7ec3f5b46c2cd06bff377e8080bffef3e7edff19",
+      "file": {
+        "name": "createenchantmentindustry.hmod",
+        "url": "https://github.com/horizon-rust/horizon-mods/releases/download/createenchantmentindustry-0.1.4/createenchantmentindustry.hmod",
+        "size": 51855,
+        "sha256": "0be6ffeb669e38d0d7aa1035c26b4f30d5e091468c8779e6d4577ffe748607e3"
+      }
+    },
+    {
+      "id": "createstockbridge",
+      "name": "Create Stock Bridge",
+      "version": "0.1.0-alpha.1",
+      "game": "26.4.1",
+      "side": "both",
+      "kind": "native-mod",
+      "license": "MIT",
+      "authors": [
+        "tom5454",
+        "Dawnforger"
+      ],
+      "source": "https://github.com/Dawnforger/atm10-aeronautics-horizon",
+      "horizon": "0342a42bd8279d6d5ba4b06ef6f3271b797f5667",
+      "file": {
+        "name": "createstockbridge-0.1.0-alpha.1.hmod",
+        "url": "https://github.com/horizon-rust/horizon-mods/releases/download/createstockbridge-0.1.0-alpha.1/createstockbridge-0.1.0-alpha.1.hmod",
+        "size": 42444,
+        "sha256": "8417859d9d62339474824329b85814a01496d0940457525c0ec5c9c68975bc62"
+      }
+    },
+    {
+      "id": "createthrusters_bundled",
+      "name": "Create Gadgets & Gizmos Bundled",
+      "version": "0.1.0-alpha.1",
+      "game": "26.4.1",
+      "side": "both",
+      "kind": "native-mod",
+      "license": "MIT",
+      "authors": [
+        "Dawnforger"
+      ],
+      "source": "https://github.com/Dawnforger/atm10-aeronautics-horizon",
+      "horizon": "0342a42bd8279d6d5ba4b06ef6f3271b797f5667",
+      "file": {
+        "name": "createthrusters_bundled-0.1.0-alpha.1.hmod",
+        "url": "https://github.com/horizon-rust/horizon-mods/releases/download/createthrusters_bundled-0.1.0-alpha.1/createthrusters_bundled-0.1.0-alpha.1.hmod",
+        "size": 287191,
+        "sha256": "2e750cacee38990dc865ca6ada896b70175c1295a8d39b199aa4f6aecb9bf69d"
+      }
+    },
+    {
+      "id": "darkmodeeverywhere",
+      "name": "Dark Mode Everywhere",
+      "version": "0.1.1",
+      "game": "26.4.1",
+      "side": "client",
+      "kind": "native-mod",
+      "license": "MIT",
+      "authors": [
+        "Buuz135, AdLf0208"
+      ],
+      "source": "https://github.com/AdLf0208/darkmodeeverywhere",
+      "horizon": "ee172b7b26ebc080a62d0914363e5e3c4de68c84",
+      "file": {
+        "name": "darkmodeeverywhere.hmod",
+        "url": "https://github.com/horizon-rust/horizon-mods/releases/download/darkmodeeverywhere-0.1.1/darkmodeeverywhere.hmod",
+        "size": 11169,
+        "sha256": "450f22d1b7fa5dd373c15087d0b319355d9275c044be65a2365d7bb29270e8b9"
+      }
+    },
+    {
+      "id": "dawnoftime_jp",
+      "name": "Dawn of Time",
+      "version": "0.4.10",
+      "game": "26.4.1",
+      "side": "both",
+      "kind": "native-mod",
+      "license": "MIT",
+      "authors": [
+        "Poulpinou",
+        "TheGoldenWorld",
+        "glitchsnake"
+      ],
+      "source": "https://github.com/glitchsnake/dawnoftime_jp",
+      "horizon": "0ee5716f88bfaa425dfff7755b64244b5e99f17d",
+      "file": {
+        "name": "dawnoftime_jp-0.4.10.hmod",
+        "url": "https://github.com/horizon-rust/horizon-mods/releases/download/dawnoftime_jp-0.4.10/dawnoftime_jp-0.4.10.hmod",
+        "size": 3497087,
+        "sha256": "bfd4638aae83102d3c634d2f3bcf49d463fdbb874715bc0a072a0056325d97e3"
+      }
+    },
+    {
+      "id": "deeperdarker",
+      "name": "Deeper and Darker",
+      "version": "0.1.32",
+      "game": "26.3",
+      "side": "both",
+      "kind": "native-mod",
+      "license": "GPL-3.0-only",
+      "authors": [
+        "KyaniteMods, AdLf0208"
+      ],
+      "source": "https://github.com/AdLf0208/deeperdarker",
+      "horizon": "c666da0ce8ba97d5542e9d321d40f9df10455e29",
+      "file": {
+        "name": "deeperdarker.hmod",
+        "url": "https://github.com/horizon-rust/horizon-mods/releases/download/deeperdarker-0.1.32/deeperdarker.hmod",
+        "size": 684414,
+        "sha256": "9564a18ab14181581aae52ec9bc31d25747e42db881400929f463873964c521b"
+      }
+    },
+    {
+      "id": "dynamic_crosshair",
+      "name": "Dynamic Crosshair",
+      "version": "0.1.1",
+      "game": "26.3",
+      "side": "client",
+      "kind": "native-mod",
+      "license": "LGPL-3.0-only",
+      "authors": [
+        "OrangeRosee"
+      ],
+      "source": "https://github.com/OrangeRosee/dynamic_crosshair",
+      "horizon": "c666da0ce8ba97d5542e9d321d40f9df10455e29",
+      "file": {
+        "name": "dynamic_crosshair-0.1.1.hmod",
+        "url": "https://github.com/horizon-rust/horizon-mods/releases/download/dynamic_crosshair-0.1.1/dynamic_crosshair-0.1.1.hmod",
+        "size": 29636,
+        "sha256": "bbfa55d234501e8d227cf623b7ffc4445b961d3363a9a495d848b3ea870a16ff"
+      }
+    },
+    {
+      "id": "elytra_contrails",
+      "name": "Elytra Contrails",
+      "version": "0.1.2",
+      "game": "26.3",
+      "side": "both",
+      "kind": "native-mod",
+      "license": "MPL-2.0",
+      "authors": [
+        "OrangeRosee"
+      ],
+      "source": "https://github.com/OrangeRosee/elytratrails",
+      "horizon": "c666da0ce8ba97d5542e9d321d40f9df10455e29",
+      "file": {
+        "name": "elytra_contrails-0.1.2.hmod",
+        "url": "https://github.com/horizon-rust/horizon-mods/releases/download/elytra_contrails-0.1.2/elytra_contrails-0.1.2.hmod",
+        "size": 93195,
+        "sha256": "0f12ed57985a9aff4348092f1b60fa89bbe87574187bc8608dd1668f42a0821b"
+      }
+    },
+    {
+      "id": "energymeter",
+      "name": "Energy Meter",
+      "version": "0.1.0-alpha.1",
+      "game": "26.4.1",
+      "side": "both",
+      "kind": "native-mod",
+      "license": "MIT",
+      "authors": [
+        "Dawnforger"
+      ],
+      "source": "https://github.com/Dawnforger/atm10-aeronautics-horizon",
+      "horizon": "0342a42bd8279d6d5ba4b06ef6f3271b797f5667",
+      "file": {
+        "name": "energymeter-0.1.0-alpha.1.hmod",
+        "url": "https://github.com/horizon-rust/horizon-mods/releases/download/energymeter-0.1.0-alpha.1/energymeter-0.1.0-alpha.1.hmod",
+        "size": 44035,
+        "sha256": "06c2d41372a64707c5c85042321e620e69696657964194879834614541170d67"
+      }
+    },
+    {
+      "id": "excessive_utilities",
+      "name": "Excessive Utilities",
+      "version": "0.1.0-alpha.1",
+      "game": "26.4.1",
+      "side": "both",
+      "kind": "native-mod",
+      "license": "MIT",
+      "authors": [
+        "Dawnforger"
+      ],
+      "source": "https://github.com/Dawnforger/atm10-aeronautics-horizon",
+      "horizon": "0342a42bd8279d6d5ba4b06ef6f3271b797f5667",
+      "file": {
+        "name": "excessive_utilities-0.1.0-alpha.1.hmod",
+        "url": "https://github.com/horizon-rust/horizon-mods/releases/download/excessive_utilities-0.1.0-alpha.1/excessive_utilities-0.1.0-alpha.1.hmod",
+        "size": 456080,
+        "sha256": "a462c34041ed195f83c0a26b13db7e64c5aa266103b3907f6ee29d4a4975837d"
+      }
+    },
+    {
+      "id": "expandedae",
+      "name": "Expanded AE",
+      "version": "0.1.0-alpha.1",
+      "game": "26.4.1",
+      "side": "both",
+      "kind": "native-mod",
+      "license": "LGPL-3.0-only",
+      "authors": [
+        "Kolja",
+        "Dawnforger"
+      ],
+      "source": "https://github.com/Dawnforger/atm10-aeronautics-horizon",
+      "horizon": "0342a42bd8279d6d5ba4b06ef6f3271b797f5667",
+      "file": {
+        "name": "expandedae-0.1.0-alpha.1.hmod",
+        "url": "https://github.com/horizon-rust/horizon-mods/releases/download/expandedae-0.1.0-alpha.1/expandedae-0.1.0-alpha.1.hmod",
+        "size": 175761,
+        "sha256": "a8eac2e726bf7a0761da9448fe7de9e27b29e3a68ae5cc046ff9cea4bd17484a"
+      }
+    },
+    {
+      "id": "fallingtrees",
+      "name": "Panda's Falling Tree's",
+      "version": "0.4.0",
+      "game": "26.3",
+      "side": "both",
+      "kind": "native-mod",
+      "license": "GPL-3.0-only",
+      "authors": [
+        "lavoide",
+        "The Panda Oliver"
+      ],
+      "source": "https://github.com/lavoide/horizon-ports/tree/main/fallingtrees",
+      "horizon": "dd67b76ff23e28c6d8e21859df600d31572f81a0",
+      "file": {
+        "name": "fallingtrees.hmod",
+        "url": "https://github.com/horizon-rust/horizon-mods/releases/download/fallingtrees-0.4.0/fallingtrees.hmod",
+        "size": 24729,
+        "sha256": "414c80466fca322bc0ff4187d6ce4c1c511a6e80f57d2eaa1e6cadce379bd565"
+      }
+    },
+    {
+      "id": "farmingforblockheads",
+      "name": "Farming for Blockheads",
+      "version": "0.1.0-alpha.1",
+      "game": "26.4.1",
+      "side": "both",
+      "kind": "native-mod",
+      "license": "MIT",
+      "authors": [
+        "Dawnforger"
+      ],
+      "source": "https://github.com/Dawnforger/atm10-aeronautics-horizon",
+      "horizon": "0342a42bd8279d6d5ba4b06ef6f3271b797f5667",
+      "file": {
+        "name": "farmingforblockheads-0.1.0-alpha.1.hmod",
+        "url": "https://github.com/horizon-rust/horizon-mods/releases/download/farmingforblockheads-0.1.0-alpha.1/farmingforblockheads-0.1.0-alpha.1.hmod",
+        "size": 87422,
+        "sha256": "504f0b760d8f751d05d52753ee0b55df73fa0a5eaa75610c0c70e004164872e0"
+      }
+    },
+    {
+      "id": "fuelgoeshere",
+      "name": "Fuel Goes Here",
+      "version": "0.1.0-alpha.1",
+      "game": "26.4.1",
+      "side": "both",
+      "kind": "native-mod",
+      "license": "MIT",
+      "authors": [
+        "Dawnforger"
+      ],
+      "source": "https://github.com/Dawnforger/atm10-aeronautics-horizon",
+      "horizon": "0342a42bd8279d6d5ba4b06ef6f3271b797f5667",
+      "file": {
+        "name": "fuelgoeshere-0.1.0-alpha.1.hmod",
+        "url": "https://github.com/horizon-rust/horizon-mods/releases/download/fuelgoeshere-0.1.0-alpha.1/fuelgoeshere-0.1.0-alpha.1.hmod",
+        "size": 19251,
+        "sha256": "b7e86122282363b3e92dc5ec0263229eca929b593c952a6d383bad88b9ca090e"
+      }
+    },
+    {
+      "id": "functionalstoragecreateaero",
+      "name": "Functional Storage Create & Aero",
+      "version": "0.1.0-alpha.1",
+      "game": "26.4.1",
+      "side": "both",
+      "kind": "native-mod",
+      "license": "MIT",
+      "authors": [
+        "Functional Storage Create",
+        "Aero contributors",
+        "Dawnforger"
+      ],
+      "source": "https://github.com/Dawnforger/atm10-aeronautics-horizon",
+      "horizon": "0342a42bd8279d6d5ba4b06ef6f3271b797f5667",
+      "file": {
+        "name": "functionalstoragecreateaero-0.1.0-alpha.1.hmod",
+        "url": "https://github.com/horizon-rust/horizon-mods/releases/download/functionalstoragecreateaero-0.1.0-alpha.1/functionalstoragecreateaero-0.1.0-alpha.1.hmod",
+        "size": 22568,
+        "sha256": "d5ad494a52c9d2276b7cfc8516e642b7f3ecfe19a38ecadf0708216ac74601bf"
+      }
+    },
+    {
+      "id": "galaxy_physics",
+      "name": "Galaxy Physics",
+      "version": "0.1.0",
+      "game": "26.3",
+      "side": "both",
+      "kind": "native-mod",
+      "license": "Apache-2.0",
+      "authors": [
+        "GalaxyProLine"
+      ],
+      "source": "https://github.com/zrwlUP/Galaxy_Pro_Line-Horizon_PlayerDoll_Physics",
+      "horizon": "f00125f61f794aaa3d4e950d301f353b35b6ee3d",
+      "file": {
+        "name": "GalaxyProLine-HorizonPlayerDollPhysics.V0.1.hmod",
+        "url": "https://github.com/horizon-rust/horizon-mods/releases/download/galaxy_physics-0.1.0/GalaxyProLine-HorizonPlayerDollPhysics.V0.1.hmod",
+        "size": 253236,
+        "sha256": "2a8312ffc060911376d074d1f9312aa9de73e9d1a587d6e66c62979fec1707b0"
+      }
+    },
+    {
+      "id": "gliders",
+      "name": "Gliders",
+      "version": "0.1.4",
+      "game": "26.3",
+      "side": "both",
+      "kind": "native-mod",
+      "license": "GPL-3.0-or-later",
+      "authors": [
+        "OrangeRosee"
+      ],
+      "source": "https://github.com/OrangeRosee/gliders",
+      "horizon": "c666da0ce8ba97d5542e9d321d40f9df10455e29",
+      "file": {
+        "name": "gliders-0.1.4.hmod",
+        "url": "https://github.com/horizon-rust/horizon-mods/releases/download/gliders-0.1.4/gliders-0.1.4.hmod",
+        "size": 288570,
+        "sha256": "60d2ec40ed9df756d25ca424fdc867576208f701a0f3f1c9b12e0322800f6221"
+      }
+    },
+    {
+      "id": "gtceu",
+      "name": "GregTech CEu Modern",
+      "version": "0.2.1",
+      "game": "26.3",
+      "side": "both",
+      "kind": "native-mod",
+      "license": "LGPL-3.0",
+      "authors": [
+        "AdLf0208"
+      ],
+      "source": "https://github.com/AdLf0208/gregtech_ceu_modern",
+      "horizon": "0b14f8acfd97fa2c750e42795249dcc981178ca4",
+      "file": {
+        "name": "gtceu.hmod",
+        "url": "https://github.com/horizon-rust/horizon-mods/releases/download/gtceu-0.2.1/gtceu.hmod",
+        "size": 84050,
+        "sha256": "9a8d861743b6516933694d7854586c15c63bd107012b3e0911292041ce6414d4"
+      }
+    },
+    {
+      "id": "hardenedarmadillos",
+      "name": "Hardened Armadillos",
+      "version": "0.1.0-alpha.1",
+      "game": "26.4.1",
+      "side": "both",
+      "kind": "native-mod",
+      "license": "MIT",
+      "authors": [
+        "Dawnforger"
+      ],
+      "source": "https://github.com/Dawnforger/atm10-aeronautics-horizon",
+      "horizon": "0342a42bd8279d6d5ba4b06ef6f3271b797f5667",
+      "file": {
+        "name": "hardenedarmadillos-0.1.0-alpha.1.hmod",
+        "url": "https://github.com/horizon-rust/horizon-mods/releases/download/hardenedarmadillos-0.1.0-alpha.1/hardenedarmadillos-0.1.0-alpha.1.hmod",
+        "size": 15606,
+        "sha256": "4bf13c878fce51756821eae74fb8789f1a211930a09cf5c5fd4ebc27bd023f9e"
+      }
+    },
+    {
+      "id": "hellish_trials",
+      "name": "Hellish Trials",
+      "version": "0.1.0-alpha.1",
+      "game": "26.4.1",
+      "side": "both",
+      "kind": "native-mod",
+      "license": "MIT",
+      "authors": [
+        "Dawnforger"
+      ],
+      "source": "https://github.com/Dawnforger/atm10-aeronautics-horizon",
+      "horizon": "0342a42bd8279d6d5ba4b06ef6f3271b797f5667",
+      "file": {
+        "name": "hellish_trials-0.1.0-alpha.1.hmod",
+        "url": "https://github.com/horizon-rust/horizon-mods/releases/download/hellish_trials-0.1.0-alpha.1/hellish_trials-0.1.0-alpha.1.hmod",
+        "size": 35212,
+        "sha256": "d343502cee74bc24c3c022e1526d328904f675699bcc0aee0ce1fea94788892f"
+      }
+    },
+    {
+      "id": "immersiveengineering",
+      "name": "Immersive Engineering",
+      "version": "0.1.0-alpha.1",
+      "game": "26.4.1",
+      "side": "both",
+      "kind": "native-mod",
+      "license": "MIT",
+      "authors": [
+        "Dawnforger"
+      ],
+      "source": "https://github.com/Dawnforger/atm10-aeronautics-horizon",
+      "horizon": "0342a42bd8279d6d5ba4b06ef6f3271b797f5667",
+      "file": {
+        "name": "immersiveengineering-0.1.0-alpha.1.hmod",
+        "url": "https://github.com/horizon-rust/horizon-mods/releases/download/immersiveengineering-0.1.0-alpha.1/immersiveengineering-0.1.0-alpha.1.hmod",
+        "size": 544994,
+        "sha256": "d6c2ee74f9ca1e7b5e2f54f05e196a6b9ebd5ac1937e7351d413f387e7cc3b95"
+      }
+    },
+    {
+      "id": "integratedterminals",
+      "name": "IntegratedTerminals",
+      "version": "0.1.0-alpha.1",
+      "game": "26.4.1",
+      "side": "both",
+      "kind": "native-mod",
+      "license": "MIT",
+      "authors": [
+        "rubensworks (aka kroeser)",
+        "Dawnforger"
+      ],
+      "source": "https://github.com/Dawnforger/atm10-aeronautics-horizon",
+      "horizon": "0342a42bd8279d6d5ba4b06ef6f3271b797f5667",
+      "file": {
+        "name": "integratedterminals-0.1.0-alpha.1.hmod",
+        "url": "https://github.com/horizon-rust/horizon-mods/releases/download/integratedterminals-0.1.0-alpha.1/integratedterminals-0.1.0-alpha.1.hmod",
+        "size": 96719,
+        "sha256": "f3c6eb4091747600caa8dcbd554fe2873bf29823c589c6140eb92be277e95442"
+      }
+    },
+    {
+      "id": "invtweaks",
+      "name": "Inventory HUD Tweaks",
+      "version": "0.1.10",
+      "game": "26.4.1",
+      "side": "both",
+      "kind": "native-mod",
+      "license": "Apache-2.0",
+      "authors": [
+        "LobsterJonn, MutantGumdrop, Yuitakaa, StanleyMines, Landmaster, JimeoWan, Kobata, AdLf0208"
+      ],
+      "source": "https://github.com/AdLf0208/invtweaks",
+      "horizon": "ee172b7b26ebc080a62d0914363e5e3c4de68c84",
+      "file": {
+        "name": "invtweaks.hmod",
+        "url": "https://github.com/horizon-rust/horizon-mods/releases/download/invtweaks-0.1.10/invtweaks.hmod",
+        "size": 35772,
+        "sha256": "2bb784b2f931ef686edfa4c057b8b9d0aea82dee86305c80c419969ddc6bbe85"
+      }
+    },
+    {
+      "id": "ironfurnaces",
+      "name": "Iron Furnaces",
+      "version": "0.2.30",
+      "game": "26.3",
+      "side": "both",
+      "kind": "native-mod",
+      "license": "Apache-2.0",
+      "authors": [
+        "Qelifern",
+        "AdLf0208"
+      ],
+      "source": "https://github.com/AdLf0208/iron_furnaces",
+      "horizon": "7ec3f5b46c2cd06bff377e8080bffef3e7edff19",
+      "file": {
+        "name": "ironfurnaces.hmod",
+        "url": "https://github.com/horizon-rust/horizon-mods/releases/download/ironfurnaces-0.2.30/ironfurnaces.hmod",
+        "size": 359563,
+        "sha256": "39c538201eb442f821dabe9c202235699d881d3a5a61271a772a26c8b24ebcfa"
+      }
+    },
+    {
+      "id": "itemcollectors",
+      "name": "Item Collectors",
+      "version": "0.1.0-alpha.1",
+      "game": "26.4.1",
+      "side": "both",
+      "kind": "native-mod",
+      "license": "MIT",
+      "authors": [
+        "Dawnforger"
+      ],
+      "source": "https://github.com/Dawnforger/atm10-aeronautics-horizon",
+      "horizon": "0342a42bd8279d6d5ba4b06ef6f3271b797f5667",
+      "file": {
+        "name": "itemcollectors-0.1.0-alpha.1.hmod",
+        "url": "https://github.com/horizon-rust/horizon-mods/releases/download/itemcollectors-0.1.0-alpha.1/itemcollectors-0.1.0-alpha.1.hmod",
+        "size": 47228,
+        "sha256": "97691e043e066a6b2b3836d8d14ad74818006db30871e22dbb5d18e2b19a622c"
+      }
+    },
+    {
+      "id": "kotost_firstperson",
+      "name": "Kotost First Person",
+      "version": "0.3.0",
+      "game": "26.4.1",
+      "side": "client",
+      "kind": "native-mod",
+      "license": "MIT",
+      "authors": [
+        "Kotost Games"
+      ],
+      "source": "https://github.com/Leks2000/kotost-firstperson/tree/fa407d6f1b7dc1e87099afea90da87a125e69153/sdk",
+      "horizon": "a397caeaceaf33013856fcc42e439022effa5edb",
+      "file": {
+        "name": "kotost_firstperson-0.3.0.hmod",
+        "url": "https://github.com/horizon-rust/horizon-mods/releases/download/kotost_firstperson-0.3.0/kotost_firstperson-0.3.0.hmod",
+        "size": 5018,
+        "sha256": "8e2dc1b1d30d3fc7da1e074c699648738a1effbe886f37252320a5d452777f65"
+      }
+    },
+    {
+      "id": "kotost_handlight",
+      "name": "Kotost Hand Light",
+      "version": "0.1.1",
+      "game": "26.3",
+      "side": "client",
+      "kind": "native-mod",
+      "license": "GPL-3.0-or-later",
+      "authors": [
+        "Kotost Games"
+      ],
+      "source": "https://github.com/Leks2000/kotost-fieldwork/tree/f4690db5c1a8fdedd0ef8f91ad54eb89186ed854/kotost_handlight",
+      "horizon": "0a875da91dbb0fdcb7ba8c42c11341aa229af51a",
+      "file": {
+        "name": "kotost_handlight-0.1.1.hmod",
+        "url": "https://github.com/horizon-rust/horizon-mods/releases/download/kotost_handlight-0.1.1/kotost_handlight-0.1.1.hmod",
+        "size": 14094,
+        "sha256": "4694164e46c020b437e74ffe871c9d2e04cf88c977743dafdd0a3b377008e10a"
+      }
+    },
+    {
+      "id": "let_me_despawn",
+      "name": "Let Me Despawn",
+      "version": "0.1.1",
+      "game": "26.3",
+      "side": "server",
+      "kind": "native-mod",
+      "license": "LGPL-3.0",
+      "authors": [
+        "frikinjay (original let-me-despawn)",
+        "jiaozhu114 (Horizon port)"
+      ],
+      "source": "https://github.com/jiaozhu114/let-me-despawn-horizon",
+      "horizon": "7ec3f5b46c2cd06bff377e8080bffef3e7edff19",
+      "file": {
+        "name": "let_me_despawn.hmod",
+        "url": "https://github.com/horizon-rust/horizon-mods/releases/download/let_me_despawn-0.1.1/let_me_despawn.hmod",
+        "size": 11237,
+        "sha256": "d51ab527b247610153365327c0c3458012840bbb3a51e230a0d3de12faa57cbd"
+      }
+    },
+    {
+      "id": "mahoutsukai",
+      "name": "Mahou Tsukai",
+      "version": "0.1.0-alpha.1",
+      "game": "26.4.1",
+      "side": "both",
+      "kind": "native-mod",
+      "license": "MIT",
+      "authors": [
+        "Dawnforger"
+      ],
+      "source": "https://github.com/Dawnforger/atm10-aeronautics-horizon",
+      "horizon": "0342a42bd8279d6d5ba4b06ef6f3271b797f5667",
+      "file": {
+        "name": "mahoutsukai-0.1.0-alpha.1.hmod",
+        "url": "https://github.com/horizon-rust/horizon-mods/releases/download/mahoutsukai-0.1.0-alpha.1/mahoutsukai-0.1.0-alpha.1.hmod",
+        "size": 252855,
+        "sha256": "1739c6099c30271fe72e7abf8cd1e202d9ca18bb0435085b90c3f9733a0c21d1"
+      }
+    },
+    {
+      "id": "megacells",
+      "name": "MEGA Cells",
+      "version": "0.2.0-alpha.1",
+      "game": "26.4.1",
+      "side": "both",
+      "kind": "native-mod",
+      "license": "LGPL-3.0-only",
+      "authors": [
+        "90",
+        "Dawnforger"
+      ],
+      "source": "https://github.com/Dawnforger/atm10-aeronautics-horizon",
+      "horizon": "0342a42bd8279d6d5ba4b06ef6f3271b797f5667",
+      "file": {
+        "name": "megacells-0.2.0-alpha.1.hmod",
+        "url": "https://github.com/horizon-rust/horizon-mods/releases/download/megacells-0.2.0-alpha.1/megacells-0.2.0-alpha.1.hmod",
+        "size": 225315,
+        "sha256": "2928bda0df86426dd9a96c7203662598df93c22d7be3618cc54ef42f0637144d"
+      }
+    },
+    {
+      "id": "mekanisticrouters",
+      "name": "Mekanistic Routers",
+      "version": "0.1.0-alpha.1",
+      "game": "26.4.1",
+      "side": "both",
+      "kind": "native-mod",
+      "license": "MIT",
+      "authors": [
+        "Matyrobbrt",
+        "Dawnforger"
+      ],
+      "source": "https://github.com/Dawnforger/atm10-aeronautics-horizon",
+      "horizon": "0342a42bd8279d6d5ba4b06ef6f3271b797f5667",
+      "file": {
+        "name": "mekanisticrouters-0.1.0-alpha.1.hmod",
+        "url": "https://github.com/horizon-rust/horizon-mods/releases/download/mekanisticrouters-0.1.0-alpha.1/mekanisticrouters-0.1.0-alpha.1.hmod",
+        "size": 37178,
+        "sha256": "f11dc9dc49dc3a4d2eca9185a98a1d4af89479379fa510f34380278feb8c2e6a"
+      }
+    },
+    {
+      "id": "mffs",
+      "name": "Modular Force Field System",
+      "version": "0.1.0-alpha.1",
+      "game": "26.4.1",
+      "side": "both",
+      "kind": "native-mod",
+      "license": "MIT",
+      "authors": [
+        "Dawnforger"
+      ],
+      "source": "https://github.com/Dawnforger/atm10-aeronautics-horizon",
+      "horizon": "0342a42bd8279d6d5ba4b06ef6f3271b797f5667",
+      "file": {
+        "name": "mffs-0.1.0-alpha.1.hmod",
+        "url": "https://github.com/horizon-rust/horizon-mods/releases/download/mffs-0.1.0-alpha.1/mffs-0.1.0-alpha.1.hmod",
+        "size": 114662,
+        "sha256": "142977cf25e2431db030c50aa3848b1e7a598dce38e55f4c6974b44961f52541"
+      }
+    },
+    {
+      "id": "minecolonies",
+      "name": "MineColonies",
+      "version": "0.2.31",
+      "game": "26.3",
+      "side": "both",
+      "kind": "native-mod",
+      "license": "GPL-3.0-only",
+      "authors": [
+        "AdLf0208"
+      ],
+      "source": "https://github.com/AdLf0208/minecolonies",
+      "horizon": "c666da0ce8ba97d5542e9d321d40f9df10455e29",
+      "file": {
+        "name": "minecolonies.hmod",
+        "url": "https://github.com/horizon-rust/horizon-mods/releases/download/minecolonies-0.2.31/minecolonies.hmod",
+        "size": 154093,
+        "sha256": "fc748816ea0f03b06c87208e3abb22524884f5b51dfdcaaa876c3efe4387d15c"
+      }
+    },
+    {
+      "id": "mns",
+      "name": "Moog's Nether Structures",
+      "version": "0.1.5",
+      "game": "26.3",
+      "side": "both",
+      "kind": "native-mod",
+      "license": "LGPL-3.0-only",
+      "authors": [
+        "FinnSetchell, AdLf0208"
+      ],
+      "source": "https://github.com/AdLf0208/mns",
+      "horizon": "7ec3f5b46c2cd06bff377e8080bffef3e7edff19",
+      "file": {
+        "name": "mns.hmod",
+        "url": "https://github.com/horizon-rust/horizon-mods/releases/download/mns-0.1.5/mns.hmod",
+        "size": 3933573,
+        "sha256": "b947a358dd1e802437197ae0e2d8ba7f326715b538f7d4816718f3531318112e"
+      }
+    },
+    {
+      "id": "mob_grinding_utils_horizon",
+      "name": "Mob Grinding Utils",
+      "version": "0.1.0-alpha.1",
+      "game": "26.4.1",
+      "side": "both",
+      "kind": "native-mod",
+      "license": "MIT",
+      "authors": [
+        "Dawnforger"
+      ],
+      "source": "https://github.com/Dawnforger/atm10-aeronautics-horizon",
+      "horizon": "0342a42bd8279d6d5ba4b06ef6f3271b797f5667",
+      "file": {
+        "name": "mob_grinding_utils_horizon-0.1.0-alpha.1.hmod",
+        "url": "https://github.com/horizon-rust/horizon-mods/releases/download/mob_grinding_utils_horizon-0.1.0-alpha.1/mob_grinding_utils_horizon-0.1.0-alpha.1.hmod",
+        "size": 145384,
+        "sha256": "6389c570ea7173ca5c6563a48749b13ba9bc7a67e031ffc0a3aa54fb31dea4e2"
+      }
+    },
+    {
+      "id": "mysticalautomation",
+      "name": "Mystical Automation",
+      "version": "0.1.0-alpha.1",
+      "game": "26.4.1",
+      "side": "both",
+      "kind": "native-mod",
+      "license": "MIT",
+      "authors": [
+        "BlakeBr0",
+        "Dawnforger"
+      ],
+      "source": "https://github.com/Dawnforger/atm10-aeronautics-horizon",
+      "horizon": "0342a42bd8279d6d5ba4b06ef6f3271b797f5667",
+      "file": {
+        "name": "mysticalautomation-0.1.0-alpha.1.hmod",
+        "url": "https://github.com/horizon-rust/horizon-mods/releases/download/mysticalautomation-0.1.0-alpha.1/mysticalautomation-0.1.0-alpha.1.hmod",
+        "size": 99258,
+        "sha256": "e035832eae766e4fdc03be27269863de0a6bb338869f8ed8dd3d225f3816de86"
+      }
+    },
+    {
+      "id": "mysticalcustomization",
+      "name": "Mystical Customization",
+      "version": "0.1.0-alpha.1",
+      "game": "26.4.1",
+      "side": "both",
+      "kind": "native-mod",
+      "license": "MIT",
+      "authors": [
+        "BlakeBr0",
+        "Dawnforger"
+      ],
+      "source": "https://github.com/Dawnforger/atm10-aeronautics-horizon",
+      "horizon": "0342a42bd8279d6d5ba4b06ef6f3271b797f5667",
+      "file": {
+        "name": "mysticalcustomization-0.1.0-alpha.1.hmod",
+        "url": "https://github.com/horizon-rust/horizon-mods/releases/download/mysticalcustomization-0.1.0-alpha.1/mysticalcustomization-0.1.0-alpha.1.hmod",
+        "size": 29512,
+        "sha256": "7df2de069191d968f947cdf9c2507097d02582cef3056cd09a352c06799d3506"
+      }
+    },
+    {
+      "id": "old_animations",
+      "name": "1.7 Old Animations",
+      "version": "0.1.0",
+      "game": "26.4.1",
+      "side": "client",
+      "kind": "native-mod",
+      "license": "MIT",
+      "authors": [
+        "vtlinneverdie-max"
+      ],
+      "source": "https://github.com/vtlinneverdie-max/horizon-1.7-old-animations",
+      "horizon": "0342a42bd8279d6d5ba4b06ef6f3271b797f5667",
+      "file": {
+        "name": "old_animations-0.1.0.hmod",
+        "url": "https://github.com/horizon-rust/horizon-mods/releases/download/old_animations-0.1.0/old_animations-0.1.0.hmod",
+        "size": 8980,
+        "sha256": "98c40d963793b801fff7910fe5be018e733e62c60fbd439cbf1894ed871f54d0"
+      }
+    },
+    {
+      "id": "oritechsablecompat",
+      "name": "Oritech-Sable Compat",
+      "version": "0.2.0-alpha.1",
+      "game": "26.4.1",
+      "side": "both",
+      "kind": "native-mod",
+      "license": "MIT",
+      "authors": [
+        "mallowwww (Oritech-Sable Compat)",
+        "Dawnforger"
+      ],
+      "source": "https://github.com/Dawnforger/atm10-aeronautics-horizon",
+      "horizon": "0342a42bd8279d6d5ba4b06ef6f3271b797f5667",
+      "file": {
+        "name": "oritechsablecompat-0.2.0-alpha.1.hmod",
+        "url": "https://github.com/horizon-rust/horizon-mods/releases/download/oritechsablecompat-0.2.0-alpha.1/oritechsablecompat-0.2.0-alpha.1.hmod",
+        "size": 30268,
+        "sha256": "8f1a5d1db2af0c11b0a47539bb8cd9f3c0da15c678439f6fb676192d778ec524"
+      }
+    },
+    {
+      "id": "oritechthings",
+      "name": "Oritech Things",
+      "version": "0.1.0-alpha.1",
+      "game": "26.4.1",
+      "side": "both",
+      "kind": "native-mod",
+      "license": "MIT",
+      "authors": [
+        "Dawnforger"
+      ],
+      "source": "https://github.com/Dawnforger/atm10-aeronautics-horizon",
+      "horizon": "0342a42bd8279d6d5ba4b06ef6f3271b797f5667",
+      "file": {
+        "name": "oritechthings-0.1.0-alpha.1.hmod",
+        "url": "https://github.com/horizon-rust/horizon-mods/releases/download/oritechthings-0.1.0-alpha.1/oritechthings-0.1.0-alpha.1.hmod",
+        "size": 174946,
+        "sha256": "fb3981b12e95f00ca62c026d5929e802e8287dcce45658ccf398fc51dfd0e495"
+      }
+    },
+    {
+      "id": "pipez",
+      "name": "Pipez",
+      "version": "0.1.0-alpha.1",
+      "game": "26.4.1",
+      "side": "both",
+      "kind": "native-mod",
+      "license": "MIT",
+      "authors": [
+        "Dawnforger"
+      ],
+      "source": "https://github.com/Dawnforger/atm10-aeronautics-horizon",
+      "horizon": "0342a42bd8279d6d5ba4b06ef6f3271b797f5667",
+      "file": {
+        "name": "pipez-0.1.0-alpha.1.hmod",
+        "url": "https://github.com/horizon-rust/horizon-mods/releases/download/pipez-0.1.0-alpha.1/pipez-0.1.0-alpha.1.hmod",
+        "size": 64321,
+        "sha256": "a0f4429634a493719a81d6cefe51af21ca32cae82503b5e6d0d55fb08d11e87b"
+      }
+    },
+    {
+      "id": "powah_horizon",
+      "name": "Powah! Horizon",
+      "version": "0.1.0",
+      "game": "26.4.1",
+      "side": "both",
+      "kind": "native-mod",
+      "license": "LGPL-3.0-only",
+      "authors": [
+        "owmii",
+        "Technici4n",
+        "shartte",
+        "SmileZ115"
+      ],
+      "source": "https://github.com/SmileZ115/powah_horizon",
+      "horizon": "ee172b7b26ebc080a62d0914363e5e3c4de68c84",
+      "file": {
+        "name": "powah_horizon-0.1.0.hmod",
+        "url": "https://github.com/horizon-rust/horizon-mods/releases/download/powah_horizon-0.1.0/powah_horizon-0.1.0.hmod",
+        "size": 1612827,
+        "sha256": "9a99c8f571c9b01ffedde14928ef68c8b1e3a6865a449ebf07bb597f9ace8ee4"
+      }
+    },
+    {
+      "id": "productivemetalworks",
+      "name": "Productive Metalworks",
+      "version": "0.1.0-alpha.1",
+      "game": "26.4.1",
+      "side": "both",
+      "kind": "native-mod",
+      "license": "MIT",
+      "authors": [
+        "Dawnforger"
+      ],
+      "source": "https://github.com/Dawnforger/atm10-aeronautics-horizon",
+      "horizon": "0342a42bd8279d6d5ba4b06ef6f3271b797f5667",
+      "file": {
+        "name": "productivemetalworks-0.1.0-alpha.1.hmod",
+        "url": "https://github.com/horizon-rust/horizon-mods/releases/download/productivemetalworks-0.1.0-alpha.1/productivemetalworks-0.1.0-alpha.1.hmod",
+        "size": 465184,
+        "sha256": "9a9bf50d8858a05d0c8eafa3570d90113ece7b89f331116e24f2eafb06bba325"
+      }
+    },
+    {
+      "id": "railcraft",
+      "name": "Railcraft Reborn",
+      "version": "0.1.0-alpha.1",
+      "game": "26.4.1",
+      "side": "both",
+      "kind": "native-mod",
+      "license": "MIT",
+      "authors": [
+        "Dawnforger"
+      ],
+      "source": "https://github.com/Dawnforger/atm10-aeronautics-horizon",
+      "horizon": "0342a42bd8279d6d5ba4b06ef6f3271b797f5667",
+      "file": {
+        "name": "railcraft-0.1.0-alpha.1.hmod",
+        "url": "https://github.com/horizon-rust/horizon-mods/releases/download/railcraft-0.1.0-alpha.1/railcraft-0.1.0-alpha.1.hmod",
+        "size": 341944,
+        "sha256": "61dba62acf63cf6ef9b145ccfc3ff6bbc19be6d88385353211379945fcc3fe7c"
+      }
+    },
+    {
+      "id": "rechiseled",
+      "name": "Rechiseled",
+      "version": "0.1.0-alpha.1",
+      "game": "26.4.1",
+      "side": "both",
+      "kind": "native-mod",
+      "license": "MIT",
+      "authors": [
+        "Dawnforger"
+      ],
+      "source": "https://github.com/Dawnforger/atm10-aeronautics-horizon",
+      "horizon": "0342a42bd8279d6d5ba4b06ef6f3271b797f5667",
+      "file": {
+        "name": "rechiseled-0.1.0-alpha.1.hmod",
+        "url": "https://github.com/horizon-rust/horizon-mods/releases/download/rechiseled-0.1.0-alpha.1/rechiseled-0.1.0-alpha.1.hmod",
+        "size": 5915937,
+        "sha256": "ec7053cf1d053c52cec8414bc51eef1d523adba087a932f614354fe1d0964450"
+      }
+    },
+    {
+      "id": "rechiseled_chipped",
+      "name": "Rechiseled: Chipped",
+      "version": "0.1.0-alpha.1",
+      "game": "26.4.1",
+      "side": "both",
+      "kind": "native-mod",
+      "license": "MIT",
+      "authors": [
+        "Dawnforger"
+      ],
+      "source": "https://github.com/Dawnforger/atm10-aeronautics-horizon",
+      "horizon": "0342a42bd8279d6d5ba4b06ef6f3271b797f5667",
+      "file": {
+        "name": "rechiseled_chipped-0.1.0-alpha.1.hmod",
+        "url": "https://github.com/horizon-rust/horizon-mods/releases/download/rechiseled_chipped-0.1.0-alpha.1/rechiseled_chipped-0.1.0-alpha.1.hmod",
+        "size": 27335,
+        "sha256": "415a2cee6a6279fed05cbfb030688e0d5580ea69a65115cc1b6e53fa36e37f56"
+      }
+    },
+    {
+      "id": "refinedstorage_curios_integration",
+      "name": "Refined Storage - Curios Integration",
+      "version": "0.1.0-alpha.1",
+      "game": "26.4.1",
+      "side": "both",
+      "kind": "native-mod",
+      "license": "MIT",
+      "authors": [
+        "Refined Mods",
+        "Dawnforger"
+      ],
+      "source": "https://github.com/Dawnforger/atm10-aeronautics-horizon",
+      "horizon": "0342a42bd8279d6d5ba4b06ef6f3271b797f5667",
+      "file": {
+        "name": "refinedstorage_curios_integration-0.1.0-alpha.1.hmod",
+        "url": "https://github.com/horizon-rust/horizon-mods/releases/download/refinedstorage_curios_integration-0.1.0-alpha.1/refinedstorage_curios_integration-0.1.0-alpha.1.hmod",
+        "size": 28652,
+        "sha256": "809b11122480428de5d13f092e0c6f6df232623ee26475657ea2266fe26c11cb"
+      }
+    },
+    {
+      "id": "refurbished_furniture",
+      "name": "MrCrayfish's Furniture Mod: Refurbished",
+      "version": "0.1.0-alpha.1",
+      "game": "26.4.1",
+      "side": "both",
+      "kind": "native-mod",
+      "license": "MIT",
+      "authors": [
+        "Dawnforger"
+      ],
+      "source": "https://github.com/Dawnforger/atm10-aeronautics-horizon",
+      "horizon": "0342a42bd8279d6d5ba4b06ef6f3271b797f5667",
+      "file": {
+        "name": "refurbished_furniture-0.1.0-alpha.1.hmod",
+        "url": "https://github.com/horizon-rust/horizon-mods/releases/download/refurbished_furniture-0.1.0-alpha.1/refurbished_furniture-0.1.0-alpha.1.hmod",
+        "size": 1771676,
+        "sha256": "a607496e5ef2babfffc624b7c086c4a5ff86b70ea4eb306bfc272ad1648c9f90"
+      }
+    },
+    {
+      "id": "relics",
+      "name": "Relics",
+      "version": "0.1.0-alpha.1",
+      "game": "26.4.1",
+      "side": "both",
+      "kind": "native-mod",
+      "license": "MIT",
+      "authors": [
+        "Dawnforger"
+      ],
+      "source": "https://github.com/Dawnforger/atm10-aeronautics-horizon",
+      "horizon": "0342a42bd8279d6d5ba4b06ef6f3271b797f5667",
+      "file": {
+        "name": "relics-0.1.0-alpha.1.hmod",
+        "url": "https://github.com/horizon-rust/horizon-mods/releases/download/relics-0.1.0-alpha.1/relics-0.1.0-alpha.1.hmod",
+        "size": 71030,
+        "sha256": "cf843f1ee90720d09753cebb136f9e2dbd372b6b73d3bd7b7c8db1479ded4291"
+      }
+    },
+    {
+      "id": "reliquary",
+      "name": "Reliquary Reincarnations",
+      "version": "0.1.0-alpha.1",
+      "game": "26.4.1",
+      "side": "both",
+      "kind": "native-mod",
+      "license": "MIT",
+      "authors": [
+        "Dawnforger"
+      ],
+      "source": "https://github.com/Dawnforger/atm10-aeronautics-horizon",
+      "horizon": "0342a42bd8279d6d5ba4b06ef6f3271b797f5667",
+      "file": {
+        "name": "reliquary-0.1.0-alpha.1.hmod",
+        "url": "https://github.com/horizon-rust/horizon-mods/releases/download/reliquary-0.1.0-alpha.1/reliquary-0.1.0-alpha.1.hmod",
+        "size": 229151,
+        "sha256": "73c77c1c27ef0e42ff86889915ff46f76beaf9eef3a54cfd72855a104b3ef787"
+      }
+    },
+    {
+      "id": "reliquified_artifacts",
+      "name": "Reliquified Artifacts",
+      "version": "0.1.0-alpha.1",
+      "game": "26.4.1",
+      "side": "both",
+      "kind": "native-mod",
+      "license": "MIT",
+      "authors": [
+        "Dawnforger"
+      ],
+      "source": "https://github.com/Dawnforger/atm10-aeronautics-horizon",
+      "horizon": "0342a42bd8279d6d5ba4b06ef6f3271b797f5667",
+      "file": {
+        "name": "reliquified_artifacts-0.1.0-alpha.1.hmod",
+        "url": "https://github.com/horizon-rust/horizon-mods/releases/download/reliquified_artifacts-0.1.0-alpha.1/reliquified_artifacts-0.1.0-alpha.1.hmod",
+        "size": 37262,
+        "sha256": "9012440f43bd7a9d22752e5e7e0d6703abe0215f7380eb908ad8a0c878a01213"
+      }
+    },
+    {
+      "id": "seedheart",
+      "name": "Seed Heart",
+      "version": "0.1.4",
+      "game": "26.4.1",
+      "side": "both",
+      "kind": "native-mod",
+      "license": "MIT",
+      "authors": [
+        "glitchsnake"
+      ],
+      "source": "https://github.com/glitchsnake/seedheart",
+      "horizon": "4d72ee15124290ff73153c4e6ae696e730b69484",
+      "file": {
+        "name": "seedheart-0.1.4.hmod",
+        "url": "https://github.com/horizon-rust/horizon-mods/releases/download/seedheart-0.1.4/seedheart-0.1.4.hmod",
+        "size": 45614,
+        "sha256": "fac3d513f5dd8722eae79c9d1a932786401c6a4e14515280036b6243fe7df2b9"
+      }
+    },
+    {
+      "id": "sfm",
+      "name": "Super Factory Manager",
+      "version": "0.2.28",
+      "game": "26.3",
+      "side": "both",
+      "kind": "native-mod",
+      "license": "MPL-2.0",
+      "authors": [
+        "TeamDman",
+        "AdLf0208"
+      ],
+      "source": "https://github.com/AdLf0208/super_factory_manager_sfm",
+      "horizon": "7ec3f5b46c2cd06bff377e8080bffef3e7edff19",
+      "file": {
+        "name": "sfm.hmod",
+        "url": "https://github.com/horizon-rust/horizon-mods/releases/download/sfm-0.2.28/sfm.hmod",
+        "size": 192733,
+        "sha256": "780e9861f8c433b931dd7f7294e0ba845aabddff6249719caf1253ffb08151a3"
+      }
+    },
+    {
+      "id": "silkspawner",
+      "name": "Silk Spawner",
+      "version": "0.1.1",
+      "game": "26.4.1",
+      "side": "both",
+      "kind": "native-mod",
+      "license": "MIT",
+      "authors": [
+        "glitchsnake"
+      ],
+      "source": "https://github.com/glitchsnake/silkspawner",
+      "horizon": "0ee5716f88bfaa425dfff7755b64244b5e99f17d",
+      "file": {
+        "name": "silkspawner-0.1.1.hmod",
+        "url": "https://github.com/horizon-rust/horizon-mods/releases/download/silkspawner-0.1.1/silkspawner-0.1.1.hmod",
+        "size": 137352,
+        "sha256": "e5ad06af6cbd5b5bc10485f2838431c1f14c26393af54b0c08f90acdc37a0852"
+      }
+    },
+    {
+      "id": "simplemagnets",
+      "name": "Simple Magnets",
+      "version": "0.1.0-alpha.1",
+      "game": "26.4.1",
+      "side": "both",
+      "kind": "native-mod",
+      "license": "MIT",
+      "authors": [
+        "Dawnforger"
+      ],
+      "source": "https://github.com/Dawnforger/atm10-aeronautics-horizon",
+      "horizon": "0342a42bd8279d6d5ba4b06ef6f3271b797f5667",
+      "file": {
+        "name": "simplemagnets-0.1.0-alpha.1.hmod",
+        "url": "https://github.com/horizon-rust/horizon-mods/releases/download/simplemagnets-0.1.0-alpha.1/simplemagnets-0.1.0-alpha.1.hmod",
+        "size": 52046,
+        "sha256": "8ce4838d1309198eb29f0c7606bf628d699d90de45e637d4d1f3675f8c16ee05"
+      }
+    },
+    {
+      "id": "simulatedcoasters",
+      "name": "Create: Coasters Simulated",
+      "version": "0.1.0-alpha.1",
+      "game": "26.4.1",
+      "side": "both",
+      "kind": "native-mod",
+      "license": "MIT",
+      "authors": [
+        "silvergold",
+        "Dawnforger"
+      ],
+      "source": "https://github.com/Dawnforger/atm10-aeronautics-horizon",
+      "horizon": "0342a42bd8279d6d5ba4b06ef6f3271b797f5667",
+      "file": {
+        "name": "simulatedcoasters-0.1.0-alpha.1.hmod",
+        "url": "https://github.com/horizon-rust/horizon-mods/releases/download/simulatedcoasters-0.1.0-alpha.1/simulatedcoasters-0.1.0-alpha.1.hmod",
+        "size": 126734,
+        "sha256": "5f2fc6991a33fd004811cb29ecbf996e16888ee6a933555150390bb9d5bac848"
+      }
+    },
+    {
+      "id": "solcarrot",
+      "name": "Spice of Life: Carrot Edition",
+      "version": "0.2.9",
+      "game": "26.3",
+      "side": "both",
+      "kind": "native-mod",
+      "license": "LGPL-2.1-only",
+      "authors": [
+        "Cazsius",
+        "Talonos",
+        "juliand665",
+        "Mrbysco",
+        "AdLf0208"
+      ],
+      "source": "https://github.com/AdLf0208/spice_of_life_carrot_edition",
+      "horizon": "7ec3f5b46c2cd06bff377e8080bffef3e7edff19",
+      "file": {
+        "name": "solcarrot.hmod",
+        "url": "https://github.com/horizon-rust/horizon-mods/releases/download/solcarrot-0.2.9/solcarrot.hmod",
+        "size": 48696,
+        "sha256": "7250f83cd0cc9babe16a00211916a943e066260852208f3875922bdabf4480a2"
+      }
+    },
+    {
+      "id": "sophisticateditemactions",
+      "name": "Sophisticated Item Actions",
+      "version": "0.1.0-alpha.1",
+      "game": "26.4.1",
+      "side": "both",
+      "kind": "native-mod",
+      "license": "MIT",
+      "authors": [
+        "Dawnforger"
+      ],
+      "source": "https://github.com/Dawnforger/atm10-aeronautics-horizon",
+      "horizon": "0342a42bd8279d6d5ba4b06ef6f3271b797f5667",
+      "file": {
+        "name": "sophisticateditemactions-0.1.0-alpha.1.hmod",
+        "url": "https://github.com/horizon-rust/horizon-mods/releases/download/sophisticateditemactions-0.1.0-alpha.1/sophisticateditemactions-0.1.0-alpha.1.hmod",
+        "size": 42480,
+        "sha256": "261a393f7792985758361b0c55fa0e7cffd2412fd64e18b2249da58434f9d4ab"
+      }
+    },
+    {
+      "id": "sophisticatedstorage",
+      "name": "Sophisticated Storage",
+      "version": "0.1.0-alpha.1",
+      "game": "26.4.1",
+      "side": "both",
+      "kind": "native-mod",
+      "license": "MIT",
+      "authors": [
+        "Dawnforger"
+      ],
+      "source": "https://github.com/Dawnforger/atm10-aeronautics-horizon",
+      "horizon": "0342a42bd8279d6d5ba4b06ef6f3271b797f5667",
+      "file": {
+        "name": "sophisticatedstorage-0.1.0-alpha.1.hmod",
+        "url": "https://github.com/horizon-rust/horizon-mods/releases/download/sophisticatedstorage-0.1.0-alpha.1/sophisticatedstorage-0.1.0-alpha.1.hmod",
+        "size": 379663,
+        "sha256": "ff1524dd03f1c8f1d5d3718729e106d50e6d92a1f8f2115fa364991593bed5fa"
+      }
+    },
+    {
+      "id": "sophisticatedstoragecreateintegration",
+      "name": "Sophisticated Storage Create Integration",
+      "version": "0.1.0-alpha.1",
+      "game": "26.4.1",
+      "side": "both",
+      "kind": "native-mod",
+      "license": "MIT",
+      "authors": [
+        "Dawnforger"
+      ],
+      "source": "https://github.com/Dawnforger/atm10-aeronautics-horizon",
+      "horizon": "0342a42bd8279d6d5ba4b06ef6f3271b797f5667",
+      "file": {
+        "name": "sophisticatedstoragecreateintegration-0.1.0-alpha.1.hmod",
+        "url": "https://github.com/horizon-rust/horizon-mods/releases/download/sophisticatedstoragecreateintegration-0.1.0-alpha.1/sophisticatedstoragecreateintegration-0.1.0-alpha.1.hmod",
+        "size": 27530,
+        "sha256": "d8b398b90d5cf1a93244a4a83362fedb3f636ca6aca68fbbfe322b31886df8ce"
+      }
+    },
+    {
+      "id": "stevescarts",
+      "name": "StevesCarts2",
+      "version": "0.1.0-alpha.1",
+      "game": "26.4.1",
+      "side": "both",
+      "kind": "native-mod",
+      "license": "MIT",
+      "authors": [
+        "Dawnforger"
+      ],
+      "source": "https://github.com/Dawnforger/atm10-aeronautics-horizon",
+      "horizon": "0342a42bd8279d6d5ba4b06ef6f3271b797f5667",
+      "file": {
+        "name": "stevescarts-0.1.0-alpha.1.hmod",
+        "url": "https://github.com/horizon-rust/horizon-mods/releases/download/stevescarts-0.1.0-alpha.1/stevescarts-0.1.0-alpha.1.hmod",
+        "size": 394062,
+        "sha256": "87cee0a267a651c53bf84516c7cc99b54aba3d2f8c88757bd575cb4a24b299d3"
+      }
+    },
+    {
+      "id": "struts",
+      "name": "Strut Your Stuff",
+      "version": "0.1.0-alpha.1",
+      "game": "26.4.1",
+      "side": "both",
+      "kind": "native-mod",
+      "license": "MIT",
+      "authors": [
+        "Cake",
+        "Dawnforger"
+      ],
+      "source": "https://github.com/Dawnforger/atm10-aeronautics-horizon",
+      "horizon": "0342a42bd8279d6d5ba4b06ef6f3271b797f5667",
+      "file": {
+        "name": "struts-0.1.0-alpha.1.hmod",
+        "url": "https://github.com/horizon-rust/horizon-mods/releases/download/struts-0.1.0-alpha.1/struts-0.1.0-alpha.1.hmod",
+        "size": 30910,
+        "sha256": "1fb854c3ba355901e8cb21ff77a57b24d846e703d56ec620207a9d2437d7949b"
+      }
+    },
+    {
+      "id": "utilityvest",
+      "name": "Utility Vest",
+      "version": "0.1.18",
+      "game": "26.3",
+      "side": "both",
+      "kind": "native-mod",
+      "license": "LGPL-3.0-only",
+      "authors": [
+        "Satherov, AdLf0208"
+      ],
+      "source": "https://github.com/AdLf0208/utilityvest",
+      "horizon": "7ec3f5b46c2cd06bff377e8080bffef3e7edff19",
+      "file": {
+        "name": "utilityvest.hmod",
+        "url": "https://github.com/horizon-rust/horizon-mods/releases/download/utilityvest-0.1.18/utilityvest.hmod",
+        "size": 89385,
+        "sha256": "4f33a042dc1389d86e906fdc75cfbe52bac2f71a07cdbaeee74f23dca921367a"
+      }
+    },
+    {
+      "id": "wits",
+      "name": "Wits",
+      "version": "0.1.0-alpha.1",
+      "game": "26.4.1",
+      "side": "both",
+      "kind": "native-mod",
+      "license": "MIT",
+      "authors": [
+        "TelepathicGrunt",
+        "Dawnforger"
+      ],
+      "source": "https://github.com/Dawnforger/atm10-aeronautics-horizon",
+      "horizon": "0342a42bd8279d6d5ba4b06ef6f3271b797f5667",
+      "file": {
+        "name": "wits-0.1.0-alpha.1.hmod",
+        "url": "https://github.com/horizon-rust/horizon-mods/releases/download/wits-0.1.0-alpha.1/wits-0.1.0-alpha.1.hmod",
+        "size": 20306,
+        "sha256": "8f4eeb9fb4bc1d44641dcb858087a043ce3310ac1584cc302c640abd339608fd"
+      }
+    },
+    {
+      "id": "bellsandwhistles",
+      "name": "Bells & Whistles",
+      "version": "0.3.15",
+      "game": "26.3",
+      "side": "both",
+      "kind": "native-mod",
+      "license": "GPL-3.0",
+      "authors": [
+        "lev",
+        "AdLf0208"
+      ],
+      "source": "https://github.com/AdLf0208/create_bells_and_whistles",
+      "horizon": "7ec3f5b46c2cd06bff377e8080bffef3e7edff19",
+      "file": {
+        "name": "bellsandwhistles.hmod",
+        "url": "https://github.com/horizon-rust/horizon-mods/releases/download/bellsandwhistles-0.3.15/bellsandwhistles.hmod",
+        "size": 212628,
+        "sha256": "8012dc5da65f758b89344c82ac221ed80b253a71d9478b2faed26a9f9cc7281e"
+      }
+    },
+    {
+      "id": "extradisks",
+      "name": "Extra Disks",
+      "version": "0.2.33",
+      "game": "26.3",
+      "side": "both",
+      "kind": "native-mod",
+      "license": "Apache-2.0",
+      "authors": [
+        "MelanX",
+        "AdLf0208"
+      ],
+      "source": "https://github.com/AdLf0208/extra_disks",
+      "horizon": "7ec3f5b46c2cd06bff377e8080bffef3e7edff19",
+      "file": {
+        "name": "extradisks.hmod",
+        "url": "https://github.com/horizon-rust/horizon-mods/releases/download/extradisks-0.2.33/extradisks.hmod",
+        "size": 225523,
+        "sha256": "666c8e2b98cb332ec3075d2681c7c09539336fb9f13522c134c600c86d4876c1"
+      }
+    },
+    {
+      "id": "quarryplus",
+      "name": "QuarryPlus",
+      "version": "0.2.41",
+      "game": "26.3",
+      "side": "both",
+      "kind": "native-mod",
+      "license": "LGPL-3.0-only",
+      "authors": [
+        "Kotori316",
+        "AdLf0208"
+      ],
+      "source": "https://github.com/AdLf0208/quarryplus",
+      "horizon": "c666da0ce8ba97d5542e9d321d40f9df10455e29",
+      "file": {
+        "name": "quarryplus.hmod",
+        "url": "https://github.com/horizon-rust/horizon-mods/releases/download/quarryplus-0.2.41/quarryplus.hmod",
+        "size": 139372,
+        "sha256": "dd89a2c37ab4a26bc865c527ed439cc9bf9c659c614f5979c556ed4f4e3d8781"
+      }
+    },
+    {
+      "id": "vastbackpacks",
+      "name": "Vast Packs",
+      "version": "0.3.1",
+      "game": "26.3",
+      "side": "both",
+      "kind": "native-mod",
+      "license": "MIT",
+      "authors": [
+        "voltzz900"
+      ],
+      "source": "https://github.com/voltzz900/vast-packs",
+      "horizon": "0b14f8acfd97fa2c750e42795249dcc981178ca4",
+      "file": {
+        "name": "vastbackpacks-0.3.1.hmod",
+        "url": "https://github.com/horizon-rust/horizon-mods/releases/download/vastbackpacks-0.3.1/vastbackpacks-0.3.1.hmod",
+        "size": 30924,
+        "sha256": "db2c5c1046e774483302f4d20a9174ced87b0cd75c4a57e265e63aaae3975300"
+      }
+    },
+    {
+      "id": "waypoints",
+      "name": "Waypoints",
+      "version": "2.0.0",
+      "game": "26.3",
+      "side": "client",
+      "kind": "native-mod",
+      "license": "MIT",
+      "authors": [
+        "Nirokx"
+      ],
+      "source": "https://github.com/Nirokx/horizon-waypoints",
+      "horizon": "c666da0ce8ba97d5542e9d321d40f9df10455e29",
+      "file": {
+        "name": "waypoints-2.0.0.hmod",
+        "url": "https://github.com/horizon-rust/horizon-mods/releases/download/waypoints-2.0.0/waypoints-2.0.0.hmod",
+        "size": 41713,
+        "sha256": "ed41be0643fe9e04c86c59b34f9beaec80e4367be82edc9d0a4d5bc4a93f8905"
+      }
+    },
+    {
+      "id": "productivetrees",
+      "name": "Productive Trees",
+      "version": "0.1.0-alpha.1",
+      "game": "26.4.1",
+      "side": "both",
+      "kind": "native-mod",
+      "license": "MIT",
+      "authors": [
+        "Dawnforger"
+      ],
+      "source": "https://github.com/Dawnforger/atm10-aeronautics-horizon",
+      "horizon": "0342a42bd8279d6d5ba4b06ef6f3271b797f5667",
+      "file": {
+        "name": "productivetrees-0.1.0-alpha.1.hmod",
+        "url": "https://github.com/horizon-rust/horizon-mods/releases/download/productivetrees-0.1.0-alpha.1/productivetrees-0.1.0-alpha.1.hmod",
+        "size": 6481543,
+        "sha256": "d2031d9c7d4a8026eb11978d7acd1b3b9d2ba8c6e234566e5032ec8c0a0fe148"
+      }
+    },
+    {
+      "id": "easy_villagers",
+      "name": "Easy Villagers",
+      "version": "0.1.0-alpha.1",
+      "game": "26.4.1",
+      "side": "both",
+      "kind": "native-mod",
+      "license": "MIT",
+      "authors": [
+        "Dawnforger"
+      ],
+      "source": "https://github.com/Dawnforger/atm10-aeronautics-horizon",
+      "horizon": "0342a42bd8279d6d5ba4b06ef6f3271b797f5667",
+      "file": {
+        "name": "easy_villagers-0.1.0-alpha.1.hmod",
+        "url": "https://github.com/horizon-rust/horizon-mods/releases/download/easy_villagers-0.1.0-alpha.1/easy_villagers-0.1.0-alpha.1.hmod",
+        "size": 61241,
+        "sha256": "444ac86d1a7d74bc41fa0412715e993308bac71fcb3ae261f8958b35215ac078"
+      }
+    },
+    {
+      "id": "ae2wtlib",
+      "name": "AE2WTLib",
+      "version": "0.1.0-alpha.1",
+      "game": "26.4.1",
+      "side": "both",
+      "kind": "native-mod",
+      "license": "MIT",
+      "authors": [
+        "mari_023",
+        "Ridanisaurus",
+        "Dawnforger"
+      ],
+      "source": "https://github.com/Dawnforger/atm10-aeronautics-horizon",
+      "horizon": "0342a42bd8279d6d5ba4b06ef6f3271b797f5667",
+      "file": {
+        "name": "ae2wtlib-0.1.0-alpha.1.hmod",
+        "url": "https://github.com/horizon-rust/horizon-mods/releases/download/ae2wtlib-0.1.0-alpha.1/ae2wtlib-0.1.0-alpha.1.hmod",
+        "size": 62087,
+        "sha256": "40e065415313b625c476c5b520a712625201216dc9a895deec06a74cd7af4619"
+      }
+    },
+    {
+      "id": "christmas_village",
+      "name": "Christmas Village",
+      "version": "1.0.0",
+      "game": "26.3",
+      "side": "server",
+      "kind": "native-mod",
+      "license": "MIT",
+      "authors": [
+        "AoiShidaStr"
+      ],
+      "source": "https://github.com/AoiShidaStr/horizon-mods-aoishida/tree/main/christmas_village",
+      "horizon": "c666da0ce8ba97d5542e9d321d40f9df10455e29",
+      "file": {
+        "name": "christmas_village-1.0.0.hmod",
+        "url": "https://github.com/horizon-rust/horizon-mods/releases/download/christmas_village-1.0.0/christmas_village-1.0.0.hmod",
+        "size": 16446,
+        "sha256": "0f12cdcaceac16dc95163a77bfc26b607ff88f79861602719cf6556f51794747"
+      }
+    },
+    {
+      "id": "enhancedvisuals",
+      "name": "EnhancedVisuals",
+      "version": "1.0.4",
+      "game": "26.3",
+      "side": "client",
+      "kind": "native-mod",
+      "license": "LGPL-3.0-only",
+      "authors": [
+        "CreativeMD",
+        "AriaFreeze",
+        "Sonicjumper",
+        "chase0023"
+      ],
+      "source": "https://github.com/chase0023/enhanced-visuals-port",
+      "horizon": "f1bb66f353cf67f2aa4665293fc75c8d91186fc7",
+      "file": {
+        "name": "enhancedvisuals.hmod",
+        "url": "https://github.com/horizon-rust/horizon-mods/releases/download/enhancedvisuals-1.0.4/enhancedvisuals.hmod",
+        "size": 5047079,
+        "sha256": "c1b4572d26214a73fd82737fd5d5f9c211dc0f73b4dbd3d22205f7f15d933157",
+        "signature": "untrusted comment: signature from minisign secret key\nRURWs/XGouk788YCeNCpL26lKeD/rELC7FMjZL0Xp3Bw7YRjBs43JhkKQay6AJTHqoLPRVNYL7wRQFzx5M0yQwN/2PjE86HmEwc=\ntrusted comment: timestamp:1795406859\tfile:enhancedvisuals.hmod\thashed\nwpZJnty7tbiCrInZR2dT+9cipAHBtam+IG6xQMIABuJ6HIxuui4Xc9jXtBA1gp2qJWukZJsLLCpzEIbigi9EBg=="
+      }
+    },
+    {
+      "id": "horizon_hammers",
+      "name": "Just Hammers (Horizon)",
+      "version": "0.2.3",
+      "game": "26.4.1",
+      "side": "both",
+      "kind": "native-mod",
+      "license": "GPL-3.0-only",
+      "authors": [
+        "D4ntyk",
+        "ErrorMikey",
+        "Ridanisaurus"
+      ],
+      "source": "https://github.com/D4ntyk/horizon-hammers",
+      "horizon": "0ee5716f88bfaa425dfff7755b64244b5e99f17d",
+      "file": {
+        "name": "horizon_hammers.hmod",
+        "url": "https://github.com/horizon-rust/horizon-mods/releases/download/horizon_hammers-0.2.3/horizon_hammers.hmod",
+        "size": 90866,
+        "sha256": "859bd55a0484a464afea1bc04ae738ca9b11067fbe3d7a8769e95c477784426a"
+      }
+    },
+    {
+      "id": "merequester",
+      "name": "ME Requester",
+      "version": "0.1.0-alpha.1",
+      "game": "26.4.1",
+      "side": "both",
+      "kind": "native-mod",
+      "license": "LGPL-3.0-only",
+      "authors": [
+        "Almost Reliable",
+        "Dawnforger"
+      ],
+      "source": "https://github.com/Dawnforger/atm10-aeronautics-horizon",
+      "horizon": "0342a42bd8279d6d5ba4b06ef6f3271b797f5667",
+      "file": {
+        "name": "merequester-0.1.0-alpha.1.hmod",
+        "url": "https://github.com/horizon-rust/horizon-mods/releases/download/merequester-0.1.0-alpha.1/merequester-0.1.0-alpha.1.hmod",
+        "size": 61186,
+        "sha256": "26a5950ada05548937f5f05732d0d2f552acc735343f9ec2f486861d9513f746"
+      }
+    },
+    {
+      "id": "safespawn",
+      "name": "SafeSpawn",
+      "version": "0.4.0",
+      "game": "26.3",
+      "side": "both",
+      "kind": "native-mod",
+      "license": "CC0-1.0",
+      "authors": [
+        "lavoide",
+        "Tokimi",
+        "CozyStudios"
+      ],
+      "source": "https://github.com/lavoide/horizon-ports/tree/main/safespawn",
+      "horizon": "dd67b76ff23e28c6d8e21859df600d31572f81a0",
+      "file": {
+        "name": "safespawn.hmod",
+        "url": "https://github.com/horizon-rust/horizon-mods/releases/download/safespawn-0.4.0/safespawn.hmod",
+        "size": 13429,
+        "sha256": "b0a28016abf5053ae65d9b5159e1951d7480bd980665ef3af35de610eccffc58"
+      }
+    },
+    {
+      "id": "yungsextras",
+      "name": "YUNG's Extras",
+      "version": "0.2.10",
+      "game": "26.3",
+      "side": "both",
+      "kind": "native-mod",
+      "license": "LGPL-3.0-only",
+      "authors": [
+        "YUNGNICKYOUNG (upstream)",
+        "Acarii (upstream)",
+        "AdLf0208"
+      ],
+      "source": "https://github.com/AdLf0208/yungs_extras",
+      "horizon": "7ec3f5b46c2cd06bff377e8080bffef3e7edff19",
+      "file": {
+        "name": "yungsextras.hmod",
+        "url": "https://github.com/horizon-rust/horizon-mods/releases/download/yungsextras-0.2.10/yungsextras.hmod",
+        "size": 137724,
+        "sha256": "d494c44be04d065fc1d9f9e04d7373fe7437b6a4cae453bc7d52d869247b591d"
+      }
+    },
+    {
+      "id": "cataclysm",
+      "name": "L_Ender's Cataclysm 1.21.1",
+      "version": "0.1.0-alpha.1",
+      "game": "26.4.1",
+      "side": "both",
+      "kind": "native-mod",
+      "license": "MIT",
+      "authors": [
+        "Dawnforger"
+      ],
+      "source": "https://github.com/Dawnforger/atm10-aeronautics-horizon",
+      "horizon": "0342a42bd8279d6d5ba4b06ef6f3271b797f5667",
+      "file": {
+        "name": "cataclysm-0.1.0-alpha.1.hmod",
+        "url": "https://github.com/horizon-rust/horizon-mods/releases/download/cataclysm-0.1.0-alpha.1/cataclysm-0.1.0-alpha.1.hmod",
+        "size": 653626,
+        "sha256": "a06f40d9540f899042baaa77c7ba65199a108ade92124eb23963457c01cddbf8"
+      }
+    },
+    {
+      "id": "pneumaticcraft",
+      "name": "PneumaticCraft: Repressurized",
+      "version": "0.2.21",
+      "game": "26.3",
+      "side": "both",
+      "kind": "native-mod",
+      "license": "GPL-3.0-only",
+      "authors": [
+        "desht",
+        "MineMaarten",
+        "AdLf0208"
+      ],
+      "source": "https://github.com/AdLf0208/pneumaticcraft_repressurized",
+      "horizon": "c666da0ce8ba97d5542e9d321d40f9df10455e29",
+      "file": {
+        "name": "pneumaticcraft.hmod",
+        "url": "https://github.com/horizon-rust/horizon-mods/releases/download/pneumaticcraft-0.2.21/pneumaticcraft.hmod",
+        "size": 538107,
+        "sha256": "a1cc589967a49b907822ab8a7b008214c0440973870922f4a7c537c63ec88e29"
+      }
+    },
+    {
+      "id": "mcwbridges",
+      "name": "Macaw's Bridges",
+      "version": "0.1.0-alpha.1",
+      "game": "26.4.1",
+      "side": "both",
+      "kind": "native-mod",
+      "license": "MIT",
+      "authors": [
+        "Dawnforger"
+      ],
+      "source": "https://github.com/Dawnforger/atm10-aeronautics-horizon",
+      "horizon": "0342a42bd8279d6d5ba4b06ef6f3271b797f5667",
+      "file": {
+        "name": "mcwbridges-0.1.0-alpha.1.hmod",
+        "url": "https://github.com/horizon-rust/horizon-mods/releases/download/mcwbridges-0.1.0-alpha.1/mcwbridges-0.1.0-alpha.1.hmod",
+        "size": 449136,
+        "sha256": "80bd44e719d57add597fc9027d183cf37a232cd715e58cd4a42a57be297d7d23"
+      }
+    },
+    {
+      "id": "shared_soul",
+      "name": "Shared Soul",
+      "version": "1.0.0",
+      "game": "26.4.1",
+      "side": "server",
+      "kind": "native-mod",
+      "license": "MIT",
+      "authors": [
+        "fenomp12"
+      ],
+      "source": "https://github.com/fenomp12/shared-soul",
+      "horizon": "fbf1ec3bd1fa6b7749fb4e9c66f58f94a2e6c5b6",
+      "file": {
+        "name": "shared_soul-1.0.0.hmod",
+        "url": "https://github.com/horizon-rust/horizon-mods/releases/download/shared_soul-1.0.0/shared_soul-1.0.0.hmod",
+        "size": 56892,
+        "sha256": "a10cb7b5e825fec10c6135449fa0b68a25e7a7168b29614f5f6e39b719c74bd8"
+      }
+    },
+    {
+      "id": "moderndynamics",
+      "name": "Modern Dynamics",
+      "version": "0.2.22",
+      "game": "26.3",
+      "side": "both",
+      "kind": "native-mod",
+      "license": "LGPL-3.0-only",
+      "authors": [
+        "Technici4n",
+        "AdLf0208"
+      ],
+      "source": "https://github.com/AdLf0208/modern_dynamics",
+      "horizon": "c666da0ce8ba97d5542e9d321d40f9df10455e29",
+      "file": {
+        "name": "moderndynamics.hmod",
+        "url": "https://github.com/horizon-rust/horizon-mods/releases/download/moderndynamics-0.2.22/moderndynamics.hmod",
+        "size": 148500,
+        "sha256": "0b3dd40e02473e1a701006933523b9239544dea803c7fcea526a81717148d099"
+      }
+    },
+    {
+      "id": "forbidden_arcanus",
+      "name": "Forbidden Arcanus",
+      "version": "0.1.0-alpha.1",
+      "game": "26.4.1",
+      "side": "both",
+      "kind": "native-mod",
+      "license": "MIT",
+      "authors": [
+        "Dawnforger"
+      ],
+      "source": "https://github.com/Dawnforger/atm10-aeronautics-horizon",
+      "horizon": "0342a42bd8279d6d5ba4b06ef6f3271b797f5667",
+      "file": {
+        "name": "forbidden_arcanus-0.1.0-alpha.1.hmod",
+        "url": "https://github.com/horizon-rust/horizon-mods/releases/download/forbidden_arcanus-0.1.0-alpha.1/forbidden_arcanus-0.1.0-alpha.1.hmod",
+        "size": 632948,
+        "sha256": "2591b763ee2c9f60626aeba7c7027104cfd150d0ee1589af89702b56f666e404"
+      }
+    },
+    {
+      "id": "chisel",
+      "name": "Chisel Reborn",
+      "version": "0.2.70",
+      "game": "26.3",
+      "side": "both",
+      "kind": "native-mod",
+      "license": "GPL-2.0-only",
+      "authors": [
+        "AdLf0208"
+      ],
+      "source": "https://github.com/AdLf0208/chisel_reborn",
+      "horizon": "c666da0ce8ba97d5542e9d321d40f9df10455e29",
+      "file": {
+        "name": "chisel.hmod",
+        "url": "https://github.com/horizon-rust/horizon-mods/releases/download/chisel-0.2.70/chisel.hmod",
+        "size": 3778758,
+        "sha256": "bc486bad35c56dcaece5f818f2511ac0f58196984d8953f784f691404e14fdab"
+      }
+    }
+  ]
+}

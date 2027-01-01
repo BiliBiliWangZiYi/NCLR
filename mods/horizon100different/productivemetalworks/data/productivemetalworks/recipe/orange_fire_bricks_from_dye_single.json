@@ -1,0 +1,11 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    "#productivemetalworks:fire_bricks",
+    "minecraft:orange_dye"
+  ],
+  "result": {
+    "id": "productivemetalworks:orange_fire_bricks"
+  }
+}

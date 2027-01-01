@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "III",
+    "IxI",
+    "III"
+  ],
+  "key": {
+    "I": "dawnoftime_jp:wrought_iron_fence",
+    "x": "minecraft:black_dye"
+  },
+  "result": {
+    "count": 8,
+    "id": "dawnoftime_jp:black_wrought_iron_fence"
+  }
+}

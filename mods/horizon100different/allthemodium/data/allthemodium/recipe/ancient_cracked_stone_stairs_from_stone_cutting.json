@@ -1,0 +1,8 @@
+{
+  "type": "minecraft:stonecutting",
+  "ingredient": "allthemodium:ancient_cracked_stone_bricks",
+  "result": {
+    "id": "allthemodium:ancient_cracked_stone_brick_stairs",
+    "count": 1
+  }
+}

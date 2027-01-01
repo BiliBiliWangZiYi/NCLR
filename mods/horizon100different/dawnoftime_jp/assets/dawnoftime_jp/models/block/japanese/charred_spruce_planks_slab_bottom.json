@@ -1,0 +1,8 @@
+{
+    "parent": "block/slab",
+    "textures": {
+        "bottom": "dawnoftime_jp:block/charred_spruce_planks",
+        "top": "dawnoftime_jp:block/charred_spruce_planks",
+        "side": "dawnoftime_jp:block/charred_spruce_planks"
+    }
+}

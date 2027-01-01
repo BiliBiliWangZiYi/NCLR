@@ -1,0 +1,10 @@
+{
+  "variants": {
+    "inverted=false": {
+      "model": "createthrusters_bundled:block/gyroscope_link"
+    },
+    "inverted=true": {
+      "model": "createthrusters_bundled:block/gyroscope_link_inverted"
+    }
+  }
+}

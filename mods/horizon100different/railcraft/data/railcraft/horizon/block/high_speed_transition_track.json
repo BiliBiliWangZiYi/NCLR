@@ -1,0 +1,11 @@
+{
+  "template": "minecraft:powered_rail",
+  "item": true,
+  "properties": {
+    "hardness": 0.9,
+    "explosion_resistance": 1.0,
+    "sounds": "minecraft:iron_block",
+    "requires_tool": false,
+    "occludes": false
+  }
+}

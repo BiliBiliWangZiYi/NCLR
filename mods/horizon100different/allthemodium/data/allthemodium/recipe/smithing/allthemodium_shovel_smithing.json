@@ -1,0 +1,9 @@
+{
+  "type": "minecraft:smithing_transform",
+  "template": "allthemodium:allthemodium_upgrade_smithing_template",
+  "base": "minecraft:netherite_shovel",
+  "addition": "allthemodium:allthemodium_ingot",
+  "result": {
+    "id": "allthemodium:allthemodium_shovel"
+  }
+}

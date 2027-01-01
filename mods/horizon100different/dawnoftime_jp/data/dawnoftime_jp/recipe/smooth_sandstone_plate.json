@@ -1,0 +1,13 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "M M"
+  ],
+  "key": {
+    "M": "minecraft:smooth_sandstone"
+  },
+  "result": {
+    "id": "dawnoftime_jp:smooth_sandstone_plate",
+    "count": 4
+  }
+}

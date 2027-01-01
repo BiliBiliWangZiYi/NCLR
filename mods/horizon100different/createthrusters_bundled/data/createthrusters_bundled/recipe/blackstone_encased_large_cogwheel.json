@@ -1,0 +1,11 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "ingredients": [
+    "createthrusters_bundled:blackstone_casing",
+    "createthrusters_bundled:large_ratchet_cogwheel"
+  ],
+  "result": {
+    "id": "createthrusters_bundled:blackstone_encased_large_cogwheel",
+    "count": 1
+  }
+}

@@ -1,0 +1,11 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "ingredients": [
+    "createthrusters_bundled:blackstone_casing",
+    "minecraft:iron_bars"
+  ],
+  "result": {
+    "id": "createthrusters_bundled:blackstone_encased_shaft",
+    "count": 1
+  }
+}

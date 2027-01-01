@@ -1,0 +1,14 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "##",
+    "##"
+  ],
+  "key": {
+    "#": "productivetrees:pomelo_log"
+  },
+  "result": {
+    "id": "productivetrees:pomelo_wood",
+    "count": 3
+  }
+}

@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "key": {
+    "#": "minecraft:diamond",
+    "C": "deeperdarker:resonarium",
+    "S": "deeperdarker:resonarium_upgrade_smithing_template"
+  },
+  "pattern": [
+    "#S#",
+    "#C#",
+    "###"
+  ],
+  "result": {
+    "id": "deeperdarker:resonarium_upgrade_smithing_template",
+    "count": 2
+  }
+}

@@ -1,0 +1,9 @@
+license = "MIT"
+id = "sophisticatedstoragecreateintegration"
+name = "Sophisticated Storage Create Integration"
+version = "0.1.0-alpha.1"
+description = "Unofficial Horizon port of Sophisticated Storage Create Integration (All Rights Reserved). Clean-room Rust rewrite matching ATM10 Aeronautics behavior."
+authors = ["P3pp3rF1y", "Dawnforger (Horizon port)"]
+api = "0.2"
+side = "both"
+capabilities = ["registries"]

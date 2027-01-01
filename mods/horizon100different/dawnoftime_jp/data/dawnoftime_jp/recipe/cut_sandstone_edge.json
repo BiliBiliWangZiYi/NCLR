@@ -1,0 +1,14 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "M ",
+    "MM"
+  ],
+  "key": {
+    "M": "minecraft:cut_sandstone"
+  },
+  "result": {
+    "id": "dawnoftime_jp:cut_sandstone_edge",
+    "count": 6
+  }
+}

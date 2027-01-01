@@ -1,0 +1,42 @@
+{
+  "textures": {
+    "body": "refurbished_furniture:block/metal_light",
+    "slot": "refurbished_furniture:block/metal_dark",
+    "particle": "refurbished_furniture:block/metal_light"
+  },
+  "parent": "minecraft:block/block",
+  "elements": [
+    {
+      "from": [
+        4,
+        0,
+        5
+      ],
+      "to": [
+        12,
+        6,
+        11
+      ],
+      "faces": {
+        "north": {
+          "texture": "#body"
+        },
+        "south": {
+          "texture": "#body"
+        },
+        "east": {
+          "texture": "#body"
+        },
+        "west": {
+          "texture": "#body"
+        },
+        "up": {
+          "texture": "#slot"
+        },
+        "down": {
+          "texture": "#body"
+        }
+      }
+    }
+  ]
+}

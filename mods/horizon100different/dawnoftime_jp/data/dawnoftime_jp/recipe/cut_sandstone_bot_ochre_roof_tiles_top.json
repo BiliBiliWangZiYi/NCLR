@@ -1,0 +1,15 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "O",
+    "C"
+  ],
+  "key": {
+    "O": "minecraft:orange_terracotta",
+    "C": "minecraft:cut_sandstone"
+  },
+  "result": {
+    "id": "dawnoftime_jp:cut_sandstone_bot_ochre_roof_tiles_top",
+    "count": 2
+  }
+}

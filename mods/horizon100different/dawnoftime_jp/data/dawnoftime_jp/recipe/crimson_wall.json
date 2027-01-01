@@ -1,0 +1,14 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "MMM",
+    "MMM"
+  ],
+  "key": {
+    "M": "minecraft:crimson_planks"
+  },
+  "result": {
+    "id": "dawnoftime_jp:crimson_wall",
+    "count": 6
+  }
+}

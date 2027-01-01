@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:block",
+  "pools": [
+    {
+      "rolls": 1,
+      "condition": {
+        "type": "minecraft:survives_explosion"
+      },
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "pipez:energy_pipe"
+        }
+      ]
+    }
+  ],
+  "random_sequence": "pipez:blocks/energy_pipe"
+}

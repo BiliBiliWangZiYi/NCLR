@@ -1,0 +1,16 @@
+{
+  "template": "minecraft:netherite_pickaxe",
+  "components": {
+    "minecraft:item_name": {
+      "translate": "item.horizon_hammers.netherite_destructor_hammer"
+    },
+    "minecraft:max_damage": 32416,
+    "minecraft:lore": [
+      {
+        "text": "5×5×5",
+        "color": "gray",
+        "italic": false
+      }
+    ]
+  }
+}

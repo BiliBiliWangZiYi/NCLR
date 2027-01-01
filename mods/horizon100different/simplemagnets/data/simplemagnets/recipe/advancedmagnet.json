@@ -1,0 +1,19 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "AAB",
+    "CDE",
+    "AAF"
+  ],
+  "key": {
+    "A": "minecraft:gold_ingot",
+    "B": "minecraft:lapis_lazuli",
+    "C": "simplemagnets:basicmagnet",
+    "D": "minecraft:ender_eye",
+    "E": "minecraft:diamond",
+    "F": "minecraft:redstone"
+  },
+  "result": {
+    "id": "simplemagnets:advancedmagnet"
+  }
+}

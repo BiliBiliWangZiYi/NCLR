@@ -1,0 +1,14 @@
+{
+  "placement": {
+    "salt": 887221321,
+    "separation": 61,
+    "spacing": 119,
+    "type": "minecraft:random_spread"
+  },
+  "structures": [
+    {
+      "structure": "mns:copper_tower",
+      "weight": 1
+    }
+  ]
+}

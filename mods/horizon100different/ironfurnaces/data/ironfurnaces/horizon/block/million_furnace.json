@@ -1,0 +1,31 @@
+{
+  "template": "minecraft:furnace",
+  "properties": {
+    "hardness": 3.0,
+    "explosion_resistance": 6.0,
+    "sounds": "minecraft:iron_block",
+    "requires_tool": true
+  },
+  "state_properties": {
+    "jovial": {
+      "type": "enum",
+      "values": [
+        "0",
+        "1",
+        "2"
+      ]
+    },
+    "type": {
+      "type": "enum",
+      "values": [
+        "0",
+        "1",
+        "2"
+      ]
+    },
+    "rainbow": {
+      "type": "boolean"
+    }
+  },
+  "item": true
+}

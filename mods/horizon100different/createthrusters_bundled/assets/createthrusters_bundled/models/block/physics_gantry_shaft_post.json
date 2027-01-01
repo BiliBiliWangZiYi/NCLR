@@ -1,0 +1,7 @@
+{
+  "parent": "minecraft:block/template_bars_post",
+  "textures": {
+    "bars": "createthrusters_bundled:block/physics_gantry_shaft",
+    "edge": "createthrusters_bundled:block/physics_gantry_shaft"
+  }
+}

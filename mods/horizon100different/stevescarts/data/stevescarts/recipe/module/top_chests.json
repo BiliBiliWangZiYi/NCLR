@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "group": "stevescarts",
+  "pattern": [
+    "###",
+    "XCX",
+    "###"
+  ],
+  "key": {
+    "X": "stevescarts:component_chest_pane",
+    "#": "stevescarts:component_huge_chest_pane",
+    "C": "stevescarts:component_chest_lock"
+  },
+  "result": {
+    "id": "stevescarts:module_top_chest"
+  }
+}

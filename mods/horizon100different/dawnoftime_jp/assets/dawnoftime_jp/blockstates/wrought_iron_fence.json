@@ -1,0 +1,19 @@
+{
+  "variants": {
+    "facing=south": {
+      "model": "dawnoftime_jp:block/general/wrought_iron_fence_up",
+      "y": 180
+    },
+    "facing=west": {
+      "model": "dawnoftime_jp:block/general/wrought_iron_fence_up",
+      "y": 270
+    },
+    "facing=north": {
+      "model": "dawnoftime_jp:block/general/wrought_iron_fence_up"
+    },
+    "facing=east": {
+      "model": "dawnoftime_jp:block/general/wrought_iron_fence_up",
+      "y": 90
+    }
+  }
+}

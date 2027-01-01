@@ -1,0 +1,19 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "group": "stevescarts",
+  "pattern": [
+    "DDD",
+    " I ",
+    "#X#"
+  ],
+  "key": {
+    "I": "stevescarts:component_reinforced_metal",
+    "X": "minecraft:gold_ingot",
+    "#": "stevescarts:component_advanced_pcb",
+    "D": "stevescarts:component_galgadorian_metal"
+  },
+  "result": {
+    "id": "stevescarts:module_galgadorian_farmer"
+  }
+}

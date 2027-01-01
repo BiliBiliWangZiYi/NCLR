@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:block",
+  "pools": [
+    {
+      "rolls": 1,
+      "condition": {
+        "type": "minecraft:survives_explosion"
+      },
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "cataclysm:azure_seastone_brick_stairs"
+        }
+      ]
+    }
+  ],
+  "random_sequence": "cataclysm:blocks/azure_seastone_brick_stairs"
+}

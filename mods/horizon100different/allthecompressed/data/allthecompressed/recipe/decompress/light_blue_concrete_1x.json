@@ -1,0 +1,11 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "building",
+  "ingredients": [
+    "allthecompressed:light_blue_concrete_1x"
+  ],
+  "result": {
+    "count": 9,
+    "id": "minecraft:light_blue_concrete"
+  }
+}

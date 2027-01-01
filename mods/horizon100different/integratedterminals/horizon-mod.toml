@@ -1,0 +1,9 @@
+license = "MIT"
+id = "integratedterminals"
+name = "IntegratedTerminals"
+version = "0.1.0-alpha.1"
+description = "Unofficial Horizon port of IntegratedTerminals (MIT). Clean-room Rust rewrite matching ATM10 Aeronautics behavior."
+authors = ["rubensworks (aka kroeser)", "Dawnforger (Horizon port)"]
+api = "0.2"
+side = "both"
+capabilities = ["registries"]

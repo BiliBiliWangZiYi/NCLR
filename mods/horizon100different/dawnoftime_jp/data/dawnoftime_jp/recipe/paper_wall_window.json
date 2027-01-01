@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "IiI",
+    "iii",
+    "IiI"
+  ],
+  "key": {
+    "I": "minecraft:stick",
+    "i": "minecraft:paper"
+  },
+  "result": {
+    "count": 4,
+    "id": "dawnoftime_jp:paper_wall_window"
+  }
+}

@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "group": "balustrade_bridges",
+  "pattern": [
+    "FFF",
+    "WWW"
+  ],
+  "key": {
+    "F": "minecraft:prismarine_wall",
+    "W": "minecraft:prismarine_brick_slab"
+  },
+  "result": {
+    "count": 5,
+    "id": "mcwbridges:balustrade_prismarine_bricks_bridge"
+  }
+}

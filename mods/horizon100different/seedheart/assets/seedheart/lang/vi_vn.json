@@ -1,0 +1,15 @@
+{
+  "block.seedheart.seed_heart": "Trái Tim Hạt Giống",
+  "item.seedheart.seed_heart": "Trái Tim Hạt Giống",
+  "itemGroup.seedheart": "Trái Tim Hạt Giống",
+  "container.seedheart.seed_heart": "Trái Tim Hạt Giống",
+  "gui.seedheart.max": "TỐI ĐA",
+  "gui.seedheart.tooltip.dome": "Cấp %s / 5",
+  "gui.seedheart.tooltip.slot": "Đặt hạt giống vào đây. Chỉ dùng để nâng cấp",
+  "gui.seedheart.tooltip.bar": "Lên cấp %s: %s / %s",
+  "gui.seedheart.tooltip.bar_max": "Trái tim đã phát triển tối đa",
+  "gui.seedheart.tooltip.light": "Cấp %s: vùng %sx%s, tốc độ x%s",
+  "gui.seedheart.tooltip.zone": "Hiện vùng",
+  "item.seedheart.seed_heart.level": "Trái Tim Hạt Giống (Cấp %s)",
+  "item.seedheart.seed_heart.level_progress": "Trái Tim Hạt Giống (Cấp %s • %s/%s)"
+}

@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "III",
+    "iIi",
+    "IiI"
+  ],
+  "key": {
+    "I": "minecraft:paper",
+    "i": "minecraft:ink_sac"
+  },
+  "result": {
+    "count": 4,
+    "id": "dawnoftime_jp:paper_wall_flowery"
+  }
+}

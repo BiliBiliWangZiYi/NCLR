@@ -1,0 +1,15 @@
+{
+  "type": "minecraft:block",
+  "pools": [
+    {
+      "rolls": 1,
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "cataclysm:void_crystal"
+        }
+      ]
+    }
+  ],
+  "random_sequence": "cataclysm:blocks/void_crystal"
+}

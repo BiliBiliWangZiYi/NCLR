@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "key": {
+    "C": "deeperdarker:warden_carapace",
+    "E": "minecraft:echo_shard",
+    "P": "minecraft:phantom_membrane"
+  },
+  "pattern": [
+    "PCP",
+    "CEC",
+    "PCP"
+  ],
+  "result": {
+    "id": "deeperdarker:reinforced_echo_shard"
+  }
+}

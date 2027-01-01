@@ -1,0 +1,14 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "##",
+    "##"
+  ],
+  "key": {
+    "#": "productivetrees:pink_ipe_log"
+  },
+  "result": {
+    "id": "productivetrees:pink_ipe_wood",
+    "count": 3
+  }
+}

@@ -1,0 +1,14 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "##",
+    "##"
+  ],
+  "key": {
+    "#": "productivetrees:boxwood_log"
+  },
+  "result": {
+    "id": "productivetrees:boxwood_wood",
+    "count": 3
+  }
+}

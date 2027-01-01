@@ -1,0 +1,6 @@
+{
+  "parent": "minecraft:block/cube_all",
+  "textures": {
+    "all": "cataclysm:block/sandstone_ignite_trap_on"
+  }
+}

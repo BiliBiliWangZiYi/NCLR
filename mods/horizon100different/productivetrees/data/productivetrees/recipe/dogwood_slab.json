@@ -1,0 +1,13 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "###"
+  ],
+  "key": {
+    "#": "productivetrees:dogwood_planks"
+  },
+  "result": {
+    "id": "productivetrees:dogwood_slab",
+    "count": 6
+  }
+}

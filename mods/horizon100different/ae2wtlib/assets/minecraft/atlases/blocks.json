@@ -1,0 +1,24 @@
+{
+  "sources": [
+    {
+      "type": "minecraft:single",
+      "resource": "ae2wtlib:item/magnet_card"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "ae2wtlib:item/quantum_bridge_card"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "ae2wtlib:item/wireless_pattern_access_terminal"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "ae2wtlib:item/wireless_pattern_encoding_terminal"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "ae2wtlib:item/wireless_universal_terminal"
+    }
+  ]
+}

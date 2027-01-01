@@ -1,0 +1,15 @@
+{
+  "category": "misc",
+  "key": {
+    "g": "minecraft:glass",
+    "i": "minecraft:copper_ingot"
+  },
+  "pattern": [
+    "igi"
+  ],
+  "result": {
+    "count": 8,
+    "id": "moderndynamics:fluid_pipe"
+  },
+  "type": "minecraft:crafting_shaped"
+}

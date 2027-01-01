@@ -1,0 +1,11 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "ingredients": [
+    "minecraft:red_dye",
+    "minecraft:stripped_spruce_log"
+  ],
+  "result": {
+    "count": 6,
+    "id": "dawnoftime_jp:red_painted_log"
+  }
+}

@@ -1,0 +1,10 @@
+{
+  "title": "itemGroup.apothic_enchanting",
+  "icon": "apothic_enchanting:apothic_enchanting_table",
+  "items": [
+    "apothic_enchanting:apothic_enchanting_table",
+    "apothic_enchanting:hellshelf",
+    "apothic_enchanting:seashelf",
+    "apothic_enchanting:deepshelf"
+  ]
+}

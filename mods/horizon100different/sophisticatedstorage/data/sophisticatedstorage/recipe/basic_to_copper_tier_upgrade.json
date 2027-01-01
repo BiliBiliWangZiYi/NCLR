@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "MMM",
+    "MBM",
+    "MMM"
+  ],
+  "key": {
+    "M": "minecraft:copper_ingot",
+    "B": "sophisticatedstorage:basic_tier_upgrade"
+  },
+  "result": {
+    "id": "sophisticatedstorage:basic_to_copper_tier_upgrade",
+    "count": 1
+  }
+}

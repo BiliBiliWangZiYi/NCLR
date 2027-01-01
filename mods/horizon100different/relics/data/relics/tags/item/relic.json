@@ -1,0 +1,25 @@
+{
+  "replace": false,
+  "values": [
+    "relics:leafy_mantle",
+    "relics:midnight_mantle",
+    "relics:glitchy_mantle",
+    "relics:ghostly_mantle",
+    "relics:kinetic_belt",
+    "relics:hunting_belt",
+    "relics:experience_disperser",
+    "relics:springy_boot",
+    "relics:roller_skate",
+    "relics:cut_glass_boot",
+    "relics:piglin_mask",
+    "relics:chef_hat",
+    "relics:reflective_necklace",
+    "relics:jellyfish_necklace",
+    "relics:ring_of_the_seven_deadly_sins",
+    "relics:chorus_staff",
+    "relics:clot_of_time",
+    "relics:rider_flute",
+    "relics:shield_of_retaliation",
+    "relics:sphere_of_self_sacrifice"
+  ]
+}

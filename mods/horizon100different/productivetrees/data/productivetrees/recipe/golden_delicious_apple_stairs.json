@@ -1,0 +1,15 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "#  ",
+    "## ",
+    "###"
+  ],
+  "key": {
+    "#": "productivetrees:golden_delicious_apple_planks"
+  },
+  "result": {
+    "id": "productivetrees:golden_delicious_apple_stairs",
+    "count": 4
+  }
+}

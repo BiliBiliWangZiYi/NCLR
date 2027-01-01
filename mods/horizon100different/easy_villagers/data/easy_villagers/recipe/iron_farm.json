@@ -1,0 +1,19 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "GGG",
+    "GLG",
+    "ISI"
+  ],
+  "key": {
+    "G": "minecraft:glass_pane",
+    "I": "minecraft:iron_ingot",
+    "S": "minecraft:stone",
+    "L": "minecraft:lava_bucket"
+  },
+  "result": {
+    "id": "easy_villagers:iron_farm",
+    "count": 1
+  }
+}

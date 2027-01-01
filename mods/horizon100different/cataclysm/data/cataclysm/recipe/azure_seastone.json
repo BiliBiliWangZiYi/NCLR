@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "###",
+    "#E#",
+    "###"
+  ],
+  "key": {
+    "#": "minecraft:stone",
+    "E": "cataclysm:lacrima"
+  },
+  "result": {
+    "id": "cataclysm:azure_seastone",
+    "count": 8
+  }
+}

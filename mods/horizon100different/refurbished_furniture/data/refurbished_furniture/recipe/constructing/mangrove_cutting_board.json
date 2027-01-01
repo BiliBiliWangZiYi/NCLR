@@ -1,0 +1,15 @@
+{
+  "type": "refurbished_furniture:workbench_constructing",
+  "materials": [
+    {
+      "count": 2,
+      "ingredient": {
+        "item": "minecraft:mangrove_planks"
+      }
+    }
+  ],
+  "result": {
+    "count": 1,
+    "id": "refurbished_furniture:mangrove_cutting_board"
+  }
+}

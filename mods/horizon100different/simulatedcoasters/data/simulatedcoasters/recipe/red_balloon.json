@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "key": {
+    "W": "minecraft:red_wool",
+    "S": "minecraft:string",
+    "N": "minecraft:iron_nugget"
+  },
+  "pattern": [
+    "W",
+    "S",
+    "N"
+  ],
+  "result": {
+    "count": 1,
+    "id": "simulatedcoasters:red_balloon"
+  }
+}

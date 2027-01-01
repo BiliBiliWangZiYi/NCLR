@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "XXX",
+    "XRX",
+    "XXX"
+  ],
+  "key": {
+    "X": "productivemetalworks:fire_brick",
+    "R": "minecraft:redstone_block"
+  },
+  "result": {
+    "id": "productivemetalworks:black_foundry_capacitor"
+  }
+}

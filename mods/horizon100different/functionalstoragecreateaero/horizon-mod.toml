@@ -1,0 +1,9 @@
+license = "MIT"
+id = "functionalstoragecreateaero"
+name = "Functional Storage Create & Aero"
+version = "0.1.0-alpha.1"
+description = "Unofficial Horizon port of Functional Storage Create & Aero (MIT). Clean-room Rust rewrite matching ATM10 Aeronautics behavior."
+authors = ["Functional Storage Create & Aero contributors", "Dawnforger (Horizon port)"]
+api = "0.2"
+side = "both"
+capabilities = ["registries"]

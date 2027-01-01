@@ -1,0 +1,15 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "IiI",
+    "IiI"
+  ],
+  "key": {
+    "i": "dawnoftime_jp:charred_spruce_planks",
+    "I": "minecraft:glass"
+  },
+  "result": {
+    "count": 16,
+    "id": "dawnoftime_jp:charred_spruce_glass_pane"
+  }
+}

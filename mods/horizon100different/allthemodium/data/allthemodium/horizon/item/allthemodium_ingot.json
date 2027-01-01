@@ -1,0 +1,9 @@
+{
+  "template": "minecraft:gold_ingot",
+  "rarity": "rare",
+  "components": {
+    "minecraft:damage_resistant": {
+      "types": "#minecraft:is_fire"
+    }
+  }
+}

@@ -1,0 +1,16 @@
+{
+  "variants": {
+    "axis=y": {
+      "model": "dawnoftime_jp:block/german/reinforced_waxed_oak"
+    },
+    "axis=z": {
+      "model": "dawnoftime_jp:block/german/reinforced_waxed_oak",
+      "x": 90
+    },
+    "axis=x": {
+      "model": "dawnoftime_jp:block/german/reinforced_waxed_oak",
+      "x": 90,
+      "y": 90
+    }
+  }
+}

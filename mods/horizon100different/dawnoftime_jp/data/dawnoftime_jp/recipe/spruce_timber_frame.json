@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "III",
+    "iii",
+    "III"
+  ],
+  "key": {
+    "I": "minecraft:spruce_planks",
+    "i": "dawnoftime_jp:white_wattle_and_daub"
+  },
+  "result": {
+    "count": 6,
+    "id": "dawnoftime_jp:spruce_timber_frame"
+  }
+}

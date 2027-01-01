@@ -1,0 +1,14 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "##",
+    "##"
+  ],
+  "key": {
+    "#": "productivetrees:cherry_plum_log"
+  },
+  "result": {
+    "id": "productivetrees:cherry_plum_wood",
+    "count": 3
+  }
+}

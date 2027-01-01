@@ -1,0 +1,14 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "II",
+    "ii"
+  ],
+  "key": {
+    "i": "dawnoftime_jp:slate_bricks",
+    "I": "dawnoftime_jp:slate_bricks_slab"
+  },
+  "result": {
+    "id": "dawnoftime_jp:slate_bricks_chimney"
+  }
+}

@@ -1,0 +1,15 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "I",
+    "I",
+    "I"
+  ],
+  "key": {
+    "I": "dawnoftime_jp:copper_roof_tiles"
+  },
+  "result": {
+    "count": 6,
+    "id": "dawnoftime_jp:copper_roof_tiles_plate"
+  }
+}

@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "MMM",
+    "MBM",
+    "MMM"
+  ],
+  "key": {
+    "M": "minecraft:gold_ingot",
+    "B": "sophisticatedstorage:iron_shulker_box"
+  },
+  "result": {
+    "id": "sophisticatedstorage:gold_shulker_box",
+    "count": 1
+  }
+}

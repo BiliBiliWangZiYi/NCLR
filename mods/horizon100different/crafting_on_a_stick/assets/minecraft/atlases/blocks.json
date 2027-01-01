@@ -1,0 +1,40 @@
+{
+  "sources": [
+    {
+      "type": "minecraft:single",
+      "resource": "crafting_on_a_stick:item/crafting_table"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "crafting_on_a_stick:item/loom"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "crafting_on_a_stick:item/grindstone"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "crafting_on_a_stick:item/cartography_table"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "crafting_on_a_stick:item/stonecutter"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "crafting_on_a_stick:item/smithing_table"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "crafting_on_a_stick:item/anvil"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "crafting_on_a_stick:item/chipped_anvil"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "crafting_on_a_stick:item/damaged_anvil"
+    }
+  ]
+}

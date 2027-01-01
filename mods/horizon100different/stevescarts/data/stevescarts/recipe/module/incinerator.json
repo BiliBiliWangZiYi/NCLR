@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "group": "stevescarts",
+  "pattern": [
+    "OOO",
+    "#X#",
+    "OOO"
+  ],
+  "key": {
+    "O": "minecraft:nether_bricks",
+    "#": "minecraft:obsidian",
+    "X": "minecraft:furnace"
+  },
+  "result": {
+    "id": "stevescarts:module_incinerator"
+  }
+}

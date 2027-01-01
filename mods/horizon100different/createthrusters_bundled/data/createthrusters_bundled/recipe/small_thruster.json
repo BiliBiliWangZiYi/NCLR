@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    " C ",
+    "BTB",
+    " I "
+  ],
+  "key": {
+    "C": "minecraft:copper_ingot",
+    "B": "createthrusters_bundled:blackstone_sheet",
+    "T": "createthrusters_bundled:thruster",
+    "I": "minecraft:iron_nugget"
+  },
+  "result": {
+    "id": "createthrusters_bundled:small_thruster",
+    "count": 1
+  }
+}

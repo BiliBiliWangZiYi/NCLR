@@ -1,0 +1,7 @@
+{
+    "variants": {
+        "axis=y":  { "model": "dawnoftime_jp:block/japanese/red_painted_log" },
+        "axis=z":   { "model": "dawnoftime_jp:block/japanese/red_painted_log", "x": 90 },
+        "axis=x":   { "model": "dawnoftime_jp:block/japanese/red_painted_log", "x": 90, "y": 90 }
+    }
+}

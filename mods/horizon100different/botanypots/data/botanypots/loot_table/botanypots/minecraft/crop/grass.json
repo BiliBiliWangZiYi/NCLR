@@ -1,0 +1,37 @@
+{
+  "type": "minecraft:block",
+  "pools": [
+    {
+      "bonus_rolls": 0.0,
+      "entries": [
+        {
+          "type": "minecraft:alternatives",
+          "children": [
+            {
+              "type": "minecraft:item",
+              "name": "minecraft:tall_grass",
+              "condition": {
+                "type": "minecraft:random_chance",
+                "chance": 0.15
+              }
+            },
+            {
+              "type": "minecraft:item",
+              "name": "minecraft:wheat_seeds",
+              "condition": {
+                "type": "minecraft:random_chance",
+                "chance": 0.3
+              }
+            },
+            {
+              "type": "minecraft:item",
+              "name": "minecraft:short_grass"
+            }
+          ]
+        }
+      ],
+      "rolls": 1.0
+    }
+  ],
+  "random_sequence": "botanypots:crops/grass"
+}

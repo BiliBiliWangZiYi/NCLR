@@ -1,0 +1,10 @@
+license = "LGPL-3.0-only"
+id = "megacells"
+name = "MEGA Cells"
+version = "0.2.0-alpha.1"
+description = "Unofficial Horizon port of MEGA Cells (LGPLv3.0). All 15 blocks and 95 items, pure-Rust cell/bulk/compression/radioactive/energy/crafting-unit domain rules, Superdense Energy Cell FE capability, persistent Bulk & Item storage cells, MEGA Interface & Pattern Provider containers, and /megacells commands."
+authors = ["90", "Dawnforger (Horizon port)"]
+api = "0.2"
+side = "both"
+capabilities = ["registries"]
+namespaces = []

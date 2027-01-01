@@ -1,0 +1,43 @@
+{
+  "parent": "minecraft:recipes/root",
+  "criteria": {
+    "has_edelwood_planks": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": {
+        "items": [
+          {
+            "items": "forbidden_arcanus:edelwood_planks"
+          }
+        ]
+      }
+    },
+    "has_ingots/deorum": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": {
+        "items": [
+          {
+            "items": "forbidden_arcanus:deorum_ingot"
+          }
+        ]
+      }
+    },
+    "has_the_recipe": {
+      "trigger": "minecraft:recipe_unlocked",
+      "conditions": {
+        "recipes": "forbidden_arcanus:arcane_edelwood_planks"
+      }
+    }
+  },
+  "requirements": [
+    [
+      "has_the_recipe",
+      "has_ingots/deorum",
+      "has_edelwood_planks"
+    ]
+  ],
+  "rewards": {
+    "recipes": [
+      "forbidden_arcanus:arcane_edelwood_planks"
+    ]
+  }
+}

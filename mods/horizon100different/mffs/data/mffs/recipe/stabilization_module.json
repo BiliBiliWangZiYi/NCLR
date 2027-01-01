@@ -1,0 +1,20 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "FDF",
+    "PSA",
+    "FDF"
+  ],
+  "key": {
+    "A": "minecraft:diamond_axe",
+    "D": "minecraft:diamond_block",
+    "F": "mffs:focus_matrix",
+    "P": "minecraft:diamond_pickaxe",
+    "S": "minecraft:diamond_shovel"
+  },
+  "result": {
+    "count": 1,
+    "id": "mffs:stabilization_module"
+  }
+}

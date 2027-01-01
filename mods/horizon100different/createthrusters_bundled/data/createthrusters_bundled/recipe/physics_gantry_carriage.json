@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "BGB",
+    "I I",
+    "BBB"
+  ],
+  "key": {
+    "B": "createthrusters_bundled:blackstone_alloy",
+    "G": "createthrusters_bundled:ratchet_cogwheel",
+    "I": "minecraft:iron_ingot"
+  },
+  "result": {
+    "id": "createthrusters_bundled:physics_gantry_carriage",
+    "count": 1
+  }
+}

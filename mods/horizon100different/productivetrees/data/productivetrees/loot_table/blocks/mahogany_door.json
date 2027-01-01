@@ -1,0 +1,25 @@
+{
+  "type": "minecraft:block",
+  "pools": [
+    {
+      "rolls": 1,
+      "condition": {
+        "type": "minecraft:survives_explosion"
+      },
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "productivetrees:mahogany_door",
+          "condition": {
+            "type": "minecraft:match_block",
+            "blocks": "productivetrees:mahogany_door",
+            "state": {
+              "half": "lower"
+            }
+          }
+        }
+      ]
+    }
+  ],
+  "random_sequence": "productivetrees:blocks/mahogany_door"
+}

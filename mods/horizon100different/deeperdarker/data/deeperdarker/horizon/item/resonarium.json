@@ -1,0 +1,9 @@
+{
+  "template": "minecraft:amethyst_shard",
+  "components": {
+    "minecraft:item_model": "deeperdarker:resonarium",
+    "minecraft:item_name": {
+      "translate": "item.deeperdarker.resonarium"
+    }
+  }
+}

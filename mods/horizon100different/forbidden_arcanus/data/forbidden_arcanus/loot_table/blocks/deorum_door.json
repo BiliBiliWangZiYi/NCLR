@@ -1,0 +1,25 @@
+{
+  "type": "minecraft:block",
+  "pools": [
+    {
+      "rolls": 1,
+      "condition": {
+        "type": "minecraft:survives_explosion"
+      },
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "forbidden_arcanus:deorum_door",
+          "condition": {
+            "type": "minecraft:match_block",
+            "blocks": "forbidden_arcanus:deorum_door",
+            "state": {
+              "half": "lower"
+            }
+          }
+        }
+      ]
+    }
+  ],
+  "random_sequence": "forbidden_arcanus:blocks/deorum_door"
+}

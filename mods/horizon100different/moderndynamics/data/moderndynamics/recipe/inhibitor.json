@@ -1,0 +1,15 @@
+{
+  "category": "misc",
+  "key": {
+    "m": "minecraft:iron_ingot",
+    "n": "minecraft:iron_nugget"
+  },
+  "pattern": [
+    "mnm"
+  ],
+  "result": {
+    "count": 4,
+    "id": "moderndynamics:inhibitor"
+  },
+  "type": "minecraft:crafting_shaped"
+}

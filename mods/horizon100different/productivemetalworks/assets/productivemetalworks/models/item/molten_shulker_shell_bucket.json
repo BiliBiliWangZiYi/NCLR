@@ -1,0 +1,6 @@
+{
+  "parent": "minecraft:item/generated",
+  "textures": {
+    "layer0": "productivemetalworks:item/molten_shulker_shell_bucket"
+  }
+}

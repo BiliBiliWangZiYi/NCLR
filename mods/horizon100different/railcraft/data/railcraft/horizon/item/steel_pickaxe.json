@@ -1,0 +1,6 @@
+{
+  "template": "minecraft:iron_pickaxe",
+  "components": {
+    "minecraft:max_damage": 500
+  }
+}

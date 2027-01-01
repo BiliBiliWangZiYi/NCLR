@@ -1,0 +1,92 @@
+{
+ "textures": {
+  "roots": "seedheart:block/roots",
+  "particle": "seedheart:block/roots"
+ },
+ "elements": [
+  {
+   "from": [
+    1,
+    -15,
+    8
+   ],
+   "to": [
+    15,
+    0,
+    8
+   ],
+   "shade": false,
+   "rotation": {
+    "origin": [
+     8,
+     0,
+     8
+    ],
+    "axis": "y",
+    "angle": 45
+   },
+   "faces": {
+    "north": {
+     "uv": [
+      0,
+      0,
+      16,
+      16
+     ],
+     "texture": "#roots"
+    },
+    "south": {
+     "uv": [
+      0,
+      0,
+      16,
+      16
+     ],
+     "texture": "#roots"
+    }
+   }
+  },
+  {
+   "from": [
+    1,
+    -15,
+    8
+   ],
+   "to": [
+    15,
+    0,
+    8
+   ],
+   "shade": false,
+   "rotation": {
+    "origin": [
+     8,
+     0,
+     8
+    ],
+    "axis": "y",
+    "angle": -45
+   },
+   "faces": {
+    "north": {
+     "uv": [
+      0,
+      0,
+      16,
+      16
+     ],
+     "texture": "#roots"
+    },
+    "south": {
+     "uv": [
+      0,
+      0,
+      16,
+      16
+     ],
+     "texture": "#roots"
+    }
+   }
+  }
+ ]
+}

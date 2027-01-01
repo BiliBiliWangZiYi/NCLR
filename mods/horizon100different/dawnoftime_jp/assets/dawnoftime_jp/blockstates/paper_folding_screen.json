@@ -1,0 +1,19 @@
+{
+  "variants": {
+    "facing=north": {
+      "model": "dawnoftime_jp:block/japanese/paper_folding_screen_lone"
+    },
+    "facing=south": {
+      "model": "dawnoftime_jp:block/japanese/paper_folding_screen_lone",
+      "y": 180
+    },
+    "facing=east": {
+      "model": "dawnoftime_jp:block/japanese/paper_folding_screen_lone",
+      "y": 90
+    },
+    "facing=west": {
+      "model": "dawnoftime_jp:block/japanese/paper_folding_screen_lone",
+      "y": 270
+    }
+  }
+}

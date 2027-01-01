@@ -1,0 +1,13 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "##"
+  ],
+  "key": {
+    "#": "productivetrees:haematoxylin"
+  },
+  "result": {
+    "id": "minecraft:blue_dye",
+    "count": 2
+  }
+}

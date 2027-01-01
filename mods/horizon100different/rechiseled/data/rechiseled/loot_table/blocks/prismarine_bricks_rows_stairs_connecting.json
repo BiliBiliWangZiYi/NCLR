@@ -1,0 +1,1 @@
+{"type":"minecraft:block","pools":[{"rolls":1,"condition":{"type":"minecraft:survives_explosion"},"entries":[{"name":"rechiseled:prismarine_bricks_rows_stairs_connecting","type":"minecraft:item"}]}],"random_sequence":"rechiseled:blocks/prismarine_bricks_rows_stairs_connecting"}

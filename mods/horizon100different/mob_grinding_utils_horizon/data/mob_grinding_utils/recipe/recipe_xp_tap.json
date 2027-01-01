@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "O ",
+    "II",
+    "I "
+  ],
+  "key": {
+    "O": "#c:obsidians",
+    "I": "#c:ingots/iron"
+  },
+  "result": {
+    "id": "mob_grinding_utils:xp_tap",
+    "count": 1
+  }
+}

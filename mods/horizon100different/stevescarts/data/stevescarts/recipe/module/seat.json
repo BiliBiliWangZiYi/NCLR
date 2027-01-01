@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "group": "stevescarts",
+  "pattern": [
+    " #",
+    " #",
+    "X#"
+  ],
+  "key": {
+    "X": "#minecraft:wooden_slabs",
+    "#": "#minecraft:planks"
+  },
+  "result": {
+    "id": "stevescarts:module_seat"
+  }
+}

@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "MMM",
+    "MBM",
+    "MMM"
+  ],
+  "key": {
+    "M": "minecraft:netherite_ingot",
+    "B": "sophisticatedstorage:limited_diamond_barrel_4"
+  },
+  "result": {
+    "id": "sophisticatedstorage:limited_netherite_barrel_4",
+    "count": 1
+  }
+}

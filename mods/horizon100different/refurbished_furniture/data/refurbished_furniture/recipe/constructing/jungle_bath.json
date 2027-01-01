@@ -1,0 +1,33 @@
+{
+  "type": "refurbished_furniture:workbench_constructing",
+  "materials": [
+    {
+      "count": 5,
+      "ingredient": {
+        "item": "minecraft:jungle_planks"
+      }
+    },
+    {
+      "count": 8,
+      "ingredient": {
+        "item": "minecraft:quartz_block"
+      }
+    },
+    {
+      "count": 2,
+      "ingredient": {
+        "item": "minecraft:iron_ingot"
+      }
+    },
+    {
+      "count": 1,
+      "ingredient": {
+        "item": "minecraft:copper_ingot"
+      }
+    }
+  ],
+  "result": {
+    "count": 1,
+    "id": "refurbished_furniture:jungle_bath"
+  }
+}

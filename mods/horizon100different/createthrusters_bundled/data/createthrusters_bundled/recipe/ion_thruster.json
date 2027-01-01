@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    " G ",
+    "CTC",
+    " E "
+  ],
+  "key": {
+    "G": "minecraft:glass",
+    "C": "minecraft:copper_block",
+    "T": "createthrusters_bundled:thruster",
+    "E": "minecraft:ender_pearl"
+  },
+  "result": {
+    "id": "createthrusters_bundled:ion_thruster",
+    "count": 1
+  }
+}

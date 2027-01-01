@@ -1,0 +1,19 @@
+{
+  "variants": {
+    "facing=north": {
+      "model": "dawnoftime_jp:block/german/white_painted_oak_window"
+    },
+    "facing=east": {
+      "model": "dawnoftime_jp:block/german/white_painted_oak_window",
+      "y": 90
+    },
+    "facing=south": {
+      "model": "dawnoftime_jp:block/german/white_painted_oak_window",
+      "y": 180
+    },
+    "facing=west": {
+      "model": "dawnoftime_jp:block/german/white_painted_oak_window",
+      "y": 270
+    }
+  }
+}

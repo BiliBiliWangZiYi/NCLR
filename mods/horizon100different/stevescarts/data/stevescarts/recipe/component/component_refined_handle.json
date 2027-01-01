@@ -1,0 +1,12 @@
+{
+  "type": "minecraft:smelting",
+  "category": "misc",
+  "group": "stevescarts",
+  "ingredient": "stevescarts:component_raw_handle",
+  "result": {
+    "count": 1,
+    "id": "stevescarts:component_refined_handle"
+  },
+  "experience": 0.7,
+  "cookingtime": 200
+}

@@ -1,0 +1,9 @@
+license = "MIT"
+id = "wits"
+name = "Wits"
+version = "0.1.0-alpha.1"
+description = "Unofficial Horizon port of Wits (MIT). Clean-room Rust rewrite matching ATM10 Aeronautics behavior."
+authors = ["TelepathicGrunt", "Dawnforger (Horizon port)"]
+api = "0.2"
+side = "both"
+capabilities = ["registries"]

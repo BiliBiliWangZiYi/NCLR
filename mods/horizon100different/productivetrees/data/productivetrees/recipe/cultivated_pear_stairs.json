@@ -1,0 +1,15 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "#  ",
+    "## ",
+    "###"
+  ],
+  "key": {
+    "#": "productivetrees:cultivated_pear_planks"
+  },
+  "result": {
+    "id": "productivetrees:cultivated_pear_stairs",
+    "count": 4
+  }
+}

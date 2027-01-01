@@ -1,0 +1,15 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    " I ",
+    "IoI",
+    " I "
+  ],
+  "key": {
+    "I": "dawnoftime_jp:limestone_bricks",
+    "o": "dawnoftime_jp:fireplace"
+  },
+  "result": {
+    "id": "dawnoftime_jp:limestone_fireplace"
+  }
+}

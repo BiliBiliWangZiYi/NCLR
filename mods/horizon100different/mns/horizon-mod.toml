@@ -1,0 +1,29 @@
+license = "LGPL-3.0-only"
+id = "mns"
+name = "Moog's Nether Structures"
+version = "0.1.5"
+description = """Moog's Nether Structures for Horizon: the 52 Nether structures of
+MoogsNetherStructures 3.1.1 (bridges, shrines, houses, arenas, the dragon arena
+and the mega fortress) carried by horizon-port-pack at the pin — the library's
+moogs_structures:moogs_structures_generic_nether_jigsaw_structure becomes
+minecraft:jigsaw with horizon:start_checks, horizon:piece_limited and, where
+the jar sets one, horizon:enhanced_terrain_adaptation; its advanced_random_spread
+becomes minecraft:random_spread at 1.65x spacing, its versioned pool elements
+minecraft:single_pool_element, and its spawner/pillar/trial-spawner/vault
+processors the game's horizon:spawner_mobs, horizon:pillar and rule+edit forms.
+34 loot tables, 5 biome tags, 168 pools and 476 templates travel with it. The
+one processor with no game-side form, moogs_structures:equip_armor_stand_processor
+(1 use), is recorded blocked in notes.md; the mega fortress set's when_replacing
+alternate spread is the carry's one lost rule. The only code is the /mns status
+readout: the structures themselves are data, executed by the game's own jigsaw
+assembler, exactly as the moogs_structures library maps to Horizon API surface
+rather than to a second port."""
+authors = ["FinnDog", "Phantax", "AdLf0208"]
+# A native mod: Rust in src/, compiled by the launcher against the game build [native] pins,
+# beside data/ and assets/. The id is the resource namespace and the only identity: Cargo's
+# package name and version are not the mod's.
+api = "0.2"
+side = "both"
+# "May add blocks, items, mob effects and entity types": this mod adds none — it carries
+# worldgen data and registers no types; the claim matches every port's manifest.
+capabilities = ["registries"]

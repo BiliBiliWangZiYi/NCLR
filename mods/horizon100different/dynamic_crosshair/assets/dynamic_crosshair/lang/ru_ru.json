@@ -1,0 +1,21 @@
+{
+  "Dynamic crosshair": "Динамический прицел",
+  "Change the crosshair shape": "Менять форму прицела",
+  "Off: the usual cross, which still hides when there is nothing to do.": "Выключено: обычный крестик, который всё так же прячется, когда делать нечего.",
+  "Crosshair size": "Размер прицела",
+  "Hide when there is nothing to do": "Прятать, когда делать нечего",
+  "Hide while a menu is open": "Прятать, пока открыто меню",
+  "Hide while reading a map": "Прятать, пока смотришь карту",
+  "Mark the right and the wrong tool": "Отмечать верный и неверный инструмент",
+  "A green dot for the right tool, a red cross for the wrong one.": "Зелёная точка, если инструмент подходит, красный крестик, если нет.",
+  "Show on blocks": "Показывать на блоках",
+  "Show on mobs and players": "Показывать на мобах и игроках",
+  "Always show with a tool": "Всегда показывать с инструментом",
+  "Off: a tool shows the crosshair only while aimed at something.": "Выключено: с инструментом прицел виден, только когда наведён на что-то.",
+  "Show with a weapon": "Показывать с оружием",
+  "Show with a bow": "Показывать с луком",
+  "Show with things to throw": "Показывать с тем, что можно бросить",
+  "Show with a block to place": "Показывать с блоком в руке",
+  "Show with things to use": "Показывать с тем, что можно использовать",
+  "Show with a shield": "Показывать со щитом"
+}

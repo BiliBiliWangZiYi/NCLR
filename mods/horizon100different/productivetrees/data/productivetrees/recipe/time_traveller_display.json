@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "###",
+    "SGS",
+    "###"
+  ],
+  "key": {
+    "#": "productivetrees:time_traveller_planks",
+    "G": "minecraft:glass",
+    "S": "minecraft:string"
+  },
+  "result": {
+    "id": "productivetrees:time_traveller_display",
+    "count": 1
+  }
+}

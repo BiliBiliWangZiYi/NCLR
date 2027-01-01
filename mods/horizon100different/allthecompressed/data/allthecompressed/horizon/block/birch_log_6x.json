@@ -1,0 +1,9 @@
+{
+  "template": "minecraft:birch_planks",
+  "properties": {
+    "hardness": 2.0,
+    "explosion_resistance": 2.0,
+    "sounds": "minecraft:birch_log",
+    "ignited_by_lava": true
+  }
+}

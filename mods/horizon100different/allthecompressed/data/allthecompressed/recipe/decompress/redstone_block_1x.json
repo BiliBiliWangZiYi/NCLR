@@ -1,0 +1,11 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "building",
+  "ingredients": [
+    "allthecompressed:redstone_block_1x"
+  ],
+  "result": {
+    "count": 9,
+    "id": "minecraft:redstone_block"
+  }
+}

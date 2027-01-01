@@ -1,0 +1,9 @@
+{
+  "template": "minecraft:heart_of_the_sea",
+  "rarity": "epic",
+  "components": {
+    "minecraft:damage_resistant": {
+      "types": "#minecraft:is_fire"
+    }
+  }
+}

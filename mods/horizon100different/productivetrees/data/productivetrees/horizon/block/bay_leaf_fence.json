@@ -1,0 +1,9 @@
+{
+  "template": "minecraft:oak_fence",
+  "item": true,
+  "properties": {
+    "hardness": 2.0,
+    "sounds": "minecraft:oak_planks",
+    "occludes": false
+  }
+}

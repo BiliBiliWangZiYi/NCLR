@@ -1,0 +1,5 @@
+{
+  "template": "minecraft:emerald_block",
+  "max_stack_size": 64,
+  "rarity": "uncommon"
+}

@@ -1,0 +1,21 @@
+{
+  "type": "minecraft:block",
+  "pools": [
+    {
+      "rolls": 1,
+      "condition": {
+        "type": "minecraft:match_block",
+        "blocks": "allthemodium:teleport_pad",
+        "state": {
+          "spawned": "false"
+        }
+      },
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "allthemodium:teleport_pad"
+        }
+      ]
+    }
+  ]
+}

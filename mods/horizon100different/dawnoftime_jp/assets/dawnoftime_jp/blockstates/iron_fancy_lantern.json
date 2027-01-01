@@ -1,0 +1,19 @@
+{
+  "variants": {
+    "facing=north": {
+      "model": "dawnoftime_jp:block/general/iron_fancy_lantern_side",
+      "y": 180
+    },
+    "facing=east": {
+      "model": "dawnoftime_jp:block/general/iron_fancy_lantern_side",
+      "y": 270
+    },
+    "facing=south": {
+      "model": "dawnoftime_jp:block/general/iron_fancy_lantern_side"
+    },
+    "facing=west": {
+      "model": "dawnoftime_jp:block/general/iron_fancy_lantern_side",
+      "y": 90
+    }
+  }
+}

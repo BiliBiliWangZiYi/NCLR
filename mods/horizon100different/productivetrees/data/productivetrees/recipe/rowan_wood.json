@@ -1,0 +1,14 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "##",
+    "##"
+  ],
+  "key": {
+    "#": "productivetrees:rowan_log"
+  },
+  "result": {
+    "id": "productivetrees:rowan_wood",
+    "count": 3
+  }
+}

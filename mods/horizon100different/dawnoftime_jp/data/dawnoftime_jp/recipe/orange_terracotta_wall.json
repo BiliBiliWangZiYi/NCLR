@@ -1,0 +1,14 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "MMM",
+    "MMM"
+  ],
+  "key": {
+    "M": "minecraft:orange_terracotta"
+  },
+  "result": {
+    "id": "dawnoftime_jp:orange_terracotta_wall",
+    "count": 6
+  }
+}

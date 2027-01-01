@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    " i ",
+    "iIi",
+    " i "
+  ],
+  "key": {
+    "I": "minecraft:stone",
+    "i": "minecraft:yellow_dye"
+  },
+  "result": {
+    "count": 8,
+    "id": "dawnoftime_jp:yellow_painted_stone"
+  }
+}

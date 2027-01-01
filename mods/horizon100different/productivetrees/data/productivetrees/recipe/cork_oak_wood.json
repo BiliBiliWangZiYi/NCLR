@@ -1,0 +1,14 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "##",
+    "##"
+  ],
+  "key": {
+    "#": "productivetrees:cork_oak_log"
+  },
+  "result": {
+    "id": "productivetrees:cork_oak_wood",
+    "count": 3
+  }
+}

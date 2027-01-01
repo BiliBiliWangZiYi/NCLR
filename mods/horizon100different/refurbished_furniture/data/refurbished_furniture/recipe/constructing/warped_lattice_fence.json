@@ -1,0 +1,21 @@
+{
+  "type": "refurbished_furniture:workbench_constructing",
+  "materials": [
+    {
+      "count": 4,
+      "ingredient": {
+        "item": "minecraft:warped_planks"
+      }
+    },
+    {
+      "count": 4,
+      "ingredient": {
+        "item": "minecraft:stick"
+      }
+    }
+  ],
+  "result": {
+    "count": 1,
+    "id": "refurbished_furniture:warped_lattice_fence"
+  }
+}

@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "equipment",
+  "pattern": [
+    " I ",
+    " AI",
+    "S  "
+  ],
+  "key": {
+    "I": "minecraft:gold_ingot",
+    "A": "minecraft:amethyst_shard",
+    "S": "minecraft:stick"
+  },
+  "result": {
+    "id": "ars_technica:runic_spanner",
+    "count": 1
+  }
+}

@@ -1,0 +1,25 @@
+{
+  "type": "minecraft:block",
+  "pools": [
+    {
+      "rolls": 1,
+      "condition": {
+        "type": "minecraft:survives_explosion"
+      },
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "productivetrees:cultivated_pear_door",
+          "condition": {
+            "type": "minecraft:match_block",
+            "blocks": "productivetrees:cultivated_pear_door",
+            "state": {
+              "half": "lower"
+            }
+          }
+        }
+      ]
+    }
+  ],
+  "random_sequence": "productivetrees:blocks/cultivated_pear_door"
+}

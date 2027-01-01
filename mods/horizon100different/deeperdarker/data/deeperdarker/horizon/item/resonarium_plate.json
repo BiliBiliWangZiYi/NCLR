@@ -1,0 +1,9 @@
+{
+  "template": "minecraft:iron_ingot",
+  "components": {
+    "minecraft:item_model": "deeperdarker:resonarium_plate",
+    "minecraft:item_name": {
+      "translate": "item.deeperdarker.resonarium_plate"
+    }
+  }
+}

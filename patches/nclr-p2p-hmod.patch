@@ -1,0 +1,717 @@
+diff --git a/crates/horizon-client/assets/horizon/lang/en_us.json b/crates/horizon-client/assets/horizon/lang/en_us.json
+--- a/crates/horizon-client/assets/horizon/lang/en_us.json
++++ b/crates/horizon-client/assets/horizon/lang/en_us.json
+@@ -499,4 +499,8 @@
+   "horizon.multiplayer.peer_state_too_large": "The server sent more state than the game can hold (%s)",
+   "horizon.multiplayer.session_rate_limited": "The authentication servers are busy. Retrying in %s s...",
++  "nclr.direct.incompatible.game": "Different game versions or protocols. Host %s (protocol %s), yours %s (protocol %s). Use the same game version as the host.",
++  "nclr.direct.incompatible.legacy": "The room did not provide details. Match the game version and required .hmod versions with the host, then restart the game and rejoin.",
++  "nclr.direct.incompatible.partial": "These loaded .hmod entries were missing from the room precheck, which sends at most 32 entries. Compare the enabled shared mods with the host.\n%s",
++  "nclr.direct.incompatible.registry": "Could not verify matching content registries. Check the game build and use the same .hmod files, then restart both games.",
+   "nclr.protocol.auto": "Auto",
+   "nclr.protocol.native": "Native 26.3",
+@@ -1339,7 +1343,7 @@
+   "horizon.modprofile.stopped": "Mod profiling stopped. Saved %s",
+   "horizon.modprofile.writeFailed": "Could not save the mod profile: %s",
+-  "horizon.mods.extra": "These mods are not on this server:\n%s",
+-  "horizon.mods.mismatch": "Your mods don't match this server's.",
+-  "horizon.mods.missing": "Install these mods to join:\n%s",
++  "horizon.mods.extra": "Disable these extra shared mods in this instance:\n%s",
++  "horizon.mods.mismatch": "Your mods don't match this server's. Update this instance's .hmod selection and restart the game before rejoining.",
++  "horizon.mods.missing": "Install or enable these required mods in this instance:\n%s",
+   "horizon.mods.screen.authors": "Authors: %s",
+   "horizon.mods.screen.config": "Config",
+@@ -1360,6 +1364,6 @@
+   "horizon.mods.screen.sort.z_to_a.hover": "Sorted Z to A: click to sort A to Z",
+   "horizon.mods.screen.title": "Mods",
+-  "horizon.mods.unreadable": "Your mod list couldn't be read:\n%s",
+-  "horizon.mods.version": "%s (server %s, yours %s)",
++  "horizon.mods.unreadable": "Your .hmod list couldn't be read. Check mod IDs, versions and count, then restart the game:\n%s",
++  "horizon.mods.version": "%s (server %s, yours %s). Switch to the server version.",
+   "horizon.mods.warning.discouraged": "Loading %s with %s (version %s) is discouraged.%s",
+   "horizon.mods.warning.discouraged_missing": "Loading %s without %s is discouraged.%s",
+diff --git a/crates/horizon-client/assets/horizon/lang/zh_cn.json b/crates/horizon-client/assets/horizon/lang/zh_cn.json
+--- a/crates/horizon-client/assets/horizon/lang/zh_cn.json
++++ b/crates/horizon-client/assets/horizon/lang/zh_cn.json
+@@ -490,4 +490,13 @@
+   "horizon.multiplayer.connected_friend_relay": "已通过中继连接好友的世界…",
+   "horizon.multiplayer.finding_friend": "正在查找好友的世界…",
++  "horizon.mods.mismatch": "双方加载的 .hmod 不一致。请在当前实例中调整，重启游戏后再加入。",
++  "horizon.mods.missing": "本机未加载以下双端模组，请安装或启用指定版本\n%s",
++  "horizon.mods.extra": "房主未加载以下双端模组，请在本机停用\n%s",
++  "horizon.mods.version": "%s 版本不同。房主用 %s，本机用 %s，请切换到房主版本。",
++  "horizon.mods.unreadable": "房主无法读取本机的 .hmod 清单。请检查模组 ID、版本和数量，重启游戏后再加入。\n%s",
++  "nclr.direct.incompatible.game": "游戏版本或协议不同。房主用 %s（协议 %s），本机用 %s（协议 %s）。请切换到与房主相同的游戏版本。",
++  "nclr.direct.incompatible.legacy": "游戏版本或必需的 .hmod 不一致。房间未提供差异详情，请核对游戏版本和当前实例启用的双端模组及版本，调整后重启游戏再加入。",
++  "nclr.direct.incompatible.partial": "以下 .hmod 已加载，但房间预检清单未包含它们。预检最多发送 32 项，请与房主核对双方启用的双端模组。\n%s",
++  "nclr.direct.incompatible.registry": "无法确认双方的内容注册表一致。请核对游戏构建版本，并使用相同的 .hmod 文件，双方重启游戏后再联机。",
+   "nclr.protocol.auto": "自动",
+   "nclr.protocol.native": "原生 26.3",
+diff --git a/crates/horizon-client/src/game/network/remote/connection.rs b/crates/horizon-client/src/game/network/remote/connection.rs
+--- a/crates/horizon-client/src/game/network/remote/connection.rs
++++ b/crates/horizon-client/src/game/network/remote/connection.rs
+@@ -1025,4 +1025,5 @@ impl Game<'_> {
+                     reason,
+                     retry: None,
++                    mod_pages: None,
+                     lines: std::cell::Cell::new(1),
+                     back: horizon_client::multiplayer::DisconnectBack::after(single_player, realm),
+diff --git a/crates/horizon-client/src/game/network/remote/raw_ingress.rs b/crates/horizon-client/src/game/network/remote/raw_ingress.rs
+--- a/crates/horizon-client/src/game/network/remote/raw_ingress.rs
++++ b/crates/horizon-client/src/game/network/remote/raw_ingress.rs
+@@ -474,4 +474,14 @@ impl Game<'_> {
+                     let plan = self.last_server.ended(&reason, key.as_deref(), from_server);
+                     self.leave_server(Some(Text::literal(reason)))?;
++                    if matches!(
++                        key.as_deref(),
++                        Some("horizon.mods.mismatch" | "horizon.mods.unreadable")
++                    ) && let Some(title) = self.title.as_mut()
++                        && let horizon_client::title::Mode::Multiplayer(
++                            horizon_client::multiplayer::Screen::Disconnected { mod_pages, .. },
++                        ) = &mut title.mode
++                    {
++                        *mod_pages = Some(std::cell::Cell::new((0, 1)));
++                    }
+                     horizon_client::last_server::offer(self.title.as_mut(), plan);
+                     return Ok(());
+diff --git a/crates/horizon-client/src/lan/conn.rs b/crates/horizon-client/src/lan/conn.rs
+--- a/crates/horizon-client/src/lan/conn.rs
++++ b/crates/horizon-client/src/lan/conn.rs
+@@ -2639,5 +2639,7 @@ fn recv_within(c: &mut ConfigIo<'_>, left: &mut Duration) -> Result<(i32, Vec<u8
+ const PACK_DECLINED: i32 = 1;
+
+-fn mod_mismatch(difference: &horizon_protocol::mod_list::Difference) -> crate::text::Text {
++pub(crate) fn mod_mismatch(
++    difference: &horizon_protocol::mod_list::Difference,
++) -> crate::text::Text {
+     use crate::{lang::Language, text::Text};
+     // Vanilla has no Horizon keys. Keep English fallbacks on the wire, while a
+@@ -4494,4 +4496,23 @@ mod tests {
+         };
+         let reason = crate::lan::data::component_nbt(&mod_mismatch(&difference).component());
++        let zh = crate::lang::Language::load(&[], "zh_cn");
++        let chinese = horizon_protocol::text::plain(&reason, zh.map());
++        for part in [
++            ".hmod",
++            "请安装或启用",
++            "missing_8 1.0",
++            "请在本机停用",
++            "extra 2.0",
++            "changed 版本不同",
++            "房主用 3.0",
++            "本机用 2.9",
++            "重启游戏",
++        ] {
++            assert!(chinese.contains(part), "{part}: {chinese}");
++        }
++        let invalid = mod_list_unreadable(&horizon_protocol::Error::new("bad list"));
++        let tag = crate::lan::data::component_nbt(&invalid.component());
++        let unreadable = horizon_protocol::text::plain(&tag, zh.map());
++        assert!(unreadable.contains("无法读取") && unreadable.contains("bad list"));
+         let french = crate::lang::Language::load(&[], "fr_fr");
+         let text = horizon_protocol::text::plain(&reason, french.map());
+@@ -4711,4 +4732,7 @@ mod tests {
+                     .unwrap(),
+                 cfg::Clientbound::Disconnect(d) => {
++                    let zh = crate::lang::Language::load(&[], "zh_cn");
++                    let message = horizon_protocol::text::plain(&d.reason, zh.map());
++                    assert!(message.contains("请在本机停用") && message.contains("shared_extra 2.0"));
+                     assert!(
+                         horizon_protocol::text::plain(&d.reason, &Default::default())
+@@ -5080,4 +5104,7 @@ mod tests {
+                     assert!(text.contains("couldn't be read"));
+                     assert!(text.contains("trailing bytes"));
++                    let zh = crate::lang::Language::load(&[], "zh_cn");
++                    let message = horizon_protocol::text::plain(&d.reason, zh.map());
++                    assert!(message.contains("无法读取") && message.contains("trailing bytes"));
+                     break;
+                 }
+diff --git a/crates/horizon-client/src/multiplayer.rs b/crates/horizon-client/src/multiplayer.rs
+--- a/crates/horizon-client/src/multiplayer.rs
++++ b/crates/horizon-client/src/multiplayer.rs
+@@ -179,4 +179,6 @@ pub enum Screen {
+         /// The next attempt a hook planned (`last_server`), until it is cancelled.
+         retry: Option<horizon_hooks::Reconnect>,
++        /// Current page and page count for a mod refusal. Keep the full reason for narration.
++        mod_pages: Option<std::cell::Cell<(usize, usize)>>,
+         /// Wrapped reason lines, set by the last draw; the buttons sit below them.
+         lines: std::cell::Cell<usize>,
+@@ -373,4 +375,6 @@ impl Screen {
+ const REPORT_TO_SERVER: u8 = 61;
+ const OPEN_REPORT_DIR: u8 = 62;
++const MOD_PREV: u8 = 67;
++const MOD_NEXT: u8 = 68;
+ /// ConfirmLinkScreen's yes, copy and no.
+ const CONFIRM_LINK_YES: u8 = 63;
+@@ -1080,4 +1084,5 @@ impl Screen {
+                 back,
+                 lines,
++                mod_pages,
+                 report,
+                 bug_report,
+@@ -1101,5 +1106,23 @@ impl Screen {
+                     btn += 24.0;
+                 }
+-                v.push(b(half(w) - 100.0, btn, 200.0, &back.label(), true, 54));
++                if let Some(pages) = mod_pages
++                    && pages.get().1 > 1
++                {
++                    let (page, count) = pages.get();
++                    let width = (w - 76.0).clamp(120.0, 200.0);
++                    let left = half(w) - half(width);
++                    v.push(b(left - 34.0, btn, 30.0, "<", page > 0, MOD_PREV));
++                    v.push(b(left, btn, width, &back.label(), true, 54));
++                    v.push(b(
++                        left + width + 4.0,
++                        btn,
++                        30.0,
++                        ">",
++                        page + 1 < count,
++                        MOD_NEXT,
++                    ));
++                } else {
++                    v.push(b(half(w) - 100.0, btn, 200.0, &back.label(), true, 54));
++                }
+                 if retry.is_some() {
+                     v.push(b(
+@@ -1764,4 +1787,5 @@ impl Screen {
+                 retry,
+                 lines,
++                mod_pages,
+                 report,
+                 bug_report,
+@@ -1771,14 +1795,35 @@ impl Screen {
+                 // the player has now, not the one it was resolved in.
+                 let reason = reason_plain(reason);
+-                let wrapped = wrap(&reason, (w.ceil() - 50.0).max(1.0), atlas);
+-                lines.set(wrapped.len());
+-                let l = disconnected_layout(
+-                    h,
+-                    wrapped.len(),
+-                    retry.is_some(),
+-                    disconnected_extra_buttons(report, bug_report).len(),
+-                );
+-                centered(batch, &title.text(), l.title, rgba(170, 170, 170, 255));
+-                for (i, line) in wrapped.iter().enumerate() {
++                let width = (w.ceil() - 50.0).max(1.0);
++                let mut wrapped = wrap(&reason, width, atlas);
++                let extra = disconnected_extra_buttons(report, bug_report).len();
++                let mut heading = title.text();
++                let (start, rows) = if let Some(pages) = mod_pages {
++                    // An ID longer than a line can also occur before a version.
++                    wrapped = wrapped
++                        .into_iter()
++                        .flat_map(|line| {
++                            if HudBatch::text_width(atlas, &line) > width {
++                                wrap(&line, width, atlas)
++                            } else {
++                                vec![line]
++                            }
++                        })
++                        .collect();
++                    let rows = mod_page_rows(h, retry.is_some(), extra);
++                    let count = wrapped.len().div_ceil(rows).max(1);
++                    let page = pages.get().0.min(count - 1);
++                    pages.set((page, count));
++                    if count > 1 {
++                        heading = format!("{heading} ({}/{count})", page + 1);
++                    }
++                    (page * rows, rows.min(wrapped.len()))
++                } else {
++                    (0, wrapped.len())
++                };
++                lines.set(rows);
++                let l = disconnected_layout(h, rows, retry.is_some(), extra);
++                centered(batch, &heading, l.title, rgba(170, 170, 170, 255));
++                for (i, line) in wrapped.iter().skip(start).take(rows).enumerate() {
+                     centered(batch, line, l.message + i as f32 * 9.0, u32::MAX);
+                 }
+@@ -2137,4 +2182,19 @@ impl Screen {
+             ) => return Outcome::Back,
+             (Self::Disconnected { back, .. }, Some(54)) => return back.outcome(saves),
++            (
++                Self::Disconnected {
++                    mod_pages: Some(pages),
++                    ..
++                },
++                Some(id @ (MOD_PREV | MOD_NEXT)),
++            ) => {
++                let (page, count) = pages.get();
++                let next = if id == MOD_PREV {
++                    page.saturating_sub(1)
++                } else {
++                    (page + 1).min(count.saturating_sub(1))
++                };
++                pages.set((next, count));
++            }
+             (Self::Edit { .. } | Self::Direct { .. } | Self::Friend { .. }, Some(51 | 53 | 57)) => {
+                 return Outcome::Open(Box::new(Self::list(saves)));
+@@ -2618,4 +2678,10 @@ fn disconnected_extra_buttons(
+ }
+
++/// Leave room for the same title, padding and buttons as the disconnect layout.
++fn mod_page_rows(h: f32, retry: bool, extra: usize) -> usize {
++    let fixed = 29.0 + 20.0 + 24.0 * (1 + extra) as f32 + if retry { 37.0 } else { 0.0 };
++    ((h - fixed) / 9.0).floor().max(1.0) as usize
++}
++
+ /// `extra`: how many buttons sit above Back ([`disconnected_extra_buttons`]).
+ fn disconnected_layout(h: f32, lines: usize, retry: bool, extra: usize) -> DisconnectedLayout {
+@@ -2955,4 +3021,64 @@ mod tests {
+     }
+
++    #[test]
++    fn hmod_pages_keep_every_difference_and_back_on_screen() {
++        let atlas = HudAtlas::build(&horizon_assets::resource_source::ResourceSource::directory(
++            PathBuf::from("/nonexistent/horizon-test-resources"),
++        ))
++        .unwrap();
++        let reason = (0..80)
++            .map(|i| format!("mod_{i} 1.0"))
++            .collect::<Vec<_>>()
++            .join("\n");
++        let mut screen = Screen::Disconnected {
++            title: DisconnectTitle::Lost,
++            reason: Text::literal(&reason),
++            retry: None,
++            mod_pages: Some(std::cell::Cell::new((0, 1))),
++            lines: std::cell::Cell::new(1),
++            back: DisconnectBack::ServerList,
++            report: None,
++            bug_report: None,
++        };
++        let draw = |screen: &Screen| {
++            let mut batch = HudBatch::scratch([640, 480]);
++            screen.draw(
++                &atlas,
++                &mut batch,
++                &mut Default::default(),
++                Instant::now(),
++                (0.0, 0.0),
++                false,
++                &mut |_, _| {},
++                None,
++            );
++            (batch.width, batch.height)
++        };
++        let (w, h) = draw(&screen);
++        let count = 80usize.div_ceil(mod_page_rows(h, false, 0));
++        assert!(count > 1);
++        for i in 0..count {
++            let buttons = screen.buttons(w, h);
++            assert_eq!(buttons.len(), 3);
++            assert_eq!((buttons[0].5, buttons[0].4), (MOD_PREV, i != 0));
++            assert_eq!((buttons[2].5, buttons[2].4), (MOD_NEXT, i + 1 < count));
++            assert_eq!(buttons[1].5, 54);
++            assert!(buttons.iter().all(|b| b.1 >= 0.0 && b.1 + 20.0 <= h));
++            screen.click(Some(MOD_NEXT), 0.0, 0.0, (w, h), Path::new("."));
++            draw(&screen);
++        }
++        screen.click(Some(MOD_PREV), 0.0, 0.0, (w, h), Path::new("."));
++        let Screen::Disconnected {
++            mod_pages: Some(pages),
++            reason: text,
++            ..
++        } = &screen
++        else {
++            panic!("leaving the page must not disconnect again");
++        };
++        assert_eq!(pages.get(), (count - 2, count));
++        assert_eq!(reason_plain(text), reason);
++    }
++
+     #[test]
+     fn screens_lay_out_on_whole_gui_pixels_at_any_window_size() {
+@@ -2985,4 +3111,5 @@ mod tests {
+             reason: Text::empty(),
+             retry: None,
++            mod_pages: None,
+             lines: std::cell::Cell::new(1),
+             back: DisconnectBack::ServerList,
+@@ -3534,4 +3661,5 @@ mod tests {
+             reason: Text::literal("Disconnected"),
+             retry: None,
++            mod_pages: None,
+             lines: std::cell::Cell::new(1),
+             back,
+@@ -3572,4 +3700,5 @@ mod tests {
+             reason: Text::literal("Network Protocol Error"),
+             retry: None,
++            mod_pages: None,
+             lines: std::cell::Cell::new(1),
+             back: DisconnectBack::ServerList,
+@@ -3626,4 +3755,5 @@ mod tests {
+             reason,
+             retry: None,
++            mod_pages: None,
+             lines: std::cell::Cell::new(1),
+             back: DisconnectBack::ServerList,
+@@ -3656,4 +3786,5 @@ mod tests {
+             reason: Text::literal("Disconnected"),
+             retry: None,
++            mod_pages: None,
+             lines: std::cell::Cell::new(1),
+             back,
+@@ -3705,4 +3836,5 @@ mod tests {
+                 reason: Text::translate("mymod.kicked", &[]),
+                 retry: None,
++                mod_pages: None,
+                 lines: std::cell::Cell::new(1),
+                 back: DisconnectBack::ServerList,
+@@ -3718,4 +3850,5 @@ mod tests {
+                 reason: Text::literal("You were kicked"),
+                 retry: None,
++                mod_pages: None,
+                 lines: std::cell::Cell::new(1),
+                 back: DisconnectBack::ServerList,
+@@ -3759,4 +3892,5 @@ mod tests {
+                     reason: Text::literal("Server is full"),
+                     retry: None,
++                    mod_pages: None,
+                     lines: std::cell::Cell::new(1),
+                     back: DisconnectBack::ServerList,
+@@ -3822,4 +3956,5 @@ mod tests {
+                 reason,
+                 retry: None,
++                mod_pages: None,
+                 lines: std::cell::Cell::new(1),
+                 back: DisconnectBack::ServerList,
+diff --git a/crates/horizon-client/src/net.rs b/crates/horizon-client/src/net.rs
+--- a/crates/horizon-client/src/net.rs
++++ b/crates/horizon-client/src/net.rs
+@@ -1049,9 +1049,98 @@ pub fn direct_version() -> hzr_p2p::Version {
+ }
+
++/// Signalling knows only the host's unmet requirements. Compare those with
++/// the full local session, never with just the first 32 advertised entries.
++fn friend_refusal(
++    error: hzr_p2p::JoinError,
++    lang: &Language,
++    local: &[horizon_protocol::mod_list::Entry],
++) -> Reason {
++    use horizon_protocol::mod_list::{self, Entry, Side};
++    use hzr_p2p::{JoinError, Mismatch};
++    let detail = match error {
++        JoinError::Message(text) => return Reason::plain(text),
++        JoinError::Incompatible(None) => {
++            return Reason::keyed("nclr.direct.incompatible.legacy", lang);
++        }
++        JoinError::Incompatible(Some(detail)) => detail,
++    };
++    match detail {
++        Mismatch::Game { game, protocol } => {
++            let mut reason = Reason::keyed("nclr.direct.incompatible.game", lang);
++            reason.text = horizon_protocol::text::format_java(
++                &reason.text,
++                &[
++                    game,
++                    protocol.to_string(),
++                    horizon_protocol::GAME_VERSION.to_owned(),
++                    PROTOCOL_VERSION.to_string(),
++                ],
++            );
++            reason
++        }
++        Mismatch::Hmods { required } => {
++            // Only validated id:version pairs reach this point.
++            let host: Vec<_> = required
++                .iter()
++                .filter_map(|s| s.split_once(':'))
++                .map(|(id, version)| Entry {
++                    id: id.into(),
++                    version: version.into(),
++                    side: Side::Both,
++                })
++                .collect();
++            // Restrict both sides to the named requirements. Anything else
++            // could be a matching mod or an extra, which only the game can tell.
++            let matching: Vec<_> = local
++                .iter()
++                .filter(|m| m.side == Side::Both && host.iter().any(|h| h.id == m.id))
++                .cloned()
++                .collect();
++            let diff = mod_list::compare(&host, &matching);
++            let omitted: Vec<_> = host
++                .iter()
++                .filter(|m| matching.contains(m))
++                .map(|m| format!("{} {}", m.id, m.version))
++                .collect();
++            let mut text = Vec::new();
++            if !diff.is_empty() {
++                let component = crate::lan::conn::mod_mismatch(&diff);
++                text.push(json_text(&component.component_view(), lang));
++            }
++            if !omitted.is_empty() {
++                text.push(
++                    Reason::keyed_arg(
++                        "nclr.direct.incompatible.partial",
++                        lang,
++                        &omitted.join("\n"),
++                    )
++                    .text,
++                );
++            }
++            Reason {
++                key: Some("horizon.mods.mismatch".into()),
++                ..Reason::plain(text.join("\n"))
++            }
++        }
++    }
++}
++
++fn friend_configuration_error(reason: Reason, address: &str, lang: &Language) -> Reason {
++    if address.starts_with(FRIEND) && reason.text == crate::content_identity::MISMATCH {
++        Reason::keyed("nclr.direct.incompatible.registry", lang)
++    } else {
++        reason
++    }
++}
++
+ /// Called on horizon-net. A dropped ingress consumer cancels an outstanding approval.
+-fn join_friend(code: &str, name: &str, send: &ingress::Producer<Event>)
+-    -> Result<(String, u16, Vec<u8>), Reason> {
++fn join_friend(
++    code: &str,
++    name: &str,
++    send: &ingress::Producer<Event>,
++    lang: &Language,
++) -> Result<(String, u16, Vec<u8>), Reason> {
+     let mut last = String::new();
+-    let opened = hzr_p2p::join(code, name, direct_version(), |text| {
++    let opened = hzr_p2p::join_detailed(code, name, direct_version(), |text| {
+         if last == text {
+             return send.prepare(Event::Status(String::new())).is_ok();
+@@ -1059,5 +1148,6 @@ fn join_friend(code: &str, name: &str, send: &ingress::Producer<Event>)
+         last = text.to_owned();
+         send.send(Event::Status(last.clone())).is_ok()
+-    }).map_err(|e| Reason::plain(e.to_owned()))?;
++    })
++    .map_err(|e| friend_refusal(e, lang, &horizon_protocol::mod_list::local()))?;
+     status(send, "正在加入世界");
+     Ok(("127.0.0.1".to_owned(), opened.port, opened.token))
+@@ -1409,5 +1499,5 @@ fn login_once(
+     } else {
+         let (host, port, token) = match address.strip_prefix(FRIEND) {
+-            Some(code) => join_friend(code, name, send)?,
++            Some(code) => join_friend(code, name, send, lang)?,
+             None => {
+                 let target = if lan {
+@@ -1746,5 +1836,6 @@ fn run(
+         payloads,
+         true,
+-    )?;
++    )
++    .map_err(|reason| friend_configuration_error(reason, address, lang))?;
+     deliver(
+         send,
+@@ -2977,4 +3068,107 @@ fn lan_target(address: &str) -> Option<(String, u16)> {
+ #[cfg(test)]
+ mod tests {
++    #[test]
++    fn hmod_precheck_uses_loaded_versions_and_never_infers_extras() {
++        use horizon_protocol::mod_list::{Entry, Side};
++        use hzr_p2p::{JoinError, Mismatch};
++        let zh = crate::lang::Language::load(&[], "zh_cn");
++        let entry = |id: String, version: &str, side| Entry {
++            id,
++            version: version.into(),
++            side,
++        };
++        let mut local: Vec<_> = (0..32)
++            .map(|i| entry(format!("other_{i}"), "1", Side::Both))
++            .collect();
++        local.extend([
++            entry("ruby".into(), "1.0+build.1", Side::Both),
++            entry("hud".into(), "private", Side::Client),
++            entry("zoo".into(), "2", Side::Both),
++        ]);
++        let refusal = |required: &[&str]| {
++            let detail = Mismatch::Hmods {
++                required: required.iter().map(|s| (*s).to_owned()).collect(),
++            };
++            assert!(detail.valid());
++            friend_refusal(JoinError::Incompatible(Some(detail)), zh.map(), &local)
++        };
++        let reason = refusal(&["ruby:1.0+build.2", "absent:3", "hud:4", "zoo:2"]);
++        let host = [entry("ruby".into(), "1.0+build.2", Side::Both)];
++        let difference = horizon_protocol::mod_list::compare(&host, &local);
++        let text = crate::lan::conn::mod_mismatch(&difference);
++        let tag = crate::lan::data::component_nbt(&text.component());
++        let full = Reason::tag(&tag, zh.map());
++        assert_eq!(full.key.as_deref(), Some("horizon.mods.mismatch"));
++        assert!(full.text.contains("请在本机停用") && full.text.contains("other_31 1"));
++        assert!(!full.text.contains("private"));
++        assert_eq!(reason.key.as_deref(), Some("horizon.mods.mismatch"));
++        for part in [
++            "请安装或启用",
++            "absent 3",
++            "hud 4",
++            "ruby 版本不同",
++            "房主用 1.0+build.2",
++            "本机用 1.0+build.1",
++            "重启游戏",
++            "32 项",
++            "zoo 2",
++        ] {
++            assert!(reason.text.contains(part), "{part}: {}", reason.text);
++        }
++        for part in ["private", "other_", "请在本机停用", "%s"] {
++            assert!(!reason.text.contains(part), "{}", reason.text);
++        }
++        assert!(!refusal(&["zoo:2"]).text.contains("请安装或启用"));
++        assert!(!crate::reconnect::allowed(
++            &reason.text,
++            reason.key.as_deref(),
++            false
++        ));
++    }
++
++    #[test]
++    fn hmod_game_registry_and_legacy_refusals_are_distinct() {
++        use hzr_p2p::{JoinError, Mismatch};
++        let zh = crate::lang::Language::load(&[], "zh_cn");
++        let game = friend_refusal(
++            JoinError::Incompatible(Some(Mismatch::Game {
++                game: "26.2".into(),
++                protocol: 776,
++            })),
++            zh.map(),
++            &[],
++        );
++        assert!(game.text.contains("26.2") && game.text.contains("776"));
++        assert!(game.text.contains(horizon_protocol::GAME_VERSION));
++        assert!(game.text.contains(&PROTOCOL_VERSION.to_string()));
++        assert!(!game.text.contains(".hmod"));
++        let legacy = friend_refusal(JoinError::Incompatible(None), zh.map(), &[]);
++        assert!(legacy.text.contains("未提供差异详情") && legacy.text.contains(".hmod"));
++        let registry = |address| {
++            friend_configuration_error(
++                Reason::plain(crate::content_identity::MISMATCH),
++                address,
++                zh.map(),
++            )
++        };
++        let friend = registry(FRIEND);
++        assert!(friend.text.contains("注册表") && friend.text.contains(".hmod 文件"));
++        assert_eq!(
++            registry("example.org").text,
++            crate::content_identity::MISMATCH
++        );
++        for refusal in [game, friend, legacy] {
++            assert!(!crate::reconnect::allowed(
++                &refusal.text,
++                refusal.key.as_deref(),
++                false
++            ));
++        }
++        assert_eq!(
++            friend_refusal(JoinError::Message("房间已满"), zh.map(), &[]).text,
++            "房间已满"
++        );
++    }
++
+     #[test]
+     fn a_lan_join_takes_only_an_ip_and_a_port() {
+diff --git a/crates/horizon-client/src/reconnect.rs b/crates/horizon-client/src/reconnect.rs
+--- a/crates/horizon-client/src/reconnect.rs
++++ b/crates/horizon-client/src/reconnect.rs
+@@ -80,5 +80,5 @@ fn classified_key(key: &str) -> Option<bool> {
+     // Horizon's own refusals: never. Shutdowns, timeouts, a full server, a
+     // slow login and the session servers being down: retry.
+-    const NEVER: [&str; 18] = [
++    const NEVER: [&str; 21] = [
+         "multiplayer.disconnect.banned",
+         "multiplayer.disconnect.ip_banned",
+@@ -96,4 +96,7 @@ fn classified_key(key: &str) -> Option<bool> {
+         "horizon.multiplayer.invalid_address",
+         "nclr.protocol.incompatible",
++        "nclr.direct.incompatible.",
++        "horizon.mods.mismatch",
++        "horizon.mods.unreadable",
+         "horizon.multiplayer.incoming_too_large",
+         "horizon.multiplayer.peer_state_too_large",
+diff --git a/crates/horizon-client/src/title.rs b/crates/horizon-client/src/title.rs
+--- a/crates/horizon-client/src/title.rs
++++ b/crates/horizon-client/src/title.rs
+@@ -5550,4 +5550,5 @@ mod classic_tests {
+             reason: Text::empty(),
+             retry: None,
++            mod_pages: None,
+             lines: std::cell::Cell::new(1),
+             back: crate::multiplayer::DisconnectBack::SinglePlayer,
+diff --git a/crates/horizon-client/src/title/tests.rs b/crates/horizon-client/src/title/tests.rs
+--- a/crates/horizon-client/src/title/tests.rs
++++ b/crates/horizon-client/src/title/tests.rs
+@@ -408,4 +408,5 @@ fn a_gated_title_asks_for_realms_after_a_realm_disconnect() {
+         reason: Text::empty(),
+         retry: None,
++        mod_pages: None,
+         lines: std::cell::Cell::new(1),
+         back: crate::multiplayer::DisconnectBack::Realms,
+@@ -3373,4 +3374,5 @@ fn the_multiplayer_screens_have_their_own_ids() {
+             reason: Text::empty(),
+             retry: None,
++            mod_pages: None,
+             lines: std::cell::Cell::new(1),
+             back: crate::multiplayer::DisconnectBack::ServerList,
+diff --git a/crates/horizon-protocol/src/mod_list.rs b/crates/horizon-protocol/src/mod_list.rs
+--- a/crates/horizon-protocol/src/mod_list.rs
++++ b/crates/horizon-protocol/src/mod_list.rs
+@@ -6,5 +6,5 @@ use crate::{
+     buf::{Reader, Writer},
+ };
+-use std::sync::OnceLock;
++use horizon_core::session::Slot;
+
+ /// The custom payload channel, both ways.
+@@ -35,8 +35,7 @@ pub struct Entry {
+ }
+
+-/// The mods this game has on, set once when they load (`game/modding/mods/mod.rs`), like
+-/// the registries they fill, and read when a connection is set up, whatever
+-/// side of it this game is.
+-static LOCAL: OnceLock<Vec<Entry>> = OnceLock::new();
++/// Publish once alongside the registries. Returning to the iOS launcher ends
++/// this session even though the next game starts in the same process.
++static LOCAL: Slot<Vec<Entry>> = Slot::new();
+
+ /// Sets the mods this game has on; false when they were set already (a pack
+@@ -54,5 +53,5 @@ pub fn is_set() -> bool {
+ /// The mods this game has on, by id.
+ pub fn local() -> Vec<Entry> {
+-    LOCAL.get().cloned().unwrap_or_default()
++    LOCAL.get().as_deref().cloned().unwrap_or_default()
+ }
+
+diff --git a/crates/horizon-protocol/tests/mod_list_session.rs b/crates/horizon-protocol/tests/mod_list_session.rs
+new file mode 100644
+--- /dev/null
++++ b/crates/horizon-protocol/tests/mod_list_session.rs
+@@ -0,0 +1,27 @@
++//! A separate test binary owns the process-wide game session boundary.
++use horizon_core::session::finish;
++use horizon_protocol::mod_list::{self, Entry, Side};
++
++#[test]
++fn announcement_survives_pack_reload_but_not_return_to_launcher() {
++    let shared = |version: &str| Entry {
++        id: "shared".into(),
++        version: version.into(),
++        side: Side::Both,
++    };
++    for current in [vec![], vec![shared("1")], vec![shared("2")], vec![]] {
++        assert!(!mod_list::is_set());
++        assert!(mod_list::local().is_empty());
++        assert!(mod_list::set_local(current.clone()));
++        assert!(mod_list::is_set());
++        assert!(!mod_list::set_local(vec![shared("reload")]));
++        let announced = mod_list::local();
++        assert_eq!(announced, current);
++        assert_eq!(
++            mod_list::decode(&mod_list::encode(&announced)).unwrap(),
++            current
++        );
++        finish();
++        assert_eq!(announced, current);
++    }
++}

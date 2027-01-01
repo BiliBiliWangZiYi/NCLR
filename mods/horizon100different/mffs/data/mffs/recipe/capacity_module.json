@@ -1,0 +1,15 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "FBF"
+  ],
+  "key": {
+    "B": "mffs:battery",
+    "F": "mffs:focus_matrix"
+  },
+  "result": {
+    "count": 2,
+    "id": "mffs:capacity_module"
+  }
+}

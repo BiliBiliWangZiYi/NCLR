@@ -1,0 +1,16 @@
+id = "galaxy_physics"
+name = "Galaxy Physics"
+version = "0.1.0"
+description = "玩家布娃娃：死亡时生成布娃娃，服务端权威模拟，与世界方块碰撞并渲染"
+authors = ["GalaxyProLine"]
+# 许可：Apache-2.0。
+# 说明：只有这个 Horizon 原生版采用 Apache-2.0；同库的原 Fabric 模组仍为
+# 保留所有权利（ARR），两者互不影响。原 Java 库 fabric.mod.json 里写的 MIT 已过时。
+license = "Apache-2.0"
+license_url = "https://www.apache.org/licenses/LICENSE-2.0"
+# 内容 API 契约，Horizon 要求精确等于 "0.2"。
+api = "0.2"
+# 两端都要装：服务端做权威模拟并广播快照，客户端只收快照并渲染。
+side = "both"
+# Horizon 要求内容 mod 的 capabilities 恰为这一项（不表示本 mod 真会注册方块）。
+capabilities = ["registries"]

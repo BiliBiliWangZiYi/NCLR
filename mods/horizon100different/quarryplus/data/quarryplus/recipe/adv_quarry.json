@@ -1,0 +1,21 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "key": {
+    "d": "#c:storage_blocks/diamond",
+    "e": "#c:storage_blocks/emerald",
+    "h": "minecraft:dragon_head",
+    "i": "minecraft:ender_eye",
+    "q": "quarryplus:quarry",
+    "s": "#c:nether_stars"
+  },
+  "pattern": [
+    "dhd",
+    "qsq",
+    "eie"
+  ],
+  "result": {
+    "count": 1,
+    "id": "quarryplus:adv_quarry"
+  }
+}

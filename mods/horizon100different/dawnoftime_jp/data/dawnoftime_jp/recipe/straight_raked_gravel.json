@@ -1,0 +1,13 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "iii"
+  ],
+  "key": {
+    "i": "minecraft:gravel"
+  },
+  "result": {
+    "count": 3,
+    "id": "dawnoftime_jp:straight_raked_gravel"
+  }
+}

@@ -1,0 +1,19 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "key": {
+    "C": "minecraft:copper_ingot",
+    "L": "minecraft:redstone_lamp",
+    "N": "minecraft:iron_nugget",
+    "R": "minecraft:redstone"
+  },
+  "pattern": [
+    "NLN",
+    "NRN",
+    "NCN"
+  ],
+  "result": {
+    "count": 1,
+    "id": "refurbished_furniture:television_remote"
+  }
+}

@@ -1,0 +1,37 @@
+{
+	"format_version": "1.21.11",
+	"credit": "Made with Blockbench",
+	"parent": "minecraft:block/block",
+	"textures": {
+		"1": "simulatedcoasters:block/rivet/rivet",
+		"particle": "simulatedcoasters:block/rivet/rivet"
+	},
+	"elements": [
+		{
+			"from": [3.125, 15, 3.125],
+			"to": [12.875, 17, 12.875],
+			"rotation": {"angle": 0, "axis": "y", "origin": [0, 1, 0]},
+			"faces": {
+				"north": {"uv": [0, 10, 9.75, 12], "texture": "#1"},
+				"east": {"uv": [0.125, 10, 9.875, 12], "texture": "#1"},
+				"south": {"uv": [0.125, 10, 9.875, 12], "texture": "#1"},
+				"west": {"uv": [0.125, 10, 9.875, 12], "texture": "#1"},
+				"up": {"uv": [0, 0, 10, 10], "texture": "#1", "cullface": "up"},
+				"down": {"uv": [0, 0, 10, 10], "texture": "#1"}
+			}
+		},
+		{
+			"from": [6, 9, 6],
+			"to": [10, 15, 10],
+			"rotation": {"angle": 0, "axis": "y", "origin": [7, 10, 7]},
+			"faces": {
+				"north": {"uv": [4, 12, 10, 16], "rotation": 90, "texture": "#1"},
+				"east": {"uv": [12, 4, 16, 10], "texture": "#1"},
+				"south": {"uv": [4, 12, 10, 16], "rotation": 90, "texture": "#1"},
+				"west": {"uv": [12, 4, 16, 10], "texture": "#1"},
+				"up": {"uv": [12, 12, 16, 16], "texture": "#1"},
+				"down": {"uv": [12, 12, 16, 16], "texture": "#1"}
+			}
+		}
+	]
+}

@@ -1,0 +1,14 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "##",
+    "##"
+  ],
+  "key": {
+    "#": "productivetrees:foggy_blast_log"
+  },
+  "result": {
+    "id": "productivetrees:foggy_blast_wood",
+    "count": 3
+  }
+}

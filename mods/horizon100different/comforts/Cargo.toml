@@ -1,0 +1,9 @@
+[package]
+name = "port-comforts"
+version = "0.2.14"
+license = "LGPL-3.0-or-later"
+edition = "2024"
+publish = false
+
+[dependencies]
+horizon-mod-api = { path = "../../../crates/horizon-mod-api" }

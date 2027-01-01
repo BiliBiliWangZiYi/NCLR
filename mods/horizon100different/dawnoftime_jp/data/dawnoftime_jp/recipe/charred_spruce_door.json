@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "III",
+    "iii",
+    "III"
+  ],
+  "key": {
+    "I": "dawnoftime_jp:charred_spruce_planks",
+    "i": "minecraft:iron_ingot"
+  },
+  "result": {
+    "count": 6,
+    "id": "dawnoftime_jp:charred_spruce_door"
+  }
+}

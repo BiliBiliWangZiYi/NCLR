@@ -1,0 +1,20 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "group": "stevescarts",
+  "pattern": [
+    "#I#",
+    "XRX",
+    "PIP"
+  ],
+  "key": {
+    "X": "stevescarts:component_advanced_pcb",
+    "#": "stevescarts:component_advanced_solar_panel",
+    "P": "minecraft:piston",
+    "R": "minecraft:redstone",
+    "I": "minecraft:iron_ingot"
+  },
+  "result": {
+    "id": "stevescarts:module_compact_solar_engine"
+  }
+}

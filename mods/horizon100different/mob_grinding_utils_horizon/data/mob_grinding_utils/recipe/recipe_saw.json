@@ -1,0 +1,20 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "SDS",
+    "VRV",
+    "DID"
+  ],
+  "key": {
+    "S": "minecraft:iron_sword",
+    "D": "#c:gems/diamond",
+    "V": "mob_grinding_utils:spikes",
+    "R": "#c:storage_blocks/redstone",
+    "I": "#c:storage_blocks/iron"
+  },
+  "result": {
+    "id": "mob_grinding_utils:saw",
+    "count": 1
+  }
+}

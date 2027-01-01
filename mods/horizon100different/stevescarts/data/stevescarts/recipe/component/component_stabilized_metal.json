@@ -1,0 +1,19 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "group": "stevescarts",
+  "pattern": [
+    "#M#",
+    "###",
+    "XXX"
+  ],
+  "key": {
+    "X": "stevescarts:component_refined_hardener",
+    "#": "minecraft:iron_ingot",
+    "M": "stevescarts:component_hardened_mesh"
+  },
+  "result": {
+    "id": "stevescarts:component_stabilized_metal",
+    "count": 5
+  }
+}

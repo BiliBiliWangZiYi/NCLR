@@ -1,0 +1,7 @@
+{
+  "parent": "minecraft:block/cube_column",
+  "textures": {
+    "end": "immersiveengineering:block/barrel_metal_top",
+    "side": "immersiveengineering:block/sheetmetal_iron"
+  }
+}

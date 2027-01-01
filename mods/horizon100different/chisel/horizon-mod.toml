@@ -1,0 +1,41 @@
+license = "GPL-2.0-only"
+# Chisel Reborn for Horizon — sixty-five block families (andesite, blackstone, nether_brick,
+# white_wool, black_wool, blue_wool, brown_wool, cyan_wool, green_wool, gray_wool,
+# light_blue_wool, light_gray_wool, lime_wool, magenta_wool, orange_wool, pink_wool, purple_wool,
+# red_wool, yellow_wool, lapis_block, diamond_block, dirt, acacia_planks, birch_planks,
+# crimson_planks, dark_oak_planks, emerald_block, gold_block, jungle_planks, oak_planks,
+# spruce_planks, iron_block, glass, redstone_block, black_concrete, blue_concrete, brown_concrete,
+# bricks, cobblestone, cyan_concrete, diorite, end_stone, glowstone, granite, gray_concrete, green_concrete,
+# ice, light_blue_concrete, light_gray_concrete, lime_concrete, magenta_concrete, orange_concrete,
+# pink_concrete, prismarine, purple_concrete, purpur, quartz, red_concrete, white_concrete,
+# yellow_concrete, coal_block, stone, sandstone, red_sandstone and deepslate) and the chisel,
+# one flat
+# SDK package (mod API 0.2).
+#
+# Migrated 2026-11-18 from the retired `.hnmod` container (Horizon's mod-API merge #16941, launcher
+# >= 0.2.70; PR #17992). One file now carries both halves: `assets/` + `data/` are the carried
+# content (the andesite family's 32 variants, the blackstone family's pillar, and the chisel item)
+# and `src/` is the port's code (the family tables and the left-click conversion).
+# `src/runtime.rs` carried over byte-identical at 0.2.0 and gained the blackstone family at 0.2.2
+# (the andesite table and the walk itself are unchanged).
+#
+# Licence: GPL-2.0-only, read from the jar's `META-INF/neoforge.mods.toml` (`modLicense = "GPLv2"`);
+# rank 1, copyleft — publishable under the same licence with its complete corresponding source.
+# `LICENSE` and `LICENSE-NOTICE.md` travel inside the package. Local-only until the maintainer
+# approves publishing (ARCHITECTURE.md section 8).
+id = "chisel"
+name = "Chisel Reborn"
+# The port's own version, not the original mod's 2.0.1: a resubmission is always a new version
+# (the retired .hnmod bundle was 0.1.0).
+version = "0.2.70"
+description = """The andesite family of Chisel Reborn (all 32 of its variants), the blackstone family (its pillar), the nether_brick family (mosaic, pillar and slant), the white_wool family (legacy and llama), the black_wool family (legacy and llama), the blue_wool family (legacy and llama), the brown_wool family (legacy and llama), the cyan_wool family (legacy and llama), the green_wool family (legacy and llama), the gray_wool family (legacy and llama), the light_blue_wool family (legacy and llama), the light_gray_wool family (legacy and llama), the lime_wool family (legacy and llama), the magenta_wool family (legacy and llama), the orange_wool family (legacy and llama), the pink_wool family (legacy and llama), the purple_wool family (legacy and llama), the red_wool family (legacy and llama), the yellow_wool family (legacy and llama), the lapis_block family (nine styles), the diamond_block family (twelve styles), the dirt family (twelve styles), the acacia_planks family (fourteen styles), the birch_planks family (fourteen styles), the crimson_planks family (fourteen styles), the dark_oak_planks family (fourteen styles), the emerald_block family (fourteen styles), the gold_block family (fourteen styles), the jungle_planks family (fourteen styles), the oak_planks family (fourteen styles), the spruce_planks family (fourteen styles), the iron_block family (fifteen styles), the glass family (nineteen styles), the redstone_block family (twenty-seven styles), the black_concrete family (thirty-two styles), the blue_concrete family (thirty-two styles), the brown_concrete family (thirty-two styles), the bricks family (thirty-two styles), the cobblestone family (thirty-two styles), the cyan_concrete family (thirty-two styles), the diorite family (thirty-two styles), the end_stone family (thirty-two styles), the glowstone family (thirty-two styles), the granite family (thirty-two styles), the gray_concrete family (thirty-two styles), the green_concrete family (thirty-two styles), the ice family (thirty-two styles, translucent like the vanilla ice they copy), the light_blue_concrete family (thirty-two styles), the light_gray_concrete family (thirty-two styles), the lime_concrete family (thirty-two styles), the magenta_concrete family (thirty-two styles), the orange_concrete family (thirty-two styles), the pink_concrete family (thirty-two styles), the prismarine family (thirty-two styles), the purple_concrete family (thirty-two styles), the purpur family (thirty-two styles, on the purpur_block base `EzReg` special-cases, with vanilla purpur_block and purpur_pillar in its group), the quartz family (thirty-two styles, on the quartz_block base `EzReg` special-cases, with the five vanilla quartz forms in its group) the red_concrete family (thirty-two styles), the white_concrete family (thirty-two styles), the yellow_concrete family (thirty-two styles) the coal_block family (thirty-three styles) the stone family (thirty-five styles, on the `minecraft:stone` base, with six vanilla stone forms in its group) the sandstone family (thirty-five styles, on the `minecraft:sandstone` base, with four vanilla sandstone forms in its group) and the red_sandstone family (thirty-five styles, on the `minecraft:red_sandstone` base, with four vanilla red-sandstone forms in its group), and the deepslate family (thirty-five styles, on the `minecraft:deepslate` base, with seven vanilla deepslate forms in its group), and the chisel that converts a placed block into the next member of its own family or into the block it carries. Left-click a block with the chisel in hand and it is not mined: it becomes the next variant in the registration order (for andesite: vanilla andesite, polished andesite, then array, braid, ... and back to vanilla; for blackstone: blackstone, polished blackstone, chiseled, the brick forms, then the chisel pillar and back), always written as its default state, so a conversion into pillar or twist lands on axis=y. Put a block inside the chisel in your inventory and it stops walking: every block of that material becomes the carried block, and a block of another material is left alone. A block outside every carried family is left alone and is still not mined. This port carries all 65 material families (andesite, blackstone, nether_brick, white_wool, black_wool, blue_wool, brown_wool, cyan_wool, green_wool, gray_wool, light_blue_wool, light_gray_wool, lime_wool, magenta_wool, orange_wool, pink_wool, purple_wool, red_wool, yellow_wool, lapis_block, diamond_block, dirt, acacia_planks, birch_planks, crimson_planks, dark_oak_planks, emerald_block, gold_block, jungle_planks, oak_planks, spruce_planks, iron_block, glass, redstone_block, black_concrete, blue_concrete, brown_concrete, bricks, cobblestone, cyan_concrete, diorite, end_stone, glowstone, granite, gray_concrete, green_concrete, ice, light_blue_concrete, light_gray_concrete, lime_concrete, magenta_concrete, orange_concrete, pink_concrete, prismarine, purple_concrete, purpur, quartz, red_concrete, white_concrete, yellow_concrete, coal_block, stone, sandstone and deepslate); the 1.21.1 custom GUI and the connected textures are not ported yet. A conversion plays the mod's own chisel sound event (assets/chisel/sounds.json and its ogg carry it).""""
+authors = ["Chisel Reborn: matthewperiut", "original Chisel: ttterrag1098 and contributors"]
+# A native mod: Rust in src/, compiled by the launcher against the game build [native] pins, beside
+# the carried assets/ and data/. The id is the resource namespace and the only identity.
+api = "0.2"
+# The installation side, not the hook's: an integrated server belongs to the client installation,
+# so a single-player world or a LAN host needs both.
+side = "both"
+# The one shared value every manifest carries ("May add blocks, items, mob effects and entity
+# types"). This package carries 32 blocks and an item, so the claim is real.
+capabilities = ["registries"]

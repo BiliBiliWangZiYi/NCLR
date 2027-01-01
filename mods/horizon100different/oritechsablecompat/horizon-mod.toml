@@ -1,0 +1,10 @@
+license = "MIT"
+id = "oritechsablecompat"
+name = "Oritech-Sable Compat"
+version = "0.2.0-alpha.1"
+description = "Unofficial Horizon port of Oritech-Sable Compat (MIT) by mallowwww. Clean-room Rust port of all 9 Oritech/Sable cross-mod compatibility algorithms (pose projection, sound attenuation/cooldown, laser raycast/energy, pipe interact direction, multiblock preview outlines, nuke/reactor blast projection, sublevel assembly fixup planning), runtime sublevel plot registry, sound/explosion compat hooks, and diagnostic commands."
+authors = ["mallowwww (Oritech-Sable Compat)", "Dawnforger (Horizon port)"]
+api = "0.2"
+side = "both"
+capabilities = ["registries"]
+namespaces = []

@@ -1,0 +1,7 @@
+Create: Coasters Simulated Horizon Port
+Original mod: Create: Coasters Simulated (simulatedcoasters 0.1.5)
+Authors: silvergold (original mod), Dawnforger (Horizon port)
+License: MIT
+Asset policy: PERMISSIVE_EXTRACT
+Source jar: simulatedcoasters-0.1.5.jar (assets/simulatedcoasters textures, models, blockstates, sounds, lang, particles; data/simulatedcoasters loot_table & data/minecraft tags).
+Note: No upstream LICENSE file was bundled inside simulatedcoasters-0.1.5.jar; MIT license is declared in META-INF/neoforge.mods.toml.

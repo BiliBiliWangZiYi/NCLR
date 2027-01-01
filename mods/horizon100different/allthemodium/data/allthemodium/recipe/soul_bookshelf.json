@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "group": "allthemodium",
+  "pattern": [
+    "aaa",
+    "bbb",
+    "aaa"
+  ],
+  "key": {
+    "a": "allthemodium:soul_planks",
+    "b": "minecraft:book"
+  },
+  "result": {
+    "id": "allthemodium:soul_bookshelf",
+    "count": 1
+  }
+}

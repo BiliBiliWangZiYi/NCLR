@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "M M",
+    "PPP",
+    "C C"
+  ],
+  "key": {
+    "M": "minecraft:map",
+    "P": "minecraft:oak_planks",
+    "C": "minecraft:copper_ingot"
+  },
+  "result": {
+    "id": "createthrusters_bundled:advanced_navigation_table",
+    "count": 1
+  }
+}

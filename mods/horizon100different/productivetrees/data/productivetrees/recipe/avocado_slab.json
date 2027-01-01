@@ -1,0 +1,13 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "###"
+  ],
+  "key": {
+    "#": "productivetrees:avocado_planks"
+  },
+  "result": {
+    "id": "productivetrees:avocado_slab",
+    "count": 6
+  }
+}

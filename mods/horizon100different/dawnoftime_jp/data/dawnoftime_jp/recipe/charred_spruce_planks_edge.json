@@ -1,0 +1,13 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "II"
+  ],
+  "key": {
+    "I": "dawnoftime_jp:charred_spruce_planks_slab"
+  },
+  "result": {
+    "count": 6,
+    "id": "dawnoftime_jp:charred_spruce_planks_edge"
+  }
+}

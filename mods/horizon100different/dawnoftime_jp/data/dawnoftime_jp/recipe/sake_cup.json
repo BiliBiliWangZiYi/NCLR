@@ -1,0 +1,14 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "   ",
+    "I I",
+    " I "
+  ],
+  "key": {
+    "I": "minecraft:clay_ball"
+  },
+  "result": {
+    "id": "dawnoftime_jp:sake_cup"
+  }
+}

@@ -1,0 +1,21 @@
+{
+  "type": "refurbished_furniture:workbench_constructing",
+  "materials": [
+    {
+      "count": 8,
+      "ingredient": {
+        "item": "minecraft:crimson_planks"
+      }
+    },
+    {
+      "count": 1,
+      "ingredient": {
+        "item": "minecraft:white_dye"
+      }
+    }
+  ],
+  "result": {
+    "count": 1,
+    "id": "refurbished_furniture:crimson_kitchen_cabinetry"
+  }
+}

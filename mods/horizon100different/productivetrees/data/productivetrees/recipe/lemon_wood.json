@@ -1,0 +1,14 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "##",
+    "##"
+  ],
+  "key": {
+    "#": "productivetrees:lemon_log"
+  },
+  "result": {
+    "id": "productivetrees:lemon_wood",
+    "count": 3
+  }
+}

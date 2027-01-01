@@ -1,0 +1,15 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "  B",
+    "AB ",
+    "AA "
+  ],
+  "key": {
+    "A": "minecraft:diamond_block",
+    "B": "minecraft:stick"
+  },
+  "result": {
+    "id": "mahoutsukai:pestle"
+  }
+}

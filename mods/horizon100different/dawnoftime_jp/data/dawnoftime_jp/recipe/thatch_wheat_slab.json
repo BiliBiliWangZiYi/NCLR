@@ -1,0 +1,13 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "III"
+  ],
+  "key": {
+    "I": "dawnoftime_jp:thatch_wheat"
+  },
+  "result": {
+    "count": 6,
+    "id": "dawnoftime_jp:thatch_wheat_slab"
+  }
+}

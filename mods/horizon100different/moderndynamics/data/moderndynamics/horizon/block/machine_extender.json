@@ -1,0 +1,14 @@
+{
+  "item": true,
+  "properties": {
+    "hardness": 0.2,
+    "requires_tool": false,
+    "sounds": "minecraft:stone"
+  },
+  "state_properties": {
+    "top": {
+      "type": "boolean"
+    }
+  },
+  "template": "minecraft:stone"
+}

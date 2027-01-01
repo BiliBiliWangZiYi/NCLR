@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "key": {
+    "g": "minecraft:green_dye",
+    "m": "quarryplus:marker"
+  },
+  "pattern": [
+    "ggg",
+    "mmm"
+  ],
+  "result": {
+    "count": 1,
+    "id": "quarryplus:flexible_marker"
+  }
+}

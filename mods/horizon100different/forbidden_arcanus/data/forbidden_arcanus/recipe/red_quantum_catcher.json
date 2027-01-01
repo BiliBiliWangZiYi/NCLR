@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "equipment",
+  "pattern": [
+    " # ",
+    "#X#",
+    " # "
+  ],
+  "key": {
+    "#": "minecraft:red_dye",
+    "X": "forbidden_arcanus:quantum_catcher"
+  },
+  "result": {
+    "count": 1,
+    "id": "forbidden_arcanus:red_quantum_catcher"
+  }
+}

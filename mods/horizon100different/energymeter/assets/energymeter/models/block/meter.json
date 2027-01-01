@@ -1,0 +1,8 @@
+{
+  "parent": "minecraft:block/orientable",
+  "textures": {
+    "top": "energymeter:block/casing",
+    "front": "energymeter:block/meter_front",
+    "side": "energymeter:block/casing"
+  }
+}

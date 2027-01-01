@@ -1,0 +1,11 @@
+{
+  "title": "itemGroup.integratedterminals",
+  "icon": "integratedterminals:part_terminal_storage",
+  "items": [
+    "integratedterminals:chorus_glass",
+    "integratedterminals:menril_glass",
+    "integratedterminals:part_terminal_storage",
+    "integratedterminals:part_terminal_crafting_job",
+    "integratedterminals:terminal_storage_portable"
+  ]
+}

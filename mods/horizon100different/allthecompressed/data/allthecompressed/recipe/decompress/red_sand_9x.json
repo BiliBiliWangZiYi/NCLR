@@ -1,0 +1,11 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "building",
+  "ingredients": [
+    "allthecompressed:red_sand_9x"
+  ],
+  "result": {
+    "count": 9,
+    "id": "allthecompressed:red_sand_8x"
+  }
+}

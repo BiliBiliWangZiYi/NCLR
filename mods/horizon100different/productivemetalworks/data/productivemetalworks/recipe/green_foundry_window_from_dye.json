@@ -1,0 +1,11 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    "#productivemetalworks:foundry_windows",
+    "minecraft:green_dye"
+  ],
+  "result": {
+    "id": "productivemetalworks:green_foundry_window"
+  }
+}

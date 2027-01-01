@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "key": {
+    "D": "minecraft:orange_dye",
+    "K": "#refurbished_furniture:coloured_kitchen_drawers"
+  },
+  "pattern": [
+    "D",
+    "K"
+  ],
+  "result": {
+    "count": 1,
+    "id": "refurbished_furniture:orange_kitchen_drawer"
+  }
+}

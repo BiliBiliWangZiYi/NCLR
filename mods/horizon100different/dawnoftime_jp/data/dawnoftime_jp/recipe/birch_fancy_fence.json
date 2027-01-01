@@ -1,0 +1,15 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "ixi",
+    "xix"
+  ],
+  "key": {
+    "x": "minecraft:stick",
+    "i": "minecraft:birch_planks"
+  },
+  "result": {
+    "count": 6,
+    "id": "dawnoftime_jp:birch_fancy_fence"
+  }
+}

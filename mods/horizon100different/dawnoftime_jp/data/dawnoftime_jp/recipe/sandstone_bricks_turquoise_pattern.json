@@ -1,0 +1,15 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "S",
+    "C"
+  ],
+  "key": {
+    "S": "minecraft:cyan_dye",
+    "C": "minecraft:sandstone"
+  },
+  "result": {
+    "id": "dawnoftime_jp:sandstone_bricks_turquoise_pattern",
+    "count": 2
+  }
+}

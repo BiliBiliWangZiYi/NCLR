@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "CCC",
+    "CAC",
+    "XXX"
+  ],
+  "key": {
+    "C": "minecraft:copper_ingot",
+    "A": "minecraft:amethyst_block",
+    "X": "productivemetalworks:fire_brick"
+  },
+  "result": {
+    "id": "productivemetalworks:powered_heating_coil"
+  }
+}

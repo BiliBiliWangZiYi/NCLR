@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "NNN",
+    "NBN",
+    "NNN"
+  ],
+  "key": {
+    "N": "minecraft:netherite_block",
+    "B": "sophisticatedstorage:stack_upgrade_tier_4"
+  },
+  "result": {
+    "id": "sophisticatedstorage:stack_upgrade_tier_5",
+    "count": 1
+  }
+}

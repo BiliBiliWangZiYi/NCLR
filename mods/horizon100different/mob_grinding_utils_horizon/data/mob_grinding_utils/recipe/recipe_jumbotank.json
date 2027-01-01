@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "ITI",
+    "T T",
+    "ITI"
+  ],
+  "key": {
+    "I": "#c:ingots/iron",
+    "T": "mob_grinding_utils:tank"
+  },
+  "result": {
+    "id": "mob_grinding_utils:jumbo_tank",
+    "count": 1
+  }
+}

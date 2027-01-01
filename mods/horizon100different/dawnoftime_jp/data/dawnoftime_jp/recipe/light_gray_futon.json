@@ -1,0 +1,14 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "iii",
+    "III"
+  ],
+  "key": {
+    "i": "minecraft:white_wool",
+    "I": "dawnoftime_jp:thatch_bamboo"
+  },
+  "result": {
+    "id": "dawnoftime_jp:light_gray_futon"
+  }
+}

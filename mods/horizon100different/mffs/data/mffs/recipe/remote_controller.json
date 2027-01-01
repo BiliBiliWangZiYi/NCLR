@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    " R ",
+    "SBS",
+    "SBS"
+  ],
+  "key": {
+    "B": "mffs:battery",
+    "R": "minecraft:redstone",
+    "S": "#c:ingots/steel"
+  },
+  "result": {
+    "count": 1,
+    "id": "mffs:remote_controller"
+  }
+}

@@ -1,0 +1,10 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "ingredients": [
+    "productivetrees:thunder_bolt_log"
+  ],
+  "result": {
+    "id": "productivetrees:thunder_bolt_planks",
+    "count": 4
+  }
+}

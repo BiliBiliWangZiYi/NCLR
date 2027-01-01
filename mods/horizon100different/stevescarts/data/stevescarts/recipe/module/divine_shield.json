@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "group": "stevescarts",
+  "pattern": [
+    "O#O",
+    "#X#",
+    "O#O"
+  ],
+  "key": {
+    "O": "minecraft:obsidian",
+    "X": "minecraft:diamond_block",
+    "#": "stevescarts:component_refined_hardener"
+  },
+  "result": {
+    "id": "stevescarts:module_divine_shield"
+  }
+}

@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "group": "stevescarts",
+  "pattern": [
+    " X ",
+    "X#X",
+    " X "
+  ],
+  "key": {
+    "#": "stevescarts:component_reinforced_metal",
+    "X": "minecraft:iron_ingot"
+  },
+  "result": {
+    "id": "stevescarts:component_reinforced_wheels"
+  }
+}

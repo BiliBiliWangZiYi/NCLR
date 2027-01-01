@@ -1,0 +1,6 @@
+{
+  "model": {
+    "type": "minecraft:model",
+    "model": "silkspawner:item/spawner_zombified_piglin"
+  }
+}

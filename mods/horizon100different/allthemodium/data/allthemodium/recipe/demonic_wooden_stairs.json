@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "group": "allthemodium",
+  "pattern": [
+    "a  ",
+    "aa ",
+    "aaa"
+  ],
+  "key": {
+    "a": "allthemodium:demonic_planks"
+  },
+  "result": {
+    "id": "allthemodium:demonic_wooden_stairs",
+    "count": 4
+  }
+}

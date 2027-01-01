@@ -1,0 +1,22 @@
+{
+  "components": {
+    "minecraft:item_model": "allthearcanistgear:unobtainium_boots",
+    "minecraft:attribute_modifiers": [
+      {
+        "type": "minecraft:armor",
+        "amount": 8.0,
+        "id": "allthearcanistgear:armor.unobtainium.feet",
+        "operation": "add_value",
+        "slot": "feet"
+      },
+      {
+        "type": "minecraft:armor_toughness",
+        "amount": 6.0,
+        "id": "allthearcanistgear:armor_toughness.unobtainium.feet",
+        "operation": "add_value",
+        "slot": "feet"
+      }
+    ]
+  },
+  "template": "minecraft:leather_boots"
+}

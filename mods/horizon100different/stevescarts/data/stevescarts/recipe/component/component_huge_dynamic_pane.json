@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "group": "stevescarts",
+  "pattern": [
+    "###",
+    "#X#",
+    "###"
+  ],
+  "key": {
+    "#": "stevescarts:component_dynamic_pane",
+    "X": "stevescarts:component_simple_pcb"
+  },
+  "result": {
+    "id": "stevescarts:component_huge_dynamic_pane"
+  }
+}

@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "S",
+    "S",
+    "S"
+  ],
+  "key": {
+    "S": "mffs:sphere_mode"
+  },
+  "result": {
+    "count": 1,
+    "id": "mffs:cylinder_mode"
+  }
+}

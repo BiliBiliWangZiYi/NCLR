@@ -1,0 +1,18 @@
+{
+  "placement": {
+    "salt": 190004377,
+    "separation": 31,
+    "spacing": 40,
+    "type": "minecraft:random_spread"
+  },
+  "structures": [
+    {
+      "structure": "mns:medium_crimson_fungus",
+      "weight": 1
+    },
+    {
+      "structure": "mns:medium_crimson_fungus_2",
+      "weight": 1
+    }
+  ]
+}

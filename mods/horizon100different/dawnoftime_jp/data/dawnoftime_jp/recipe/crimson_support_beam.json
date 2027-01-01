@@ -1,0 +1,15 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "SM",
+    " M"
+  ],
+  "key": {
+    "M": "minecraft:crimson_planks",
+    "S": "minecraft:stick"
+  },
+  "result": {
+    "id": "dawnoftime_jp:crimson_support_beam",
+    "count": 4
+  }
+}

@@ -1,0 +1,14 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "building",
+  "key": {
+    "G": "deeperdarker:grime_brick"
+  },
+  "pattern": [
+    "GG",
+    "GG"
+  ],
+  "result": {
+    "id": "deeperdarker:sculk_grime_bricks"
+  }
+}

@@ -1,0 +1,14 @@
+{
+  "placement": {
+    "salt": 199836475,
+    "separation": 36,
+    "spacing": 59,
+    "type": "minecraft:random_spread"
+  },
+  "structures": [
+    {
+      "structure": "mns:grave_yard",
+      "weight": 1
+    }
+  ]
+}

@@ -1,0 +1,16 @@
+{
+  "itemGroup.pipez": "Pipez",
+  "itemGroup.pipez.pipez": "Pipez",
+  "block.pipez.energy_pipe": "Energy Pipe",
+  "block.pipez.fluid_pipe": "Fluid Pipe",
+  "block.pipez.gas_pipe": "Gas Pipe",
+  "block.pipez.item_pipe": "Item Pipe",
+  "block.pipez.universal_pipe": "Universal Pipe",
+  "item.pipez.basic_upgrade": "Basic Upgrade",
+  "item.pipez.improved_upgrade": "Improved Upgrade",
+  "item.pipez.advanced_upgrade": "Advanced Upgrade",
+  "item.pipez.ultimate_upgrade": "Ultimate Upgrade",
+  "item.pipez.infinity_upgrade": "Infinity Upgrade",
+  "item.pipez.wrench": "Wrench",
+  "item.pipez.filter_destination_tool": "Filter Destination Tool"
+}

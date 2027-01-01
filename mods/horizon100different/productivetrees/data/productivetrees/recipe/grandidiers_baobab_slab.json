@@ -1,0 +1,13 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "###"
+  ],
+  "key": {
+    "#": "productivetrees:grandidiers_baobab_planks"
+  },
+  "result": {
+    "id": "productivetrees:grandidiers_baobab_slab",
+    "count": 6
+  }
+}

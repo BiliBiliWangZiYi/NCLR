@@ -1,0 +1,19 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "SCS",
+    "PBP",
+    "SCS"
+  ],
+  "key": {
+    "S": "minecraft:stone",
+    "C": "minecraft:comparator",
+    "P": "#minecraft:planks",
+    "B": "sophisticatedstorage:barrel"
+  },
+  "result": {
+    "id": "sophisticatedstorage:controller",
+    "count": 1
+  }
+}

@@ -1,0 +1,9 @@
+id = "crafting_on_a_stick"
+name = "Crafting On A Stick"
+version = "0.1.0-alpha.1"
+description = "Unofficial Horizon port of Crafting On A Stick (GNU GENERAL PUBLIC LICENSE). Clean-room Rust rewrite matching ATM10 Aeronautics behavior."
+authors = ["OfekN", "Dawnforger (Horizon port)"]
+license = "GPL-3.0-only"
+api = "0.2"
+side = "both"
+capabilities = ["registries"]

@@ -1,0 +1,15 @@
+{
+  "block.seedheart.seed_heart": "Jantung Benih",
+  "item.seedheart.seed_heart": "Jantung Benih",
+  "itemGroup.seedheart": "Jantung Benih",
+  "container.seedheart.seed_heart": "Jantung Benih",
+  "gui.seedheart.max": "MAKS",
+  "gui.seedheart.tooltip.dome": "Level %s dari 5",
+  "gui.seedheart.tooltip.slot": "Masukkan benih di sini. Hanya untuk peningkatan",
+  "gui.seedheart.tooltip.bar": "Ke level %s: %s / %s",
+  "gui.seedheart.tooltip.bar_max": "Jantung sudah tumbuh penuh",
+  "gui.seedheart.tooltip.light": "Level %s: area %sx%s, tumbuh x%s",
+  "gui.seedheart.tooltip.zone": "Tampilkan area",
+  "item.seedheart.seed_heart.level": "Jantung Benih (Lv. %s)",
+  "item.seedheart.seed_heart.level_progress": "Jantung Benih (Lv. %s • %s/%s)"
+}

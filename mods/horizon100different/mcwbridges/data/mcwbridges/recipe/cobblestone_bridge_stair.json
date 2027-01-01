@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "group": "stone_stairs",
+  "pattern": [
+    "  F",
+    " FF",
+    "FFF"
+  ],
+  "key": {
+    "F": "mcwbridges:cobblestone_bridge"
+  },
+  "result": {
+    "count": 6,
+    "id": "mcwbridges:cobblestone_bridge_stair"
+  }
+}

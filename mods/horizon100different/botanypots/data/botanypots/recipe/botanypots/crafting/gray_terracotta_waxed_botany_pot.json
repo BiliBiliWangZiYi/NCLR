@@ -1,0 +1,13 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "group": "botanypots:waxed_pot",
+  "ingredients": [
+    "minecraft:honeycomb",
+    "botanypots:gray_terracotta_botany_pot"
+  ],
+  "result": {
+    "id": "botanypots:gray_terracotta_waxed_botany_pot",
+    "count": 1
+  }
+}

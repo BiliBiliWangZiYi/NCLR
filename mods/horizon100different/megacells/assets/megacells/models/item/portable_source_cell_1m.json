@@ -1,0 +1,7 @@
+{
+  "parent": "minecraft:item/generated",
+  "textures": {
+    "layer0": "megacells:item/portable_cell_source_housing",
+    "layer3": "megacells:item/portable_cell_side_1m"
+  }
+}

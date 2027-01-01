@@ -1,0 +1,26 @@
+{
+  "template": "minecraft:diamond_block",
+  "properties": {
+    "hardness": 5.0,
+    "explosion_resistance": 6.0,
+    "sounds": "minecraft:diamond_block",
+    "occludes": false
+  },
+  "item": true,
+  "state_properties": {
+    "facing": {
+      "type": "enum",
+      "values": [
+        "down",
+        "up",
+        "north",
+        "south",
+        "east",
+        "west"
+      ]
+    }
+  },
+  "default_state": {
+    "facing": "up"
+  }
+}

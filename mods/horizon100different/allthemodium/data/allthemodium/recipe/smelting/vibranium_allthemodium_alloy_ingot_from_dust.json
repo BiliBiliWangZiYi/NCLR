@@ -1,0 +1,9 @@
+{
+  "type": "minecraft:smelting",
+  "ingredient": "allthemodium:vibranium_allthemodium_alloy_dust",
+  "result": {
+    "id": "allthemodium:vibranium_allthemodium_alloy_ingot"
+  },
+  "experience": 4.0,
+  "cookingtime": 200
+}

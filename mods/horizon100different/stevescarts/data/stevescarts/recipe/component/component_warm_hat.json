@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "group": "stevescarts",
+  "pattern": [
+    " #X",
+    "#D#",
+    "###"
+  ],
+  "key": {
+    "D": "minecraft:diamond",
+    "X": "minecraft:white_wool",
+    "#": "minecraft:red_wool"
+  },
+  "result": {
+    "id": "stevescarts:component_warm_hat"
+  }
+}

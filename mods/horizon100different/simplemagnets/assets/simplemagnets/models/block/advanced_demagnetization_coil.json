@@ -1,0 +1,8 @@
+{
+  "parent": "minecraft:block/cube_bottom_top",
+  "textures": {
+    "top": "simplemagnets:block/advanced_demagnetization_coil_top",
+    "bottom": "simplemagnets:block/advanced_demagnetization_coil_top",
+    "side": "simplemagnets:block/advanced_demagnetization_coil_side"
+  }
+}

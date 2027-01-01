@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    " I ",
+    "BEB",
+    " I "
+  ],
+  "key": {
+    "I": "minecraft:iron_ingot",
+    "B": "createthrusters_bundled:blackstone_alloy",
+    "E": "minecraft:iron_chain"
+  },
+  "result": {
+    "id": "createthrusters_bundled:ship_coupler",
+    "count": 1
+  }
+}

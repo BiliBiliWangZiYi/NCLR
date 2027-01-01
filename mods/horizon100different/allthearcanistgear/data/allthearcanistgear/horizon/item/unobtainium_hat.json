@@ -1,0 +1,22 @@
+{
+  "components": {
+    "minecraft:item_model": "allthearcanistgear:unobtainium_hat",
+    "minecraft:attribute_modifiers": [
+      {
+        "type": "minecraft:armor",
+        "amount": 8.0,
+        "id": "allthearcanistgear:armor.unobtainium.head",
+        "operation": "add_value",
+        "slot": "head"
+      },
+      {
+        "type": "minecraft:armor_toughness",
+        "amount": 6.0,
+        "id": "allthearcanistgear:armor_toughness.unobtainium.head",
+        "operation": "add_value",
+        "slot": "head"
+      }
+    ]
+  },
+  "template": "minecraft:leather_helmet"
+}

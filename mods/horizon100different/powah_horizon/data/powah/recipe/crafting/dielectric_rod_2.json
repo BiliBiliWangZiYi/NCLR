@@ -1,0 +1,9 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "ingredients": [
+    "powah:dielectric_rod_horizontal"
+  ],
+  "result": {
+    "id": "powah:dielectric_rod"
+  }
+}

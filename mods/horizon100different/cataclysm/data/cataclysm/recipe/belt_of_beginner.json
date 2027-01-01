@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "equipment",
+  "pattern": [
+    "   ",
+    "RnR",
+    "   "
+  ],
+  "key": {
+    "R": "minecraft:leather",
+    "n": "minecraft:iron_ingot"
+  },
+  "result": {
+    "id": "cataclysm:belt_of_beginner",
+    "count": 1
+  }
+}

@@ -1,0 +1,11 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "group": "recyclable_bridges",
+  "ingredients": [
+    "mcwbridges:acacia_rope_bridge_stair"
+  ],
+  "result": {
+    "count": 1,
+    "id": "mcwbridges:rope_acacia_bridge"
+  }
+}

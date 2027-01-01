@@ -1,0 +1,9 @@
+{
+  "type": "minecraft:smithing_transform",
+  "template": "allthemodium:unobtainium_upgrade_smithing_template",
+  "base": "allthemodium:vibranium_boots",
+  "addition": "allthemodium:unobtainium_ingot",
+  "result": {
+    "id": "allthemodium:unobtainium_boots"
+  }
+}

@@ -1,0 +1,15 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "#  ",
+    "## ",
+    "###"
+  ],
+  "key": {
+    "#": "productivetrees:purple_ipe_planks"
+  },
+  "result": {
+    "id": "productivetrees:purple_ipe_stairs",
+    "count": 4
+  }
+}

@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "SSS",
+    "SFS",
+    "SSS"
+  ],
+  "key": {
+    "F": "mffs:focus_matrix",
+    "S": "minecraft:sponge"
+  },
+  "result": {
+    "count": 1,
+    "id": "mffs:sponge_module"
+  }
+}

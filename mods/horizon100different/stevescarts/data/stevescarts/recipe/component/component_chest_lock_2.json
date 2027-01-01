@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "group": "stevescarts",
+  "pattern": [
+    "X",
+    "#"
+  ],
+  "key": {
+    "#": "minecraft:iron_ingot",
+    "X": "#minecraft:stone_crafting_materials"
+  },
+  "result": {
+    "id": "stevescarts:component_chest_lock",
+    "count": 8
+  }
+}

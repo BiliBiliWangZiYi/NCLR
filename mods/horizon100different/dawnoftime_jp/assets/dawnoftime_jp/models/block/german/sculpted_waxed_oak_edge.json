@@ -1,0 +1,7 @@
+{
+  "parent": "dawnoftime_jp:block/general/small_plate",
+  "textures": {
+    "side": "dawnoftime_jp:block/sculpted_waxed_oak",
+    "frieze": "dawnoftime_jp:block/sculpted_waxed_oak"
+  }
+}

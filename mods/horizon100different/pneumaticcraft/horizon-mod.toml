@@ -1,0 +1,97 @@
+license = "GPL-3.0-only"
+id = "pneumaticcraft"
+name = "PneumaticCraft: Repressurized"
+version = "0.2.21"
+description = """A port of PneumaticCraft: Repressurized for Horizon, slice 1: the flux compressor turns Forge
+Energy into compressed air and the pneumatic dynamo turns it back. The compressor spends 40 FE a tick
+for 16 mL of air at 100 % heat efficiency into a 10,000 mL tier-two handler, the dynamo needs more than
+15 bar and spends 100 mL a tick for FE, and two such machines facing each other are a valid
+PneumaticCraft pressure connection, so each tick the higher-pressure handler sends the lower-pressure
+one to its volume share. A block that reaches no other handler leaks (pressure * 40) + 20 mL a tick,
+the heat exchanger uses upstream's efficiency formula, and every rate and the block's active state come
+from the mod's own numbers. The pressure tubes (basic, reinforced and advanced) carry the air between
+them: each is its own 1,000 mL or 4,000 mL handler, a tube sends to every lower-pressure neighbour its
+share of the air by volume, a dead end vents (pressure * 40) + 20 mL a tick, and the six connections are
+on the block state. Upgrades, tube modules, the wrench, camouflage, tube junctions, menus, the
+other machine families and crafting recipes are not ported yet. An overpressured handler
+explodes past its tier's danger pressure, as upstream's `doOverpressureChecks` does, and the
+safety-valve tube module replaces that check: installed on a tube side it caps the pressure at
+the tube's critical one and vents from that side above its threshold (4.92 bar, 19.9 on the
+advanced tube), as upstream's `MachineAirHandler` and `SafetyValveModule` do. The
+pressure-gauge tube module emits redstone from its side, 2.0 per bar of the tube's pressure
+(0..15 over 0..7.5 bar), as upstream's `PressureGaugeModule` and `PressureTubeBlock.getSignal`
+do. The regulator tube module is inline: it caps what the tube disperses through its side so
+the neighbour stops at its threshold (4.9 bar at redstone 0, falling to 0 at 15), as
+upstream's `RegulatorModule` does. The flow-detector tube module is inline too: it counts the
+air the tube sends through its side and emits `flow / 5` as redstone from its faces (0..15),
+resetting the count every tick, as upstream's `FlowDetectorModule` and
+`PressureTubeBlock.getSignal` do. The tube junction is one block entity with two independent air
+handlers: its block state's axis is the one direction no side connects through, and the two
+crossing axes each keep their own air (and their own overpressure check), so a line along one
+axis passes a line along the other without mixing, as upstream's `TubeJunctionBlockEntity` does.
+The manometer is the handheld gauge: right-clicking a block prints its name, and an air handler
+(machine, tube, junction or charging station) adds its pressure as upstream's `ManometerItem` and
+`MachineAirHandler.printManometerMessage` print it; it spends 30 mL of its own air a measured use
+and refuses below that with upstream's out-of-air message. The charging station is the first item-air
+machine: a 1,000 mL tier-two handler with one charge slot, moving up to 10 mL a tick between its own
+air and the pressurizable item in the slot (the manometer and the basic air canister, both 30,000 mL
+over 3,000 mL) in whichever direction the pressures say, as upstream's `ChargingStationBlockEntity`
+does. The wrench and the canister are pressurizable too: a wrench action needs more than 0.1 bar
+and spends 50 mL outside creative, and the canister's charging mode (cycled by a right-click in
+air) hands its own air to the held, armor or inventory stacks it names every 20 ticks, as
+upstream's `PneumaticWrenchItem` and `AirCanisterItem` do. The charging station also takes
+speed upgrades in its four upgrade slots: each multiplies its charge rate by 1.5, as
+upstream's `getSpeedMultiplierFromUpgrades` does. The charging station also takes the
+dispenser upgrade: its block state then shows the charge pad, and everything standing on
+the block above it - a player's single inventory stacks, a dropped item - is charged from
+the station's air, as upstream's `ChargingStationBlockEntity.findChargeable` does. The heat
+pipe and the heat sink are the heat network's first half: each is a heat exchanger with a
+saved temperature, a pipe exchanges with every adjacent heat handler (insulated from the
+air), and a sink attaches to the one block it faces and vents to the 300 K ambient through
+its own air exchanger (resistance 14, thermal capacity 5), as upstream's
+`HeatExchangerLogicTicking`, `HeatPipeBlockEntity` and `HeatSinkBlockEntity` do. The vortex
+tube turns its own air pressure into heat: it spends (int)(pressure * 10) mL a tick and moves a
+tenth of that, in kelvin, onto its hot side and off its cold side, the two hull exchangers at
+the ends of its facing axis, weakly coupled through a third connecting exchanger, as
+upstream's `VortexTubeBlockEntity` and `HeatExchangerLogicTicking` do. The thermal
+compressor turns a temperature difference into air: four capacity-2 hull exchangers (one per
+horizontal side) and two resistance-200 connectors, a pair's difference over 10 K becoming 0.05 mL
+of air per kelvin while the pair equalises by a fifth of it, its 5,000 mL tier-one-half handler
+connecting only on the Y axis, as upstream's `ThermalCompressorBlockEntity` does. The refinery is
+the first processing machine: a controller with one 16,000 mB input tank and up to four stacked
+refinery_output blocks, each with its own 16,000 mB tank, refining 10 mB of crude oil into the
+carried recipes - diesel and lpg with two outputs, plus kerosene with three and gasoline with
+four - at 373 K or hotter, one batch every 20 ticks of progress, as upstream's
+`RefineryControllerBlockEntity`, `RefineryOutputBlockEntity` and `RefineryRecipeImpl` do. The
+thermopneumatic processing plant is the processing family's next machine: one block entity with a
+16,000 mB input tank, a 16,000 mB output tank, an input and an output item slot, a heat exchanger
+(thermal resistance 10) and a 3,000 mL tier-one-half air handler, running the jar's 24
+`thermo_plant` recipes (fluid and/or item in, fluid and/or item out) inside each recipe's
+temperature range and above its required pressure, 60 ticks of progress per batch at speed 1, as
+upstream's `ThermoPlantBlockEntity` and `ThermoPlantRecipeImpl` do. The fluid mixer is the
+processing family's two-fluid machine: two 16,000 mB input tanks and one 16,000 mB output tank, a
+fill routed between the inputs by the carried recipes, mixing 25 mB of c:plantoil with 25 mB of
+c:ethanol into 50 mB of biodiesel and a glycerol, or 1,000 mB of water with 1,000 mB of lava into
+obsidian, 300 ticks of progress per biodiesel batch at speed 1 while spending 2.5 mL of air per
+bar a tick, as upstream's `FluidMixerBlockEntity` and `FluidMixerRecipeImpl` do. The assembly
+system is the processing family's robot workshop: a controller with a program slot and a
+2,000 mL tier-one air handler drives a platform, a drill and a laser discovered beside it, and
+each robot's arm runs its step cycle until the platform's held stack is replaced by the
+matching carried drill or laser recipe, as upstream's `AssemblyControllerBlockEntity`,
+`AssemblyDrillBlockEntity`, `AssemblyLaserBlockEntity` and `AssemblyProgram` do."""
+authors = ["TeamPneumatic", "AdLf0208"]
+# The original's licence: GPL-3.0-only, read from the jar's `neoforge.mods.toml`
+# (`license="GNU GPLv3"`); the GPLv3 text and the complete corresponding source travel
+# inside the package as LICENSE / COPYING.LESSER.
+# A native mod: Rust in src/, compiled by the launcher against the game build [native]
+# pins, beside data/ and assets/. The id is the resource namespace and the only
+# identity: Cargo's package name and version are not the mod's.
+api = "0.2"
+# The installation side, not the hook's: the machines and their block entities run on
+# the server, and single player's integrated server belongs to the client installation,
+# so "both".
+side = "both"
+# The one shared value every manifest carries ("May add blocks, items, mob effects and
+# entity types"): this package declares the flux compressor and the pneumatic dynamo,
+# their items, their block entities, the creative tab and the two loot tables.
+capabilities = ["registries"]

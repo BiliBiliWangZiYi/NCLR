@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "DDD",
+    "LCR",
+    "DDD"
+  ],
+  "key": {
+    "D": "minecraft:redstone_block",
+    "L": "minecraft:diamond_block",
+    "R": "minecraft:gold_block",
+    "C": "horizon_hammers:reinforced_core"
+  },
+  "result": {
+    "id": "horizon_hammers:reinforced_impact_core"
+  }
+}

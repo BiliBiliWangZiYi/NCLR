@@ -1,0 +1,24 @@
+{
+  "type": "refurbished_furniture:cutting_board_combining",
+  "ingredients": [
+    {
+      "item": "minecraft:bowl"
+    },
+    {
+      "item": "minecraft:wheat"
+    },
+    {
+      "item": "minecraft:wheat"
+    },
+    {
+      "item": "minecraft:wheat"
+    },
+    {
+      "item": "refurbished_furniture:sea_salt"
+    }
+  ],
+  "result": {
+    "count": 1,
+    "id": "refurbished_furniture:wheat_flour"
+  }
+}

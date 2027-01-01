@@ -1,0 +1,11 @@
+{
+  "template": "minecraft:silverfish",
+  "width": 0.4,
+  "height": 0.3,
+  "attributes": {
+    "minecraft:max_health": 8.0,
+    "minecraft:movement_speed": 0.2,
+    "minecraft:follow_range": 24.0,
+    "minecraft:attack_damage": 1.0
+  }
+}

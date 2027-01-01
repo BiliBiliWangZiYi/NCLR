@@ -1,0 +1,15 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "key": {
+    "D": "minecraft:blue_dye",
+    "K": "#refurbished_furniture:coloured_kitchen_storage_cabinets"
+  },
+  "pattern": [
+    "KD"
+  ],
+  "result": {
+    "count": 1,
+    "id": "refurbished_furniture:blue_kitchen_storage_cabinet"
+  }
+}

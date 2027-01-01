@@ -1,0 +1,17 @@
+{
+  "block.moderndynamics.item_pipe": "Item Pipe",
+  "block.moderndynamics.fluid_pipe": "Fluid Pipe",
+  "block.moderndynamics.lv_cable": "LV Cable",
+  "block.moderndynamics.mv_cable": "MV Cable",
+  "block.moderndynamics.hv_cable": "HV Cable",
+  "block.moderndynamics.ev_cable": "EV Cable",
+  "block.moderndynamics.superconductor_cable": "Superconductor Cable",
+  "block.moderndynamics.machine_extender": "Machine Extender",
+  "item.moderndynamics.attractor": "Attractor",
+  "item.moderndynamics.extractor": "Extractor",
+  "item.moderndynamics.filter": "Filter",
+  "item.moderndynamics.inhibitor": "Inhibitor",
+  "item.moderndynamics.wrench": "Wrench",
+  "item.moderndynamics.debug_tool": "Debug Tool",
+  "itemGroup.moderndynamics.moderndynamics": "Modern Dynamics"
+}

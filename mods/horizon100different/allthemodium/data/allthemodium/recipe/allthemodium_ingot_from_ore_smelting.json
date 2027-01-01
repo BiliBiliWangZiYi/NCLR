@@ -1,0 +1,13 @@
+{
+  "type": "minecraft:smelting",
+  "category": "misc",
+  "ingredient": [
+    "allthemodium:allthemodium_ore",
+    "allthemodium:allthemodium_slate_ore"
+  ],
+  "experience": 0.15,
+  "cookingtime": 200,
+  "result": {
+    "id": "allthemodium:allthemodium_ingot"
+  }
+}

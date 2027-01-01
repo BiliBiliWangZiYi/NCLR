@@ -1,0 +1,20 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "group": "stevescarts",
+  "pattern": [
+    "GDG",
+    "XPX",
+    "#X#"
+  ],
+  "key": {
+    "D": "minecraft:diamond",
+    "X": "minecraft:glass_pane",
+    "#": "minecraft:redstone",
+    "G": "minecraft:gold_ingot",
+    "P": "stevescarts:component_simple_pcb"
+  },
+  "result": {
+    "id": "stevescarts:component_graphical_interface"
+  }
+}

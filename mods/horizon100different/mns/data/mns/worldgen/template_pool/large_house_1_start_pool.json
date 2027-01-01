@@ -1,0 +1,20 @@
+{
+  "elements": [
+    {
+      "element": {
+        "element_type": "minecraft:single_pool_element",
+        "location": "mns:1_21_9/houses/large_house_1",
+        "locations": {
+          "1.21-1.21.4": "mns:1_21_0/houses/large_house_1",
+          "1.21.5-1.21.8": "mns:1_21_5/houses/large_house_1",
+          "1.21.9-26.3": "mns:1_21_9/houses/large_house_1"
+        },
+        "processors": "mns:large_house_spawners",
+        "projection": "rigid"
+      },
+      "weight": 1
+    }
+  ],
+  "fallback": "minecraft:empty",
+  "name": "mns:large_house_1_start_pool"
+}

@@ -1,0 +1,13 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "###"
+  ],
+  "key": {
+    "#": "productivetrees:soursop_planks"
+  },
+  "result": {
+    "id": "productivetrees:soursop_slab",
+    "count": 6
+  }
+}

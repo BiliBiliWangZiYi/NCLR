@@ -1,0 +1,9 @@
+{
+  "template": "minecraft:cobbled_deepslate",
+  "properties": {
+    "hardness": 3.0,
+    "explosion_resistance": 6.0,
+    "sounds": "minecraft:deepslate",
+    "requires_tool": true
+  }
+}

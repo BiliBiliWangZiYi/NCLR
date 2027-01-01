@@ -1,0 +1,7 @@
+{
+  "parent": "dawnoftime_jp:block/general/small_plate_outer",
+  "textures": {
+    "top": "dawnoftime_jp:block/slate_bricks",
+    "frieze": "dawnoftime_jp:block/slate_bricks"
+  }
+}

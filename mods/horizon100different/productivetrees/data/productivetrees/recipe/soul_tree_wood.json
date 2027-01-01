@@ -1,0 +1,14 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "##",
+    "##"
+  ],
+  "key": {
+    "#": "productivetrees:soul_tree_log"
+  },
+  "result": {
+    "id": "productivetrees:soul_tree_wood",
+    "count": 3
+  }
+}

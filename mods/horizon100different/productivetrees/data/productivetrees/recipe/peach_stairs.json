@@ -1,0 +1,15 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "#  ",
+    "## ",
+    "###"
+  ],
+  "key": {
+    "#": "productivetrees:peach_planks"
+  },
+  "result": {
+    "id": "productivetrees:peach_stairs",
+    "count": 4
+  }
+}

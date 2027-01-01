@@ -1,0 +1,14 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "##",
+    "##"
+  ],
+  "key": {
+    "#": "productivetrees:black_ember_log"
+  },
+  "result": {
+    "id": "productivetrees:black_ember_wood",
+    "count": 3
+  }
+}

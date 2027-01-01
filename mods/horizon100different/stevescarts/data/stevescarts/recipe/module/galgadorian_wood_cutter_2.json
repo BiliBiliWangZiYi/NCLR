@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "group": "stevescarts",
+  "pattern": [
+    "###",
+    "#I#",
+    " X "
+  ],
+  "key": {
+    "I": "minecraft:iron_ingot",
+    "X": "stevescarts:module_hardened_wood_cutter",
+    "#": "stevescarts:component_galgadorian_metal"
+  },
+  "result": {
+    "id": "stevescarts:module_galgadorian_wood_cutter"
+  }
+}

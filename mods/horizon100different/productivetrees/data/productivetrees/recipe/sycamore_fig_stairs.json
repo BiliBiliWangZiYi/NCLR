@@ -1,0 +1,15 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "#  ",
+    "## ",
+    "###"
+  ],
+  "key": {
+    "#": "productivetrees:sycamore_fig_planks"
+  },
+  "result": {
+    "id": "productivetrees:sycamore_fig_stairs",
+    "count": 4
+  }
+}

@@ -1,0 +1,11 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "ingredients": [
+    "createthrusters_bundled:double_button",
+    "minecraft:iron_nugget"
+  ],
+  "result": {
+    "id": "createthrusters_bundled:copycat_double_button",
+    "count": 1
+  }
+}

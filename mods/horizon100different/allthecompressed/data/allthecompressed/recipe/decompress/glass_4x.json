@@ -1,0 +1,11 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "building",
+  "ingredients": [
+    "allthecompressed:glass_4x"
+  ],
+  "result": {
+    "count": 9,
+    "id": "allthecompressed:glass_3x"
+  }
+}

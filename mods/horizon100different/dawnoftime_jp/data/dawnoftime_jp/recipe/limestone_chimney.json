@@ -1,0 +1,14 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "II",
+    "ii"
+  ],
+  "key": {
+    "i": "dawnoftime_jp:limestone_bricks",
+    "I": "dawnoftime_jp:roofing_slates"
+  },
+  "result": {
+    "id": "dawnoftime_jp:limestone_chimney"
+  }
+}

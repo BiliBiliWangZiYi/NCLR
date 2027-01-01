@@ -1,0 +1,13 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "WWW"
+  ],
+  "key": {
+    "W": "minecraft:iron_bars"
+  },
+  "result": {
+    "count": 3,
+    "id": "mcwbridges:iron_bridge_pier"
+  }
+}

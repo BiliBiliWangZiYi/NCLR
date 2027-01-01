@@ -1,0 +1,14 @@
+{
+  "placement": {
+    "salt": 989766565,
+    "separation": 59,
+    "spacing": 66,
+    "type": "minecraft:random_spread"
+  },
+  "structures": [
+    {
+      "structure": "mns:sandy_skull",
+      "weight": 1
+    }
+  ]
+}

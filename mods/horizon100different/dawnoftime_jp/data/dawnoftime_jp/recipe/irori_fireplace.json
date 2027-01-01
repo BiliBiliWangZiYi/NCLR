@@ -1,0 +1,15 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "oio",
+    "III"
+  ],
+  "key": {
+    "I": "minecraft:spruce_planks",
+    "i": "#minecraft:logs_that_burn",
+    "o": "minecraft:iron_ingot"
+  },
+  "result": {
+    "id": "dawnoftime_jp:irori_fireplace"
+  }
+}

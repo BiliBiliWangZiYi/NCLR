@@ -1,0 +1,14 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "##",
+    "##"
+  ],
+  "key": {
+    "#": "productivetrees:cave_dweller_log"
+  },
+  "result": {
+    "id": "productivetrees:cave_dweller_wood",
+    "count": 3
+  }
+}

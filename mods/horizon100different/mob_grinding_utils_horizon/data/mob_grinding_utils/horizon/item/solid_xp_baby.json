@@ -1,0 +1,11 @@
+{
+  "template": "minecraft:sweet_berries",
+  "max_stack_size": 64,
+  "components": {
+    "minecraft:food": {
+      "nutrition": 2,
+      "saturation": 0.4,
+      "can_always_eat": true
+    }
+  }
+}

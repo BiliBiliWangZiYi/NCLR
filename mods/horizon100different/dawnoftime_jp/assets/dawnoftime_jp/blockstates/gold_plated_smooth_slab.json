@@ -1,0 +1,13 @@
+{
+  "variants": {
+    "type=bottom": {
+      "model": "dawnoftime_jp:block/general/gold_plated_smooth_slab_bottom"
+    },
+    "type=top": {
+      "model": "dawnoftime_jp:block/general/gold_plated_smooth_slab_top"
+    },
+    "type=double": {
+      "model": "dawnoftime_jp:block/general/gold_plated_smooth_block"
+    }
+  }
+}

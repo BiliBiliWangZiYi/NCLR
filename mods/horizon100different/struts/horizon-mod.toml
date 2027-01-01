@@ -1,0 +1,9 @@
+license = "MIT"
+id = "struts"
+name = "Strut Your Stuff"
+version = "0.1.0-alpha.1"
+description = "Unofficial Horizon port of Strut Your Stuff (MIT). Clean-room Rust rewrite matching ATM10 Aeronautics behavior: girder strut validation, geometry, clipping math, cable sag, connection graph, structure block cleanup, and break_strut payload handling."
+authors = ["Cake", "Dawnforger (Horizon port)"]
+api = "0.2"
+side = "both"
+capabilities = ["registries"]

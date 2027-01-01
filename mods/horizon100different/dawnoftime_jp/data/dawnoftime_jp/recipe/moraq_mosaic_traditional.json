@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "LSL",
+    "SWS",
+    "LSL"
+  ],
+  "key": {
+    "L": "minecraft:lapis_lazuli",
+    "W": "minecraft:white_terracotta",
+    "S": "minecraft:cyan_terracotta"
+  },
+  "result": {
+    "id": "dawnoftime_jp:moraq_mosaic_traditional",
+    "count": 4
+  }
+}

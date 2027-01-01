@@ -1,0 +1,10 @@
+{
+  "template": "minecraft:stripped_spruce_log",
+  "properties": {
+    "hardness": 1.8,
+    "explosion_resistance": 1.8,
+    "requires_tool": false,
+    "sounds": "minecraft:spruce_planks"
+  },
+  "item": true
+}

@@ -1,0 +1,10 @@
+{
+  "type": "minecraft:smithing_transform",
+  "template": "minecraft:netherite_upgrade_smithing_template",
+  "base": "minecraft:netherite_helmet",
+  "addition": "cataclysm:monstrous_horn",
+  "result": {
+    "id": "cataclysm:monstrous_helm",
+    "count": 1
+  }
+}

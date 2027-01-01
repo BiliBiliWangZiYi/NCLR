@@ -1,0 +1,13 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "###"
+  ],
+  "key": {
+    "#": "productivetrees:blue_yonder_planks"
+  },
+  "result": {
+    "id": "productivetrees:blue_yonder_slab",
+    "count": 6
+  }
+}

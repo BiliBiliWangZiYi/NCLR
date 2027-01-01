@@ -1,0 +1,46 @@
+{
+  "variants": {
+    "type=bottom": [
+      {
+        "model": "dawnoftime_jp:block/japanese/stepping_stones_slab_bottom_1"
+      },
+      {
+        "model": "dawnoftime_jp:block/japanese/stepping_stones_slab_bottom_2"
+      },
+      {
+        "model": "dawnoftime_jp:block/japanese/stepping_stones_slab_bottom_3"
+      },
+      {
+        "model": "dawnoftime_jp:block/japanese/stepping_stones_slab_bottom_4"
+      }
+    ],
+    "type=top": [
+      {
+        "model": "dawnoftime_jp:block/japanese/stepping_stones_slab_top_1"
+      },
+      {
+        "model": "dawnoftime_jp:block/japanese/stepping_stones_slab_top_2"
+      },
+      {
+        "model": "dawnoftime_jp:block/japanese/stepping_stones_slab_top_3"
+      },
+      {
+        "model": "dawnoftime_jp:block/japanese/stepping_stones_slab_top_4"
+      }
+    ],
+    "type=double": [
+      {
+        "model": "dawnoftime_jp:block/japanese/stepping_stones_1"
+      },
+      {
+        "model": "dawnoftime_jp:block/japanese/stepping_stones_2"
+      },
+      {
+        "model": "dawnoftime_jp:block/japanese/stepping_stones_3"
+      },
+      {
+        "model": "dawnoftime_jp:block/japanese/stepping_stones_4"
+      }
+    ]
+  }
+}

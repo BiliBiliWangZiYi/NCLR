@@ -1,0 +1,14 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "##",
+    "##"
+  ],
+  "key": {
+    "#": "productivetrees:hornbeam_log"
+  },
+  "result": {
+    "id": "productivetrees:hornbeam_wood",
+    "count": 3
+  }
+}

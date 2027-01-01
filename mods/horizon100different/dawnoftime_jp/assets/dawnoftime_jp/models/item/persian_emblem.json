@@ -1,0 +1,6 @@
+{
+  "parent": "minecraft:item/generated",
+  "textures": {
+    "layer0": "dawnoftime_jp:item/logo_persian"
+  }
+}

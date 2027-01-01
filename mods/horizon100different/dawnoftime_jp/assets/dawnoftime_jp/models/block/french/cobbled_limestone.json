@@ -1,0 +1,6 @@
+{
+  "parent": "minecraft:block/cube_all",
+  "textures": {
+    "all": "dawnoftime_jp:block/cobbled_limestone"
+  }
+}

@@ -1,0 +1,14 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "##",
+    "##"
+  ],
+  "key": {
+    "#": "productivetrees:grandidiers_baobab_log"
+  },
+  "result": {
+    "id": "productivetrees:grandidiers_baobab_wood",
+    "count": 3
+  }
+}

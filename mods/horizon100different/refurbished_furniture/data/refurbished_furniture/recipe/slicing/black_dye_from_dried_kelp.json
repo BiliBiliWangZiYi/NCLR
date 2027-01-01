@@ -1,0 +1,10 @@
+{
+  "type": "refurbished_furniture:cutting_board_slicing",
+  "ingredient": {
+    "item": "minecraft:dried_kelp"
+  },
+  "result": {
+    "count": 1,
+    "id": "minecraft:black_dye"
+  }
+}

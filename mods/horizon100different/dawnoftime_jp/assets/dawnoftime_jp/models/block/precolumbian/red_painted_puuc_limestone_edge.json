@@ -1,0 +1,7 @@
+{
+  "parent": "dawnoftime_jp:block/general/small_plate",
+  "textures": {
+    "side": "dawnoftime_jp:block/red_painted_puuc_limestone",
+    "frieze": "dawnoftime_jp:block/red_painted_puuc_limestone"
+  }
+}

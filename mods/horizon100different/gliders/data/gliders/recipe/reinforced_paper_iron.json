@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "group": "gliders",
+  "key": {
+    "M": "minecraft:iron_ingot",
+    "P": "gliders:reinforced_paper"
+  },
+  "pattern": [
+    "MMM",
+    "MPM",
+    "MMM"
+  ],
+  "result": {
+    "id": "gliders:reinforced_paper_iron",
+    "count": 1
+  }
+}

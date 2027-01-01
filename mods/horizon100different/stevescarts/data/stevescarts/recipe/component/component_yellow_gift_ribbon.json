@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "group": "stevescarts",
+  "pattern": [
+    "###",
+    "#X#",
+    "###"
+  ],
+  "key": {
+    "#": "minecraft:string",
+    "X": "minecraft:yellow_dye"
+  },
+  "result": {
+    "id": "stevescarts:component_yellow_gift_ribbon"
+  }
+}

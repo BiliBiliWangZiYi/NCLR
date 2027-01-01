@@ -1,0 +1,567 @@
+{
+  "elements": [
+    {
+      "element": {
+        "element_type": "minecraft:single_pool_element",
+        "horizon:enhanced_terrain_adaptation": {
+          "bottom": "carve",
+          "kernel_distance": 8,
+          "kernel_size": 16,
+          "top": "carve"
+        },
+        "location": "mns:1_21_0/mega_fortress/upper/straight_1",
+        "locations": {
+          "1.21-26.3": "mns:1_21_0/mega_fortress/upper/straight_1"
+        },
+        "processors": "mns:pillars",
+        "projection": "rigid"
+      },
+      "weight": 5
+    },
+    {
+      "element": {
+        "element_type": "minecraft:single_pool_element",
+        "horizon:enhanced_terrain_adaptation": {
+          "bottom": "carve",
+          "kernel_distance": 8,
+          "kernel_size": 16,
+          "top": "carve"
+        },
+        "location": "mns:1_21_0/mega_fortress/upper/straight_2",
+        "locations": {
+          "1.21-26.3": "mns:1_21_0/mega_fortress/upper/straight_2"
+        },
+        "processors": "mns:pillars",
+        "projection": "rigid"
+      },
+      "weight": 5
+    },
+    {
+      "element": {
+        "element_type": "minecraft:single_pool_element",
+        "horizon:enhanced_terrain_adaptation": {
+          "bottom": "carve",
+          "kernel_distance": 8,
+          "kernel_size": 16,
+          "top": "carve"
+        },
+        "location": "mns:1_21_0/mega_fortress/upper/straight_3",
+        "locations": {
+          "1.21-26.3": "mns:1_21_0/mega_fortress/upper/straight_3"
+        },
+        "processors": "mns:pillars",
+        "projection": "rigid"
+      },
+      "weight": 5
+    },
+    {
+      "element": {
+        "element_type": "minecraft:single_pool_element",
+        "horizon:enhanced_terrain_adaptation": {
+          "bottom": "carve",
+          "kernel_distance": 8,
+          "kernel_size": 16,
+          "top": "carve"
+        },
+        "location": "mns:1_21_0/mega_fortress/upper/straight_4",
+        "locations": {
+          "1.21-26.3": "mns:1_21_0/mega_fortress/upper/straight_4"
+        },
+        "processors": "mns:pillars",
+        "projection": "rigid"
+      },
+      "weight": 5
+    },
+    {
+      "element": {
+        "element_type": "minecraft:single_pool_element",
+        "horizon:enhanced_terrain_adaptation": {
+          "bottom": "carve",
+          "kernel_distance": 8,
+          "kernel_size": 16,
+          "top": "carve"
+        },
+        "location": "mns:1_21_9/mega_fortress/upper/pillar_straight_1",
+        "locations": {
+          "1.21-1.21.8": "mns:1_21_0/mega_fortress/upper/pillar_straight_1",
+          "1.21.9-26.3": "mns:1_21_9/mega_fortress/upper/pillar_straight_1"
+        },
+        "processors": "mns:pillars",
+        "projection": "rigid"
+      },
+      "weight": 45
+    },
+    {
+      "element": {
+        "element_type": "minecraft:single_pool_element",
+        "horizon:enhanced_terrain_adaptation": {
+          "bottom": "carve",
+          "kernel_distance": 8,
+          "kernel_size": 16,
+          "top": "carve"
+        },
+        "location": "mns:1_21_9/mega_fortress/upper/pillar_straight_2",
+        "locations": {
+          "1.21-1.21.8": "mns:1_21_0/mega_fortress/upper/pillar_straight_2",
+          "1.21.9-26.3": "mns:1_21_9/mega_fortress/upper/pillar_straight_2"
+        },
+        "processors": "mns:pillars",
+        "projection": "rigid"
+      },
+      "weight": 45
+    },
+    {
+      "element": {
+        "element_type": "minecraft:single_pool_element",
+        "horizon:enhanced_terrain_adaptation": {
+          "bottom": "carve",
+          "kernel_distance": 8,
+          "kernel_size": 16,
+          "top": "carve"
+        },
+        "location": "mns:1_21_0/mega_fortress/upper/corner_1",
+        "locations": {
+          "1.21-26.3": "mns:1_21_0/mega_fortress/upper/corner_1"
+        },
+        "processors": "mns:pillars",
+        "projection": "rigid"
+      },
+      "weight": 5
+    },
+    {
+      "element": {
+        "element_type": "minecraft:single_pool_element",
+        "horizon:enhanced_terrain_adaptation": {
+          "bottom": "carve",
+          "kernel_distance": 8,
+          "kernel_size": 16,
+          "top": "carve"
+        },
+        "location": "mns:1_21_0/mega_fortress/upper/corner_2",
+        "locations": {
+          "1.21-26.3": "mns:1_21_0/mega_fortress/upper/corner_2"
+        },
+        "processors": "mns:pillars",
+        "projection": "rigid"
+      },
+      "weight": 8
+    },
+    {
+      "element": {
+        "element_type": "minecraft:single_pool_element",
+        "horizon:enhanced_terrain_adaptation": {
+          "bottom": "carve",
+          "kernel_distance": 8,
+          "kernel_size": 16,
+          "top": "carve"
+        },
+        "location": "mns:1_21_0/mega_fortress/upper/small_junction_1",
+        "locations": {
+          "1.21-26.3": "mns:1_21_0/mega_fortress/upper/small_junction_1"
+        },
+        "processors": "mns:pillars",
+        "projection": "rigid"
+      },
+      "weight": 10
+    },
+    {
+      "element": {
+        "element_type": "minecraft:single_pool_element",
+        "horizon:enhanced_terrain_adaptation": {
+          "bottom": "carve",
+          "kernel_distance": 8,
+          "kernel_size": 16,
+          "top": "carve"
+        },
+        "location": "mns:1_21_0/mega_fortress/upper/small_junction_2",
+        "locations": {
+          "1.21-26.3": "mns:1_21_0/mega_fortress/upper/small_junction_2"
+        },
+        "processors": "mns:pillars",
+        "projection": "rigid"
+      },
+      "weight": 10
+    },
+    {
+      "element": {
+        "element_type": "minecraft:single_pool_element",
+        "horizon:enhanced_terrain_adaptation": {
+          "bottom": "carve",
+          "kernel_distance": 8,
+          "kernel_size": 16,
+          "top": "carve"
+        },
+        "location": "mns:1_21_0/mega_fortress/upper/small_crossing_1",
+        "locations": {
+          "1.21-26.3": "mns:1_21_0/mega_fortress/upper/small_crossing_1"
+        },
+        "processors": "mns:pillars",
+        "projection": "rigid"
+      },
+      "weight": 7
+    },
+    {
+      "element": {
+        "element_type": "minecraft:single_pool_element",
+        "horizon:enhanced_terrain_adaptation": {
+          "bottom": "carve",
+          "kernel_distance": 8,
+          "kernel_size": 16,
+          "top": "carve"
+        },
+        "location": "mns:1_21_0/mega_fortress/upper/end_1",
+        "locations": {
+          "1.21-26.3": "mns:1_21_0/mega_fortress/upper/end_1"
+        },
+        "mirror": "NONE",
+        "processors": "mns:pillars",
+        "projection": "rigid"
+      },
+      "weight": 2
+    },
+    {
+      "element": {
+        "element_type": "minecraft:single_pool_element",
+        "horizon:enhanced_terrain_adaptation": {
+          "bottom": "carve",
+          "kernel_distance": 8,
+          "kernel_size": 16,
+          "top": "carve"
+        },
+        "location": "mns:1_21_0/mega_fortress/upper/end_2",
+        "locations": {
+          "1.21-26.3": "mns:1_21_0/mega_fortress/upper/end_2"
+        },
+        "mirror": "NONE",
+        "processors": "mns:pillars",
+        "projection": "rigid"
+      },
+      "weight": 2
+    },
+    {
+      "element": {
+        "element_type": "minecraft:single_pool_element",
+        "horizon:enhanced_terrain_adaptation": {
+          "bottom": "carve",
+          "kernel_distance": 8,
+          "kernel_size": 16,
+          "top": "carve"
+        },
+        "location": "mns:1_21_0/mega_fortress/upper/end_3",
+        "locations": {
+          "1.21-26.3": "mns:1_21_0/mega_fortress/upper/end_3"
+        },
+        "mirror": "NONE",
+        "processors": "mns:pillars",
+        "projection": "rigid"
+      },
+      "weight": 2
+    },
+    {
+      "element": {
+        "element_type": "minecraft:single_pool_element",
+        "horizon:enhanced_terrain_adaptation": {
+          "bottom": "carve",
+          "kernel_distance": 8,
+          "kernel_size": 16,
+          "top": "carve"
+        },
+        "location": "mns:1_21_0/mega_fortress/upper/end_4",
+        "locations": {
+          "1.21-26.3": "mns:1_21_0/mega_fortress/upper/end_4"
+        },
+        "mirror": "NONE",
+        "processors": "mns:pillars",
+        "projection": "rigid"
+      },
+      "weight": 2
+    },
+    {
+      "element": {
+        "element_type": "minecraft:single_pool_element",
+        "horizon:enhanced_terrain_adaptation": {
+          "bottom": "carve",
+          "kernel_distance": 8,
+          "kernel_size": 16,
+          "top": "carve"
+        },
+        "location": "mns:1_21_0/mega_fortress/upper/straight_5",
+        "locations": {
+          "1.21-26.3": "mns:1_21_0/mega_fortress/upper/straight_5"
+        },
+        "mirror": "NONE",
+        "processors": "mns:pillars",
+        "projection": "rigid"
+      },
+      "weight": 5
+    },
+    {
+      "element": {
+        "element_type": "minecraft:single_pool_element",
+        "horizon:enhanced_terrain_adaptation": {
+          "bottom": "carve",
+          "kernel_distance": 8,
+          "kernel_size": 16,
+          "top": "carve"
+        },
+        "location": "mns:1_21_0/mega_fortress/upper/straight_6",
+        "locations": {
+          "1.21-26.3": "mns:1_21_0/mega_fortress/upper/straight_6"
+        },
+        "mirror": "NONE",
+        "processors": "mns:pillars",
+        "projection": "rigid"
+      },
+      "weight": 5
+    },
+    {
+      "element": {
+        "element_type": "minecraft:single_pool_element",
+        "horizon:enhanced_terrain_adaptation": {
+          "bottom": "carve",
+          "kernel_distance": 8,
+          "kernel_size": 16,
+          "top": "carve"
+        },
+        "location": "mns:1_21_0/mega_fortress/upper/straight_7",
+        "locations": {
+          "1.21-26.3": "mns:1_21_0/mega_fortress/upper/straight_7"
+        },
+        "mirror": "NONE",
+        "processors": "mns:pillars",
+        "projection": "rigid"
+      },
+      "weight": 5
+    },
+    {
+      "element": {
+        "element_type": "minecraft:single_pool_element",
+        "horizon:enhanced_terrain_adaptation": {
+          "bottom": "carve",
+          "kernel_distance": 8,
+          "kernel_size": 16,
+          "top": "carve"
+        },
+        "location": "mns:1_21_0/mega_fortress/upper/straight_8",
+        "locations": {
+          "1.21-26.3": "mns:1_21_0/mega_fortress/upper/straight_8"
+        },
+        "mirror": "NONE",
+        "processors": "mns:pillars",
+        "projection": "rigid"
+      },
+      "weight": 5
+    },
+    {
+      "element": {
+        "element_type": "minecraft:single_pool_element",
+        "horizon:enhanced_terrain_adaptation": {
+          "bottom": "carve",
+          "kernel_distance": 8,
+          "kernel_size": 16,
+          "top": "carve"
+        },
+        "location": "mns:1_21_0/mega_fortress/upper/small_junction_3",
+        "locations": {
+          "1.21-26.3": "mns:1_21_0/mega_fortress/upper/small_junction_3"
+        },
+        "mirror": "NONE",
+        "processors": "mns:pillars",
+        "projection": "rigid"
+      },
+      "weight": 10
+    },
+    {
+      "element": {
+        "element_type": "minecraft:single_pool_element",
+        "horizon:enhanced_terrain_adaptation": {
+          "bottom": "carve",
+          "kernel_distance": 8,
+          "kernel_size": 16,
+          "top": "carve"
+        },
+        "location": "mns:1_21_0/mega_fortress/upper/small_junction_4",
+        "locations": {
+          "1.21-26.3": "mns:1_21_0/mega_fortress/upper/small_junction_4"
+        },
+        "mirror": "NONE",
+        "processors": "mns:pillars",
+        "projection": "rigid"
+      },
+      "weight": 10
+    },
+    {
+      "element": {
+        "element_type": "minecraft:single_pool_element",
+        "horizon:enhanced_terrain_adaptation": {
+          "bottom": "carve",
+          "kernel_distance": 8,
+          "kernel_size": 16,
+          "top": "carve"
+        },
+        "location": "mns:1_21_9/mega_fortress/upper/pillar_straight_3",
+        "locations": {
+          "1.21-1.21.8": "mns:1_21_0/mega_fortress/upper/pillar_straight_3",
+          "1.21.9-26.3": "mns:1_21_9/mega_fortress/upper/pillar_straight_3"
+        },
+        "processors": "mns:pillars",
+        "projection": "rigid"
+      },
+      "weight": 45
+    },
+    {
+      "element": {
+        "element_type": "minecraft:single_pool_element",
+        "horizon:enhanced_terrain_adaptation": {
+          "bottom": "carve",
+          "kernel_distance": 8,
+          "kernel_size": 16,
+          "top": "carve"
+        },
+        "location": "mns:1_21_9/mega_fortress/upper/pillar_straight_4",
+        "locations": {
+          "1.21-1.21.8": "mns:1_21_0/mega_fortress/upper/pillar_straight_4",
+          "1.21.9-26.3": "mns:1_21_9/mega_fortress/upper/pillar_straight_4"
+        },
+        "processors": "mns:pillars",
+        "projection": "rigid"
+      },
+      "weight": 45
+    },
+    {
+      "element": {
+        "element_type": "minecraft:single_pool_element",
+        "horizon:enhanced_terrain_adaptation": {
+          "bottom": "carve",
+          "kernel_distance": 8,
+          "kernel_size": 16,
+          "top": "carve"
+        },
+        "location": "mns:1_21_0/mega_fortress/upper/corner_3",
+        "locations": {
+          "1.21-26.3": "mns:1_21_0/mega_fortress/upper/corner_3"
+        },
+        "mirror": "NONE",
+        "processors": "mns:pillars",
+        "projection": "rigid"
+      },
+      "weight": 5
+    },
+    {
+      "element": {
+        "element_type": "minecraft:single_pool_element",
+        "horizon:enhanced_terrain_adaptation": {
+          "bottom": "carve",
+          "kernel_distance": 8,
+          "kernel_size": 16,
+          "top": "carve"
+        },
+        "location": "mns:1_21_0/mega_fortress/upper/corner_4",
+        "locations": {
+          "1.21-26.3": "mns:1_21_0/mega_fortress/upper/corner_4"
+        },
+        "mirror": "NONE",
+        "processors": "mns:pillars",
+        "projection": "rigid"
+      },
+      "weight": 8
+    },
+    {
+      "element": {
+        "element_type": "minecraft:single_pool_element",
+        "horizon:enhanced_terrain_adaptation": {
+          "bottom": "carve",
+          "kernel_distance": 8,
+          "kernel_size": 16,
+          "top": "carve"
+        },
+        "location": "mns:1_21_0/mega_fortress/upper/small_crossing_2",
+        "locations": {
+          "1.21-26.3": "mns:1_21_0/mega_fortress/upper/small_crossing_2"
+        },
+        "mirror": "NONE",
+        "processors": "mns:pillars",
+        "projection": "rigid"
+      },
+      "weight": 7
+    },
+    {
+      "element": {
+        "element_type": "minecraft:single_pool_element",
+        "horizon:enhanced_terrain_adaptation": {
+          "bottom": "carve",
+          "kernel_distance": 8,
+          "kernel_size": 16,
+          "top": "carve"
+        },
+        "location": "mns:1_21_0/mega_fortress/upper/end_5",
+        "locations": {
+          "1.21-26.3": "mns:1_21_0/mega_fortress/upper/end_5"
+        },
+        "mirror": "NONE",
+        "processors": "mns:pillars",
+        "projection": "rigid"
+      },
+      "weight": 2
+    },
+    {
+      "element": {
+        "element_type": "minecraft:single_pool_element",
+        "horizon:enhanced_terrain_adaptation": {
+          "bottom": "carve",
+          "kernel_distance": 8,
+          "kernel_size": 16,
+          "top": "carve"
+        },
+        "location": "mns:1_21_0/mega_fortress/upper/end_6",
+        "locations": {
+          "1.21-26.3": "mns:1_21_0/mega_fortress/upper/end_6"
+        },
+        "mirror": "NONE",
+        "processors": "mns:pillars",
+        "projection": "rigid"
+      },
+      "weight": 2
+    },
+    {
+      "element": {
+        "element_type": "minecraft:single_pool_element",
+        "horizon:enhanced_terrain_adaptation": {
+          "bottom": "carve",
+          "kernel_distance": 8,
+          "kernel_size": 16,
+          "top": "carve"
+        },
+        "location": "mns:1_21_0/mega_fortress/upper/end_7",
+        "locations": {
+          "1.21-26.3": "mns:1_21_0/mega_fortress/upper/end_7"
+        },
+        "mirror": "NONE",
+        "processors": "mns:pillars",
+        "projection": "rigid"
+      },
+      "weight": 2
+    },
+    {
+      "element": {
+        "element_type": "minecraft:single_pool_element",
+        "horizon:enhanced_terrain_adaptation": {
+          "bottom": "carve",
+          "kernel_distance": 8,
+          "kernel_size": 16,
+          "top": "carve"
+        },
+        "location": "mns:1_21_0/mega_fortress/upper/end_8",
+        "locations": {
+          "1.21-26.3": "mns:1_21_0/mega_fortress/upper/end_8"
+        },
+        "mirror": "NONE",
+        "processors": "mns:pillars",
+        "projection": "rigid"
+      },
+      "weight": 2
+    }
+  ],
+  "fallback": "mns:mega_fortress/upper/roofless_upper_end",
+  "name": "mns:mega_fortress/upper/roofless_upper"
+}

@@ -1,0 +1,11 @@
+{
+  "template": "minecraft:cobblestone_wall",
+  "properties": {
+    "hardness": 1.5,
+    "explosion_resistance": 1.5,
+    "requires_tool": false,
+    "sounds": "minecraft:bamboo_planks",
+    "occludes": false
+  },
+  "item": true
+}

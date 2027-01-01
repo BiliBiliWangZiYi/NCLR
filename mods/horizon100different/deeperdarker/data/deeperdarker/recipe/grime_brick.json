@@ -1,0 +1,10 @@
+{
+  "type": "minecraft:smelting",
+  "category": "misc",
+  "cookingtime": 200,
+  "experience": 0.2,
+  "ingredient": "deeperdarker:grime_ball",
+  "result": {
+    "id": "deeperdarker:grime_brick"
+  }
+}

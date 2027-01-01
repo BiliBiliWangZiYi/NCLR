@@ -1,0 +1,19 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    " P ",
+    "SBS",
+    " R "
+  ],
+  "key": {
+    "P": "minecraft:sticky_piston",
+    "S": "minecraft:string",
+    "B": "sophisticatedstorage:upgrade_base",
+    "R": "minecraft:redstone"
+  },
+  "result": {
+    "id": "sophisticatedstorage:pickup_upgrade",
+    "count": 1
+  }
+}

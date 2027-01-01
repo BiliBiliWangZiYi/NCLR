@@ -11,6 +11,7 @@
 #import "NCLRResourceDownloader.h"
 #import "NCLRDownloadCenter.h"
 #import "NCLRModCommunity.h"
+#import "NCLRMultiplayerRooms.h"
 #import <AVFoundation/AVFoundation.h>
 #include "NCLRVoice.inc"
 #import <CoreHaptics/CoreHaptics.h>
@@ -222,7 +223,10 @@ static NSString *const kNCLRDefaultClientID = @"da723f82-1e03-48ef-b3ae-313b2e4c
 static NSString *const kNCLRAccountNameKey = @"NCLRAccountName";
 static NSString *const kNCLRAccountUUIDKey = @"NCLRAccountUUID";
 static const NSInteger NCLRDownloadPage = 5;
-static const NSInteger NCLRAccountPage = 8;
+static const NSInteger NCLRMultiplayerPage = 6;
+static const NSInteger NCLRTouchPage = 7;
+static const NSInteger NCLRSettingsPage = 8;
+static const NSInteger NCLRAccountPage = 9;
 
 static BOOL NCLRIsValidPlayerName(NSString *name) {
     NSCharacterSet *invalid = [[NSCharacterSet characterSetWithCharactersInString:
@@ -244,6 +248,128 @@ static NSString *NCLRInstanceHome(void) {
 
 static NSString *NCLRInstanceConfigHome(void) {
     return NCLRActiveInstanceConfigHome.length ? NCLRActiveInstanceConfigHome : NCLRInstanceHome();
+}
+
+#pragma mark - Community room launch context
+
+// Swift owns the community HTTP flow. This small main-thread context keeps the
+// chosen room across the trip back to the Home page and only materialises the
+// engine JSON immediately before a game launch.
+static NSDictionary *NCLRRoomPendingContext;
+static NSString *NCLRRoomAccountOwner;
+
+static BOOL NCLRRoomText(NSString *value, NSUInteger maximum) {
+    if (![value isKindOfClass:NSString.class] || value.length == 0 ||
+        [value lengthOfBytesUsingEncoding:NSUTF8StringEncoding] > maximum) return NO;
+    return [value rangeOfCharacterFromSet:NSCharacterSet.controlCharacterSet].location == NSNotFound;
+}
+
+static BOOL NCLRRoomDigits(NSString *value, NSUInteger length) {
+    if (![value isKindOfClass:NSString.class] || value.length != length) return NO;
+    NSCharacterSet *digits = [NSCharacterSet characterSetWithCharactersInString:@"0123456789"];
+    return [value rangeOfCharacterFromSet:digits.invertedSet].location == NSNotFound;
+}
+
+static BOOL NCLRRoomWorldName(NSString *value) {
+    return NCLRRoomText(value, 255) && ![value isEqual:@"."] && ![value isEqual:@".."] &&
+        [value rangeOfString:@".."].location == NSNotFound &&
+        [value rangeOfString:@"/"].location == NSNotFound &&
+        [value rangeOfString:@"\\"].location == NSNotFound;
+}
+
+static NSString *NCLRRoomStatePath(void) {
+    return [NSTemporaryDirectory() stringByAppendingPathComponent:@"nclr-room-session.json"];
+}
+
+void NCLRRoomLaunchCleanup(void) {
+    unsetenv("HORIZON_ROOM_STATE_FILE");
+    [NSFileManager.defaultManager removeItemAtPath:NCLRRoomStatePath() error:nil];
+}
+
+void NCLRRoomSessionReset(void) {
+    NCLRRoomLaunchCleanup();
+    NCLRRoomPendingContext = nil;
+}
+
+BOOL NCLRRoomSessionIsActive(void) {
+    return NCLRRoomPendingContext != nil;
+}
+
+NSDictionary<NSString *, id> *NCLRRoomActiveContext(void) {
+    NSDictionary *pending = NCLRRoomPendingContext;
+    NSDictionary *session = pending[@"session"];
+    if (![session isKindOfClass:NSDictionary.class]) return nil;
+    NSMutableDictionary *visible = [@{
+        @"role": session[@"role"] ?: @"",
+        @"roomID": session[@"room_id"] ?: @"",
+        @"accountOwner": pending[@"accountOwner"] ?: @"",
+        @"instanceID": pending[@"instanceID"] ?: @"",
+        @"instanceHome": pending[@"instanceHome"] ?: @"",
+        @"gameVersion": pending[@"gameVersion"] ?: @"",
+    } mutableCopy];
+    for (NSString *key in @[@"world", @"host_name", @"code"]) {
+        if ([session[key] isKindOfClass:NSString.class]) visible[key] = session[key];
+    }
+    return visible;
+}
+
+BOOL NCLRRoomActivateHost(NSString *roomID, NSString *roomToken, NSString *world,
+                          NSString *instanceID, NSString *instanceHome, NSString *gameVersion,
+                          NSString *accountOwner) {
+    if (![NSThread isMainThread] || !NCLRRoomDigits(roomID, 8) ||
+        ![roomToken isKindOfClass:NSString.class] || roomToken.length != 43 ||
+        [roomToken rangeOfCharacterFromSet:
+            [[NSCharacterSet characterSetWithCharactersInString:
+                @"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789_-"] invertedSet]].location != NSNotFound ||
+        !NCLRRoomWorldName(world) || !NCLRRoomText(instanceID, 160) ||
+        ![instanceHome isKindOfClass:NSString.class] || !instanceHome.isAbsolutePath ||
+        (gameVersion.length && !NCLRRoomText(gameVersion, 64)) ||
+        !NCLRRoomText(accountOwner, 64)) return NO;
+    NSMutableDictionary *session = [@{
+        @"room_id": roomID, @"role": @"host", @"room_token": roomToken,
+        @"world": world, @"instance_id": instanceID,
+        @"required_mods": @[],
+    } mutableCopy];
+    if (gameVersion.length) session[@"game_version"] = gameVersion;
+    NCLRRoomPendingContext = @{@"session": session, @"instanceID": instanceID,
+        @"instanceHome": instanceHome, @"gameVersion": gameVersion ?: @"",
+        @"accountOwner": accountOwner};
+    return YES;
+}
+
+BOOL NCLRRoomActivateGuest(NSString *roomID, NSString *code, NSString *hostName,
+                           NSString *instanceID, NSString *instanceHome, NSString *gameVersion,
+                           NSString *accountOwner, NSArray<NSDictionary *> *requiredMods) {
+    if (![NSThread isMainThread] || !NCLRRoomDigits(roomID, 8) || !NCLRRoomDigits(code, 6) ||
+        !NCLRRoomText(hostName, 80) || !NCLRRoomText(instanceID, 160) ||
+        ![instanceHome isKindOfClass:NSString.class] || !instanceHome.isAbsolutePath ||
+        (gameVersion.length && !NCLRRoomText(gameVersion, 64)) ||
+        !NCLRRoomText(accountOwner, 64) ||
+        ![requiredMods isKindOfClass:NSArray.class] ||
+        requiredMods.count > 1024) return NO;
+    NSMutableArray *clean = [NSMutableArray arrayWithCapacity:requiredMods.count];
+    NSMutableSet *identifiers = [NSMutableSet setWithCapacity:requiredMods.count];
+    for (id raw in requiredMods) {
+        if (![raw isKindOfClass:NSDictionary.class]) return NO;
+        NSDictionary *item = raw;
+        NSString *identifier = NCLRString(item[@"id"]);
+        NSString *version = NCLRString(item[@"version"]);
+        NSString *side = NCLRString(item[@"side"]);
+        if (!NCLRRoomText(identifier, 64) || !NCLRRoomText(version, 64) ||
+            !([side isEqual:@"both"] || [side isEqual:@"server"]) ||
+            [identifiers containsObject:identifier]) return NO;
+        [identifiers addObject:identifier];
+        [clean addObject:@{@"id": identifier, @"version": version, @"side": side}];
+    }
+    NSMutableDictionary *session = [@{
+        @"room_id": roomID, @"role": @"guest", @"code": code, @"host_name": hostName,
+        @"required_mods": clean,
+    } mutableCopy];
+    if (gameVersion.length) session[@"game_version"] = gameVersion;
+    NCLRRoomPendingContext = @{@"session": session, @"instanceID": instanceID,
+        @"instanceHome": instanceHome, @"gameVersion": gameVersion ?: @"",
+        @"accountOwner": accountOwner};
+    return YES;
 }
 
 static BOOL NCLRRequiresMicrosoftAccount(BOOL offline) {
@@ -578,7 +704,10 @@ static void NCLRFinishGameBackground(BOOL disconnect) {
     UIBackgroundTaskIdentifier task = NCLRGameBackgroundTask;
     NCLRGameBackgroundTask = UIBackgroundTaskInvalid;
     ++NCLRGameBackgroundGeneration;
-    if (disconnect && nclr_direct_background) nclr_direct_background();
+    if (disconnect) {
+        NCLRRoomSessionReset();
+        if (nclr_direct_background) nclr_direct_background();
+    }
     if (task != UIBackgroundTaskInvalid) {
         [UIApplication.sharedApplication endBackgroundTask:task];
     }
@@ -924,6 +1053,25 @@ static NSString *NCLRWasmRefusalText(void) {
                                               encoding:NSUTF8StringEncoding
                                                  error:nil];
     return [text stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceAndNewlineCharacterSet]];
+}
+
+// The engine writes one `mod-id<TAB>reason` line when a WASM mod fails to
+// initialise. Keep the reason keyed by manifest ID so the room preflight can
+// distinguish a load failure from a missing or disabled file.
+static NSDictionary<NSString *, NSString *> *NCLRWasmRefusals(NSString *home) {
+    NSString *path = [home stringByAppendingPathComponent:@"nclr-wasm-refusals.txt"];
+    NSString *text = [NSString stringWithContentsOfFile:path encoding:NSUTF8StringEncoding error:nil];
+    if (!text.length) return @{};
+    NSMutableDictionary<NSString *, NSString *> *refusals = [NSMutableDictionary dictionary];
+    for (NSString *line in [text componentsSeparatedByCharactersInSet:NSCharacterSet.newlineCharacterSet]) {
+        if (!line.length) continue;
+        NSRange tab = [line rangeOfString:@"\t"];
+        if (tab.location == NSNotFound) continue;
+        NSString *identifier = [line substringToIndex:tab.location];
+        NSString *reason = [line substringFromIndex:NSMaxRange(tab)];
+        if (identifier.length && reason.length) refusals[identifier] = reason;
+    }
+    return refusals;
 }
 
 static void NCLRCreateDirectory(NSString *path) {
@@ -4414,6 +4562,9 @@ static NSString *NCLRReportError(NSString *path, NSString *home, NSString *profi
 @property (nonatomic, assign) BOOL stateReport;
 @property (nonatomic, assign) BOOL stateDeclaration;
 @property (nonatomic, copy) NSString *identifier;
+@property (nonatomic, copy) NSString *version;
+@property (nonatomic, copy) NSString *side;
+@property (nonatomic, copy) NSString *loadFailure;
 @end
 
 @implementation NCLRMod
@@ -6086,6 +6237,7 @@ static void NCLRSetInstanceProfile(NCLRVersion *version, NSString *profile) {
     [self.mods removeAllObjects];
     NSString *normal = self.modsDirectory;
     NSString *profile = self.javaNativeProfile;
+    NSDictionary<NSString *, NSString *> *refusals = NCLRWasmRefusals([self instanceDirectory]);
     NSDictionary *switches = NCLRReadModSwitches(NCLRModSwitchesPath());
     NSMutableArray *folders = [NSMutableArray arrayWithObject:normal];
     if (profile) [folders addObject:NCLRModListDirectory()];
@@ -6115,6 +6267,10 @@ static void NCLRSetInstanceProfile(NCLRVersion *version, NSString *profile) {
             mod.stateDeclaration = [info[@"stateDeclaration"] boolValue];
             mod.identifier = NCLRString(info[@"id"]) ?: file.stringByDeletingPathExtension;
             mod.versionMismatch = [info[@"versionMismatch"] boolValue];
+            mod.version = NCLRString(info[@"version"]) ?: @"";
+            NSString *side = NCLRString(info[@"side"]);
+            mod.side = side.length && [@[@"client", @"both", @"server"] containsObject:side] ? side : @"client";
+            mod.loadFailure = refusals[mod.identifier] ?: @"";
             NSNumber *state = switches[mod.identifier];
             mod.enabled = state.boolValue;
             [self.mods addObject:mod];
@@ -7004,6 +7160,7 @@ typedef void (^NCLRAuthCompletion)(NSString *token, NSString *name, NSString *er
     for (void (^waiter)(NSDictionary *, NSError *) in waiters) {
         dispatch_async(dispatch_get_main_queue(), ^{ waiter(nil, [self accountChangedError]); });
     }
+    [NCLRCommunitySession forgetPlayer:key];
     NSUserDefaults *defaults = NSUserDefaults.standardUserDefaults;
     if ([[defaults stringForKey:NCLRSelectedAccountKey] isEqual:key]) {
         [defaults removeObjectForKey:NCLRSelectedAccountKey];
@@ -7786,6 +7943,7 @@ static void NCLRShowLauncher(NCLRDisplayCadence *cadence, CADisplayLink *link) {
     game.hidden = YES;
     [NCLRStore.shared captureSharedSettings];
     NCLRRunningInstanceID = nil;
+    NCLRRoomSessionReset();
     unsetenv("HORIZON_SESSION_FILE");
     unsetenv("HORIZON_PLAYER_NAME");
     unsetenv("HORIZON_OFFLINE_SKIN");
@@ -7948,6 +8106,7 @@ static void NCLRPrepareShaderCaches(void) {
         [NCLRStore.shared captureSharedSettings];
         unsetenv("HORIZON_SESSION_FILE");
         [files removeItemAtPath:sessionPath error:nil];
+        NCLRRoomSessionReset();
         return 6;
     }
     NCLRGameAudioActive = YES;
@@ -8062,6 +8221,7 @@ static void NCLRPrepareShaderCaches(void) {
     [display invalidate];
     unsetenv("HORIZON_SESSION_FILE");
     [files removeItemAtPath:sessionPath error:nil];
+    NCLRRoomSessionReset();
     launcherWindow.userInteractionEnabled = YES;
     [launcherWindow makeKeyAndVisible];
     return result;
@@ -8079,6 +8239,88 @@ static NSArray<NSString *> *NCLRPackFiles(NSString *name, NSArray<NSString *> *e
             (folder || [extensions containsObject:file.pathExtension.lowercaseString])) [matches addObject:file];
     }
     return matches;
+}
+
+// Re-check the live instance immediately before launch. The Swift page gives
+// an itemised preflight before joining; this closes the race where a mod is
+// disabled, removed or fails while the player is on the Home page.
+static NSString *NCLRRoomValidateLiveMods(NSArray<NSDictionary *> *required) {
+    NCLRStore *store = NCLRStore.shared;
+    NSMutableSet<NSString *> *requiredIDs = [NSMutableSet set];
+    for (NSDictionary *want in required) {
+        NSString *identifier = NCLRString(want[@"id"]) ?: @"";
+        NSString *version = NCLRString(want[@"version"]) ?: @"";
+        NSString *side = NCLRString(want[@"side"]) ?: @"";
+        [requiredIDs addObject:identifier];
+        NCLRMod *installed = nil;
+        NSInteger bestScore = -1;
+        for (NCLRMod *candidate in store.mods) {
+            if (![candidate.identifier isEqual:identifier]) continue;
+            BOOL candidateSideOK = [side isEqual:@"both"] ? [candidate.side isEqual:@"both"]
+                                                           : ![candidate.side isEqual:@"client"];
+            NSInteger score = (candidate.enabled ? 8 : 0) + (candidateSideOK ? 4 : 0) +
+                (!candidate.versionMismatch ? 2 : 0) + (!candidate.loadFailure.length ? 1 : 0);
+            if (score > bestScore) { installed = candidate; bestScore = score; }
+        }
+        if (!installed) return [NSString stringWithFormat:@"缺少房主必需的模组 %@。", identifier];
+        if (!installed.enabled) return [NSString stringWithFormat:@"房主必需的模组 %@ 尚未启用。", identifier];
+        if (installed.versionMismatch)
+            return [NSString stringWithFormat:@"无法验证模组 %@ 与当前游戏的兼容性，请更新或重新导入。", identifier];
+        if (installed.loadFailure.length)
+            return [NSString stringWithFormat:@"模组 %@ 加载失败：%@", identifier, installed.loadFailure];
+        if (!installed.version.length || ![installed.version isEqual:version])
+            return [NSString stringWithFormat:@"模组 %@ 版本不符：房主要求 %@，本地为 %@。",
+                    identifier, version, installed.version.length ? installed.version : @"未知"];
+        BOOL sideOK = [side isEqual:@"both"] ? [installed.side isEqual:@"both"]
+                                             : ![installed.side isEqual:@"client"];
+        if (!sideOK)
+            return [NSString stringWithFormat:@"模组 %@ 的运行侧别不符：房主要求 %@，本地为 %@。",
+                    identifier, side, installed.side];
+    }
+    for (NCLRMod *local in store.mods) {
+        if (local.enabled && [local.side isEqual:@"both"] && !local.versionMismatch &&
+            !local.loadFailure.length && ![requiredIDs containsObject:local.identifier])
+            return [NSString stringWithFormat:@"本地额外启用了双端模组 %@，房主未加载它。", local.identifier];
+    }
+    return nil;
+}
+
+static NSString *NCLRRoomPrepareLaunch(NSString *gameHome, NSString *instanceID, NSString *gameVersion) {
+    NCLRRoomLaunchCleanup();
+    NSDictionary *pending = NCLRRoomPendingContext;
+    if (!pending) return nil;
+    NSDictionary *session = pending[@"session"];
+    if (![pending[@"instanceHome"] isEqual:gameHome] || ![pending[@"instanceID"] isEqual:instanceID] ||
+        (gameVersion.length && pending[@"gameVersion"] && ![pending[@"gameVersion"] isEqual:gameVersion])) {
+        return @"联机房间属于创建或加入时所选的实例。请回到“联机”分页重新进入房间后再启动。";
+    }
+    if ([session[@"role"] isEqual:@"host"]) {
+        NSString *world = session[@"world"];
+        NSString *worldPath = [[gameHome stringByAppendingPathComponent:@"saves"]
+            stringByAppendingPathComponent:world];
+        BOOL directory = NO;
+        if (!world.length || ![NSFileManager.defaultManager fileExistsAtPath:worldPath isDirectory:&directory] ||
+            !directory)
+            return [NSString stringWithFormat:@"房主选择的本地存档“%@”已不存在，无法启动联机房。", world ?: @""];
+    } else if ([session[@"role"] isEqual:@"guest"]) {
+        NSString *problem = NCLRRoomValidateLiveMods(session[@"required_mods"] ?: @[]);
+        if (problem.length) return problem;
+    } else {
+        NCLRRoomSessionReset();
+        return @"联机房间上下文无效，请回到“联机”分页重新进入。";
+    }
+    NSError *error = nil;
+    NSData *data = [NSJSONSerialization dataWithJSONObject:session options:0 error:&error];
+    NSString *path = NCLRRoomStatePath();
+    if (!data.length || error ||
+        ![data writeToFile:path options:NSDataWritingAtomic | NSDataWritingFileProtectionCompleteUntilFirstUserAuthentication error:&error] ||
+        ![NSFileManager.defaultManager setAttributes:@{NSFilePosixPermissions: @0600}
+                                           ofItemAtPath:path error:&error]) {
+        [NSFileManager.defaultManager removeItemAtPath:path error:nil];
+        return [NSString stringWithFormat:@"无法写入联机会话：%@", error.localizedDescription ?: @"请检查可用空间。"];
+    }
+    setenv("HORIZON_ROOM_STATE_FILE", path.fileSystemRepresentation, 1);
+    return nil;
 }
 
 @interface NCLRHomeController : NCLRPageController
@@ -8495,6 +8737,12 @@ static NSArray<NSString *> *NCLRPackFiles(NSString *name, NSArray<NSString *> *e
     // is a hint for frame generation, independent of the player's FPS limit.
     NSString *game = [NCLRStore.shared instanceDirectory];
     NCLRCreateDirectory(game);
+    NSString *roomProblem = NCLRRoomPrepareLaunch(game, NCLRStore.shared.selected.storageID,
+                                                  NCLRStore.shared.selected.gameVersion ?: @"");
+    if (roomProblem.length) {
+        [self showLaunchError:roomProblem];
+        return;
+    }
     // The engine reads the wasm memory limit from horizon-mods.txt when it loads mods.
     if (!NCLRStoredWasmCap()) NCLRWriteWasmMemoryCap(NCLRWasmMemoryMib());
     NSInteger guestStack = NCLRGuestStackMiB();
@@ -8556,6 +8804,7 @@ static NSArray<NSString *> *NCLRPackFiles(NSString *name, NSArray<NSString *> *e
     if (![NCLRStore.shared prepareGameSettings]) {
         unsetenv("HORIZON_SESSION_FILE");
         [files removeItemAtPath:sessionPath error:nil];
+        NCLRRoomSessionReset();
         [self showLaunchError:@"无法同步实例的游戏设置或资源配置，请检查文件权限和可用空间。"];
         return;
     }
@@ -8575,6 +8824,7 @@ static NSArray<NSString *> *NCLRPackFiles(NSString *name, NSArray<NSString *> *e
     __weak typeof(self) weakHome = self;
     loading.didReturn = ^{
         NCLRHomeController *home = weakHome;
+        NCLRRoomSessionReset();
         BOOL failed = horizon_ios_launcher_parked() == 2;
         home.prepareStatus = failed ? @"游戏启动失败，请检查模组和账号后重试。"
                                     : @"已返回启动器，可切换账号、模组和启动配置。";
@@ -8594,6 +8844,7 @@ static NSArray<NSString *> *NCLRPackFiles(NSString *name, NSArray<NSString *> *e
             [NCLRStore.shared captureSharedSettings];
             unsetenv("HORIZON_SESSION_FILE");
             [files removeItemAtPath:sessionPath error:nil];
+            NCLRRoomSessionReset();
             NCLRResumeWasmQueue();
             [self updateLaunchControlsAnimated:NO];
             return;
@@ -9625,16 +9876,6 @@ static void NCLRLoadAccountPreview(NSDictionary *account, BOOL usePlaceholder, N
     }] resume];
 }
 
-@interface NCLRAccountWardrobePreview : NCLRPlayerStage
-@end
-
-@implementation NCLRAccountWardrobePreview
-- (void)didMoveToWindow {
-    [super didMoveToWindow];
-    self.playing = NO;
-}
-@end
-
 static NCLRAccountPalette *NCLRLauncherPalette(void) {
     return [[NCLRAccountPalette alloc] initWithCanvas:NCLRCanvas() surface:NCLRSurface()
         accent:NCLRAccent() foreground:NCLRSidebarSelectedForeground() secondary:NCLRSidebarUnselectedForeground()];
@@ -9703,7 +9944,6 @@ static NCLRAccountPalette *NCLRLauncherPalette(void) {
 @property (nonatomic, strong) NCLRAccountWardrobeController *wardrobe;
 @property (nonatomic, copy) dispatch_block_t onReturnToLauncher;
 @property (nonatomic, strong) NCLRAccountSheetController *nativeAccountSheet;
-@property (nonatomic, copy) NSString *revealAccountKey;
 @property (nonatomic, copy) void (^skinPicked)(NSData *, NSString *);
 @property (nonatomic, copy) NSString *sheetPage;
 @property (nonatomic, strong) NSData *draftSkin;
@@ -9745,7 +9985,6 @@ static NCLRAccountPalette *NCLRLauncherPalette(void) {
         [wardrobeView.bottomAnchor constraintEqualToAnchor:self.view.bottomAnchor],
     ]];
     [self.wardrobe didMoveToParentViewController:self];
-    self.revealAccountKey = NCLRAuth.shared.selectedAccount[@"key"];
     [self renderAccounts];
 }
 
@@ -9786,26 +10025,27 @@ static NCLRAccountPalette *NCLRLauncherPalette(void) {
         BOOL recoverable = microsoft && NCLRAuthCanRenewAccount(profile[@"key"]);
         BOOL expired = !offline && (!token.length || NCLRTokenExpired(token)) && !recoverable;
         NSString *status = locked ? @"需正版" : expired ? @"重新登录" : active ? @"使用中" : @"使用";
-        NCLRAccountWardrobePreview *preview = [[NCLRAccountWardrobePreview alloc] initWithFrame:CGRectZero];
-        preview.userInteractionEnabled = NO;
-        preview.isAccessibilityElement = NO;
         [entries addObject:@{@"key": profile[@"key"], @"name": profile[@"name"], @"kind": NCLRAccountKind(profile),
-            @"status": status, @"inUse": @(active && !locked && !expired), @"preview": preview}];
+            @"type": profile[@"type"], @"status": status, @"selected": @(active),
+            @"inUse": @(active && !locked && !expired)}];
     }
-    [self.wardrobe showAccounts:entries revealKey:self.revealAccountKey];
-    self.revealAccountKey = nil;
+    NCLRAccountScene *scene = [[NCLRAccountScene alloc] initWithFrame:CGRectZero];
+    [scene.stage setPlayerYaw:0.52];
+    [self.wardrobe showAccounts:entries scene:scene gameHome:NCLRStore.shared.instanceDirectory
+                  resourceHome:NCLRStore.shared.resourceHome gameVersion:NCLRStore.shared.selected.gameVersion ?: @"26.3"];
     __weak NCLRAccountWardrobeController *wardrobe = self.wardrobe;
-    [accounts enumerateObjectsUsingBlock:^(NSDictionary *profile, NSUInteger index, BOOL *stop) {
+    __weak NCLRAccountScene *target = scene;
+    for (NSDictionary *profile in accounts) {
         NSString *key = profile[@"key"];
-        __weak NCLRPlayerStage *preview = entries[index][@"preview"];
+        BOOL active = [selected[@"key"] isEqual:key];
         NCLRLoadAccountPreview(profile, YES, ^(UIImage *skin, UIImage *cape, BOOL slim) {
-            NCLRPlayerStage *stage = preview;
-            if (!stage) return;
-            [stage showSkin:skin cape:cape slim:slim];
+            NCLRAccountScene *current = target;
+            if (!current) return;
+            if (active) [current.stage showSkin:skin cape:cape slim:slim];
             UIImage *avatar = NCLRSkinHeadImage(skin);
-            if (avatar) [wardrobe showAvatar:avatar forAccountKey:key preview:stage];
+            if (avatar) [wardrobe showAvatar:avatar forAccountKey:key preview:current];
         });
-    }];
+    }
 }
 
 - (void)clearPendingRoles {
@@ -10070,7 +10310,6 @@ static NCLRAccountPalette *NCLRLauncherPalette(void) {
     }
     if (skin) NCLRRegisterImportedSkin(skin, NO);
     if (!self.detailAccount) { [self activateAccount:NCLRTypedOfflineAccount(profile)]; return; }
-    self.revealAccountKey = profile[@"key"];
     [[NSNotificationCenter defaultCenter] postNotificationName:NCLRAvatarUpdatedNotification object:self];
     [self renderAccounts];
     [self closeAccountFlow];
@@ -10078,7 +10317,6 @@ static NCLRAccountPalette *NCLRLauncherPalette(void) {
 
 - (void)activateAccount:(NSDictionary *)profile {
     [NCLRAuth.shared selectAccount:profile];
-    self.revealAccountKey = profile[@"key"];
     [self renderAccounts];
     [self closeAccountFlow];
 }
@@ -13487,6 +13725,7 @@ static CIContext *NCLRTransitionCIContext(void) {
 @implementation NCLRRootController
 - (void)viewDidLoad {
     [super viewDidLoad];
+    [NCLRCommunitySession selectPlayer:NCLRAuth.shared.selectedAccount[@"key"]];
     self.view.backgroundColor = NCLRCanvas();
     [NSNotificationCenter.defaultCenter addObserver:self
                                            selector:@selector(resourcesDidChange:)
@@ -13572,6 +13811,7 @@ static CIContext *NCLRTransitionCIContext(void) {
     if ([self.currentPageController isKindOfClass:NCLRHomeController.class])
         [(NCLRHomeController *)self.currentPageController refreshCounts];
     if (self.page >= 2 && self.page <= 4) [self reloadCurrentPage];
+    else if (self.page == NCLRMultiplayerPage) [self reloadCurrentPage];
 }
 
 - (void)authSessionChanged:(NSNotification *)notification {
@@ -13782,8 +14022,30 @@ static CIContext *NCLRTransitionCIContext(void) {
             self.pendingDownloadRoute = nil;
             break;
         }
-        case 6: controller = [[NCLRTouchPageController alloc] init]; break;
-        case 7: controller = [[NCLRSettingsController alloc] init]; break;
+        case NCLRMultiplayerPage: {
+            NCLRStore *store = NCLRStore.shared;
+            NSMutableArray<NSDictionary *> *mods = [NSMutableArray arrayWithCapacity:store.mods.count];
+            for (NCLRMod *mod in store.mods) {
+                [mods addObject:@{
+                    @"id": mod.identifier ?: @"", @"name": mod.name ?: @"",
+                    @"version": mod.version ?: @"", @"side": mod.side ?: @"client",
+                    @"enabled": @(mod.enabled), @"versionMismatch": @(mod.versionMismatch),
+                    @"loadFailure": mod.loadFailure ?: @"",
+                }];
+            }
+            __weak typeof(self) weakSelf = self;
+            controller = [[NCLRMultiplayerRoomsController alloc]
+                initWithGameHome:store.instanceDirectory
+                      instanceID:store.selected.storageID
+                    instanceName:store.selected.name ?: @"当前实例"
+                     gameVersion:store.selected.gameVersion ?: @""
+                             mods:mods
+                   launchHandler:^{ [weakSelf showPage:0]; }
+                          palette:NCLRLauncherPalette()];
+            break;
+        }
+        case NCLRTouchPage: controller = [[NCLRTouchPageController alloc] init]; break;
+        case NCLRSettingsPage: controller = [[NCLRSettingsController alloc] init]; break;
         case NCLRAccountPage: controller = [[NCLRAccountController alloc] init]; break;
         default: controller = [[NCLRHomeController alloc] init]; break;
     }
@@ -13918,6 +14180,10 @@ static CIContext *NCLRTransitionCIContext(void) {
 
 - (void)refreshAccount {
     NSDictionary *account = NCLRAuth.shared.selectedAccount;
+    NSString *roomOwner = account[@"key"] ?: @"";
+    if (NCLRRoomAccountOwner != nil && ![NCLRRoomAccountOwner isEqual:roomOwner]) NCLRRoomSessionReset();
+    NCLRRoomAccountOwner = roomOwner;
+    [NCLRCommunitySession selectPlayer:account[@"key"]];
     NSString *name = account[@"name"] ?: @"未登录";
     NSString *detail = account ? NCLRAccountKind(account) : @"添加账号";
     NSUInteger revision = ++self.accountAvatarRevision;

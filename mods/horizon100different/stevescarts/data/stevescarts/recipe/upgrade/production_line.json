@@ -1,0 +1,20 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "group": "stevescarts",
+  "pattern": [
+    " X ",
+    "LRL",
+    "I#I"
+  ],
+  "key": {
+    "R": "minecraft:redstone",
+    "X": "stevescarts:component_simple_pcb",
+    "I": "stevescarts:component_reinforced_metal",
+    "L": "stevescarts:component_advanced_pcb",
+    "#": "stevescarts:component_blank_upgrade"
+  },
+  "result": {
+    "id": "stevescarts:upgrade_production_line"
+  }
+}

@@ -1,0 +1,69 @@
+{
+  "template": "minecraft:slime_block",
+  "item": true,
+  "properties": {
+    "hardness": 0.8,
+    "explosion_resistance": 0.8,
+    "sounds": "minecraft:white_wool",
+    "requires_tool": false,
+    "occludes": false,
+    "light": 0
+  },
+  "state_properties": {
+    "shape": {
+      "type": "enum",
+      "values": [
+        "default",
+        "east",
+        "east_south",
+        "east_south_west",
+        "east_south_west_with_leg_eastsouth",
+        "east_south_west_with_leg_eastsouth_southwest",
+        "east_south_west_with_leg_southwest",
+        "east_south_with_leg_eastsouth",
+        "east_west",
+        "north",
+        "north_east",
+        "north_east_south",
+        "north_east_south_west",
+        "north_east_south_west_with_leg_eastsouth",
+        "north_east_south_west_with_leg_eastsouth_southwest",
+        "north_east_south_west_with_leg_eastsouth_southwest_westnorth",
+        "north_east_south_west_with_leg_eastsouth_westnorth",
+        "north_east_south_west_with_leg_northeast",
+        "north_east_south_west_with_leg_northeast_eastsouth",
+        "north_east_south_west_with_leg_northeast_eastsouth_southwest",
+        "north_east_south_west_with_leg_northeast_eastsouth_southwest_westnorth",
+        "north_east_south_west_with_leg_northeast_southwest",
+        "north_east_south_west_with_leg_southwest",
+        "north_east_south_west_with_leg_southwest_westnorth",
+        "north_east_south_west_with_leg_southwest_westnorth_northeast",
+        "north_east_south_west_with_leg_westnorth",
+        "north_east_south_west_with_leg_westnorth_northeast",
+        "north_east_south_west_with_leg_westnorth_northeast_eastsouth",
+        "north_east_south_with_leg_eastsouth",
+        "north_east_south_with_leg_northeast",
+        "north_east_south_with_leg_northeast_eastsouth",
+        "north_east_with_leg_northeast",
+        "north_south",
+        "south",
+        "south_west",
+        "south_west_north",
+        "south_west_north_with_leg_southwest",
+        "south_west_north_with_leg_westnorth",
+        "south_west_north_with_leg_westnorth_southwest",
+        "south_west_with_leg_southwest",
+        "west",
+        "west_north",
+        "west_north_east",
+        "west_north_east_with_leg_northeast",
+        "west_north_east_with_leg_northeast_westnorth",
+        "west_north_east_with_leg_westnorth",
+        "west_north_with_leg_westnorth"
+      ]
+    }
+  },
+  "default_state": {
+    "shape": "default"
+  }
+}

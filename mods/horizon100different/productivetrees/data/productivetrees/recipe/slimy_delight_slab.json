@@ -1,0 +1,13 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "###"
+  ],
+  "key": {
+    "#": "productivetrees:slimy_delight_planks"
+  },
+  "result": {
+    "id": "productivetrees:slimy_delight_slab",
+    "count": 6
+  }
+}

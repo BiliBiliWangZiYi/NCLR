@@ -1,0 +1,8 @@
+{
+  "type": "minecraft:stonecutting",
+  "ingredient": "allthemodium:ancient_mossy_stone",
+  "result": {
+    "id": "allthemodium:ancient_mossy_stone_wall",
+    "count": 1
+  }
+}

@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "BBB",
+    "BDB",
+    "BBB"
+  ],
+  "key": {
+    "B": "#productivemetalworks:fire_bricks",
+    "D": "minecraft:orange_dye"
+  },
+  "result": {
+    "id": "productivemetalworks:orange_fire_bricks",
+    "count": 8
+  }
+}

@@ -1,0 +1,9 @@
+license = "MIT"
+id = "refinedstorage_curios_integration"
+name = "Refined Storage - Curios Integration"
+version = "0.1.0-alpha.1"
+description = "Unofficial Horizon port of Refined Storage - Curios Integration (MIT). Clean-room Rust rewrite matching ATM10 Aeronautics behavior."
+authors = ["Refined Mods", "Dawnforger (Horizon port)"]
+api = "0.2"
+side = "both"
+capabilities = ["registries"]

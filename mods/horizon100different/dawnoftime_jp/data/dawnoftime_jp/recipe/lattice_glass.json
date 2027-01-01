@@ -1,0 +1,14 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "II",
+    "II"
+  ],
+  "key": {
+    "I": "minecraft:glass"
+  },
+  "result": {
+    "count": 6,
+    "id": "dawnoftime_jp:lattice_glass"
+  }
+}

@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "group": "stevescarts",
+  "pattern": [
+    "X",
+    "#"
+  ],
+  "key": {
+    "#": "stevescarts:component_iron_pane",
+    "X": "minecraft:redstone"
+  },
+  "result": {
+    "id": "stevescarts:component_dynamic_pane"
+  }
+}

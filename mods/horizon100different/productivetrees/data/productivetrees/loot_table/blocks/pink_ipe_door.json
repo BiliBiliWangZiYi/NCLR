@@ -1,0 +1,25 @@
+{
+  "type": "minecraft:block",
+  "pools": [
+    {
+      "rolls": 1,
+      "condition": {
+        "type": "minecraft:survives_explosion"
+      },
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "productivetrees:pink_ipe_door",
+          "condition": {
+            "type": "minecraft:match_block",
+            "blocks": "productivetrees:pink_ipe_door",
+            "state": {
+              "half": "lower"
+            }
+          }
+        }
+      ]
+    }
+  ],
+  "random_sequence": "productivetrees:blocks/pink_ipe_door"
+}

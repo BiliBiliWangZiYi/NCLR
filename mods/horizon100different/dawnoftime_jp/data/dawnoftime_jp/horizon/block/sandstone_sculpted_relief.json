@@ -1,0 +1,35 @@
+{
+  "template": "minecraft:stone_bricks",
+  "properties": {
+    "hardness": 2.0,
+    "explosion_resistance": 2.0,
+    "requires_tool": false,
+    "sounds": "minecraft:stone_bricks",
+    "occludes": false
+  },
+  "item": true,
+  "shapes": {
+    "default": [
+      [
+        0.25,
+        0.25,
+        0.75,
+        0.75,
+        0.75,
+        1.0
+      ]
+    ]
+  },
+  "collision_shapes": {
+    "default": [
+      [
+        0.25,
+        0.25,
+        0.75,
+        0.75,
+        0.75,
+        1.0
+      ]
+    ]
+  }
+}

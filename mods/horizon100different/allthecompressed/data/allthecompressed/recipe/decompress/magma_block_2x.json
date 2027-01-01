@@ -1,0 +1,11 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "building",
+  "ingredients": [
+    "allthecompressed:magma_block_2x"
+  ],
+  "result": {
+    "count": 9,
+    "id": "allthecompressed:magma_block_1x"
+  }
+}

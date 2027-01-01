@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    " R ",
+    "WFW"
+  ],
+  "key": {
+    "F": "#minecraft:wooden_fences",
+    "W": "#minecraft:logs",
+    "R": "minecraft:red_dye"
+  },
+  "result": {
+    "count": 3,
+    "id": "mcwbridges:asian_red_bridge_pier"
+  }
+}

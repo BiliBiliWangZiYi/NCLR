@@ -1,0 +1,74 @@
+{
+  "variants": {
+    "powered=false,shape=north_south": {
+      "model": "railcraft:block/high_speed_booster_track"
+    },
+    "powered=false,shape=east_west": {
+      "model": "railcraft:block/high_speed_booster_track",
+      "y": 90
+    },
+    "powered=false,shape=ascending_east": {
+      "model": "railcraft:block/high_speed_booster_track",
+      "y": 90
+    },
+    "powered=false,shape=ascending_west": {
+      "model": "railcraft:block/high_speed_booster_track",
+      "y": 90
+    },
+    "powered=false,shape=ascending_north": {
+      "model": "railcraft:block/high_speed_booster_track"
+    },
+    "powered=false,shape=ascending_south": {
+      "model": "railcraft:block/high_speed_booster_track"
+    },
+    "powered=false,shape=south_east": {
+      "model": "railcraft:block/high_speed_booster_track"
+    },
+    "powered=false,shape=south_west": {
+      "model": "railcraft:block/high_speed_booster_track",
+      "y": 90
+    },
+    "powered=false,shape=north_west": {
+      "model": "railcraft:block/high_speed_booster_track"
+    },
+    "powered=false,shape=north_east": {
+      "model": "railcraft:block/high_speed_booster_track",
+      "y": 90
+    },
+    "powered=true,shape=north_south": {
+      "model": "railcraft:block/high_speed_booster_track_on"
+    },
+    "powered=true,shape=east_west": {
+      "model": "railcraft:block/high_speed_booster_track_on",
+      "y": 90
+    },
+    "powered=true,shape=ascending_east": {
+      "model": "railcraft:block/high_speed_booster_track_on",
+      "y": 90
+    },
+    "powered=true,shape=ascending_west": {
+      "model": "railcraft:block/high_speed_booster_track_on",
+      "y": 90
+    },
+    "powered=true,shape=ascending_north": {
+      "model": "railcraft:block/high_speed_booster_track_on"
+    },
+    "powered=true,shape=ascending_south": {
+      "model": "railcraft:block/high_speed_booster_track_on"
+    },
+    "powered=true,shape=south_east": {
+      "model": "railcraft:block/high_speed_booster_track_on"
+    },
+    "powered=true,shape=south_west": {
+      "model": "railcraft:block/high_speed_booster_track_on",
+      "y": 90
+    },
+    "powered=true,shape=north_west": {
+      "model": "railcraft:block/high_speed_booster_track_on"
+    },
+    "powered=true,shape=north_east": {
+      "model": "railcraft:block/high_speed_booster_track_on",
+      "y": 90
+    }
+  }
+}

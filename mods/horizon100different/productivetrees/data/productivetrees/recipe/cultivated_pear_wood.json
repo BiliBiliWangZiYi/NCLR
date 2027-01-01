@@ -1,0 +1,14 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "##",
+    "##"
+  ],
+  "key": {
+    "#": "productivetrees:cultivated_pear_log"
+  },
+  "result": {
+    "id": "productivetrees:cultivated_pear_wood",
+    "count": 3
+  }
+}

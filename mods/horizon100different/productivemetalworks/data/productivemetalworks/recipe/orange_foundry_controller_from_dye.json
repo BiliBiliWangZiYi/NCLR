@@ -1,0 +1,11 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    "#productivemetalworks:foundry_controllers",
+    "minecraft:orange_dye"
+  ],
+  "result": {
+    "id": "productivemetalworks:orange_foundry_controller"
+  }
+}

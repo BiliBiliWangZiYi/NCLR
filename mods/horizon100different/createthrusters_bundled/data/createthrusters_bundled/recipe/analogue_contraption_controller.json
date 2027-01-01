@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    " G ",
+    "CMC",
+    "PPP"
+  ],
+  "key": {
+    "G": "minecraft:gold_ingot",
+    "C": "minecraft:copper_ingot",
+    "M": "createthrusters_bundled:computation_mechanism",
+    "P": "minecraft:oak_planks"
+  },
+  "result": {
+    "id": "createthrusters_bundled:analogue_contraption_controller",
+    "count": 1
+  }
+}

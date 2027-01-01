@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "W T",
+    " G ",
+    "T W"
+  ],
+  "key": {
+    "W": "minecraft:white_terracotta",
+    "T": "minecraft:gray_terracotta",
+    "G": "minecraft:gold_nugget"
+  },
+  "result": {
+    "id": "dawnoftime_jp:mosaic_floor_delicate",
+    "count": 4
+  }
+}

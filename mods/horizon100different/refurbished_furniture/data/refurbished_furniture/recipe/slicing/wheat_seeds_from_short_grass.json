@@ -1,0 +1,10 @@
+{
+  "type": "refurbished_furniture:cutting_board_slicing",
+  "ingredient": {
+    "item": "minecraft:short_grass"
+  },
+  "result": {
+    "count": 1,
+    "id": "minecraft:wheat_seeds"
+  }
+}

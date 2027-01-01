@@ -1,0 +1,13 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "###"
+  ],
+  "key": {
+    "#": "productivetrees:old_fustic_planks"
+  },
+  "result": {
+    "id": "productivetrees:old_fustic_slab",
+    "count": 6
+  }
+}

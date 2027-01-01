@@ -1,0 +1,20 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "group": "allthemodium",
+  "ingredients": [
+    "allthemodium:raw_unobtainium",
+    "allthemodium:raw_unobtainium",
+    "allthemodium:raw_unobtainium",
+    "allthemodium:raw_unobtainium",
+    "allthemodium:raw_unobtainium",
+    "allthemodium:raw_unobtainium",
+    "allthemodium:raw_unobtainium",
+    "allthemodium:raw_unobtainium",
+    "allthemodium:raw_unobtainium"
+  ],
+  "result": {
+    "id": "allthemodium:raw_unobtainium_block",
+    "count": 1
+  }
+}

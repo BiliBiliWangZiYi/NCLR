@@ -1,0 +1,11 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    "#productivemetalworks:foundry_drains",
+    "minecraft:red_dye"
+  ],
+  "result": {
+    "id": "productivemetalworks:red_foundry_drain"
+  }
+}

@@ -1,0 +1,12 @@
+{
+  "parent": "minecraft:block/cube",
+  "textures": {
+    "particle": "expandedae:block/generics/front",
+    "north": "expandedae:block/generics/front",
+    "south": "expandedae:block/generics/back",
+    "east": "expandedae:block/generics/side",
+    "west": "expandedae:block/generics/side",
+    "up": "expandedae:block/generics/top",
+    "down": "expandedae:block/generics/bottom"
+  }
+}

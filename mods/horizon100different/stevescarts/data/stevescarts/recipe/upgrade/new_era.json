@@ -1,0 +1,19 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "group": "stevescarts",
+  "pattern": [
+    "XBX",
+    "XLX",
+    "X#X"
+  ],
+  "key": {
+    "B": "minecraft:enchanted_book",
+    "L": "stevescarts:component_advanced_pcb",
+    "X": "stevescarts:component_galgadorian_metal",
+    "#": "stevescarts:upgrade_experienced_assembler"
+  },
+  "result": {
+    "id": "stevescarts:upgrade_new_era"
+  }
+}

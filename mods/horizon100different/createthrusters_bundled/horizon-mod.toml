@@ -1,0 +1,9 @@
+license = "MIT"
+id = "createthrusters_bundled"
+name = "Create Gadgets & Gizmos Bundled"
+version = "0.1.0-alpha.1"
+description = "Unofficial clean-room Horizon port of Create Gadgets & Gizmos Bundled (All Rights Reserved upstream; zero ARR assets bundled). Implements thruster propulsion, upgrades, fuel profiles, alternator/motor kinetics math, smart battery/tank scaling, bearings, gyroscope links, scissor pistons, and diagnostics."
+authors = ["Rieno", "Dawnforger (Horizon port)"]
+api = "0.2"
+side = "both"
+capabilities = ["registries"]

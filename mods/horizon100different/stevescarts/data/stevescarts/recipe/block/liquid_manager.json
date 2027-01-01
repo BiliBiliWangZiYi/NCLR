@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "group": "stevescarts",
+  "pattern": [
+    "X#X",
+    "# #",
+    "X#X"
+  ],
+  "key": {
+    "X": "stevescarts:module_advanced_sctank",
+    "#": "minecraft:iron_ingot"
+  },
+  "result": {
+    "count": 1,
+    "id": "stevescarts:blockliquidmanager"
+  }
+}

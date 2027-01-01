@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:block",
+  "pools": [
+    {
+      "rolls": 1,
+      "condition": {
+        "type": "minecraft:survives_explosion"
+      },
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "refurbished_furniture:birch_dark_ceiling_fan"
+        }
+      ]
+    }
+  ],
+  "random_sequence": "refurbished_furniture:blocks/birch_dark_ceiling_fan"
+}

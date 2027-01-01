@@ -1,0 +1,19 @@
+{
+  "variants": {
+    "facing=north": {
+      "model": "dawnoftime_jp:block/persian/moraq_mosaic_recess",
+      "y": 270
+    },
+    "facing=east": {
+      "model": "dawnoftime_jp:block/persian/moraq_mosaic_recess"
+    },
+    "facing=south": {
+      "model": "dawnoftime_jp:block/persian/moraq_mosaic_recess",
+      "y": 90
+    },
+    "facing=west": {
+      "model": "dawnoftime_jp:block/persian/moraq_mosaic_recess",
+      "y": 180
+    }
+  }
+}

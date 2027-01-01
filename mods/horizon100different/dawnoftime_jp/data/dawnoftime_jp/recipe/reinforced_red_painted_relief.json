@@ -1,0 +1,14 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "IiI"
+  ],
+  "key": {
+    "I": "dawnoftime_jp:red_painted_log",
+    "i": "minecraft:iron_ingot"
+  },
+  "result": {
+    "count": 9,
+    "id": "dawnoftime_jp:reinforced_red_painted_relief"
+  }
+}

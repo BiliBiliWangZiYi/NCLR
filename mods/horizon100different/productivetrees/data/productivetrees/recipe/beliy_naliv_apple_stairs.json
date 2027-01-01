@@ -1,0 +1,15 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "#  ",
+    "## ",
+    "###"
+  ],
+  "key": {
+    "#": "productivetrees:beliy_naliv_apple_planks"
+  },
+  "result": {
+    "id": "productivetrees:beliy_naliv_apple_stairs",
+    "count": 4
+  }
+}

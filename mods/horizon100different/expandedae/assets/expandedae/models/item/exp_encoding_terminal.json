@@ -1,0 +1,80 @@
+{
+  "textures": {
+    "particle": "expandedae:part/exp_encoding_terminal_medium",
+    "front": "expandedae:part/exp_encoding_terminal_medium",
+    "back": "expandedae:block/generics/back",
+    "side": "expandedae:block/generics/side",
+    "top": "expandedae:block/generics/top",
+    "bottom": "expandedae:block/generics/bottom"
+  },
+  "elements": [
+    {
+      "from": [
+        2,
+        2,
+        11
+      ],
+      "to": [
+        14,
+        14,
+        15
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            2,
+            2,
+            14,
+            14
+          ],
+          "texture": "#front"
+        },
+        "south": {
+          "uv": [
+            2,
+            2,
+            14,
+            14
+          ],
+          "texture": "#back"
+        },
+        "east": {
+          "uv": [
+            0,
+            0,
+            4,
+            12
+          ],
+          "texture": "#side"
+        },
+        "west": {
+          "uv": [
+            0,
+            0,
+            4,
+            12
+          ],
+          "texture": "#side"
+        },
+        "up": {
+          "uv": [
+            0,
+            0,
+            12,
+            4
+          ],
+          "texture": "#top"
+        },
+        "down": {
+          "uv": [
+            0,
+            0,
+            12,
+            4
+          ],
+          "texture": "#bottom"
+        }
+      }
+    }
+  ]
+}

@@ -1,0 +1,10 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "ingredients": [
+    "productivetrees:bay_leaf_log"
+  ],
+  "result": {
+    "id": "productivetrees:bay_leaf_planks",
+    "count": 4
+  }
+}

@@ -1,0 +1,9 @@
+{
+  "multipart": [
+    {
+      "apply": {
+        "model": "mcwbridges:block/brick_bridge_pier"
+      }
+    }
+  ]
+}

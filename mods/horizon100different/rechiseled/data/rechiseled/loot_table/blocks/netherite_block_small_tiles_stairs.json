@@ -1,0 +1,1 @@
+{"type":"minecraft:block","pools":[{"rolls":1,"condition":{"type":"minecraft:survives_explosion"},"entries":[{"name":"rechiseled:netherite_block_small_tiles_stairs","type":"minecraft:item"}]}],"random_sequence":"rechiseled:blocks/netherite_block_small_tiles_stairs"}

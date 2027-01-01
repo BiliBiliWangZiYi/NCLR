@@ -1,0 +1,13 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "###"
+  ],
+  "key": {
+    "#": "productivetrees:douglas_fir_planks"
+  },
+  "result": {
+    "id": "productivetrees:douglas_fir_slab",
+    "count": 6
+  }
+}

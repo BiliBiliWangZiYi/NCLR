@@ -1,0 +1,8 @@
+{
+  "parent": "mcwbridges:block/tpl_bridge_light",
+  "textures": {
+    "mat": "mcwbridges:block/mat_stone",
+    "particle": "mcwbridges:block/mat_stone",
+    "glow": "mcwbridges:block/mat_glow"
+  }
+}

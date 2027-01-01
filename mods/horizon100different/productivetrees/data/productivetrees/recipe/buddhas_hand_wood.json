@@ -1,0 +1,14 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "##",
+    "##"
+  ],
+  "key": {
+    "#": "productivetrees:buddhas_hand_log"
+  },
+  "result": {
+    "id": "productivetrees:buddhas_hand_wood",
+    "count": 3
+  }
+}

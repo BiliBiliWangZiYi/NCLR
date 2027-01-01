@@ -1,0 +1,9 @@
+[package]
+name = "port-bellsandwhistles"
+version = "0.3.15"
+license = "GPL-3.0"
+edition = "2024"
+publish = false
+
+[dependencies]
+horizon-mod-api = { path = "../../../crates/horizon-mod-api" }

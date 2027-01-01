@@ -1,0 +1,32 @@
+{
+  "template": "minecraft:netherite_block",
+  "item": true,
+  "properties": {
+    "hardness": 50.0,
+    "explosion_resistance": 1200.0,
+    "sounds": "minecraft:netherite_block",
+    "requires_tool": false,
+    "occludes": true
+  },
+  "state_properties": {
+    "facing": {
+      "type": "enum",
+      "values": [
+        "north",
+        "south",
+        "east",
+        "west",
+        "up",
+        "down"
+      ]
+    }
+  },
+  "default_state": {
+    "facing": "up"
+  },
+  "components": {
+    "minecraft:damage_resistant": {
+      "types": "#minecraft:is_fire"
+    }
+  }
+}

@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    " I ",
+    "iIi",
+    "ooo"
+  ],
+  "key": {
+    "I": "minecraft:iron_chain",
+    "i": "minecraft:candle",
+    "o": "dawnoftime_jp:waxed_oak_planks"
+  },
+  "result": {
+    "id": "dawnoftime_jp:waxed_oak_chandelier"
+  }
+}

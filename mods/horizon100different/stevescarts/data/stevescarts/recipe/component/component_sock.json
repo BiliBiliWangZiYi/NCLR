@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "group": "stevescarts",
+  "pattern": [
+    "##X",
+    "##B",
+    "###"
+  ],
+  "key": {
+    "B": "minecraft:milk_bucket",
+    "X": "minecraft:cookie",
+    "#": "minecraft:red_wool"
+  },
+  "result": {
+    "id": "stevescarts:component_sock"
+  }
+}

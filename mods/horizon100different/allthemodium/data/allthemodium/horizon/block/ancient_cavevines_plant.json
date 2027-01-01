@@ -1,0 +1,9 @@
+{
+  "template": "minecraft:cave_vines_plant",
+  "properties": {
+    "hardness": 0.0,
+    "sounds": "minecraft:grass_block",
+    "light": 10
+  },
+  "item": false
+}

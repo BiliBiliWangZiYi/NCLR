@@ -1,0 +1,9 @@
+{
+  "multipart": [
+    {
+      "apply": {
+        "model": "mcwbridges:block/mangrove_bridge_pier"
+      }
+    }
+  ]
+}

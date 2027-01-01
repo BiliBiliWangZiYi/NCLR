@@ -1,0 +1,9 @@
+license = "MIT"
+id = "railcraft"
+name = "Railcraft Reborn"
+version = "0.1.0-alpha.1"
+description = "Unofficial standalone Horizon port of Railcraft Reborn. Clean-room Rust rewrite with 100% original synthesized pixel art assets."
+authors = ["Sm0keySa1m0n, Edivad99", "Dawnforger (Horizon port)"]
+api = "0.2"
+side = "both"
+capabilities = ["registries"]

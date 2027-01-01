@@ -1,0 +1,19 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    " G ",
+    "PBP",
+    " R "
+  ],
+  "key": {
+    "G": "minecraft:glass",
+    "P": "minecraft:piston",
+    "B": "sophisticatedstorage:upgrade_base",
+    "R": "minecraft:redstone"
+  },
+  "result": {
+    "id": "sophisticatedstorage:pump_upgrade",
+    "count": 1
+  }
+}

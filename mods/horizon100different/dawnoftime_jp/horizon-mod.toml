@@ -1,0 +1,16 @@
+id = "dawnoftime_jp"
+name = "Dawn of Time (Complete Horizon Port)"
+version = "0.4.10"
+description = "Complete Horizon port of ALL 638 Dawn of Time 1.11.0 blocks (Japanese, Roman, Medieval, German, Persian, Pre-Columbian, Egyptian, General) with smart placement (0 mixins, MIT)."
+authors = ["Poulpinou", "TheGoldenWorld", "glitchsnake (Horizon port)"]
+license = "MIT"
+homepage = "https://github.com/Dawn-of-Time-Project/dawnoftime"
+api = "0.2"
+side = "both"
+capabilities = ["registries"]
+
+[ported_from]
+id = "dawnoftimebuilder"
+version = "1.11.0"
+license = "MIT"
+url = "https://modrinth.com/mod/dawn-of-time"

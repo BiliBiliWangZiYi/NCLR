@@ -1,0 +1,10 @@
+{
+  "type": "minecraft:smelting",
+  "category": "blocks",
+  "cookingtime": 200,
+  "experience": 0.7,
+  "ingredient": "deeperdarker:gloomslate_redstone_ore",
+  "result": {
+    "id": "minecraft:redstone"
+  }
+}

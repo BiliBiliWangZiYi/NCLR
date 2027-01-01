@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "group": "allthemodium",
+  "pattern": [
+    "aaa",
+    "a a",
+    "aaa"
+  ],
+  "key": {
+    "a": "allthemodium:unobtainium_ingot"
+  },
+  "result": {
+    "id": "allthemodium:unobtainium_gear",
+    "count": 1
+  }
+}

@@ -1,0 +1,13 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "III"
+  ],
+  "key": {
+    "I": "dawnoftime_jp:stone_bricks_masonry"
+  },
+  "result": {
+    "count": 6,
+    "id": "dawnoftime_jp:stone_bricks_masonry_slab"
+  }
+}

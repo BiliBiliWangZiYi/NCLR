@@ -1,0 +1,13 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "###"
+  ],
+  "key": {
+    "#": "productivetrees:white_poplar_planks"
+  },
+  "result": {
+    "id": "productivetrees:white_poplar_slab",
+    "count": 6
+  }
+}

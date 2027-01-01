@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    " N ",
+    "NFN",
+    " N "
+  ],
+  "key": {
+    "F": "mffs:focus_matrix",
+    "N": "minecraft:note_block"
+  },
+  "result": {
+    "count": 1,
+    "id": "mffs:silence_module"
+  }
+}

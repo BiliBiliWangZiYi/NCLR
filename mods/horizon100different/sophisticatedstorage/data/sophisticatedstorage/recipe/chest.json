@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "PPP",
+    "PRP",
+    "PPP"
+  ],
+  "key": {
+    "P": "#minecraft:planks",
+    "R": "minecraft:redstone_torch"
+  },
+  "result": {
+    "id": "sophisticatedstorage:chest",
+    "count": 1
+  }
+}

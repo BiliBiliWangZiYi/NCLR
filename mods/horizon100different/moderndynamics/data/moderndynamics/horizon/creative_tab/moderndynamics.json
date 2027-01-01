@@ -1,0 +1,19 @@
+{
+  "title": "Modern Dynamics",
+  "icon": "moderndynamics:item_pipe",
+  "items": [
+    "moderndynamics:item_pipe",
+    "moderndynamics:fluid_pipe",
+    "moderndynamics:lv_cable",
+    "moderndynamics:mv_cable",
+    "moderndynamics:hv_cable",
+    "moderndynamics:ev_cable",
+    "moderndynamics:superconductor_cable",
+    "moderndynamics:machine_extender",
+    "moderndynamics:extractor",
+    "moderndynamics:attractor",
+    "moderndynamics:filter",
+    "moderndynamics:inhibitor",
+    "moderndynamics:wrench"
+  ]
+}

@@ -1,0 +1,7 @@
+{
+  "variants": {
+    "": {
+      "model": "expandedae:block/exp_io_port"
+    }
+  }
+}

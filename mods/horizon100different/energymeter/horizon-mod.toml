@@ -1,0 +1,9 @@
+license = "MIT"
+id = "energymeter"
+name = "Energy Meter"
+version = "0.1.0-alpha.1"
+description = "Unofficial Horizon port of Energy Meter (All Rights Reserved). Clean-room Rust rewrite matching ATM10 Aeronautics behavior."
+authors = ["Almost Reliable", "Dawnforger (Horizon port)"]
+api = "0.2"
+side = "both"
+capabilities = ["registries"]

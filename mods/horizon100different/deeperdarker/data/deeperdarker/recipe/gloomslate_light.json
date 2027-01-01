@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "building",
+  "key": {
+    "G": "deeperdarker:gloomslate",
+    "S": "deeperdarker:sculk_gleam"
+  },
+  "pattern": [
+    " G ",
+    "GSG",
+    " G "
+  ],
+  "result": {
+    "id": "deeperdarker:gloomslate_light"
+  }
+}

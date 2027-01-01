@@ -1,0 +1,14 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "##",
+    "##"
+  ],
+  "key": {
+    "#": "productivetrees:osage_orange_log"
+  },
+  "result": {
+    "id": "productivetrees:osage_orange_wood",
+    "count": 3
+  }
+}

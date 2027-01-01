@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "BBB",
+    "CFC",
+    "I I"
+  ],
+  "key": {
+    "B": "createthrusters_bundled:blackstone_alloy",
+    "C": "minecraft:copper_ingot",
+    "F": "minecraft:furnace",
+    "I": "minecraft:iron_ingot"
+  },
+  "result": {
+    "id": "createthrusters_bundled:thruster",
+    "count": 1
+  }
+}

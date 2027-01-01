@@ -1,0 +1,19 @@
+{
+  "variants": {
+    "facing=north": {
+      "model": "sophisticatedstorage:block/chest"
+    },
+    "facing=south": {
+      "model": "sophisticatedstorage:block/chest",
+      "y": 180
+    },
+    "facing=east": {
+      "model": "sophisticatedstorage:block/chest",
+      "y": 90
+    },
+    "facing=west": {
+      "model": "sophisticatedstorage:block/chest",
+      "y": 270
+    }
+  }
+}

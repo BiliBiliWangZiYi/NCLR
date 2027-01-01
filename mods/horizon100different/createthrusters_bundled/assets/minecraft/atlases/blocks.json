@@ -1,0 +1,532 @@
+{
+  "sources": [
+    {
+      "type": "minecraft:single",
+      "resource": "createthrusters_bundled:block/thruster_side"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "createthrusters_bundled:block/thruster_top"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "createthrusters_bundled:block/thruster_bottom"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "createthrusters_bundled:block/rcs_thruster"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "createthrusters_bundled:block/creative_rcs_thruster"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "createthrusters_bundled:block/fuel_oxidizer_side"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "createthrusters_bundled:block/fuel_oxidizer_top"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "createthrusters_bundled:block/fuel_oxidizer_bottom"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "createthrusters_bundled:block/thruster_bearing_side"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "createthrusters_bundled:block/thruster_bearing_top"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "createthrusters_bundled:block/thruster_bearing_bottom"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "createthrusters_bundled:block/aileron_bearing_side"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "createthrusters_bundled:block/aileron_bearing_top"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "createthrusters_bundled:block/aileron_bearing_bottom"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "createthrusters_bundled:block/vector_bearing_side"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "createthrusters_bundled:block/vector_bearing_top"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "createthrusters_bundled:block/vector_bearing_bottom"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "createthrusters_bundled:block/bidirectional_gearbox"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "createthrusters_bundled:block/variable_transmission"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "createthrusters_bundled:block/bi_directional_gearshift"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "createthrusters_bundled:block/ratchet_cogwheel"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "createthrusters_bundled:block/large_ratchet_cogwheel"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "createthrusters_bundled:block/scissor_piston_side"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "createthrusters_bundled:block/scissor_piston_top"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "createthrusters_bundled:block/scissor_piston_bottom"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "createthrusters_bundled:block/scissor_piston_arm"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "createthrusters_bundled:item/scissor_piston_arm"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "createthrusters_bundled:block/scissor_piston_link"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "createthrusters_bundled:block/alternator_side"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "createthrusters_bundled:block/alternator_top"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "createthrusters_bundled:block/alternator_bottom"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "createthrusters_bundled:block/industrial_motor_side"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "createthrusters_bundled:block/industrial_motor_top"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "createthrusters_bundled:block/industrial_motor_bottom"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "createthrusters_bundled:block/smart_battery_side"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "createthrusters_bundled:block/smart_battery_top"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "createthrusters_bundled:block/smart_battery_bottom"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "createthrusters_bundled:block/smart_tank"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "createthrusters_bundled:block/smart_vault_side"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "createthrusters_bundled:block/smart_vault_top"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "createthrusters_bundled:block/smart_vault_bottom"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "createthrusters_bundled:block/andesite_cable"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "createthrusters_bundled:item/andesite_cable"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "createthrusters_bundled:block/gyroscope_link_side"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "createthrusters_bundled:block/gyroscope_link_top"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "createthrusters_bundled:block/gyroscope_link_top_inverted"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "createthrusters_bundled:block/analogue_joystick_base"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "createthrusters_bundled:block/analogue_joystick_stick"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "createthrusters_bundled:item/analogue_joystick"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "createthrusters_bundled:block/analogue_contraption_controller"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "createthrusters_bundled:block/advanced_contraption_controller_side"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "createthrusters_bundled:block/advanced_contraption_controller_top"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "createthrusters_bundled:block/advanced_contraption_controller_bottom"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "createthrusters_bundled:block/advanced_navigation_table_side"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "createthrusters_bundled:block/advanced_navigation_table_top"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "createthrusters_bundled:block/advanced_navigation_table_bottom"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "createthrusters_bundled:block/ship_control_module_side"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "createthrusters_bundled:block/ship_control_module_top"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "createthrusters_bundled:block/ship_control_module_bottom"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "createthrusters_bundled:block/ship_coupler_side"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "createthrusters_bundled:block/ship_coupler_top"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "createthrusters_bundled:block/ship_coupler_bottom"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "createthrusters_bundled:block/ship_dock_side"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "createthrusters_bundled:block/ship_dock_top"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "createthrusters_bundled:block/ship_dock_bottom"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "createthrusters_bundled:block/shipping_manifest"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "createthrusters_bundled:block/acc_display"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "createthrusters_bundled:block/acc_display_block_side"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "createthrusters_bundled:block/acc_display_block_top"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "createthrusters_bundled:block/acc_display_block_bottom"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "createthrusters_bundled:block/acc_display_half_panel"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "createthrusters_bundled:block/acc_display_panel"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "createthrusters_bundled:block/acc_display_slab"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "createthrusters_bundled:block/universal_display_adapter"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "createthrusters_bundled:block/camera"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "createthrusters_bundled:block/claw"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "createthrusters_bundled:block/copycat_double_button"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "createthrusters_bundled:item/copycat_double_button"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "createthrusters_bundled:block/double_button"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "createthrusters_bundled:item/double_button"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "createthrusters_bundled:block/entity_launcher_anchor"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "createthrusters_bundled:block/powered_zipline"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "createthrusters_bundled:item/powered_zipline"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "createthrusters_bundled:block/rope_knot"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "createthrusters_bundled:block/physics_gantry_belt_wheel"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "createthrusters_bundled:block/physics_gantry_carriage_side"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "createthrusters_bundled:block/physics_gantry_carriage_top"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "createthrusters_bundled:block/physics_gantry_carriage_bottom"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "createthrusters_bundled:block/physics_gantry_shaft"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "createthrusters_bundled:item/physics_gantry_shaft"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "createthrusters_bundled:block/blackstone_alloy_block"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "createthrusters_bundled:block/blackstone_casing"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "createthrusters_bundled:block/blackstone_encased_shaft"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "createthrusters_bundled:block/blackstone_encased_cogwheel"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "createthrusters_bundled:block/blackstone_encased_large_cogwheel"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "createthrusters_bundled:item/small_thruster"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "createthrusters_bundled:item/ion_thruster"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "createthrusters_bundled:item/thruster_lense"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "createthrusters_bundled:item/propulsion_upgrade_t1"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "createthrusters_bundled:item/propulsion_upgrade_t2"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "createthrusters_bundled:item/propulsion_upgrade_t3"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "createthrusters_bundled:item/propulsion_upgrade_t4"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "createthrusters_bundled:item/processing_upgrade_smelting_t1"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "createthrusters_bundled:item/processing_upgrade_smelting_t2"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "createthrusters_bundled:item/processing_upgrade_smelting_t3"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "createthrusters_bundled:item/processing_upgrade_smelting_t4"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "createthrusters_bundled:item/processing_upgrade_smoking_t1"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "createthrusters_bundled:item/processing_upgrade_smoking_t2"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "createthrusters_bundled:item/processing_upgrade_smoking_t3"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "createthrusters_bundled:item/processing_upgrade_smoking_t4"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "createthrusters_bundled:item/processing_upgrade_haunting_t1"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "createthrusters_bundled:item/processing_upgrade_haunting_t2"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "createthrusters_bundled:item/processing_upgrade_haunting_t3"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "createthrusters_bundled:item/processing_upgrade_haunting_t4"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "createthrusters_bundled:item/oxidized_solid_fuel"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "createthrusters_bundled:item/scorching_oxidized_solid_fuel"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "createthrusters_bundled:item/oxidized_creative_blaze_cake"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "createthrusters_bundled:item/blackstone_alloy"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "createthrusters_bundled:item/blackstone_sheet"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "createthrusters_bundled:item/computation_mechanism"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "createthrusters_bundled:item/incomplete_computation_mechanism"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "createthrusters_bundled:item/configuration_clipboard"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "createthrusters_bundled:item/contraption_network_linker"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "createthrusters_bundled:item/diagnostic_tablet"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "createthrusters_bundled:item/entity_launcher"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "createthrusters_bundled:item/physics_goggles"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "createthrusters_bundled:item/physics_staff"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "createthrusters_bundled:item/pilot_cap"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "createthrusters_bundled:item/scissor_arms"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "createthrusters_bundled:item/shipping_schedule"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "createthrusters_bundled:item/vertical_bidirectional_gearbox"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "createthrusters_bundled:item/vertical_variable_transmission"
+    }
+  ]
+}

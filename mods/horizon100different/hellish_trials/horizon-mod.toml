@@ -1,0 +1,9 @@
+license = "MIT"
+id = "hellish_trials"
+name = "Hellish Trials"
+version = "0.1.0-alpha.1"
+description = "Unofficial Horizon port of Hellish Trials (ARR). Clean-room Rust rewrite matching ATM10 Aeronautics behavior."
+authors = ["Aureljz, Kaapre", "Dawnforger (Horizon port)"]
+api = "0.2"
+side = "both"
+capabilities = ["registries"]

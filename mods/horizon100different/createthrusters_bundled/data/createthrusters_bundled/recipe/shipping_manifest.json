@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    " P ",
+    "PCP",
+    " B "
+  ],
+  "key": {
+    "P": "minecraft:paper",
+    "C": "minecraft:copper_ingot",
+    "B": "minecraft:oak_planks"
+  },
+  "result": {
+    "id": "createthrusters_bundled:shipping_manifest",
+    "count": 1
+  }
+}

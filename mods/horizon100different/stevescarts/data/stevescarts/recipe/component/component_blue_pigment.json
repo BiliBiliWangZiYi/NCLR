@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "group": "stevescarts",
+  "pattern": [
+    " # ",
+    "XXX",
+    " # "
+  ],
+  "key": {
+    "X": "minecraft:blue_dye",
+    "#": "minecraft:glowstone_dust"
+  },
+  "result": {
+    "id": "stevescarts:component_blue_pigment"
+  }
+}

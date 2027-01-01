@@ -1,0 +1,60 @@
+{
+  "template": "minecraft:carved_pumpkin",
+  "properties": {
+    "hardness": 0.8,
+    "explosion_resistance": 0.8,
+    "requires_tool": false,
+    "sounds": "minecraft:hay_block",
+    "occludes": false
+  },
+  "item": true,
+  "state_properties": {
+    "half": {
+      "type": "enum",
+      "values": [
+        "bottom",
+        "top"
+      ]
+    },
+    "rolled": {
+      "type": "boolean"
+    },
+    "stack": {
+      "type": "enum",
+      "values": [
+        "1",
+        "2",
+        "3"
+      ]
+    }
+  },
+  "default_state": {
+    "half": "bottom",
+    "rolled": "false",
+    "stack": "1"
+  },
+  "shapes": {
+    "default": [
+      [
+        0.0,
+        0.0,
+        0.0,
+        1.0,
+        0.0625,
+        1.0
+      ]
+    ]
+  },
+  "collision_shapes": {
+    "default": [
+      [
+        0.0,
+        0.0,
+        0.0,
+        1.0,
+        0.0625,
+        1.0
+      ]
+    ]
+  }
+}

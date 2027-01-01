@@ -1,0 +1,21 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "BCB",
+    "PSX",
+    "BWB"
+  ],
+  "key": {
+    "B": "mob_grinding_utils:fluid_xp_bucket",
+    "C": "minecraft:carrot",
+    "P": "minecraft:potato",
+    "S": "#c:seeds",
+    "W": "minecraft:wheat",
+    "X": "minecraft:beetroot"
+  },
+  "result": {
+    "id": "mob_grinding_utils:nutritious_chicken_feed",
+    "count": 1
+  }
+}

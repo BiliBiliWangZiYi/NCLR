@@ -1,0 +1,19 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "group": "stevescarts",
+  "pattern": [
+    "DDD",
+    " I ",
+    "#X#"
+  ],
+  "key": {
+    "I": "minecraft:iron_ingot",
+    "X": "minecraft:gold_ingot",
+    "#": "stevescarts:component_simple_pcb",
+    "D": "minecraft:diamond"
+  },
+  "result": {
+    "id": "stevescarts:module_basic_farmer"
+  }
+}

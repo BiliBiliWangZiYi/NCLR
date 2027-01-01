@@ -1,0 +1,1 @@
+{"type":"minecraft:block","pools":[{"rolls":1,"condition":{"type":"minecraft:survives_explosion"},"entries":[{"name":"rechiseled:red_nether_bricks_brick_paving","type":"minecraft:item"}]}],"random_sequence":"rechiseled:blocks/red_nether_bricks_brick_paving"}

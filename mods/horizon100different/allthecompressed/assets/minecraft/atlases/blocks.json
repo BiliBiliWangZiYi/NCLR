@@ -1,0 +1,492 @@
+{
+  "sources": [
+    {
+      "type": "minecraft:single",
+      "resource": "allthecompressed:block/antimatter_block"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "allthecompressed:block/blaze_rod_block"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "allthecompressed:block/blaze_rod_block_end"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "allthecompressed:block/compat/allthemodium_block"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "allthecompressed:block/compat/aluminum_block"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "allthecompressed:block/compat/ancient_log_0"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "allthecompressed:block/compat/ancient_log_0_top"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "allthecompressed:block/compat/ancient_rock"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "allthecompressed:block/compat/ancient_stone"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "allthecompressed:block/compat/atm_star_block"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "allthecompressed:block/compat/baobab_log"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "allthecompressed:block/compat/baobab_log_top"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "allthecompressed:block/compat/baobab_planks"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "allthecompressed:block/compat/blazing_crystal_block"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "allthecompressed:block/compat/brass_block"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "allthecompressed:block/compat/bronze_block"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "allthecompressed:block/compat/certus_quartz_block"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "allthecompressed:block/compat/charged_redstone_block"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "allthecompressed:block/compat/cinnabar_block"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "allthecompressed:block/compat/cloudfx"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "allthecompressed:block/compat/compressed_iron_block"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "allthecompressed:block/compat/conductive_alloy_block"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "allthecompressed:block/compat/constantan_block"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "allthecompressed:block/compat/copper_alloy_block"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "allthecompressed:block/compat/crushed_blackstone"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "allthecompressed:block/compat/crushed_deepslate"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "allthecompressed:block/compat/crushed_end_stone"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "allthecompressed:block/compat/crushed_netherrack"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "allthecompressed:block/compat/dark_steel_block"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "allthecompressed:block/compat/darkstone"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "allthecompressed:block/compat/dust"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "allthecompressed:block/compat/electrum_block"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "allthecompressed:block/compat/emberstone_block"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "allthecompressed:block/compat/end_steel_block"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "allthecompressed:block/compat/ender_pearl_block"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "allthecompressed:block/compat/enderium_block"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "allthecompressed:block/compat/energetic_alloy_block"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "allthecompressed:block/compat/energized_steel_block"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "allthecompressed:block/compat/entro_block"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "allthecompressed:block/compat/fluix_block"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "allthecompressed:block/compat/fluorite_block"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "allthecompressed:block/compat/greg_star_block"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "allthecompressed:block/compat/invar_block"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "allthecompressed:block/compat/iridium_block"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "allthecompressed:block/compat/jade_block"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "allthecompressed:block/compat/kivi"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "allthecompressed:block/compat/lead_block"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "allthecompressed:block/compat/limonite_block"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "allthecompressed:block/compat/lumium_block"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "allthecompressed:block/compat/nether_star_block"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "allthecompressed:block/compat/nickel_block"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "allthecompressed:block/compat/niotic_crystal_block"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "allthecompressed:block/compat/nitro_crystal_block"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "allthecompressed:block/compat/osmium_block"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "allthecompressed:block/compat/peridot_block"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "allthecompressed:block/compat/piglich_heart_block"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "allthecompressed:block/compat/platinum_block"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "allthecompressed:block/compat/precasian_cobblestone"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "allthecompressed:block/compat/precasian_soil"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "allthecompressed:block/compat/precasian_stone"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "allthecompressed:block/compat/pulsating_alloy_block"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "allthecompressed:block/compat/raw_allthemodium_block"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "allthecompressed:block/compat/raw_aluminum_block"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "allthecompressed:block/compat/raw_emberstone_block"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "allthecompressed:block/compat/raw_iridium_block"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "allthecompressed:block/compat/raw_lead_block"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "allthecompressed:block/compat/raw_limonite_block"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "allthecompressed:block/compat/raw_nickel_block"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "allthecompressed:block/compat/raw_osmium_block"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "allthecompressed:block/compat/raw_platinum_block"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "allthecompressed:block/compat/raw_silver_block"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "allthecompressed:block/compat/raw_tin_block"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "allthecompressed:block/compat/raw_unobtainium_block"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "allthecompressed:block/compat/raw_uranium_block"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "allthecompressed:block/compat/raw_vibranium_block"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "allthecompressed:block/compat/raw_zinc_block"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "allthecompressed:block/compat/redstone_alloy_block"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "allthecompressed:block/compat/ruby_block"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "allthecompressed:block/compat/salt_block"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "allthecompressed:block/compat/sapphire_block"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "allthecompressed:block/compat/signalum_block"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "allthecompressed:block/compat/silicon_block"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "allthecompressed:block/compat/silver_block"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "allthecompressed:block/compat/skeletal_ingot_block"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "allthecompressed:block/compat/sky_bronze_block"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "allthecompressed:block/compat/sky_osmium_block"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "allthecompressed:block/compat/sky_steel_block"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "allthecompressed:block/compat/sky_stone_block"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "allthecompressed:block/compat/soularium_block"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "allthecompressed:block/compat/spirited_crystal_block"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "allthecompressed:block/compat/steel_block"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "allthecompressed:block/compat/stranglewood_log"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "allthecompressed:block/compat/stranglewood_log_top"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "allthecompressed:block/compat/stranglewood_planks"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "allthecompressed:block/compat/sulfur_block"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "allthecompressed:block/compat/tin_block"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "allthecompressed:block/compat/unobtainium_allthemodium_alloy_block"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "allthecompressed:block/compat/unobtainium_block"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "allthecompressed:block/compat/unobtainium_vibranium_alloy_block"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "allthecompressed:block/compat/uraninite_block"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "allthecompressed:block/compat/uranium_block"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "allthecompressed:block/compat/vibranium_allthemodium_alloy_block"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "allthecompressed:block/compat/vibranium_block"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "allthecompressed:block/compat/vibrant_alloy_block"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "allthecompressed:block/compat/wax_block"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "allthecompressed:block/compat/xychorium_storage_blue"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "allthecompressed:block/compat/xychorium_storage_dark"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "allthecompressed:block/compat/xychorium_storage_green"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "allthecompressed:block/compat/xychorium_storage_light"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "allthecompressed:block/compat/xychorium_storage_red"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "allthecompressed:block/compat/zinc_block"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "allthecompressed:block/flint_block"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "allthecompressed:block/grass_block_top"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "allthecompressed:block/layer_1"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "allthecompressed:block/layer_2"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "allthecompressed:block/layer_3"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "allthecompressed:block/layer_4"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "allthecompressed:block/layer_5"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "allthecompressed:block/layer_6"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "allthecompressed:block/layer_7"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "allthecompressed:block/layer_8"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "allthecompressed:block/layer_9"
+    }
+  ]
+}

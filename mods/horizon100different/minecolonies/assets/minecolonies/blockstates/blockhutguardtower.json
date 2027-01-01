@@ -1,0 +1,19 @@
+{
+  "variants": {
+    "facing=east": {
+      "model": "minecolonies:block/blockhutguardtower"
+    },
+    "facing=north": {
+      "model": "minecolonies:block/blockhutguardtower",
+      "y": 270
+    },
+    "facing=south": {
+      "model": "minecolonies:block/blockhutguardtower",
+      "y": 90
+    },
+    "facing=west": {
+      "model": "minecolonies:block/blockhutguardtower",
+      "y": 180
+    }
+  }
+}

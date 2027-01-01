@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "group": "allthemodium",
+  "pattern": [
+    "aaa",
+    "bbb",
+    "aaa"
+  ],
+  "key": {
+    "a": "allthemodium:demonic_planks",
+    "b": "minecraft:book"
+  },
+  "result": {
+    "id": "allthemodium:demonic_bookshelf",
+    "count": 1
+  }
+}

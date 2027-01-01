@@ -1,0 +1,19 @@
+{
+  "template": "minecraft:sculk",
+  "properties": {},
+  "item": true,
+  "state_properties": {
+    "gel_level": {
+      "type": "enum",
+      "values": [
+        "0",
+        "1",
+        "2",
+        "3",
+        "4",
+        "5",
+        "6"
+      ]
+    }
+  }
+}

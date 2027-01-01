@@ -1,0 +1,15 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "ixi",
+    "xix"
+  ],
+  "key": {
+    "x": "minecraft:stick",
+    "i": "dawnoftime_jp:painted_acacia_planks"
+  },
+  "result": {
+    "count": 6,
+    "id": "dawnoftime_jp:painted_acacia_fence"
+  }
+}

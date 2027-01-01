@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "BGB",
+    "GMG",
+    "BCB"
+  ],
+  "key": {
+    "B": "createthrusters_bundled:blackstone_alloy",
+    "G": "minecraft:glass_pane",
+    "M": "createthrusters_bundled:computation_mechanism",
+    "C": "minecraft:copper_ingot"
+  },
+  "result": {
+    "id": "createthrusters_bundled:diagnostic_tablet",
+    "count": 1
+  }
+}

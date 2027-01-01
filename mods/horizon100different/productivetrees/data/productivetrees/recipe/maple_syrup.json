@@ -1,0 +1,10 @@
+{
+  "type": "minecraft:smelting",
+  "ingredient": "productivetrees:maple_sap_bucket",
+  "result": {
+    "id": "productivetrees:maple_syrup",
+    "count": 1
+  },
+  "experience": 0.15,
+  "cookingtime": 200
+}

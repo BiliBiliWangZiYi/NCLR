@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "#S#",
+    "III",
+    "###"
+  ],
+  "key": {
+    "#": "#minecraft:planks",
+    "I": "minecraft:iron_ingot",
+    "S": "minecraft:stonecutter"
+  },
+  "result": {
+    "id": "productivetrees:sawmill",
+    "count": 1
+  }
+}

@@ -1,0 +1,10 @@
+{
+  "variants": {
+    "lit=true": {
+      "model": "dawnoftime_jp:block/japanese/irori_fireplace_on"
+    },
+    "lit=false": {
+      "model": "dawnoftime_jp:block/japanese/irori_fireplace_off"
+    }
+  }
+}

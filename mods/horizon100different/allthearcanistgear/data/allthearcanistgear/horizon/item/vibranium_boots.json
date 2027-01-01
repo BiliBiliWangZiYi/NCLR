@@ -1,0 +1,22 @@
+{
+  "components": {
+    "minecraft:item_model": "allthearcanistgear:vibranium_boots",
+    "minecraft:attribute_modifiers": [
+      {
+        "type": "minecraft:armor",
+        "amount": 6.0,
+        "id": "allthearcanistgear:armor.vibranium.feet",
+        "operation": "add_value",
+        "slot": "feet"
+      },
+      {
+        "type": "minecraft:armor_toughness",
+        "amount": 5.0,
+        "id": "allthearcanistgear:armor_toughness.vibranium.feet",
+        "operation": "add_value",
+        "slot": "feet"
+      }
+    ]
+  },
+  "template": "minecraft:leather_boots"
+}

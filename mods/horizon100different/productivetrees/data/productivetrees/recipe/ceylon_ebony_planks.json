@@ -1,0 +1,10 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "ingredients": [
+    "productivetrees:ceylon_ebony_log"
+  ],
+  "result": {
+    "id": "productivetrees:ceylon_ebony_planks",
+    "count": 4
+  }
+}

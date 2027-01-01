@@ -1,0 +1,6 @@
+{
+  "parent": "minecraft:item/generated",
+  "textures": {
+    "layer0": "createthrusters_bundled:item/vertical_variable_transmission"
+  }
+}

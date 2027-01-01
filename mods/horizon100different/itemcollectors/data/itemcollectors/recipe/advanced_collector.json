@@ -1,0 +1,1 @@
+{"key":{"A":"minecraft:ender_eye","B":"itemcollectors:basic_collector","C":"minecraft:obsidian"},"pattern":[" A "," B ","CCC"],"result":{"id":"itemcollectors:advanced_collector"},"type":"minecraft:crafting_shaped"}

@@ -1,0 +1,8 @@
+{
+  "parent": "block/slab_top",
+  "textures": {
+    "bottom": "dawnoftime_jp:block/copper_roof_tiles",
+    "top": "dawnoftime_jp:block/copper_roof_tiles",
+    "side": "dawnoftime_jp:block/copper_roof_tiles"
+  }
+}

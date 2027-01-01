@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "key": {
+    "c": "powah:ender_core",
+    "i": "powah:crystal_niotic",
+    "o": "minecraft:obsidian"
+  },
+  "pattern": [
+    "oio",
+    "ici",
+    "oio"
+  ],
+  "result": {
+    "id": "powah:ender_cell_niotic"
+  }
+}

@@ -1,0 +1,140 @@
+{
+  "modifier": [],
+  "pools": [
+    {
+      "entries": [
+        {
+          "name": "minecraft:nether_bricks",
+          "type": "minecraft:item",
+          "weight": 20
+        }
+      ],
+      "rolls": 5
+    },
+    {
+      "entries": [
+        {
+          "name": "minecraft:diamond",
+          "type": "minecraft:item",
+          "weight": 10
+        },
+        {
+          "name": "minecraft:ancient_debris",
+          "type": "minecraft:item",
+          "weight": 2
+        },
+        {
+          "name": "minecraft:golden_apple",
+          "type": "minecraft:item",
+          "weight": 15
+        },
+        {
+          "name": "minecraft:diamond_horse_armor",
+          "type": "minecraft:item",
+          "weight": 5
+        },
+        {
+          "name": "minecraft:netherite_scrap",
+          "type": "minecraft:item",
+          "weight": 1
+        }
+      ],
+      "rolls": {
+        "max": 2,
+        "min": 1,
+        "type": "minecraft:uniform"
+      }
+    },
+    {
+      "entries": [
+        {
+          "name": "minecraft:enchanted_golden_apple",
+          "type": "minecraft:item",
+          "weight": 1
+        },
+        {
+          "type": "minecraft:empty",
+          "weight": 30
+        }
+      ],
+      "rolls": 1
+    },
+    {
+      "entries": [
+        {
+          "name": "minecraft:gold_block",
+          "type": "minecraft:item",
+          "weight": 15
+        },
+        {
+          "name": "minecraft:ghast_tear",
+          "type": "minecraft:item",
+          "weight": 10
+        },
+        {
+          "name": "minecraft:magma_cream",
+          "type": "minecraft:item",
+          "weight": 15
+        }
+      ],
+      "rolls": {
+        "max": 4,
+        "min": 2,
+        "type": "minecraft:uniform"
+      }
+    },
+    {
+      "bonus_rolls": 0,
+      "entries": [
+        {
+          "name": "minecraft:coal",
+          "type": "minecraft:item"
+        }
+      ],
+      "rolls": 6
+    },
+    {
+      "bonus_rolls": 1,
+      "entries": [
+        {
+          "condition": {
+            "terms": [],
+            "type": "minecraft:all_of"
+          },
+          "modifier": [
+            {
+              "only_compatible": true,
+              "type": "minecraft:enchant_randomly"
+            }
+          ],
+          "name": "minecraft:iron_helmet",
+          "quality": 1,
+          "type": "minecraft:item",
+          "weight": 6
+        }
+      ],
+      "rolls": 1
+    },
+    {
+      "condition": {
+        "chance": 1,
+        "type": "minecraft:random_chance"
+      },
+      "entries": [
+        {
+          "modifier": [
+            {
+              "type": "minecraft:enchant_randomly"
+            }
+          ],
+          "name": "minecraft:diamond_chestplate",
+          "quality": 1,
+          "type": "minecraft:item",
+          "weight": 1
+        }
+      ],
+      "rolls": 1
+    }
+  ],
+  "type": "minecraft:chest"
+}

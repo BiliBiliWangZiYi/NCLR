@@ -1,0 +1,13 @@
+{
+  "type": "minecraft:blasting",
+  "category": "misc",
+  "ingredient": [
+    "allthemodium:allthemodium_ore",
+    "allthemodium:allthemodium_slate_ore"
+  ],
+  "experience": 0.15,
+  "cookingtime": 100,
+  "result": {
+    "id": "allthemodium:allthemodium_ingot"
+  }
+}

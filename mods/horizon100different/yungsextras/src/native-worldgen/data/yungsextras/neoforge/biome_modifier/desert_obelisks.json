@@ -1,0 +1,11 @@
+{
+  "type": "neoforge:add_features",
+  "biomes": "#yungsextras:has_structure/desert_decorations",
+  "features": [
+    "yungsextras:desert/obelisks/desert_obelisk",
+    "yungsextras:desert/obelisks/desert_obelisk_creeper",
+    "yungsextras:desert/obelisks/desert_obelisk_rare",
+    "yungsextras:desert/obelisks/desert_obelisk_ruined"
+  ],
+  "step": "surface_structures"
+}

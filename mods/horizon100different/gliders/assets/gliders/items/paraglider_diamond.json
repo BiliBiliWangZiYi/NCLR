@@ -1,0 +1,46 @@
+{
+  "model": {
+    "type": "minecraft:select",
+    "property": "minecraft:custom_model_data",
+    "index": 0,
+    "cases": [
+      {
+        "when": "copper",
+        "model": {
+          "type": "minecraft:model",
+          "model": "gliders:item/paraglider_diamond_copper"
+        }
+      },
+      {
+        "when": "nether",
+        "model": {
+          "type": "minecraft:model",
+          "model": "gliders:item/paraglider_diamond_nether"
+        }
+      },
+      {
+        "when": "copper_nether",
+        "model": {
+          "type": "minecraft:model",
+          "model": "gliders:item/paraglider_diamond_copper_nether"
+        }
+      },
+      {
+        "when": [
+          "broken",
+          "broken_copper",
+          "broken_nether",
+          "broken_copper_nether"
+        ],
+        "model": {
+          "type": "minecraft:model",
+          "model": "gliders:item/damaged_glider"
+        }
+      }
+    ],
+    "fallback": {
+      "type": "minecraft:model",
+      "model": "gliders:item/paraglider_diamond"
+    }
+  }
+}

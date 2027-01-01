@@ -1,0 +1,13 @@
+id = "elytra_contrails"
+name = "Elytra Contrails"
+version = "0.1.2"
+description = "Contrails from your elytra's wingtips, shaped and coloured as you like, seen by other players when the server has the mod too. Twirl in flight with your own keys. A Horizon port of Elytra Contrails by dbrighthd."
+authors = ["OrangeRosee"]
+credits = "Elytra Contrails by dbrighthd: trail mechanics, presets, trail textures and twirls (MPL-2.0)"
+license = "MPL-2.0"
+api = "0.2"
+# Both sides: the trails are drawn on the client; the server passes each player's trail settings
+# and twirls on to the others, as the original's server half does.
+side = "both"
+capabilities = ["registries"]
+ported_from = { id = "elytra-contrails-mod", version = "1.6.9", license = "MPL-2.0", url = "https://modrinth.com/mod/elytra-contrails-mod" }

@@ -1,0 +1,64 @@
+{
+  "sources": [
+    {
+      "type": "minecraft:single",
+      "resource": "mysticalautomation:block/awakening_altarnator_front"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "mysticalautomation:block/awakening_altarnator_front_on"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "mysticalautomation:block/crafter_front"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "mysticalautomation:block/crafter_front_on"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "mysticalautomation:block/enchanternator_front"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "mysticalautomation:block/enchanternator_front_on"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "mysticalautomation:block/farmer_front"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "mysticalautomation:block/farmer_front_on"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "mysticalautomation:block/fertilizer_front"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "mysticalautomation:block/fertilizer_front_on"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "mysticalautomation:block/infuser_front"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "mysticalautomation:block/infuser_front_on"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "mysticalautomation:block/infusion_altarnator_front"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "mysticalautomation:block/infusion_altarnator_front_on"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "mysticalautomation:block/machine_side"
+    }
+  ]
+}

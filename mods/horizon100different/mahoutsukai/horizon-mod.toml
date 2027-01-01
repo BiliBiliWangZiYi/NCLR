@@ -1,0 +1,9 @@
+license = "MIT"
+id = "mahoutsukai"
+name = "Mahou Tsukai"
+version = "0.1.0-alpha.1"
+description = "Unofficial Horizon port of Mahou Tsukai (All Rights Reserved). Clean-room Rust rewrite matching ATM10 Aeronautics behavior."
+authors = ["stepsword", "Dawnforger (Horizon port)"]
+api = "0.2"
+side = "both"
+capabilities = ["registries"]

@@ -1,0 +1,10 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "ingredients": [
+    "productivetrees:flickering_sun_log"
+  ],
+  "result": {
+    "id": "productivetrees:flickering_sun_planks",
+    "count": 4
+  }
+}

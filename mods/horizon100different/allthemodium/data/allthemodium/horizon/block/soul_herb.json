@@ -1,0 +1,8 @@
+{
+  "template": "minecraft:short_grass",
+  "properties": {
+    "hardness": 0.0,
+    "sounds": "minecraft:grass_block"
+  },
+  "item": true
+}

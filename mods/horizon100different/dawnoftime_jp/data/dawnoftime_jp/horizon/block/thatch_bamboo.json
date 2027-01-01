@@ -1,0 +1,10 @@
+{
+  "template": "minecraft:hay_block",
+  "properties": {
+    "hardness": 0.8,
+    "explosion_resistance": 0.8,
+    "requires_tool": false,
+    "sounds": "minecraft:hay_block"
+  },
+  "item": true
+}

@@ -1,0 +1,11 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "ingredients": [
+    "createthrusters_bundled:blackstone_alloy",
+    "createthrusters_bundled:blackstone_alloy"
+  ],
+  "result": {
+    "id": "createthrusters_bundled:blackstone_sheet",
+    "count": 2
+  }
+}

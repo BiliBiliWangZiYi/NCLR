@@ -1,0 +1,15 @@
+{
+  "key": {
+    "#": "ironfurnaces:rainbow_plating",
+    "C": "ironfurnaces:rainbow_core"
+  },
+  "pattern": [
+    "###",
+    "#C#",
+    "###"
+  ],
+  "result": {
+    "id": "ironfurnaces:million_furnace"
+  },
+  "type": "minecraft:crafting_shaped"
+}

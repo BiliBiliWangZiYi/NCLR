@@ -1,0 +1,8 @@
+{
+  "template": "minecraft:suspicious_sand",
+  "properties": {
+    "hardness": 0.6,
+    "sounds": "minecraft:clay"
+  },
+  "item": true
+}

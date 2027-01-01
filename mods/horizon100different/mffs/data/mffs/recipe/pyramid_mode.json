@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "F  ",
+    "FF ",
+    "FFF"
+  ],
+  "key": {
+    "F": "mffs:focus_matrix"
+  },
+  "result": {
+    "count": 1,
+    "id": "mffs:pyramid_mode"
+  }
+}

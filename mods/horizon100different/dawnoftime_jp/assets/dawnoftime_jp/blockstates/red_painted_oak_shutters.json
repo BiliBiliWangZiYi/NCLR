@@ -1,0 +1,19 @@
+{
+  "variants": {
+    "facing=north": {
+      "model": "dawnoftime_jp:block/german/red_painted_oak_shutters_closed_bottom"
+    },
+    "facing=east": {
+      "model": "dawnoftime_jp:block/german/red_painted_oak_shutters_closed_bottom",
+      "y": 90
+    },
+    "facing=south": {
+      "model": "dawnoftime_jp:block/german/red_painted_oak_shutters_closed_bottom",
+      "y": 180
+    },
+    "facing=west": {
+      "model": "dawnoftime_jp:block/german/red_painted_oak_shutters_closed_bottom",
+      "y": 270
+    }
+  }
+}

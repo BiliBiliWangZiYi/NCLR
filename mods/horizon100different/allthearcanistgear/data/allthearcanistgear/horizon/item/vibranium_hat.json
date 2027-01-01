@@ -1,0 +1,22 @@
+{
+  "components": {
+    "minecraft:item_model": "allthearcanistgear:vibranium_hat",
+    "minecraft:attribute_modifiers": [
+      {
+        "type": "minecraft:armor",
+        "amount": 6.0,
+        "id": "allthearcanistgear:armor.vibranium.head",
+        "operation": "add_value",
+        "slot": "head"
+      },
+      {
+        "type": "minecraft:armor_toughness",
+        "amount": 5.0,
+        "id": "allthearcanistgear:armor_toughness.vibranium.head",
+        "operation": "add_value",
+        "slot": "head"
+      }
+    ]
+  },
+  "template": "minecraft:leather_helmet"
+}

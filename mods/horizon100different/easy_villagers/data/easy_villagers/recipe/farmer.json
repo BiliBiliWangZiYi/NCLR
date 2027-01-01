@@ -1,0 +1,19 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "GGG",
+    "GWG",
+    "IDI"
+  ],
+  "key": {
+    "G": "minecraft:glass_pane",
+    "I": "minecraft:iron_ingot",
+    "D": "minecraft:dirt",
+    "W": "minecraft:water_bucket"
+  },
+  "result": {
+    "id": "easy_villagers:farmer",
+    "count": 1
+  }
+}

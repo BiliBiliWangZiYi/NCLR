@@ -1,0 +1,14 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "##",
+    "##"
+  ],
+  "key": {
+    "#": "productivetrees:aquilaria_log"
+  },
+  "result": {
+    "id": "productivetrees:aquilaria_wood",
+    "count": 3
+  }
+}

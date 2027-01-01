@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "group": "stevescarts",
+  "pattern": [
+    "XXX",
+    "X#X",
+    "XXX"
+  ],
+  "key": {
+    "X": "stevescarts:component_sctank_pane",
+    "#": "stevescarts:component_sctank_valve"
+  },
+  "result": {
+    "id": "stevescarts:module_internal_sctank"
+  }
+}

@@ -1,0 +1,36 @@
+{
+  "template": "minecraft:netherite_boots",
+  "rarity": "epic",
+  "components": {
+    "minecraft:unbreakable": {},
+    "minecraft:damage_resistant": {
+      "types": "#minecraft:is_fire"
+    },
+    "minecraft:equippable": {
+      "slot": "feet"
+    },
+    "minecraft:attribute_modifiers": [
+      {
+        "type": "minecraft:armor",
+        "id": "allthemodium:unobtainium_boots_armor",
+        "amount": 8.0,
+        "operation": "add_value",
+        "slot": "feet"
+      },
+      {
+        "type": "minecraft:armor_toughness",
+        "id": "allthemodium:unobtainium_boots_toughness",
+        "amount": 15.0,
+        "operation": "add_value",
+        "slot": "feet"
+      },
+      {
+        "type": "minecraft:knockback_resistance",
+        "id": "allthemodium:unobtainium_boots_kb_res",
+        "amount": 1.0,
+        "operation": "add_value",
+        "slot": "feet"
+      }
+    ]
+  }
+}

@@ -1,0 +1,16 @@
+{
+  "variants": {
+    "shape=zo,turn=false,waterlogged=false": {
+      "model": "simulatedcoasters:block/coaster_track_material"
+    },
+    "shape=zo,turn=false,waterlogged=true": {
+      "model": "simulatedcoasters:block/coaster_track_material"
+    },
+    "shape=zo,turn=true,waterlogged=false": {
+      "model": "simulatedcoasters:block/coaster_track_material"
+    },
+    "shape=zo,turn=true,waterlogged=true": {
+      "model": "simulatedcoasters:block/coaster_track_material"
+    }
+  }
+}

@@ -1,0 +1,12 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    "allthemodium:ancient_smooth_stone",
+    "minecraft:honeycomb"
+  ],
+  "result": {
+    "id": "allthemodium:ancient_polished_stone",
+    "count": 1
+  }
+}

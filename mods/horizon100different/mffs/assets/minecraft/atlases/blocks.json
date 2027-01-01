@@ -1,0 +1,32 @@
+{
+  "sources": [
+    {
+      "type": "minecraft:single",
+      "resource": "mffs:block/biometric_identifier"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "mffs:block/coercion_deriver"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "mffs:block/force_field"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "mffs:block/fortron_capacitor"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "mffs:block/interdiction_matrix"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "mffs:block/projector"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "mffs:fluid/fortron"
+    }
+  ]
+}

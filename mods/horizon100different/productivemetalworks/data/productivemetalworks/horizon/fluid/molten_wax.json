@@ -1,0 +1,11 @@
+{
+  "sprite": "productivemetalworks:block/fluid/molten_metal",
+  "tint": 4294948872,
+  "world": {
+    "tick_delay": 30,
+    "drop_off": 2,
+    "slope_find_distance": 2,
+    "source_conversion": false,
+    "bucket": true
+  }
+}

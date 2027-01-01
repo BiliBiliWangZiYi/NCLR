@@ -1,0 +1,11 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    "allthemodium:demonic_log"
+  ],
+  "result": {
+    "id": "allthemodium:demonic_planks",
+    "count": 4
+  }
+}

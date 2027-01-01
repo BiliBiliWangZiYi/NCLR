@@ -1,0 +1,30 @@
+{
+  "biomes": "#mns:has_structure/nether_biomes",
+  "horizon:enhanced_terrain_adaptation": {
+    "bottom": "bury",
+    "kernel_distance": 36,
+    "kernel_size": 20,
+    "padding": {
+      "bottom": 0,
+      "top": 4,
+      "x": 2,
+      "z": 2
+    },
+    "rigid_junctions": false,
+    "top": "carve"
+  },
+  "horizon:piece_limited": {
+    "land_search": "fixed_height",
+    "library": "moogs"
+  },
+  "max_distance_from_center": 128,
+  "size": 20,
+  "spawn_overrides": {},
+  "start_height": {
+    "absolute": 31
+  },
+  "start_pool": "mns:dragon_arena/start_pool",
+  "step": "surface_structures",
+  "terrain_adaptation": "none",
+  "type": "minecraft:jigsaw"
+}

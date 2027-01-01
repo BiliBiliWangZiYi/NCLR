@@ -1,0 +1,8 @@
+{
+  "parent": "block/slab",
+  "textures": {
+    "bottom": "dawnoftime_jp:block/thatch_wheat",
+    "top": "dawnoftime_jp:block/thatch_wheat",
+    "side": "dawnoftime_jp:block/thatch_wheat"
+  }
+}

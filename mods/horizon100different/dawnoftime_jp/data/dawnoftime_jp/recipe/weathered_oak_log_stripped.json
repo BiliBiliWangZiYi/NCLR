@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    " L ",
+    "LAL",
+    " L "
+  ],
+  "key": {
+    "L": "minecraft:stripped_oak_log",
+    "A": "minecraft:moss_block"
+  },
+  "result": {
+    "id": "dawnoftime_jp:weathered_oak_log_stripped",
+    "count": 4
+  }
+}

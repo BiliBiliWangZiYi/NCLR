@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "group": "stevescarts",
+  "pattern": [
+    "X",
+    "#"
+  ],
+  "key": {
+    "X": "stevescarts:component_simple_pcb",
+    "#": "minecraft:furnace"
+  },
+  "result": {
+    "id": "stevescarts:module_smelter"
+  }
+}

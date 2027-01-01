@@ -1,0 +1,34 @@
+{
+  "variants": {
+    "facing=east,mirrored=false": {
+      "model": "immersiveengineering:block/fermenter",
+      "y": 90
+    },
+    "facing=east,mirrored=true": {
+      "model": "immersiveengineering:block/fermenter",
+      "y": 90
+    },
+    "facing=north,mirrored=false": {
+      "model": "immersiveengineering:block/fermenter"
+    },
+    "facing=north,mirrored=true": {
+      "model": "immersiveengineering:block/fermenter"
+    },
+    "facing=south,mirrored=false": {
+      "model": "immersiveengineering:block/fermenter",
+      "y": 180
+    },
+    "facing=south,mirrored=true": {
+      "model": "immersiveengineering:block/fermenter",
+      "y": 180
+    },
+    "facing=west,mirrored=false": {
+      "model": "immersiveengineering:block/fermenter",
+      "y": 270
+    },
+    "facing=west,mirrored=true": {
+      "model": "immersiveengineering:block/fermenter",
+      "y": 270
+    }
+  }
+}

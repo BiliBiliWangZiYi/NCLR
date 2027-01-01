@@ -1,0 +1,10 @@
+authors = ["D4ntyk", "ErrorMikey", "Ridanisaurus"]
+id = "horizon_hammers"
+name = "Just Hammers (Horizon)"
+version = "0.2.3"
+description = "Hammers that mine 3x3x1 up to 5x5x5. An unofficial port of Just Hammers."
+license = "GPL-3.0-only"
+api = "0.2"
+side = "both"
+capabilities = ["registries"]
+ported_from = { id = "justhammers", version = "26.4.0.1", license = "GPL-3.0-only", url = "https://modrinth.com/mod/just-hammers" }

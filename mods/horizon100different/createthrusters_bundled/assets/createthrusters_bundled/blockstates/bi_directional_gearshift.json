@@ -1,0 +1,7 @@
+{
+  "variants": {
+    "": {
+      "model": "createthrusters_bundled:block/bi_directional_gearshift"
+    }
+  }
+}

@@ -1,0 +1,19 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "group": "stevescarts",
+  "pattern": [
+    "X#X",
+    "#X#",
+    "R#R"
+  ],
+  "key": {
+    "#": "minecraft:stone",
+    "X": "minecraft:iron_ingot",
+    "R": "stevescarts:component_simple_pcb"
+  },
+  "result": {
+    "count": 1,
+    "id": "stevescarts:blockcartassembler"
+  }
+}

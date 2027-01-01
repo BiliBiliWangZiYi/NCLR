@@ -1,0 +1,9 @@
+{
+  "template": "minecraft:white_wool",
+  "properties": {
+    "hardness": 0.8,
+    "explosion_resistance": 0.8,
+    "sounds": "minecraft:stone"
+  },
+  "item": true
+}

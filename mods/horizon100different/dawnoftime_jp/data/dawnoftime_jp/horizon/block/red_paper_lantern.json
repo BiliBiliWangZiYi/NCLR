@@ -1,0 +1,36 @@
+{
+  "template": "minecraft:lantern",
+  "properties": {
+    "hardness": 0.5,
+    "explosion_resistance": 0.5,
+    "requires_tool": false,
+    "sounds": "minecraft:spruce_planks",
+    "light": 15,
+    "occludes": false
+  },
+  "item": true,
+  "shapes": {
+    "default": [
+      [
+        0.3125,
+        0.0,
+        0.3125,
+        0.6875,
+        1.0,
+        0.6875
+      ]
+    ]
+  },
+  "collision_shapes": {
+    "default": [
+      [
+        0.3125,
+        0.0,
+        0.3125,
+        0.6875,
+        1.0,
+        0.6875
+      ]
+    ]
+  }
+}

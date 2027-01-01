@@ -1,0 +1,25 @@
+{
+  "type": "minecraft:block",
+  "pools": [
+    {
+      "rolls": 1,
+      "condition": {
+        "type": "minecraft:survives_explosion"
+      },
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "productivetrees:moonlight_magic_crepe_myrtle_door",
+          "condition": {
+            "type": "minecraft:match_block",
+            "blocks": "productivetrees:moonlight_magic_crepe_myrtle_door",
+            "state": {
+              "half": "lower"
+            }
+          }
+        }
+      ]
+    }
+  ],
+  "random_sequence": "productivetrees:blocks/moonlight_magic_crepe_myrtle_door"
+}

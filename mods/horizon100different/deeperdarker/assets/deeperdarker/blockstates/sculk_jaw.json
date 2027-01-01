@@ -1,0 +1,16 @@
+{
+  "variants": {
+    "biting=false,can_bite=false": {
+      "model": "deeperdarker:block/sculk_jaw"
+    },
+    "biting=false,can_bite=true": {
+      "model": "deeperdarker:block/sculk_jaw"
+    },
+    "biting=true,can_bite=false": {
+      "model": "deeperdarker:block/sculk_jaw_biting"
+    },
+    "biting=true,can_bite=true": {
+      "model": "deeperdarker:block/sculk_jaw_biting"
+    }
+  }
+}

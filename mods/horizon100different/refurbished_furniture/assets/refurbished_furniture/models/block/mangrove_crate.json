@@ -1,0 +1,7 @@
+{
+  "textures": {
+    "all": "refurbished_furniture:block/crate_slats",
+    "particle": "refurbished_furniture:block/wood_mangrove"
+  },
+  "parent": "minecraft:block/cube_all"
+}

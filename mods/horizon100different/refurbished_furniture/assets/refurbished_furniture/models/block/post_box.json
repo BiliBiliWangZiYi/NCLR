@@ -1,0 +1,42 @@
+{
+  "textures": {
+    "front": "refurbished_furniture:block/post_box_front",
+    "body": "refurbished_furniture:block/fabric_blue",
+    "particle": "refurbished_furniture:block/fabric_blue"
+  },
+  "parent": "minecraft:block/block",
+  "elements": [
+    {
+      "from": [
+        3,
+        0,
+        3
+      ],
+      "to": [
+        13,
+        16,
+        13
+      ],
+      "faces": {
+        "north": {
+          "texture": "#front"
+        },
+        "south": {
+          "texture": "#body"
+        },
+        "east": {
+          "texture": "#body"
+        },
+        "west": {
+          "texture": "#body"
+        },
+        "up": {
+          "texture": "#body"
+        },
+        "down": {
+          "texture": "#body"
+        }
+      }
+    }
+  ]
+}

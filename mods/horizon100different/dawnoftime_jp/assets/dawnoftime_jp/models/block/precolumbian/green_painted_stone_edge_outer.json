@@ -1,0 +1,7 @@
+{
+  "parent": "dawnoftime_jp:block/general/small_plate_outer",
+  "textures": {
+    "top": "dawnoftime_jp:block/green_painted_stone",
+    "frieze": "dawnoftime_jp:block/green_painted_stone"
+  }
+}

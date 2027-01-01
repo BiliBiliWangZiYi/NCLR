@@ -1,0 +1,43 @@
+{
+  "parent": "minecraft:recipes/root",
+  "criteria": {
+    "has_chest": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": {
+        "items": [
+          {
+            "items": "minecraft:chest"
+          }
+        ]
+      }
+    },
+    "has_edelwood_boat": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": {
+        "items": [
+          {
+            "items": "forbidden_arcanus:edelwood_boat"
+          }
+        ]
+      }
+    },
+    "has_the_recipe": {
+      "trigger": "minecraft:recipe_unlocked",
+      "conditions": {
+        "recipes": "forbidden_arcanus:edelwood_chest_boat"
+      }
+    }
+  },
+  "requirements": [
+    [
+      "has_the_recipe",
+      "has_edelwood_boat",
+      "has_chest"
+    ]
+  ],
+  "rewards": {
+    "recipes": [
+      "forbidden_arcanus:edelwood_chest_boat"
+    ]
+  }
+}

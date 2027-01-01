@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "group": "stevescarts",
+  "pattern": [
+    "###",
+    "XRX",
+    "###"
+  ],
+  "key": {
+    "R": "minecraft:rail",
+    "X": "minecraft:iron_ingot",
+    "#": "#minecraft:stone_crafting_materials"
+  },
+  "result": {
+    "id": "stevescarts:module_railer"
+  }
+}

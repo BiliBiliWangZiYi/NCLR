@@ -1,0 +1,29 @@
+{
+  "type": "neoforge:add_features",
+  "biomes": "#yungsextras:has_structure/swamp_structures",
+  "features": [
+    "yungsextras:swamp/double_arches/swamp_double_arch_0",
+    "yungsextras:swamp/double_arches/swamp_double_arch_1",
+    "yungsextras:swamp/double_arches/swamp_double_arch_2",
+    "yungsextras:swamp/double_arches/swamp_double_arch_3",
+    "yungsextras:swamp/double_arches/swamp_double_arch_4",
+    "yungsextras:swamp/double_arches/swamp_double_arch_5",
+    "yungsextras:swamp/double_arches/swamp_double_arch_6",
+    "yungsextras:swamp/double_arches/swamp_double_arch_7",
+    "yungsextras:swamp/double_arches/swamp_double_arch_8",
+    "yungsextras:swamp/double_arches/swamp_double_arch_9",
+    "yungsextras:swamp/double_arches/swamp_double_arch_10",
+    "yungsextras:swamp/double_arches/swamp_double_arch_11",
+    "yungsextras:swamp/double_arches/swamp_double_arch_12",
+    "yungsextras:swamp/double_arches/swamp_double_arch_13",
+    "yungsextras:swamp/double_arches/swamp_double_arch_14",
+    "yungsextras:swamp/double_arches/swamp_double_arch_15",
+    "yungsextras:swamp/double_arches/swamp_double_arch_16",
+    "yungsextras:swamp/double_arches/swamp_double_arch_17",
+    "yungsextras:swamp/double_arches/swamp_double_arch_18",
+    "yungsextras:swamp/double_arches/swamp_double_arch_19",
+    "yungsextras:swamp/double_arches/swamp_double_arch_20",
+    "yungsextras:swamp/double_arches/swamp_double_arch_21"
+  ],
+  "step": "surface_structures"
+}

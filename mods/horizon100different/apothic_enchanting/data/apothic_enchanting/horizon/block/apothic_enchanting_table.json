@@ -1,0 +1,10 @@
+{
+  "template": "minecraft:enchanting_table",
+  "properties": {
+    "hardness": 5.0,
+    "explosion_resistance": 1200.0,
+    "light": 7,
+    "sounds": "minecraft:stone",
+    "requires_tool": true
+  }
+}

@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "group": "stevescarts",
+  "pattern": [
+    " C ",
+    "#X#",
+    "###"
+  ],
+  "key": {
+    "X": "stevescarts:component_simple_pcb",
+    "#": "minecraft:paper",
+    "C": "minecraft:compass"
+  },
+  "result": {
+    "id": "stevescarts:module_height_controller"
+  }
+}

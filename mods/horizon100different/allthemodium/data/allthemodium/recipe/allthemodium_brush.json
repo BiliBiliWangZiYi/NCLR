@@ -1,0 +1,19 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "group": "allthemodium",
+  "pattern": [
+    "f",
+    "i",
+    "s"
+  ],
+  "key": {
+    "f": "minecraft:feather",
+    "i": "allthemodium:allthemodium_ingot",
+    "s": "minecraft:stick"
+  },
+  "result": {
+    "id": "allthemodium:allthemodium_brush",
+    "count": 1
+  }
+}

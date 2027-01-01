@@ -1,0 +1,7 @@
+{
+  "addItemSpeed": 1,
+  "addItemTransferFrequency": 1,
+  "item": "refinedstorage:speed_upgrade",
+  "multiplyFluidTransfer": 1,
+  "slotLimit": 3
+}

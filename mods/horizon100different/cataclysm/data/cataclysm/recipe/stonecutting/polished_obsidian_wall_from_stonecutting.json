@@ -1,0 +1,11 @@
+{
+  "type": "minecraft:stonecutting",
+  "ingredient": [
+    "minecraft:obsidian",
+    "cataclysm:polished_obsidian"
+  ],
+  "result": {
+    "id": "cataclysm:polished_obsidian_wall",
+    "count": 1
+  }
+}

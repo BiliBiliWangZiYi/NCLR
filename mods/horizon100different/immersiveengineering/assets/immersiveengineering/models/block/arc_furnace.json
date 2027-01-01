@@ -1,0 +1,8 @@
+{
+  "parent": "minecraft:block/orientable",
+  "textures": {
+    "front": "immersiveengineering:block/machine_arc",
+    "side": "immersiveengineering:block/blastbrick_reinforced",
+    "top": "immersiveengineering:block/sheetmetal_steel"
+  }
+}

@@ -1,0 +1,9 @@
+{
+  "type": "minecraft:smoking",
+  "ingredient": "minecraft:stripped_spruce_log",
+  "result": {
+    "id": "dawnoftime_jp:charred_spruce_log_stripped"
+  },
+  "experience": 0.35,
+  "cookingtime": 100
+}

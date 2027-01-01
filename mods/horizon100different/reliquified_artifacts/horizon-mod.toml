@@ -1,0 +1,9 @@
+license = "MIT"
+id = "reliquified_artifacts"
+name = "Reliquified Artifacts"
+version = "0.1.0-alpha.1"
+description = "Unofficial Horizon port of Reliquified Artifacts. Clean-room Rust rewrite with 100% original standalone clean-room assets matching ATM10 Aeronautics behavior."
+authors = ["Octo-Studios", "Dawnforger (Horizon port)"]
+api = "0.2"
+side = "both"
+capabilities = ["registries"]

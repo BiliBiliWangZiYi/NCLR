@@ -1,0 +1,15 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "group": "stone_piers",
+  "pattern": [
+    "WFW"
+  ],
+  "key": {
+    "F": "minecraft:mossy_stone_brick_wall",
+    "W": "minecraft:mossy_stone_bricks"
+  },
+  "result": {
+    "count": 3,
+    "id": "mcwbridges:mossy_stone_bridge_pier"
+  }
+}

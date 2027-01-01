@@ -1,0 +1,25 @@
+{
+  "template": "minecraft:lever",
+  "item": true,
+  "properties": {
+    "hardness": 0.5,
+    "explosion_resistance": 0.5,
+    "sounds": "minecraft:glass",
+    "requires_tool": false,
+    "occludes": false,
+    "light": 0
+  },
+  "default_state": {
+    "face": "ceiling",
+    "powered": "false"
+  },
+  "state_light": {
+    "properties": [
+      "powered"
+    ],
+    "values": {
+      "false": 0,
+      "true": 15
+    }
+  }
+}

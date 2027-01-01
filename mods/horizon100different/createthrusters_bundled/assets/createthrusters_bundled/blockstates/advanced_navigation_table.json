@@ -1,0 +1,7 @@
+{
+  "variants": {
+    "": {
+      "model": "createthrusters_bundled:block/advanced_navigation_table"
+    }
+  }
+}

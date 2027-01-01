@@ -1,0 +1,9 @@
+{
+  "parent": "minecraft:block/orientable",
+  "render_type": "minecraft:cutout",
+  "textures": {
+    "top": "productivemetalworks:block/lime_fire_bricks",
+    "side": "productivemetalworks:block/lime_fire_bricks",
+    "front": "productivemetalworks:block/lime_foundry_window_front"
+  }
+}

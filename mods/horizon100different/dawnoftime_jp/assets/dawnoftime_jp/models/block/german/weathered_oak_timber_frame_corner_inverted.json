@@ -1,0 +1,6 @@
+{
+  "parent": "block/cube_all",
+  "textures": {
+    "all": "dawnoftime_jp:block/weathered_oak_timber_frame_corner_flip"
+  }
+}

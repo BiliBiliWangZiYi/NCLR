@@ -527,13 +527,6 @@ private struct NCLRCommunityProfile {
         activity = NCLRProfileActivity.parse(NCLRResourceParsing.objects(visible["activity"]))
     }
 
-    static func load(_ member: NCLRCommunityMember) async throws -> Self {
-        guard let segment = NCLRResourceParsing.pathSegment(member.username),
-              let url = NCLRResourceParsing.communityURL("users/\(segment)") else { throw NCLRAPIError.invalidURL }
-        let raw = try await NCLRHTTPClient.get(url, source: .community)
-        guard let body = NCLRResourceParsing.object(raw) else { throw NCLRAPIError.invalidResponse }
-        return try Self(body, username: member.username)
-    }
 }
 
 private enum NCLRCommunityDirectory: Hashable {
@@ -582,6 +575,7 @@ private enum NCLRDownloadRoute: Hashable {
     case resource(NCLRResource)
     case profile(NCLRCommunityMember)
     case directory(NCLRCommunityDirectory)
+    case feedback(CommunityFeedback, String, UUID)
 }
 
 @MainActor
@@ -2009,6 +2003,12 @@ private final class NCLRDownloadCenterModel: ObservableObject {
         await searchTask?.value
     }
 
+    func openProfile(_ username: String) {
+        if let member = NCLRCommunityMember(["username": username]) {
+            navigationPath.append(.profile(member))
+        }
+    }
+
     func openResource(_ resource: NCLRResource) {
         navigationPath.append(.resource(resource))
     }
@@ -2467,6 +2467,74 @@ private struct NCLRProjectText: View {
     }
 }
 
+// Account profiles and the download tab share destinations, version selection
+// and installation checks. Opening the wardrobe does not start a catalog search.
+struct NCLRAccountNavigation<Content: View>: View {
+    let gameHome: String
+    let resourceHome: String?
+    let version: String
+    let palette: NCLRAccountPalette
+    @ViewBuilder let content: (@escaping (String) -> Void) -> Content
+    @StateObject private var model = NCLRDownloadCenterModel()
+
+    var body: some View {
+        NCLRResourceNavigation(model: model, palette: palette) {
+            content(model.openProfile)
+        }
+        .task(id: [gameHome, resourceHome, version]) {
+            model.configure(gameHome: gameHome, resourceHome: resourceHome, gameVersion: version,
+                            initialCategory: NCLRResourceKind.mods.rawValue, route: nil)
+        }
+    }
+}
+
+private struct NCLRResourceNavigation<Content: View>: View {
+    @ObservedObject var model: NCLRDownloadCenterModel
+    let palette: NCLRAccountPalette
+    @ViewBuilder let content: Content
+    @ObservedObject private var session = NCLRCommunitySession.shared
+
+    var body: some View {
+        navigation
+        .tint(palette.accent)
+        .onChange(of: session.generation) { _ in
+            if let index = model.navigationPath.firstIndex(where: {
+                if case .feedback = $0 { return true }
+                return false
+            }) {
+                model.navigationPath.removeSubrange(index...)
+            }
+        }
+        .sheet(item: $model.versionPickerResource) { resource in
+            NCLRVersionPickerView(resource: resource, model: model, palette: palette)
+        }
+        .alert(isPresented: Binding(get: { model.presentationError != nil },
+                                    set: { if !$0 { model.presentationError = nil } })) {
+            Alert(title: Text("无法安装"),
+                  message: Text(model.presentationError ?? "请稍后重试。"),
+                  dismissButton: .default(Text("好")))
+        }
+        .onReceive(NotificationCenter.default.publisher(for: .nclrResourcesDidChange)) { _ in
+            model.refreshAssociations()
+        }
+    }
+
+    @ViewBuilder private var navigation: some View {
+        if #available(iOS 16, *) {
+            NavigationStack(path: $model.navigationPath) {
+                content.navigationDestination(for: NCLRDownloadRoute.self) { route in
+                    NCLRDownloadDestination(route: route, model: model, palette: palette)
+                }
+            }
+        } else {
+            NavigationView {
+                content.modifier(NCLRLegacyDownloadLink(depth: 0, model: model, palette: palette))
+            }
+            .navigationViewStyle(.stack)
+        }
+    }
+}
+
 private struct NCLRDownloadCenterView: View {
     @ObservedObject var model: NCLRDownloadCenterModel
     let palette: NCLRAccountPalette
@@ -2480,39 +2548,11 @@ private struct NCLRDownloadCenterView: View {
     }
 
     var body: some View {
-        navigation
-        .tint(palette.accent)
+        NCLRResourceNavigation(model: model, palette: palette) { browser }
         .sheet(isPresented: $showFilters) {
             NCLRCatalogFilters(model: model, draft: model.criteria).tint(palette.accent)
         }
-        .sheet(item: $model.versionPickerResource) { resource in
-            NCLRVersionPickerView(resource: resource, model: model, palette: palette)
-        }
-        .alert(isPresented: Binding(get: { model.presentationError != nil },
-                                    set: { if !$0 { model.presentationError = nil } })) {
-            Alert(title: Text("无法安装"),
-                  message: Text(model.presentationError ?? "请稍后重试。"),
-                  dismissButton: .default(Text("好")))
-        }
         .onAppear { model.activate() }
-        .onReceive(NotificationCenter.default.publisher(for: .nclrResourcesDidChange)) { _ in
-            model.refreshAssociations()
-        }
-    }
-
-    @ViewBuilder private var navigation: some View {
-        if #available(iOS 16, *) {
-            NavigationStack(path: $model.navigationPath) {
-                browser.navigationDestination(for: NCLRDownloadRoute.self) { route in
-                    NCLRDownloadDestination(route: route, model: model, palette: palette)
-                }
-            }
-        } else {
-            NavigationView {
-                browser.modifier(NCLRLegacyDownloadLink(depth: 0, model: model, palette: palette))
-            }
-            .navigationViewStyle(.stack)
-        }
     }
 
     @ViewBuilder private var browser: some View {
@@ -2581,6 +2621,7 @@ private struct NCLRDownloadCenterView: View {
 
 private struct NCLRDownloadDestination: View {
     let route: NCLRDownloadRoute
+    @ObservedObject private var session = NCLRCommunitySession.shared
     @ObservedObject var model: NCLRDownloadCenterModel
     let palette: NCLRAccountPalette
 
@@ -2589,9 +2630,13 @@ private struct NCLRDownloadDestination: View {
         case let .resource(resource):
             NCLRResourceDetailView(resource: resource, model: model, palette: palette)
         case let .profile(member):
-            NCLRProfileView(member: member, model: model, palette: palette)
+            NCLRProfileView(member: member, model: model, palette: palette).id(session.generation)
         case let .directory(directory):
             NCLRDirectoryView(directory: directory, model: model, palette: palette)
+        case let .feedback(item, project, owner):
+            if owner == session.generation, session.user != nil {
+                CommunityFeedbackThread(item: item, project: project, palette: palette, open: model.openProfile)
+            }
         }
     }
 }
@@ -3200,7 +3245,9 @@ private struct NCLRResourceIcon: View {
 
     var body: some View {
         Group {
-            if let url = resource.iconURL {
+            if resource.kind == .mods {
+                CommunityImage(url: resource.iconURL) { fallback }
+            } else if let url = resource.iconURL {
                 AsyncImage(url: url) { phase in
                     if let image = phase.image { image.resizable().scaledToFill() }
                     else { fallback }
@@ -3311,24 +3358,7 @@ private struct NCLRMemberAvatar: View {
     let palette: NCLRAccountPalette
 
     var body: some View {
-        let shape = RoundedRectangle(cornerRadius: size * 0.3, style: .continuous)
-        AsyncImage(url: member.avatar) { phase in
-            if let image = phase.image {
-                image.resizable().scaledToFill()
-            } else {
-                ZStack {
-                    palette.surface
-                    palette.accent.opacity(0.12)
-                    Text(String(member.name.prefix(1)).uppercased())
-                        .font(.system(size: size * 0.46, weight: .bold, design: .rounded))
-                        .foregroundStyle(palette.accent)
-                }
-            }
-        }
-        .frame(width: size, height: size)
-        .clipShape(shape)
-        .overlay(shape.strokeBorder(.white.opacity(size > 44 ? 0.45 : 0.1), lineWidth: size > 44 ? 2 : 1))
-        .accessibilityHidden(true)
+        CommunityAvatar(name: member.name, url: member.avatar, size: size, palette: palette)
     }
 }
 
@@ -3373,29 +3403,47 @@ private struct NCLRProfileBanner: View {
     let open: (NCLRCommunityDirectory) -> Void
     @Environment(\.dynamicTypeSize) private var typeSize
 
+    @State private var expanded = false
+
     var body: some View {
-        VStack(alignment: .leading, spacing: 14) {
+        VStack(alignment: .leading, spacing: 11) {
             HStack(spacing: 14) {
-                NCLRMemberAvatar(member: profile.member, size: compact ? 56 : 72, palette: palette)
-                VStack(alignment: .leading, spacing: 4) {
-                    Text(profile.member.name)
-                        .font(.title2.weight(.bold))
-                        .lineLimit(typeSize.isAccessibilitySize ? nil : 2)
-                        .accessibilityAddTraits(.isHeader)
-                    Text("@\(profile.member.username)").font(.subheadline).foregroundStyle(.white.opacity(0.88))
-                    if !profile.isPrivate {
-                        Text(profile.developer ? "模组开发者" : "社区成员")
-                            .font(.caption.weight(.semibold))
-                            .foregroundStyle(Color(red: 0.69, green: 0.99, blue: 0.89))
+                NCLRMemberAvatar(member: profile.member, size: compact ? 48 : 60, palette: palette)
+                VStack(alignment: .leading, spacing: 5) {
+                    HStack(spacing: 7) {
+                        Text(profile.member.name).font(.title2.bold()).lineLimit(typeSize.isAccessibilitySize ? nil : 2)
+                            .accessibilityAddTraits(.isHeader)
+                        if profile.developer {
+                            HStack(spacing: 4) {
+                                Image(systemName: "hammer.fill")
+                                Text("开发者")
+                            }.font(.caption2.weight(.medium)).padding(.horizontal, 7).padding(.vertical, 3)
+                                .foregroundStyle(Color(red: 0.72, green: 1, blue: 0.89))
+                                .background(.white.opacity(0.12), in: Capsule()).fixedSize()
+                        }
                     }
+                    HStack(spacing: 6) {
+                        Text("@\(profile.member.username)").lineLimit(1)
+                        if let joined = profile.joined {
+                            Text("· \(localizedDate(joined)) 加入").lineLimit(1).minimumScaleFactor(0.8)
+                        }
+                    }.font(.footnote).foregroundStyle(.white.opacity(0.86))
                 }
                 Spacer(minLength: 0)
                 if !compact && !profile.isPrivate { statistics }
             }
             if compact && !profile.isPrivate { statistics }
+            if let bio = profile.bio {
+                NCLRMarkdownText(bio).font(.subheadline).foregroundStyle(.white.opacity(0.94))
+                    .lineLimit(expanded || bio.count < 85 && !bio.contains("\n") ? nil : 3)
+                if bio.count >= 85 || bio.contains("\n") {
+                    Button(expanded ? "收起简介" : "展开简介") { expanded.toggle() }
+                        .font(.footnote.weight(.medium)).buttonStyle(.plain).frame(minHeight: 36)
+                }
+            }
         }
         .foregroundStyle(.white)
-        .padding(compact ? 14 : 18)
+        .padding(.horizontal, compact ? 14 : 18).padding(.vertical, 15)
         .background {
             LinearGradient(colors: [Color(red: 0.025, green: 0.13, blue: 0.13),
                                     Color(red: 0.04, green: 0.31, blue: 0.29),
@@ -3431,11 +3479,8 @@ private struct NCLRProfileBanner: View {
                 Rectangle().fill(.white.opacity(0.25)).frame(width: 1, height: 28)
                 peopleButton("关注", count: profile.following, directory: .following(profile.member.username))
             }
-            if let joined = profile.joined {
-                Text("\(localizedDate(joined)) 加入").font(.caption).foregroundStyle(.white.opacity(0.86))
-            }
         }
-        .frame(maxWidth: compact ? .infinity : 190)
+        .frame(maxWidth: compact ? .infinity : 150)
     }
 
     private func peopleButton(_ label: String, count: Int, directory: NCLRCommunityDirectory) -> some View {
@@ -3473,18 +3518,24 @@ private struct NCLRCommunityStatus: View {
 }
 
 private struct NCLRProfileView: View {
-    enum Tab { case projects, activity, collections }
+    enum Tab { case projects, activity, collections, favorites }
     let member: NCLRCommunityMember
     @ObservedObject var model: NCLRDownloadCenterModel
     let palette: NCLRAccountPalette
+    @ObservedObject private var session = NCLRCommunitySession.shared
     @Environment(\.dynamicTypeSize) private var typeSize
     @State private var profile: NCLRCommunityProfile?
     @State private var error: String?
+    @State private var cached = false
     @State private var attempt = 0
     @State private var tab = Tab.projects
     @State private var page = 1
-    @State private var expanded = false
+    @State private var editing = false
+    @StateObject private var library = CommunityPages<NCLRResource>("me/library") { raw, _ in
+        NCLRResourceParsing.communityResource(raw, kind: .mods)
+    }
     private let pageSize = 24
+    private var own: Bool { session.user?.username == member.username }
 
     var body: some View {
         GeometryReader { geometry in
@@ -3495,83 +3546,123 @@ private struct NCLRProfileView: View {
                         NCLRProfileBanner(profile: profile, palette: palette, compact: compact) {
                             model.navigationPath.append(.directory($0))
                         }.id("profile-top").catalogRow()
+                        if cached {
+                            Label("正在显示缓存内容", systemImage: "wifi.slash").font(.footnote).catalogRow()
+                        }
                         if profile.isPrivate {
-                            NCLRCommunityStatus(message: "该用户已隐藏个人资料", symbol: "lock").catalogRow()
+                            NCLRCommunityStatus(message: own ? "你的社区主页已隐藏" : "该用户已隐藏个人资料",
+                                                symbol: "lock").catalogRow()
+                            if own { favorites }
                         } else {
-                            if let bio = profile.bio {
-                                biography(bio).catalogRow()
-                            }
                             HStack(spacing: 10) {
-                                tabs(profile)
+                                tabs
                                 if !compact && tab == .projects && profile.projects.count > pageSize {
                                     pager(profile, compact: true)
                                 }
-                            }
-                            .catalogRow()
+                            }.catalogRow()
                             switch tab {
                             case .projects: works(profile, compact: compact)
                             case .activity: activity(profile)
                             case .collections: collections(profile)
+                            case .favorites: if own { favorites }
                             }
                         }
                     } else if let error {
                         NCLRCommunityStatus(message: error, retry: { attempt += 1 }).catalogRow()
                     } else {
-                        ProgressView("正在加载作者主页…").frame(maxWidth: .infinity).padding(36).catalogRow()
+                        ProgressView("正在加载社区主页…").frame(maxWidth: .infinity).padding(36).catalogRow()
                     }
                 }
                 .listStyle(.plain).nclrLauncherScrollBackground()
                 .onChange(of: page) { _ in proxy.scrollTo("profile-top", anchor: .top) }
+                .refreshable { attempt += 1 }
             }
         }
         .background { palette.canvas.ignoresSafeArea() }
-        .navigationTitle("作者主页").navigationBarTitleDisplayMode(.inline)
+        .navigationBarHidden(false)
+        .navigationTitle(own ? "我的社区主页" : "社区主页").navigationBarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItemGroup(placement: .navigationBarTrailing) {
-                if tab == .projects, profile?.projects.isEmpty == false {
+                if own {
+                    Button("编辑资料") { editing = true }.accessibilityIdentifier("nclr.community.edit")
+                } else if profile?.isPrivate == false {
+                    CommunityInteractionButton(action: .follow(member.username), palette: palette, changed: { _ in
+                        attempt += 1
+                    }) { following in
+                        HStack(spacing: 4) {
+                            Image(systemName: following ? "checkmark" : "plus")
+                            Text(following ? "已关注" : "关注")
+                        }.font(.subheadline.weight(.semibold)).fixedSize()
+                    }.accessibilityIdentifier("nclr.community.follow")
+                }
+                if tab == .projects || tab == .favorites {
                     NCLRTranslationControl(palette: palette).fixedSize()
                 }
                 if let url = member.website {
-                    Link(destination: url) { Image(systemName: "safari").frame(width: 44, height: 44) }
-                        .accessibilityLabel("在官网查看 \(member.name) 的主页")
+                    Link(destination: url) { Image(systemName: "safari") }.accessibilityLabel("在官网查看主页")
                 }
             }
         }
+        .task(id: own && (tab == .favorites || profile?.isPrivate == true)) {
+            if own && (tab == .favorites || profile?.isPrivate == true) { await library.load() }
+        }
+        .onChange(of: session.favorites) { _ in
+            if own && (tab == .favorites || profile?.isPrivate == true) { Task { await library.load() } }
+        }
+        .sheet(isPresented: $editing, onDismiss: { attempt += 1 }) {
+            if let user = session.user, own { CommunityEditView(user: user, palette: palette) }
+        }
         .task(id: attempt) {
-            guard profile == nil else { return }
             error = nil
             do {
-                let response = try await NCLRCommunityProfile.load(member)
-                if !Task.isCancelled { profile = response }
-            } catch NCLRAPIError.http(404, _) {
-                if !Task.isCancelled { error = "该用户不存在或主页已不可用。" }
+                let result = try await session.publicProfile(member.username)
+                try Task.checkCancellation()
+                profile = try NCLRCommunityProfile(result.json, username: member.username)
+                cached = result.cached
+                if let profile, page > 1 && (page - 1) * pageSize >= profile.projects.count { page = 1 }
             } catch {
-                if !Task.isCancelled { self.error = error.localizedDescription }
+                if !Task.isCancelled {
+                    self.error = error.localizedDescription
+                    profile = nil
+                }
             }
         }
     }
 
-    private func biography(_ bio: String) -> some View {
-        VStack(alignment: .leading, spacing: 4) {
-            NCLRMarkdownText(bio).font(.subheadline).foregroundStyle(palette.foreground)
-                .lineLimit(expanded || bio.count < 85 && !bio.contains("\n") ? nil : 3)
-            if bio.count >= 85 || bio.contains("\n") {
-                Button(expanded ? "收起简介" : "展开简介") { expanded.toggle() }
-                    .font(.footnote.weight(.medium)).buttonStyle(.borderless).frame(minHeight: 44)
-            }
-        }
-        .padding(14).background(palette.surface, in: RoundedRectangle(cornerRadius: 16))
-    }
-
-    private func tabs(_ profile: NCLRCommunityProfile) -> some View {
+    private var tabs: some View {
         Picker("主页内容", selection: $tab) {
-            Text("公开模组 \(profile.projects.count)").tag(Tab.projects)
-            Text("近期动态").tag(Tab.activity)
-            Text("公开合集 \(profile.collections.count)").tag(Tab.collections)
+            Text("作品").tag(Tab.projects)
+            Text("合集").tag(Tab.collections)
+            Text("动态").tag(Tab.activity)
+            if own { Text("收藏").tag(Tab.favorites) }
         }
         .pickerStyle(.segmented)
         .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
-        .frame(minHeight: 44)
+        .frame(minHeight: 36)
+    }
+
+    @ViewBuilder private var favorites: some View {
+        if profile?.isPrivate == true { Text("我的收藏").font(.headline).catalogRow() }
+        ForEach(library.items) { project in projectRow(project).catalogRow() }
+        CommunityPageFooter(pages: library, empty: "还没有收藏模组").catalogRow()
+    }
+
+    private func projectRow(_ project: NCLRResource) -> some View {
+        Button { model.openResource(project) } label: {
+            HStack(spacing: 12) {
+                NCLRResourceIcon(resource: project, size: 44)
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(project.name).font(.headline).lineLimit(1)
+                    NCLRProjectText(project).font(.footnote).lineLimit(2).foregroundStyle(palette.secondary)
+                }
+                Spacer(minLength: 3)
+                Image(systemName: "chevron.right").font(.footnote.bold()).foregroundStyle(palette.secondary)
+            }.padding(.horizontal, 15).padding(.vertical, 10).frame(minHeight: 70)
+                .communityPanel(palette).contentShape(Rectangle())
+        }.buttonStyle(.plain).accessibilityIdentifier("nclr.community.project." + project.slug)
+            .contextMenu {
+                Button { model.showVersions(for: project) } label: { Label("选择版本", systemImage: "arrow.down") }
+            }
     }
 
     @ViewBuilder private func works(_ profile: NCLRCommunityProfile, compact: Bool) -> some View {
@@ -3579,13 +3670,7 @@ private struct NCLRProfileView: View {
         if profile.projects.isEmpty {
             NCLRCommunityStatus(message: "还没有公开模组").catalogRow()
         }
-        ForEach(profile.projects.dropFirst(start).prefix(pageSize)) { project in
-            NCLRResourceRow(resource: project, installedText: model.installedSummary(for: project),
-                            stacked: compact, palette: palette, onAuthor: nil,
-                            onOpen: { model.openResource(project) },
-                            onDownload: { model.showVersions(for: project) })
-                .catalogRow()
-        }
+        ForEach(profile.projects.dropFirst(start).prefix(pageSize)) { project in projectRow(project).catalogRow() }
         if profile.projects.count > pageSize {
             pager(profile, compact: compact).frame(maxWidth: .infinity).catalogRow()
         }
@@ -3735,36 +3820,41 @@ private struct NCLRResourceDetailView: View {
     @State private var confirmationVersion: NCLRResourceVersion?
     @State private var showingConfirmation = false
 
+    @ObservedObject private var session = NCLRCommunitySession.shared
+    @Environment(\.dismiss) private var dismiss
+    @State private var tab = Tab.details
+    private enum Tab { case details, discussion, feedback }
+    private var project: NCLRResource { model.detail(for: resource)?.resource ?? resource }
+
     var body: some View {
         Group {
-            if let details = model.detail(for: resource) {
-                detailContent(details)
-            } else if model.detailLoading.contains(resource.id) {
-                ProgressView("正在加载详情…")
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
-            } else {
-                VStack(spacing: 12) {
-                    Text(model.detailError(for: resource) ?? "无法加载资源详情。")
-                        .foregroundStyle(.secondary).multilineTextAlignment(.center)
-                    Button("重试") { Task { await model.loadDetails(for: resource, retry: true) } }
-                        .buttonStyle(.borderedProminent)
+            if resource.kind == .mods {
+                VStack(spacing: 0) {
+                    projectHeader
+                    Picker("模组页面", selection: $tab) {
+                        Text("详情").tag(Tab.details)
+                        Text("讨论").tag(Tab.discussion)
+                        Text("反馈").tag(Tab.feedback)
+                    }.pickerStyle(.segmented).padding(.horizontal, 16).padding(.bottom, 10)
+                    switch tab {
+                    case .details: content
+                    case .discussion:
+                        CommunityDiscussion(slug: resource.slug, project: project.name, palette: palette, open: model.openProfile)
+                            .id(session.generation).padding(.horizontal, 16).padding(.bottom, 6)
+                    case .feedback:
+                        CommunityFeedbackList(slug: resource.slug, project: project.name, palette: palette) { item in
+                            model.navigationPath.append(.feedback(item, project.name, session.generation))
+                        }.id(session.generation).padding(.horizontal, 16).padding(.bottom, 6)
+                    }
                 }
-                .padding(24).frame(maxWidth: .infinity, maxHeight: .infinity)
+                .frame(maxWidth: 860).frame(maxWidth: .infinity).foregroundStyle(palette.foreground)
+                .navigationBarHidden(true)
+            } else {
+                content.navigationTitle(resource.name).navigationBarTitleDisplayMode(.inline)
+                    .toolbar { ToolbarItem(placement: .navigationBarTrailing) { tasks } }
             }
         }
         .background { palette.canvas.ignoresSafeArea() }
-        .navigationTitle(resource.name)
-        .navigationBarTitleDisplayMode(.inline)
-        .toolbar {
-            ToolbarItemGroup(placement: .navigationBarTrailing) {
-                if resource.kind == .mods { NCLRTranslationControl(palette: palette).fixedSize() }
-                NavigationLink(destination: NCLRDownloadTasksView(model: model, palette: palette)) {
-                    Image(systemName: "arrow.down.to.line.compact")
-                }
-                .accessibilityLabel("下载任务")
-                .tint(palette.foreground)
-            }
-        }
         .task { await model.loadDetails(for: resource) }
         .confirmationDialog("确认下载并安装？", isPresented: $showingConfirmation,
                             titleVisibility: .visible) {
@@ -3781,21 +3871,73 @@ private struct NCLRResourceDetailView: View {
         }
     }
 
+    private var projectHeader: some View {
+        HStack(spacing: 10) {
+            Button { dismiss() } label: {
+                Image(systemName: "chevron.left").font(.headline).frame(width: 44, height: 44)
+                    .background(palette.surface, in: Circle())
+            }.accessibilityLabel("返回").accessibilityIdentifier("nclr.community.back")
+            NCLRResourceIcon(resource: project, size: 42)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(project.name).font(.headline).lineLimit(1).accessibilityAddTraits(.isHeader)
+                Text("NCLR 模组社区").font(.caption).foregroundStyle(palette.secondary).lineLimit(1)
+            }.layoutPriority(0.5)
+            Spacer(minLength: 0)
+            if tab == .details { NCLRTranslationControl(palette: palette, inline: true).fixedSize() }
+            if UUID(uuidString: project.id) != nil {
+                CommunityInteractionButton(action: .favorite(resource.slug, project.id), palette: palette) { saved in
+                    Image(systemName: saved ? "bookmark.fill" : "bookmark").font(.headline)
+                        .foregroundStyle(saved ? palette.accent : palette.foreground)
+                        .frame(width: 44, height: 44).background(palette.surface, in: Circle())
+                        .accessibilityLabel(saved ? "取消收藏" : "收藏")
+                }.accessibilityIdentifier("nclr.community.favorite")
+            }
+            tasks.frame(width: 44, height: 44).background(palette.surface, in: Circle())
+        }.buttonStyle(.plain).padding(.horizontal, 16).frame(minHeight: 64)
+    }
+
+    private var tasks: some View {
+        NavigationLink(destination: NCLRDownloadTasksView(model: model, palette: palette).navigationBarHidden(false)) {
+            Image(systemName: "arrow.down.to.line.compact").frame(width: 42, height: 42)
+        }.accessibilityLabel("下载任务").tint(palette.foreground).contentShape(Rectangle())
+    }
+
+    @ViewBuilder private var content: some View {
+        Group {
+            if let details = model.detail(for: resource) {
+                detailContent(details)
+            } else if model.detailLoading.contains(resource.id) {
+                ProgressView("正在加载详情…")
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+            } else {
+                VStack(spacing: 12) {
+                    Text(model.detailError(for: resource) ?? "无法加载资源详情。")
+                        .foregroundStyle(.secondary).multilineTextAlignment(.center)
+                    Button("重试") { Task { await model.loadDetails(for: resource, retry: true) } }
+                        .buttonStyle(.borderedProminent)
+                }
+                .padding(24).frame(maxWidth: .infinity, maxHeight: .infinity)
+            }
+        }
+    }
+
     @ViewBuilder
     private func detailContent(_ details: NCLRResourceDetails) -> some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 18) {
-                HStack(spacing: 14) {
-                    NCLRResourceIcon(resource: details.resource, size: 64)
-                    VStack(alignment: .leading, spacing: 5) {
-                        Text(details.resource.name).font(.title2.weight(.bold))
-                        Text(details.sourceName).font(.subheadline).foregroundStyle(.secondary)
-                        if details.resource.publisher == nil, let author = details.resource.author {
-                            Text(author).font(.subheadline).foregroundStyle(.secondary)
-                        }
-                        if let downloads = details.resource.downloads {
-                            Label("\(downloadCount(downloads)) 次下载", systemImage: "arrow.down")
-                                .font(.caption).foregroundStyle(.secondary)
+                if resource.kind != .mods {
+                    HStack(spacing: 14) {
+                        NCLRResourceIcon(resource: details.resource, size: 64)
+                        VStack(alignment: .leading, spacing: 5) {
+                            Text(details.resource.name).font(.title2.weight(.bold))
+                            Text(details.sourceName).font(.subheadline).foregroundStyle(.secondary)
+                            if details.resource.publisher == nil, let author = details.resource.author {
+                                Text(author).font(.subheadline).foregroundStyle(.secondary)
+                            }
+                            if let downloads = details.resource.downloads {
+                                Label("\(downloadCount(downloads)) 次下载", systemImage: "arrow.down")
+                                    .font(.caption).foregroundStyle(.secondary)
+                            }
                         }
                     }
                 }
@@ -3816,6 +3958,8 @@ private struct NCLRResourceDetailView: View {
                 if !details.resource.summary.isEmpty {
                     NCLRProjectText(details.resource).font(.body)
                 }
+
+                if resource.kind == .mods { versions(details) }
 
                 if !details.gallery.isEmpty {
                     ScrollView(.horizontal, showsIndicators: false) {
@@ -3839,6 +3983,9 @@ private struct NCLRResourceDetailView: View {
                 }
 
                 VStack(alignment: .leading, spacing: 8) {
+                    if resource.kind == .mods, let downloads = details.resource.downloads {
+                        NCLRMetadataLine(title: "下载次数", value: downloadCount(downloads))
+                    }
                     if !details.credits.isEmpty {
                         NCLRMetadataLine(title: "项目署名", value: details.credits.joined(separator: "、"))
                     }
@@ -3872,24 +4019,73 @@ private struct NCLRResourceDetailView: View {
                     }
                 }
 
-                VStack(alignment: .leading, spacing: 10) {
-                    Text("版本").font(.headline)
-                    if details.versions.isEmpty {
-                        Text("当前来源没有可用版本。").foregroundStyle(.secondary)
-                    }
-                    ForEach(details.versions) { version in
-                        versionRow(version)
-                    }
-                }
+                if resource.kind != .mods { versions(details) }
             }
             .frame(maxWidth: 820, alignment: .leading)
             .padding(.horizontal, 18)
-            .padding(.vertical, 16)
+            .padding(.vertical, resource.kind == .mods ? 4 : 16)
             .frame(maxWidth: .infinity, alignment: .top)
         }
     }
 
-    private func versionRow(_ version: NCLRResourceVersion) -> some View {
+    private func versions(_ details: NCLRResourceDetails) -> some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Text(resource.kind == .mods ? "可用版本" : "版本").font(.headline)
+            if details.versions.isEmpty {
+                Text("当前来源没有可用版本。").foregroundStyle(.secondary)
+            }
+            ForEach(details.versions) { version in
+                versionRow(version)
+            }
+        }
+    }
+
+    @ViewBuilder private func versionRow(_ version: NCLRResourceVersion) -> some View {
+        if resource.kind == .mods {
+            communityVersion(version)
+        } else {
+            otherVersion(version)
+        }
+    }
+
+    private func communityVersion(_ version: NCLRResourceVersion) -> some View {
+        VStack(alignment: .leading, spacing: 7) {
+            HStack(spacing: 12) {
+                Image(systemName: "shippingbox.fill").font(.title2).foregroundStyle(palette.accent)
+                    .frame(width: 42, height: 42).background(palette.accent.opacity(0.1), in: RoundedRectangle(cornerRadius: 12))
+                VStack(alignment: .leading, spacing: 4) {
+                    HStack {
+                        Text(version.version).font(.headline).lineLimit(2)
+                        if version.name != version.version { Text(version.name).communityBadge(palette.accent).lineLimit(2) }
+                    }
+                    let fields = [version.gameVersions.joined(separator: ", "),
+                                  version.platformNames.map { $0 == "ios" ? "iOS" : ($0 == "ipados" ? "iPadOS" : $0) }
+                                    .joined(separator: " / "),
+                                  version.fileSize > 0 ? byteCount(version.fileSize) : "",
+                                  version.publishedAt.map { localizedDate($0, compact: true) } ?? ""]
+                    Text(fields.filter { !$0.isEmpty }.joined(separator: " · "))
+                        .font(.footnote).foregroundStyle(palette.secondary)
+                }
+                Spacer(minLength: 4)
+                Button {
+                    confirmationVersion = version
+                    showingConfirmation = true
+                } label: {
+                    Label("安装", systemImage: "arrow.down").communityButton(palette, prominent: true).fixedSize()
+                }.buttonStyle(.plain).disabled(!version.available).accessibilityLabel("安装版本 \(version.version)")
+            }
+            if let warning = modVersionWarning(version) {
+                Text(warning).font(.caption).foregroundStyle(.orange)
+            }
+            if !version.dependencies.isEmpty {
+                Text("依赖：\(version.dependencies.joined(separator: ", "))").font(.caption).foregroundStyle(palette.secondary)
+            }
+            if let changelog = version.changelog, !changelog.isEmpty { NCLRMarkdownText(changelog).font(.footnote) }
+        }.padding(.horizontal, 14).padding(.vertical, 12).frame(maxWidth: .infinity, alignment: .leading)
+            .communityPanel(palette)
+    }
+
+    private func otherVersion(_ version: NCLRResourceVersion) -> some View {
         VStack(alignment: .leading, spacing: 8) {
             HStack(alignment: .top) {
                 VStack(alignment: .leading, spacing: 4) {
@@ -3910,14 +4106,8 @@ private struct NCLRResourceDetailView: View {
                 if let date = version.publishedAt { Text(localizedDate(date)) }
             }
             .font(.caption).foregroundStyle(.secondary)
-            if resource.kind == .mods {
-                if let warning = modVersionWarning(version) {
-                    Text(warning).font(.caption).foregroundStyle(.orange)
-                }
-            } else {
-                Text(compatibilityDescription(version, currentGame: model.gameVersion))
-                    .font(.caption).foregroundStyle(.secondary)
-            }
+            Text(compatibilityDescription(version, currentGame: model.gameVersion))
+                .font(.caption).foregroundStyle(.secondary)
             if !version.gameVersions.isEmpty {
                 Text("游戏版本：\(version.gameVersions.joined(separator: ", "))")
                     .font(.caption).foregroundStyle(.secondary)

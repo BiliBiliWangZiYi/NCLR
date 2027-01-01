@@ -1,0 +1,128 @@
+{
+  "parent": "minecraft:block/block",
+  "elements": [
+    {
+      "faces": {
+        "down": {
+          "cullface": "down",
+          "texture": "#cloud"
+        },
+        "east": {
+          "cullface": "east",
+          "texture": "#cloud"
+        },
+        "north": {
+          "cullface": "north",
+          "texture": "#cloud"
+        },
+        "south": {
+          "cullface": "south",
+          "texture": "#cloud"
+        },
+        "up": {
+          "cullface": "up",
+          "texture": "#cloud"
+        },
+        "west": {
+          "cullface": "west",
+          "texture": "#cloud"
+        }
+      },
+      "from": [
+        0,
+        0,
+        0
+      ],
+      "shade": false,
+      "to": [
+        16,
+        16,
+        16
+      ]
+    },
+    {
+      "faces": {
+        "down": {
+          "cullface": "down",
+          "texture": "#tex"
+        },
+        "east": {
+          "cullface": "east",
+          "texture": "#tex"
+        },
+        "north": {
+          "cullface": "north",
+          "texture": "#tex"
+        },
+        "south": {
+          "cullface": "south",
+          "texture": "#tex"
+        },
+        "up": {
+          "cullface": "up",
+          "texture": "#tex"
+        },
+        "west": {
+          "cullface": "west",
+          "texture": "#tex"
+        }
+      },
+      "from": [
+        0,
+        0,
+        0
+      ],
+      "shade": false,
+      "to": [
+        16,
+        16,
+        16
+      ]
+    },
+    {
+      "faces": {
+        "down": {
+          "cullface": "down",
+          "texture": "#overlay"
+        },
+        "east": {
+          "cullface": "east",
+          "texture": "#overlay"
+        },
+        "north": {
+          "cullface": "north",
+          "texture": "#overlay"
+        },
+        "south": {
+          "cullface": "south",
+          "texture": "#overlay"
+        },
+        "up": {
+          "cullface": "up",
+          "texture": "#overlay"
+        },
+        "west": {
+          "cullface": "west",
+          "texture": "#overlay"
+        }
+      },
+      "from": [
+        0,
+        0,
+        0
+      ],
+      "to": [
+        16,
+        16,
+        16
+      ]
+    }
+  ],
+  "render_type": "minecraft:cutout",
+  "textures": {
+    "cloud": "allthecompressed:block/compat/cloudfx",
+    "overlay": "allthecompressed:block/layer_3",
+    "particle": "allthecompressed:block/compat/xychorium_storage_dark",
+    "tex": "allthecompressed:block/compat/xychorium_storage_dark"
+  }
+}

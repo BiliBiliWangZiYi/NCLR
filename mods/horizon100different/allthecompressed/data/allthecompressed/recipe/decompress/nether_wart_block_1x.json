@@ -1,0 +1,11 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "building",
+  "ingredients": [
+    "allthecompressed:nether_wart_block_1x"
+  ],
+  "result": {
+    "count": 9,
+    "id": "minecraft:nether_wart_block"
+  }
+}

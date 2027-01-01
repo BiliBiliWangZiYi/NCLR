@@ -1,0 +1,14 @@
+{
+  "placement": {
+    "salt": 190377,
+    "separation": 31,
+    "spacing": 40,
+    "type": "minecraft:random_spread"
+  },
+  "structures": [
+    {
+      "structure": "mns:crimson_forge",
+      "weight": 1
+    }
+  ]
+}

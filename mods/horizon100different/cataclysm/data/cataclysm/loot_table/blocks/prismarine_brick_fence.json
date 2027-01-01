@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:block",
+  "pools": [
+    {
+      "rolls": 1,
+      "condition": {
+        "type": "minecraft:survives_explosion"
+      },
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "cataclysm:prismarine_brick_fence"
+        }
+      ]
+    }
+  ],
+  "random_sequence": "cataclysm:blocks/prismarine_brick_fence"
+}

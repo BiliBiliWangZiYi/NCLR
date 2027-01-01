@@ -1,0 +1,7 @@
+{
+  "addFilterSlots": 2,
+  "addFluidTransfer": 1,
+  "addItemCount": 10,
+  "item": "ae2:capacity_card",
+  "slotLimit": 6
+}

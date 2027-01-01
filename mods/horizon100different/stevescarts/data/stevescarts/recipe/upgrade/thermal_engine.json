@@ -1,0 +1,21 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "group": "stevescarts",
+  "pattern": [
+    "NXN",
+    "PFP",
+    "O#O"
+  ],
+  "key": {
+    "P": "minecraft:piston",
+    "F": "minecraft:furnace",
+    "N": "minecraft:nether_brick",
+    "O": "minecraft:obsidian",
+    "X": "stevescarts:component_advanced_pcb",
+    "#": "stevescarts:component_blank_upgrade"
+  },
+  "result": {
+    "id": "stevescarts:upgrade_thermal_engine"
+  }
+}

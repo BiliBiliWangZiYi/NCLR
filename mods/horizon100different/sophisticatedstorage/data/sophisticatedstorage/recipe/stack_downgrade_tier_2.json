@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "CCC",
+    "CBC",
+    "CCC"
+  ],
+  "key": {
+    "C": "minecraft:flint",
+    "B": "sophisticatedstorage:stack_downgrade_tier_1"
+  },
+  "result": {
+    "id": "sophisticatedstorage:stack_downgrade_tier_2",
+    "count": 1
+  }
+}

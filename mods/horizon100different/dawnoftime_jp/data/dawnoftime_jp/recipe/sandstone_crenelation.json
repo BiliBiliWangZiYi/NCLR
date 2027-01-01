@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    " I ",
+    " I ",
+    "iIi"
+  ],
+  "key": {
+    "I": "minecraft:cut_sandstone",
+    "i": "minecraft:cut_sandstone_slab"
+  },
+  "result": {
+    "count": 4,
+    "id": "dawnoftime_jp:sandstone_crenelation"
+  }
+}

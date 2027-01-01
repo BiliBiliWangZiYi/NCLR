@@ -1,0 +1,20 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "group": "stevescarts",
+  "pattern": [
+    " D ",
+    "XWX",
+    "##H"
+  ],
+  "key": {
+    "D": "stevescarts:component_graphical_interface",
+    "W": "stevescarts:component_wheel",
+    "H": "stevescarts:component_speed_handle",
+    "#": "minecraft:iron_ingot",
+    "X": "minecraft:redstone"
+  },
+  "result": {
+    "id": "stevescarts:module_advanced_control_system"
+  }
+}

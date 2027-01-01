@@ -1,0 +1,9 @@
+[package]
+name = "port-blockrunner"
+version = "0.4.0"
+license = "MPL-2.0"
+edition = "2024"
+publish = false
+
+[dependencies]
+horizon-mod-api = { path = "../../../crates/horizon-mod-api" }

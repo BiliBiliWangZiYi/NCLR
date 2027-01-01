@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    " N ",
+    "NUN",
+    " N "
+  ],
+  "key": {
+    "N": "minecraft:netherite_ingot",
+    "U": "createthrusters_bundled:propulsion_upgrade_t3"
+  },
+  "result": {
+    "id": "createthrusters_bundled:propulsion_upgrade_t4",
+    "count": 1
+  }
+}

@@ -1,0 +1,10 @@
+{
+  "template": "minecraft:lily_pad",
+  "properties": {},
+  "item": true,
+  "state_properties": {
+    "has_flower": {
+      "type": "boolean"
+    }
+  }
+}

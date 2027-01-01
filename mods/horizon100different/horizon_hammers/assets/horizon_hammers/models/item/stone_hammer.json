@@ -1,0 +1,6 @@
+{
+  "parent": "minecraft:item/handheld",
+  "textures": {
+    "layer0": "horizon_hammers:item/stone_hammer"
+  }
+}

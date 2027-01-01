@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "NNN",
+    "NSN",
+    "NNN"
+  ],
+  "key": {
+    "N": "sophisticatedstorage:stack_upgrade_tier_5",
+    "S": "minecraft:nether_star"
+  },
+  "result": {
+    "id": "sophisticatedstorage:stack_upgrade_omega_tier",
+    "count": 1
+  }
+}

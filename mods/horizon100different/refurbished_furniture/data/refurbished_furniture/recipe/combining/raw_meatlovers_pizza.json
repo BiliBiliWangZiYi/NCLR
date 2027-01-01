@@ -1,0 +1,24 @@
+{
+  "type": "refurbished_furniture:cutting_board_combining",
+  "ingredients": [
+    {
+      "item": "refurbished_furniture:dough"
+    },
+    {
+      "item": "minecraft:cooked_beef"
+    },
+    {
+      "item": "minecraft:cooked_chicken"
+    },
+    {
+      "item": "minecraft:cooked_porkchop"
+    },
+    {
+      "item": "refurbished_furniture:cheese"
+    }
+  ],
+  "result": {
+    "count": 1,
+    "id": "refurbished_furniture:raw_meatlovers_pizza"
+  }
+}

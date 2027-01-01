@@ -1,0 +1,10 @@
+{
+  "title": "itemGroup.simplemagnets",
+  "icon": "simplemagnets:basicmagnet",
+  "items": [
+    "simplemagnets:basicmagnet",
+    "simplemagnets:advancedmagnet",
+    "simplemagnets:basic_demagnetization_coil",
+    "simplemagnets:advanced_demagnetization_coil"
+  ]
+}

@@ -1,0 +1,11 @@
+{
+  "template": "minecraft:spawner",
+  "properties": {
+    "hardness": 5.0,
+    "explosion_resistance": 6.0,
+    "requires_tool": false,
+    "occludes": false,
+    "sounds": "minecraft:stone"
+  },
+  "item": true
+}

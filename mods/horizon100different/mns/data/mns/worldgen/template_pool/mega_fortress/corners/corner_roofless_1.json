@@ -1,0 +1,19 @@
+{
+  "elements": [
+    {
+      "element": {
+        "element_type": "minecraft:single_pool_element",
+        "location": "mns:1_21_9/mega_fortress/corners/corner_roofless_2_1",
+        "locations": {
+          "1.21-1.21.8": "mns:1_21_0/mega_fortress/corners/corner_roofless_2_1",
+          "1.21.9-26.3": "mns:1_21_9/mega_fortress/corners/corner_roofless_2_1"
+        },
+        "processors": "mns:pillars",
+        "projection": "rigid"
+      },
+      "weight": 1
+    }
+  ],
+  "fallback": "mns:mega_fortress/ends/junction_ends/junction_end",
+  "name": "mns:mega_fortress/corners/corner_roofless_1"
+}

@@ -1,0 +1,212 @@
+{
+  "sources": [
+    {
+      "type": "minecraft:single",
+      "resource": "oritechthings:block/accelerator_magnetic_field_clean"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "oritechthings:block/addon_block_acceptor_tier_2"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "oritechthings:block/addon_block_acceptor_tier_3"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "oritechthings:block/addon_block_acceptor_tier_4"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "oritechthings:block/addon_block_acceptor_tier_5"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "oritechthings:block/addon_block_acceptor_tier_6"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "oritechthings:block/addon_block_acceptor_tier_7"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "oritechthings:block/addon_block_acceptor_tier_8"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "oritechthings:block/addon_block_acceptor_tier_9"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "oritechthings:block/addon_block_capacitor_tier_2"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "oritechthings:block/addon_block_capacitor_tier_3"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "oritechthings:block/addon_block_capacitor_tier_4"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "oritechthings:block/addon_block_capacitor_tier_5"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "oritechthings:block/addon_block_capacitor_tier_6"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "oritechthings:block/addon_block_capacitor_tier_7"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "oritechthings:block/addon_block_capacitor_tier_8"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "oritechthings:block/addon_block_capacitor_tier_9"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "oritechthings:block/addon_block_cross_dimensional"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "oritechthings:block/addon_block_efficiency_tier_2"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "oritechthings:block/addon_block_efficiency_tier_3"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "oritechthings:block/addon_block_efficiency_tier_4"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "oritechthings:block/addon_block_efficiency_tier_5"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "oritechthings:block/addon_block_efficiency_tier_6"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "oritechthings:block/addon_block_efficiency_tier_7"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "oritechthings:block/addon_block_efficiency_tier_8"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "oritechthings:block/addon_block_efficiency_tier_9"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "oritechthings:block/addon_block_efficient_speed_tier_2"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "oritechthings:block/addon_block_efficient_speed_tier_3"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "oritechthings:block/addon_block_efficient_speed_tier_4"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "oritechthings:block/addon_block_efficient_speed_tier_5"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "oritechthings:block/addon_block_efficient_speed_tier_6"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "oritechthings:block/addon_block_efficient_speed_tier_7"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "oritechthings:block/addon_block_efficient_speed_tier_8"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "oritechthings:block/addon_block_efficient_speed_tier_9"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "oritechthings:block/addon_block_processing_tier_2"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "oritechthings:block/addon_block_processing_tier_3"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "oritechthings:block/addon_block_processing_tier_4"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "oritechthings:block/addon_block_processing_tier_5"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "oritechthings:block/addon_block_processing_tier_6"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "oritechthings:block/addon_block_processing_tier_7"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "oritechthings:block/addon_block_processing_tier_8"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "oritechthings:block/addon_block_processing_tier_9"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "oritechthings:block/addon_block_speed_tier_2"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "oritechthings:block/addon_block_speed_tier_3"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "oritechthings:block/addon_block_speed_tier_4"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "oritechthings:block/addon_block_speed_tier_5"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "oritechthings:block/addon_block_speed_tier_6"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "oritechthings:block/addon_block_speed_tier_7"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "oritechthings:block/addon_block_speed_tier_8"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "oritechthings:block/addon_block_speed_tier_9"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "oritechthings:block/infested_amethyst_block"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "oritechthings:block/particle_accelerator_speed_sensor_clean"
+    }
+  ]
+}

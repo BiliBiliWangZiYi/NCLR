@@ -1,0 +1,10 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "ingredients": [
+    "powah:capacitor_basic"
+  ],
+  "result": {
+    "count": 2,
+    "id": "powah:capacitor_basic_tiny"
+  }
+}

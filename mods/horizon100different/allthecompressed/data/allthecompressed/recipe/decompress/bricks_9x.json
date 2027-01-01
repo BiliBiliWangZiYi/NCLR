@@ -1,0 +1,11 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "building",
+  "ingredients": [
+    "allthecompressed:bricks_9x"
+  ],
+  "result": {
+    "count": 9,
+    "id": "allthecompressed:bricks_8x"
+  }
+}

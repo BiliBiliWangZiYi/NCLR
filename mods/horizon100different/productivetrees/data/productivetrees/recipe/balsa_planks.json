@@ -1,0 +1,10 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "ingredients": [
+    "productivetrees:balsa_log"
+  ],
+  "result": {
+    "id": "productivetrees:balsa_planks",
+    "count": 4
+  }
+}

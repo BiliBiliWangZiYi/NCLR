@@ -1,0 +1,8 @@
+{
+  "parent": "minecraft:block/slab",
+  "textures": {
+    "bottom": "cataclysm:block/azure_seastone_brick_slab",
+    "top": "cataclysm:block/azure_seastone_brick_slab",
+    "side": "cataclysm:block/azure_seastone_brick_slab"
+  }
+}

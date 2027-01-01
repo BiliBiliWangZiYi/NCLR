@@ -1,0 +1,9 @@
+id = "kotost_handlight"
+name = "Kotost Hand Light"
+version = "0.1.1"
+description = "Held item light in either hand with underwater checks."
+authors = ["Kotost Games"]
+license = "GPL-3.0-or-later"
+api = "0.2"
+side = "client"
+capabilities = ["registries"]

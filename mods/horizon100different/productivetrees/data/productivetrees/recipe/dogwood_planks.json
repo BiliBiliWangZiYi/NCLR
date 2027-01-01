@@ -1,0 +1,10 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "ingredients": [
+    "productivetrees:dogwood_log"
+  ],
+  "result": {
+    "id": "productivetrees:dogwood_planks",
+    "count": 4
+  }
+}

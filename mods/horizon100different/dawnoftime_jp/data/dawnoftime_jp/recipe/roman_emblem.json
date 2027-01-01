@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    " i ",
+    "oxo",
+    "o o"
+  ],
+  "key": {
+    "i": "minecraft:gold_nugget",
+    "x": "minecraft:feather",
+    "o": "dawnoftime_jp:marble"
+  },
+  "result": {
+    "count": 4,
+    "id": "dawnoftime_jp:roman_emblem"
+  }
+}

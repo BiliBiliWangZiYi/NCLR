@@ -1,0 +1,11 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    "railcraft:steel_ingot"
+  ],
+  "result": {
+    "count": 9,
+    "id": "railcraft:steel_nugget"
+  }
+}

@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "group": "stone_bridges",
+  "pattern": [
+    "F F",
+    "WWW"
+  ],
+  "key": {
+    "F": "minecraft:diorite_wall",
+    "W": "minecraft:diorite_slab"
+  },
+  "result": {
+    "count": 4,
+    "id": "mcwbridges:diorite_bridge"
+  }
+}

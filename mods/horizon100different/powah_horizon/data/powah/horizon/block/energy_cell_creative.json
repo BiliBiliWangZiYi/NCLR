@@ -1,0 +1,17 @@
+{
+  "item": true,
+  "template": "minecraft:barrel",
+  "properties": {
+    "hardness": 2.0,
+    "explosion_resistance": 20.0,
+    "requires_tool": true,
+    "sounds": "minecraft:iron_block",
+    "occludes": false,
+    "map_color": 6
+  },
+  "components": {
+    "minecraft:max_stack_size": 1,
+    "minecraft:rarity": "epic",
+    "minecraft:enchantment_glint_override": true
+  }
+}

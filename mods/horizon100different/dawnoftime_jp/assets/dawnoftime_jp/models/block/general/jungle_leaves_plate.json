@@ -1,0 +1,9 @@
+{
+  "render_type": "minecraft:cutout",
+  "parent": "dawnoftime_jp:block/general/plate_tinted",
+  "textures": {
+    "side": "block/jungle_leaves",
+    "top": "block/jungle_leaves",
+    "frieze": "block/jungle_leaves"
+  }
+}

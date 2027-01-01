@@ -1,0 +1,9 @@
+license = "MIT"
+id = "rechiseled_chipped"
+name = "Rechiseled: Chipped"
+version = "0.1.0-alpha.1"
+description = "Unofficial Horizon clean-room port of Rechiseled: Chipped (All Rights Reserved). Integrates Chipped palette blocks into Rechiseled chiseling groups via clean-room Rust rules/commands."
+authors = ["iwolfking", "Dawnforger (Horizon port)"]
+api = "0.2"
+side = "both"
+capabilities = ["registries"]

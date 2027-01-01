@@ -1,0 +1,12 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    "refurbished_furniture:dark_oak_light_ceiling_fan",
+    "minecraft:black_dye"
+  ],
+  "result": {
+    "count": 1,
+    "id": "refurbished_furniture:dark_oak_dark_ceiling_fan"
+  }
+}

@@ -1,0 +1,17 @@
+description = "Sneak and use an armor stand with an empty hand to pose, style and move it."
+authors = ["lavoide", "Fuzs"]
+license = "MPL-2.0"
+# armorstatues: Armor Statues 8.0.6 (Fuzs, MPL-2.0) for Horizon, as a native trait mod
+# (docs/native-mods.md, "Trait mods" and "Server menus"). Sneak and use an armor stand with an
+# empty hand: a chest menu edits it (style, poses, rotations, position, alignments). A server menu
+# needs nothing on the player's side, so LAN guests and vanilla clients get it too.
+id = "armorstatues"
+name = "armorstatues"
+version = "0.4.0"
+
+
+# A native mod: Rust in src/, compiled by the launcher against the game build [native] pins, beside data/ and assets/.
+api = "0.2"
+side = "both"
+# registries: "May add blocks, items, mob effects and entity types to your worlds".
+capabilities = ["registries"]

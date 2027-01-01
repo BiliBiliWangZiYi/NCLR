@@ -1,0 +1,10 @@
+{
+  "template": "minecraft:water_bucket",
+  "components": {
+    "minecraft:cooking_fuel": {
+      "burn_time": 800,
+      "speed_multiplier": 1.0
+    }
+  },
+  "crafting_remainder": "minecraft:bucket"
+}

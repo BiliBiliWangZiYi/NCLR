@@ -1,0 +1,17 @@
+{
+  "values": [
+    "sfm:cable",
+    "sfm:fancy_cable",
+    "sfm:tough_cable",
+    "sfm:tough_fancy_cable",
+    "sfm:tunnelled_cable",
+    "sfm:tunnelled_fancy_cable",
+    "sfm:manager",
+    "sfm:cable_facade",
+    "sfm:fancy_cable_facade",
+    "sfm:tough_cable_facade",
+    "sfm:tough_fancy_cable_facade",
+    "sfm:tunnelled_cable_facade",
+    "sfm:tunnelled_fancy_cable_facade"
+  ]
+}

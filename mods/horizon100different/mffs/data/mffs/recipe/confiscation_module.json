@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "PEP",
+    "EFE",
+    "PEP"
+  ],
+  "key": {
+    "E": "minecraft:ender_eye",
+    "F": "mffs:focus_matrix",
+    "P": "minecraft:ender_pearl"
+  },
+  "result": {
+    "count": 1,
+    "id": "mffs:confiscation_module"
+  }
+}

@@ -1,0 +1,12 @@
+id = "waypoints"
+name = "Waypoints"
+version = "2.0.0"
+description = "N creates a waypoint, M lists them: hide, edit, recolour or delete them. Visible waypoints show their name and distance in the world, and dying can leave one where you died."
+authors = ["Nirokx"]
+license = "MIT"
+homepage = "https://github.com/Nirokx/horizon-waypoints"
+issues = "https://github.com/Nirokx/horizon-waypoints/issues"
+api = "0.2"
+side = "client"
+# registries: "May add blocks, items, mob effects and entity types to your worlds" (this mod adds none).
+capabilities = ["registries"]

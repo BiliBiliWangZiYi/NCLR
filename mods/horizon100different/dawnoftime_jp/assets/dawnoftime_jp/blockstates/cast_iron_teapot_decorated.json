@@ -1,0 +1,21 @@
+{
+  "variants": {
+    "": [
+      {
+        "model": "dawnoftime_jp:block/japanese/cast_iron_teapot_decorated"
+      },
+      {
+        "model": "dawnoftime_jp:block/japanese/cast_iron_teapot_decorated",
+        "y": 90
+      },
+      {
+        "model": "dawnoftime_jp:block/japanese/cast_iron_teapot_decorated",
+        "y": 180
+      },
+      {
+        "model": "dawnoftime_jp:block/japanese/cast_iron_teapot_decorated",
+        "y": 270
+      }
+    ]
+  }
+}

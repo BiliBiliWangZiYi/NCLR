@@ -1,0 +1,15 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "#  ",
+    "## ",
+    "###"
+  ],
+  "key": {
+    "#": "productivetrees:sequoia_planks"
+  },
+  "result": {
+    "id": "productivetrees:sequoia_stairs",
+    "count": 4
+  }
+}

@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:block",
+  "pools": [
+    {
+      "rolls": 1,
+      "condition": "minecraft:tool/can_silk_touch",
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "forbidden_arcanus:deorum_glass_pane"
+        }
+      ]
+    }
+  ],
+  "random_sequence": "forbidden_arcanus:blocks/deorum_glass_pane"
+}

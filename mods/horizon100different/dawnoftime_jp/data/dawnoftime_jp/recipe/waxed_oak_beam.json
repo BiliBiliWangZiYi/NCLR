@@ -1,0 +1,15 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "i",
+    "I"
+  ],
+  "key": {
+    "i": "dawnoftime_jp:waxed_oak_log_stripped",
+    "I": "minecraft:stone_bricks"
+  },
+  "result": {
+    "count": 4,
+    "id": "dawnoftime_jp:waxed_oak_beam"
+  }
+}

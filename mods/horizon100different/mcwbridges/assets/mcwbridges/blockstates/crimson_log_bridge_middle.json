@@ -1,0 +1,9 @@
+{
+  "multipart": [
+    {
+      "apply": {
+        "model": "mcwbridges:block/crimson_log_bridge_middle"
+      }
+    }
+  ]
+}

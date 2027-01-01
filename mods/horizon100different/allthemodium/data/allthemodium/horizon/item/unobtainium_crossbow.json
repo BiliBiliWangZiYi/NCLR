@@ -1,0 +1,10 @@
+{
+  "template": "minecraft:crossbow",
+  "rarity": "epic",
+  "components": {
+    "minecraft:unbreakable": {},
+    "minecraft:damage_resistant": {
+      "types": "#minecraft:is_fire"
+    }
+  }
+}

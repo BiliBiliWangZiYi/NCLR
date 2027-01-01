@@ -1,0 +1,19 @@
+{
+  "variants": {
+    "facing=south": {
+      "model": "dawnoftime_jp:block/french/reinforced_black_wrought_iron_fence_none",
+      "y": 180
+    },
+    "facing=west": {
+      "model": "dawnoftime_jp:block/french/reinforced_black_wrought_iron_fence_none",
+      "y": 270
+    },
+    "facing=north": {
+      "model": "dawnoftime_jp:block/french/reinforced_black_wrought_iron_fence_none"
+    },
+    "facing=east": {
+      "model": "dawnoftime_jp:block/french/reinforced_black_wrought_iron_fence_none",
+      "y": 90
+    }
+  }
+}

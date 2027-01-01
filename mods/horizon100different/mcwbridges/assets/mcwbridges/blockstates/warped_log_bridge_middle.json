@@ -1,0 +1,9 @@
+{
+  "multipart": [
+    {
+      "apply": {
+        "model": "mcwbridges:block/warped_log_bridge_middle"
+      }
+    }
+  ]
+}

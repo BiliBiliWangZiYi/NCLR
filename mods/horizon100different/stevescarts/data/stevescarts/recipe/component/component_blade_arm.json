@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "group": "stevescarts",
+  "pattern": [
+    "# #",
+    " X ",
+    "# #"
+  ],
+  "key": {
+    "X": "minecraft:iron_ingot",
+    "#": "stevescarts:component_iron_blade"
+  },
+  "result": {
+    "id": "stevescarts:component_blade_arm"
+  }
+}

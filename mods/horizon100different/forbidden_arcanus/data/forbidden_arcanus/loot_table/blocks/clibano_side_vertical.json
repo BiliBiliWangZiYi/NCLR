@@ -1,0 +1,15 @@
+{
+  "type": "minecraft:block",
+  "pools": [
+    {
+      "rolls": 1,
+      "entries": [
+        {
+          "type": "minecraft:dynamic",
+          "name": "forbidden_arcanus:dynamic_block"
+        }
+      ]
+    }
+  ],
+  "random_sequence": "forbidden_arcanus:blocks/clibano_side_vertical"
+}

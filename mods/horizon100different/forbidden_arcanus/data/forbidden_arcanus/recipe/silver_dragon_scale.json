@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "#X#",
+    "XDX",
+    "#X#"
+  ],
+  "key": {
+    "#": "forbidden_arcanus:arcane_crystal_dust",
+    "D": "forbidden_arcanus:dragon_scale",
+    "X": "minecraft:iron_ingot"
+  },
+  "result": {
+    "count": 1,
+    "id": "forbidden_arcanus:silver_dragon_scale"
+  }
+}

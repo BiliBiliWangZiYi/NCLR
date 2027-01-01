@@ -1,0 +1,8 @@
+{
+  "parent": "minecraft:block/orientable",
+  "textures": {
+    "front": "immersiveengineering:block/machine_fluid",
+    "side": "immersiveengineering:block/light_engineering",
+    "top": "immersiveengineering:block/sheetmetal_iron"
+  }
+}

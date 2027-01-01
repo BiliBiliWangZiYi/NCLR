@@ -1,0 +1,14 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "XOX"
+  ],
+  "key": {
+    "X": "productivemetalworks:fire_brick",
+    "O": "minecraft:glass"
+  },
+  "result": {
+    "id": "productivemetalworks:black_foundry_window"
+  }
+}

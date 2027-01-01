@@ -1,0 +1,19 @@
+{
+  "variants": {
+    "facing=east": {
+      "model": "forbidden_arcanus:block/carved_edelwood_log",
+      "y": 90
+    },
+    "facing=north": {
+      "model": "forbidden_arcanus:block/carved_edelwood_log"
+    },
+    "facing=south": {
+      "model": "forbidden_arcanus:block/carved_edelwood_log",
+      "y": 180
+    },
+    "facing=west": {
+      "model": "forbidden_arcanus:block/carved_edelwood_log",
+      "y": 270
+    }
+  }
+}

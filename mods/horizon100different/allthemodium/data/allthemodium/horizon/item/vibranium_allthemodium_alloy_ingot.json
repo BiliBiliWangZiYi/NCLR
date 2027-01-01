@@ -1,0 +1,9 @@
+{
+  "template": "minecraft:netherite_ingot",
+  "rarity": "epic",
+  "components": {
+    "minecraft:damage_resistant": {
+      "types": "#minecraft:is_fire"
+    }
+  }
+}

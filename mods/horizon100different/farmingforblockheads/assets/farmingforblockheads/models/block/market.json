@@ -1,0 +1,8 @@
+{
+  "parent": "minecraft:block/cube_bottom_top",
+  "textures": {
+    "top": "farmingforblockheads:block/market_top",
+    "bottom": "farmingforblockheads:block/market_bottom",
+    "side": "farmingforblockheads:block/market_side"
+  }
+}

@@ -1,0 +1,19 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "group": "stevescarts",
+  "pattern": [
+    " G ",
+    "X#X",
+    "RXR"
+  ],
+  "key": {
+    "#": "stevescarts:component_simple_pcb",
+    "X": "#minecraft:planks",
+    "R": "minecraft:redstone",
+    "G": "minecraft:glass_pane"
+  },
+  "result": {
+    "id": "stevescarts:module_steves_arcade"
+  }
+}

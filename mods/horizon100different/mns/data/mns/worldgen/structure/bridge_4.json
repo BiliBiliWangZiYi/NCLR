@@ -1,0 +1,29 @@
+{
+  "biomes": "#mns:has_structure/nether_biomes",
+  "horizon:enhanced_terrain_adaptation": {
+    "bottom": "none",
+    "kernel_distance": 0,
+    "kernel_size": 0,
+    "rigid_junctions": false,
+    "top": "none"
+  },
+  "horizon:piece_limited": {
+    "land_search": "lowest_land",
+    "library": "moogs",
+    "max_y": 32,
+    "min_y": 30
+  },
+  "horizon:start_checks": {
+    "max_y": 32,
+    "min_y": 30
+  },
+  "size": 1,
+  "spawn_overrides": {},
+  "start_height": {
+    "absolute": 0
+  },
+  "start_pool": "mns:bridge_4_start_pool",
+  "step": "surface_structures",
+  "terrain_adaptation": "none",
+  "type": "minecraft:jigsaw"
+}

@@ -1,0 +1,23 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "group": "stevescarts",
+  "pattern": [
+    "OGB",
+    "#I#",
+    "RXR"
+  ],
+  "key": {
+    "O": "minecraft:orange_dye",
+    "B": "minecraft:blue_dye",
+    "#": "#minecraft:stone_crafting_materials",
+    "I": "minecraft:iron_ingot",
+    "G": "minecraft:gold_ingot",
+    "R": "minecraft:redstone",
+    "X": "stevescarts:component_advanced_pcb"
+  },
+  "result": {
+    "count": 1,
+    "id": "stevescarts:blockactivator"
+  }
+}

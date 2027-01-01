@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "group": "stevescarts",
+  "pattern": [
+    "#",
+    "X"
+  ],
+  "key": {
+    "X": "stevescarts:component_empty_disk",
+    "#": "minecraft:diamond"
+  },
+  "result": {
+    "id": "stevescarts:module_entity_detector_player"
+  }
+}

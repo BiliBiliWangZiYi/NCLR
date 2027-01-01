@@ -1,0 +1,13 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "###"
+  ],
+  "key": {
+    "#": "productivetrees:blue_mahoe_planks"
+  },
+  "result": {
+    "id": "productivetrees:blue_mahoe_slab",
+    "count": 6
+  }
+}

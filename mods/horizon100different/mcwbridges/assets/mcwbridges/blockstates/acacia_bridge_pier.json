@@ -1,0 +1,9 @@
+{
+  "multipart": [
+    {
+      "apply": {
+        "model": "mcwbridges:block/acacia_bridge_pier"
+      }
+    }
+  ]
+}

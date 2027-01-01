@@ -1,0 +1,9 @@
+[package]
+name = "port-dawnoftime_jp"
+version = "0.4.10"
+license = "MIT"
+edition = "2024"
+publish = false
+
+[dependencies]
+horizon-mod-api = { path = "../../../crates/horizon-mod-api" }

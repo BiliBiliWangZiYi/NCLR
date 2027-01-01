@@ -1,0 +1,17 @@
+{
+  "key": {
+    "#": "#c:stones",
+    "P": "minecraft:paper",
+    "R": "#c:dusts/redstone",
+    "X": "minecraft:piston"
+  },
+  "pattern": [
+    "#R#",
+    "PXP",
+    "#R#"
+  ],
+  "result": {
+    "id": "ironfurnaces:augment_factory"
+  },
+  "type": "minecraft:crafting_shaped"
+}

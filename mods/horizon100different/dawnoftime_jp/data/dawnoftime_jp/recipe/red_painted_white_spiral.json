@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "iii",
+    "ixi",
+    "ixi"
+  ],
+  "key": {
+    "i": "dawnoftime_jp:white_painted_stone",
+    "x": "dawnoftime_jp:red_painted_stone"
+  },
+  "result": {
+    "count": 6,
+    "id": "dawnoftime_jp:red_painted_white_spiral"
+  }
+}

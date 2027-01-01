@@ -1,0 +1,11 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "building",
+  "ingredients": [
+    "allthecompressed:diorite_5x"
+  ],
+  "result": {
+    "count": 9,
+    "id": "allthecompressed:diorite_4x"
+  }
+}

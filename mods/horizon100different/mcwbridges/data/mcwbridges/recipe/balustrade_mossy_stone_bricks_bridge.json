@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "group": "balustrade_bridges",
+  "pattern": [
+    "FFF",
+    "WWW"
+  ],
+  "key": {
+    "F": "minecraft:mossy_stone_brick_wall",
+    "W": "minecraft:mossy_stone_brick_slab"
+  },
+  "result": {
+    "count": 5,
+    "id": "mcwbridges:balustrade_mossy_stone_bricks_bridge"
+  }
+}

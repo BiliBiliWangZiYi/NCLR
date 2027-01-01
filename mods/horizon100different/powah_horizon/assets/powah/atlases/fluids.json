@@ -1,0 +1,6 @@
+{
+  "sources": [
+    { "type": "minecraft:single", "resource": "minecraft:block/lava_still" },
+    { "type": "minecraft:single", "resource": "minecraft:block/water_still" }
+  ]
+}

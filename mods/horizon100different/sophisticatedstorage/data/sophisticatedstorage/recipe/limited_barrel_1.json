@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "PSP",
+    "PBP",
+    "PSP"
+  ],
+  "key": {
+    "P": "#minecraft:planks",
+    "S": "#minecraft:wooden_slabs",
+    "B": "sophisticatedstorage:barrel"
+  },
+  "result": {
+    "id": "sophisticatedstorage:limited_barrel_1",
+    "count": 1
+  }
+}

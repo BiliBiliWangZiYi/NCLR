@@ -1,0 +1,10 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "ingredients": [
+    "productivetrees:date_palm_log"
+  ],
+  "result": {
+    "id": "productivetrees:date_palm_planks",
+    "count": 4
+  }
+}

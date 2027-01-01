@@ -1205,6 +1205,7 @@ private struct LauncherPage: View {
     @AppStorage("nclr.mods.converted.expanded") private var convertedExpanded = true
     @State private var selectedModIDs: Set<String> = []
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.colorScheme) private var interfaceColorScheme
 
     var body: some View {
         if page == "home" {
@@ -1337,7 +1338,7 @@ private struct LauncherPage: View {
                         }
                         .frame(width: cardWidth * 2 + 8)
                         if !model.flag("appearancePreview") {
-                            HomeNoticeButton(store: .shared)
+                            HomeNoticeButton(store: .shared, colorScheme: interfaceColorScheme)
                                 .frame(height: compactStats ? 46 : 56)
                         } else {
                             Color.clear.frame(width: 44, height: 44)

@@ -1,0 +1,26 @@
+{
+  "placement": {
+    "salt": 147756238,
+    "separation": 20,
+    "spacing": 38,
+    "type": "minecraft:random_spread"
+  },
+  "structures": [
+    {
+      "structure": "mns:very_small_blackstone",
+      "weight": 1
+    },
+    {
+      "structure": "mns:very_small_blackstone_2",
+      "weight": 1
+    },
+    {
+      "structure": "mns:very_small_blackstone_3",
+      "weight": 1
+    },
+    {
+      "structure": "mns:very_small_blackstone_4",
+      "weight": 1
+    }
+  ]
+}

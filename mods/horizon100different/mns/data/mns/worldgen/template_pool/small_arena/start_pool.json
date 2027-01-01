@@ -1,0 +1,18 @@
+{
+  "elements": [
+    {
+      "element": {
+        "element_type": "minecraft:single_pool_element",
+        "location": "mns:1_21_0/small_arena/middle",
+        "locations": {
+          "1.21-26.3": "mns:1_21_0/small_arena/middle"
+        },
+        "processors": "mns:small_arena_spawners",
+        "projection": "rigid"
+      },
+      "weight": 1
+    }
+  ],
+  "fallback": "minecraft:empty",
+  "name": "mns:small_arena/start_pool"
+}

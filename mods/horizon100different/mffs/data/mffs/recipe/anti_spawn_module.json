@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    " H ",
+    "F F",
+    " H "
+  ],
+  "key": {
+    "F": "mffs:anti_friendly_module",
+    "H": "mffs:anti_hostile_module"
+  },
+  "result": {
+    "count": 1,
+    "id": "mffs:anti_spawn_module"
+  }
+}

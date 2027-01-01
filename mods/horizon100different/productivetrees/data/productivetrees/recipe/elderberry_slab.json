@@ -1,0 +1,13 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "###"
+  ],
+  "key": {
+    "#": "productivetrees:elderberry_planks"
+  },
+  "result": {
+    "id": "productivetrees:elderberry_slab",
+    "count": 6
+  }
+}

@@ -1,0 +1,9 @@
+[package]
+name = "port-dynamic_crosshair"
+version = "0.1.1"
+license = "LGPL-3.0-only"
+edition = "2024"
+publish = false
+
+[dependencies]
+horizon-mod-api = { path = "../../../crates/horizon-mod-api" }

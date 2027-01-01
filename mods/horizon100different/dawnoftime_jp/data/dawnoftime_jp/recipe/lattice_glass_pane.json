@@ -1,0 +1,14 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "III",
+    "III"
+  ],
+  "key": {
+    "I": "dawnoftime_jp:lattice_glass"
+  },
+  "result": {
+    "count": 16,
+    "id": "dawnoftime_jp:lattice_glass_pane"
+  }
+}

@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "group": "bamboo_piers",
+  "pattern": [
+    "WFW",
+    "W W"
+  ],
+  "key": {
+    "F": "minecraft:string",
+    "W": "minecraft:bamboo"
+  },
+  "result": {
+    "count": 1,
+    "id": "mcwbridges:bamboo_bridge_pier"
+  }
+}

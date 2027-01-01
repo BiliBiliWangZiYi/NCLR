@@ -1,0 +1,796 @@
+{
+  "sources": [
+    {
+      "type": "single",
+      "resource": "allthemodium:block/allthemodium_block"
+    },
+    {
+      "type": "single",
+      "resource": "allthemodium:block/allthemodium_ore"
+    },
+    {
+      "type": "single",
+      "resource": "allthemodium:block/allthemodium_slate_ore"
+    },
+    {
+      "type": "single",
+      "resource": "allthemodium:block/ancient_bookshelf"
+    },
+    {
+      "type": "single",
+      "resource": "allthemodium:block/ancient_bookshelf_top"
+    },
+    {
+      "type": "single",
+      "resource": "allthemodium:block/ancient_cavevines"
+    },
+    {
+      "type": "single",
+      "resource": "allthemodium:block/ancient_cavevines_lit"
+    },
+    {
+      "type": "single",
+      "resource": "allthemodium:block/ancient_cavevines_plant"
+    },
+    {
+      "type": "single",
+      "resource": "allthemodium:block/ancient_cavevines_plant_lit"
+    },
+    {
+      "type": "single",
+      "resource": "allthemodium:block/ancient_chiseled_stone_bricks"
+    },
+    {
+      "type": "single",
+      "resource": "allthemodium:block/ancient_cracked_stone_bricks"
+    },
+    {
+      "type": "single",
+      "resource": "allthemodium:block/ancient_dirt"
+    },
+    {
+      "type": "single",
+      "resource": "allthemodium:block/ancient_door_bottom"
+    },
+    {
+      "type": "single",
+      "resource": "allthemodium:block/ancient_door_top"
+    },
+    {
+      "type": "single",
+      "resource": "allthemodium:block/ancient_fern"
+    },
+    {
+      "type": "single",
+      "resource": "allthemodium:block/ancient_grass_side"
+    },
+    {
+      "type": "single",
+      "resource": "allthemodium:block/ancient_grass_top"
+    },
+    {
+      "type": "single",
+      "resource": "allthemodium:block/ancient_herb"
+    },
+    {
+      "type": "single",
+      "resource": "allthemodium:block/ancient_leaves"
+    },
+    {
+      "type": "single",
+      "resource": "allthemodium:block/ancient_leaves_bottom"
+    },
+    {
+      "type": "single",
+      "resource": "allthemodium:block/ancient_log_0"
+    },
+    {
+      "type": "single",
+      "resource": "allthemodium:block/ancient_log_0_top"
+    },
+    {
+      "type": "single",
+      "resource": "allthemodium:block/ancient_log_1"
+    },
+    {
+      "type": "single",
+      "resource": "allthemodium:block/ancient_log_1_top"
+    },
+    {
+      "type": "single",
+      "resource": "allthemodium:block/ancient_log_2"
+    },
+    {
+      "type": "single",
+      "resource": "allthemodium:block/ancient_log_2_top"
+    },
+    {
+      "type": "single",
+      "resource": "allthemodium:block/ancient_mossy_stone"
+    },
+    {
+      "type": "single",
+      "resource": "allthemodium:block/ancient_planks"
+    },
+    {
+      "type": "single",
+      "resource": "allthemodium:block/ancient_podzol_bottom"
+    },
+    {
+      "type": "single",
+      "resource": "allthemodium:block/ancient_podzol_side"
+    },
+    {
+      "type": "single",
+      "resource": "allthemodium:block/ancient_podzol_top"
+    },
+    {
+      "type": "single",
+      "resource": "allthemodium:block/ancient_polished_stone"
+    },
+    {
+      "type": "single",
+      "resource": "allthemodium:block/ancient_sapling"
+    },
+    {
+      "type": "single",
+      "resource": "allthemodium:block/ancient_smooth_stone"
+    },
+    {
+      "type": "single",
+      "resource": "allthemodium:block/ancient_stone"
+    },
+    {
+      "type": "single",
+      "resource": "allthemodium:block/ancient_stone_bricks"
+    },
+    {
+      "type": "single",
+      "resource": "allthemodium:block/ancient_trap_door"
+    },
+    {
+      "type": "single",
+      "resource": "allthemodium:block/demonic_bookshelf"
+    },
+    {
+      "type": "single",
+      "resource": "allthemodium:block/demonic_bookshelf_top"
+    },
+    {
+      "type": "single",
+      "resource": "allthemodium:block/demonic_door_bottom"
+    },
+    {
+      "type": "single",
+      "resource": "allthemodium:block/demonic_door_top"
+    },
+    {
+      "type": "single",
+      "resource": "allthemodium:block/demonic_herb"
+    },
+    {
+      "type": "single",
+      "resource": "allthemodium:block/demonic_leaves"
+    },
+    {
+      "type": "single",
+      "resource": "allthemodium:block/demonic_leaves_bottom"
+    },
+    {
+      "type": "single",
+      "resource": "allthemodium:block/demonic_log"
+    },
+    {
+      "type": "single",
+      "resource": "allthemodium:block/demonic_log_top"
+    },
+    {
+      "type": "single",
+      "resource": "allthemodium:block/demonic_planks"
+    },
+    {
+      "type": "single",
+      "resource": "allthemodium:block/demonic_sapling"
+    },
+    {
+      "type": "single",
+      "resource": "allthemodium:block/demonic_trap_door"
+    },
+    {
+      "type": "single",
+      "resource": "allthemodium:block/fluid/molten_still"
+    },
+    {
+      "type": "single",
+      "resource": "allthemodium:block/other_vibranium_ore"
+    },
+    {
+      "type": "single",
+      "resource": "allthemodium:block/piglich_heart_block"
+    },
+    {
+      "type": "single",
+      "resource": "allthemodium:block/raw_allthemodium_block"
+    },
+    {
+      "type": "single",
+      "resource": "allthemodium:block/raw_unobtainium_block"
+    },
+    {
+      "type": "single",
+      "resource": "allthemodium:block/raw_vibranium_block"
+    },
+    {
+      "type": "single",
+      "resource": "allthemodium:block/soul_bookshelf"
+    },
+    {
+      "type": "single",
+      "resource": "allthemodium:block/soul_bookshelf_top"
+    },
+    {
+      "type": "single",
+      "resource": "allthemodium:block/soul_door_bottom"
+    },
+    {
+      "type": "single",
+      "resource": "allthemodium:block/soul_door_top"
+    },
+    {
+      "type": "single",
+      "resource": "allthemodium:block/soul_herb"
+    },
+    {
+      "type": "single",
+      "resource": "allthemodium:block/soul_leaves"
+    },
+    {
+      "type": "single",
+      "resource": "allthemodium:block/soul_leaves_bottom"
+    },
+    {
+      "type": "single",
+      "resource": "allthemodium:block/soul_log"
+    },
+    {
+      "type": "single",
+      "resource": "allthemodium:block/soul_log_0"
+    },
+    {
+      "type": "single",
+      "resource": "allthemodium:block/soul_log_0_top"
+    },
+    {
+      "type": "single",
+      "resource": "allthemodium:block/soul_log_1"
+    },
+    {
+      "type": "single",
+      "resource": "allthemodium:block/soul_log_1_top"
+    },
+    {
+      "type": "single",
+      "resource": "allthemodium:block/soul_log_2"
+    },
+    {
+      "type": "single",
+      "resource": "allthemodium:block/soul_log_2_top"
+    },
+    {
+      "type": "single",
+      "resource": "allthemodium:block/soul_log_top"
+    },
+    {
+      "type": "single",
+      "resource": "allthemodium:block/soul_planks"
+    },
+    {
+      "type": "single",
+      "resource": "allthemodium:block/soul_sapling"
+    },
+    {
+      "type": "single",
+      "resource": "allthemodium:block/soul_trap_door"
+    },
+    {
+      "type": "single",
+      "resource": "allthemodium:block/stripped_ancient_log"
+    },
+    {
+      "type": "single",
+      "resource": "allthemodium:block/stripped_ancient_log_top"
+    },
+    {
+      "type": "single",
+      "resource": "allthemodium:block/stripped_demonic_log"
+    },
+    {
+      "type": "single",
+      "resource": "allthemodium:block/stripped_demonic_log_top"
+    },
+    {
+      "type": "single",
+      "resource": "allthemodium:block/stripped_soul_log"
+    },
+    {
+      "type": "single",
+      "resource": "allthemodium:block/stripped_soul_log_top"
+    },
+    {
+      "type": "single",
+      "resource": "allthemodium:block/suspicious_clay_0"
+    },
+    {
+      "type": "single",
+      "resource": "allthemodium:block/suspicious_clay_1"
+    },
+    {
+      "type": "single",
+      "resource": "allthemodium:block/suspicious_clay_2"
+    },
+    {
+      "type": "single",
+      "resource": "allthemodium:block/suspicious_clay_3"
+    },
+    {
+      "type": "single",
+      "resource": "allthemodium:block/suspicious_soul_sand_0"
+    },
+    {
+      "type": "single",
+      "resource": "allthemodium:block/suspicious_soul_sand_1"
+    },
+    {
+      "type": "single",
+      "resource": "allthemodium:block/suspicious_soul_sand_2"
+    },
+    {
+      "type": "single",
+      "resource": "allthemodium:block/suspicious_soul_sand_3"
+    },
+    {
+      "type": "single",
+      "resource": "allthemodium:block/teleport_pad_side"
+    },
+    {
+      "type": "single",
+      "resource": "allthemodium:block/teleport_pad_top"
+    },
+    {
+      "type": "single",
+      "resource": "allthemodium:block/unobtainium_allthemodium_alloy_block"
+    },
+    {
+      "type": "single",
+      "resource": "allthemodium:block/unobtainium_block"
+    },
+    {
+      "type": "single",
+      "resource": "allthemodium:block/unobtainium_ore"
+    },
+    {
+      "type": "single",
+      "resource": "allthemodium:block/unobtainium_vibranium_alloy_block"
+    },
+    {
+      "type": "single",
+      "resource": "allthemodium:block/vibranium_allthemodium_alloy_block"
+    },
+    {
+      "type": "single",
+      "resource": "allthemodium:block/vibranium_block"
+    },
+    {
+      "type": "single",
+      "resource": "allthemodium:block/vibranium_ore"
+    },
+    {
+      "type": "single",
+      "resource": "allthemodium:item/alloy_axe"
+    },
+    {
+      "type": "single",
+      "resource": "allthemodium:item/alloy_paxel"
+    },
+    {
+      "type": "single",
+      "resource": "allthemodium:item/alloy_pick"
+    },
+    {
+      "type": "single",
+      "resource": "allthemodium:item/alloy_shovel"
+    },
+    {
+      "type": "single",
+      "resource": "allthemodium:item/alloy_sword"
+    },
+    {
+      "type": "single",
+      "resource": "allthemodium:item/alloy_trident"
+    },
+    {
+      "type": "single",
+      "resource": "allthemodium:item/allthemodium_apple"
+    },
+    {
+      "type": "single",
+      "resource": "allthemodium:item/allthemodium_axe"
+    },
+    {
+      "type": "single",
+      "resource": "allthemodium:item/allthemodium_boots"
+    },
+    {
+      "type": "single",
+      "resource": "allthemodium:item/allthemodium_bow"
+    },
+    {
+      "type": "single",
+      "resource": "allthemodium:item/allthemodium_bow_pulling_0"
+    },
+    {
+      "type": "single",
+      "resource": "allthemodium:item/allthemodium_bow_pulling_1"
+    },
+    {
+      "type": "single",
+      "resource": "allthemodium:item/allthemodium_bow_pulling_2"
+    },
+    {
+      "type": "single",
+      "resource": "allthemodium:item/allthemodium_brush"
+    },
+    {
+      "type": "single",
+      "resource": "allthemodium:item/allthemodium_carrot"
+    },
+    {
+      "type": "single",
+      "resource": "allthemodium:item/allthemodium_chestplate"
+    },
+    {
+      "type": "single",
+      "resource": "allthemodium:item/allthemodium_clump"
+    },
+    {
+      "type": "single",
+      "resource": "allthemodium:item/allthemodium_crystal"
+    },
+    {
+      "type": "single",
+      "resource": "allthemodium:item/allthemodium_dust"
+    },
+    {
+      "type": "single",
+      "resource": "allthemodium:item/allthemodium_gear"
+    },
+    {
+      "type": "single",
+      "resource": "allthemodium:item/allthemodium_helmet"
+    },
+    {
+      "type": "single",
+      "resource": "allthemodium:item/allthemodium_hoe"
+    },
+    {
+      "type": "single",
+      "resource": "allthemodium:item/allthemodium_ingot"
+    },
+    {
+      "type": "single",
+      "resource": "allthemodium:item/allthemodium_leggings"
+    },
+    {
+      "type": "single",
+      "resource": "allthemodium:item/allthemodium_mace"
+    },
+    {
+      "type": "single",
+      "resource": "allthemodium:item/allthemodium_nugget"
+    },
+    {
+      "type": "single",
+      "resource": "allthemodium:item/allthemodium_pickaxe"
+    },
+    {
+      "type": "single",
+      "resource": "allthemodium:item/allthemodium_plate"
+    },
+    {
+      "type": "single",
+      "resource": "allthemodium:item/allthemodium_rod"
+    },
+    {
+      "type": "single",
+      "resource": "allthemodium:item/allthemodium_shard"
+    },
+    {
+      "type": "single",
+      "resource": "allthemodium:item/allthemodium_shovel"
+    },
+    {
+      "type": "single",
+      "resource": "allthemodium:item/allthemodium_sword"
+    },
+    {
+      "type": "single",
+      "resource": "allthemodium:item/allthemodium_upgrade_smithing_template"
+    },
+    {
+      "type": "single",
+      "resource": "allthemodium:item/ancient_door"
+    },
+    {
+      "type": "single",
+      "resource": "allthemodium:item/ancient_sapling"
+    },
+    {
+      "type": "single",
+      "resource": "allthemodium:item/ancient_soulberries"
+    },
+    {
+      "type": "single",
+      "resource": "allthemodium:item/demonic_door"
+    },
+    {
+      "type": "single",
+      "resource": "allthemodium:item/demonic_sapling"
+    },
+    {
+      "type": "single",
+      "resource": "allthemodium:item/dirty_allthemodium_dust"
+    },
+    {
+      "type": "single",
+      "resource": "allthemodium:item/dirty_unobtainium_dust"
+    },
+    {
+      "type": "single",
+      "resource": "allthemodium:item/dirty_vibranium_dust"
+    },
+    {
+      "type": "single",
+      "resource": "allthemodium:item/piglich_heart"
+    },
+    {
+      "type": "single",
+      "resource": "allthemodium:item/raw_allthemodium"
+    },
+    {
+      "type": "single",
+      "resource": "allthemodium:item/raw_unobtainium"
+    },
+    {
+      "type": "single",
+      "resource": "allthemodium:item/raw_vibranium"
+    },
+    {
+      "type": "single",
+      "resource": "allthemodium:item/soul_door"
+    },
+    {
+      "type": "single",
+      "resource": "allthemodium:item/soul_sapling"
+    },
+    {
+      "type": "single",
+      "resource": "allthemodium:item/unobtainium_allthemodium_alloy_dust"
+    },
+    {
+      "type": "single",
+      "resource": "allthemodium:item/unobtainium_allthemodium_alloy_ingot"
+    },
+    {
+      "type": "single",
+      "resource": "allthemodium:item/unobtainium_axe"
+    },
+    {
+      "type": "single",
+      "resource": "allthemodium:item/unobtainium_boots"
+    },
+    {
+      "type": "single",
+      "resource": "allthemodium:item/unobtainium_brush"
+    },
+    {
+      "type": "single",
+      "resource": "allthemodium:item/unobtainium_chestplate"
+    },
+    {
+      "type": "single",
+      "resource": "allthemodium:item/unobtainium_clump"
+    },
+    {
+      "type": "single",
+      "resource": "allthemodium:item/unobtainium_crossbow"
+    },
+    {
+      "type": "single",
+      "resource": "allthemodium:item/unobtainium_crossbow_arrow"
+    },
+    {
+      "type": "single",
+      "resource": "allthemodium:item/unobtainium_crossbow_firework"
+    },
+    {
+      "type": "single",
+      "resource": "allthemodium:item/unobtainium_crossbow_pulling_0"
+    },
+    {
+      "type": "single",
+      "resource": "allthemodium:item/unobtainium_crossbow_pulling_1"
+    },
+    {
+      "type": "single",
+      "resource": "allthemodium:item/unobtainium_crossbow_pulling_2"
+    },
+    {
+      "type": "single",
+      "resource": "allthemodium:item/unobtainium_crystal"
+    },
+    {
+      "type": "single",
+      "resource": "allthemodium:item/unobtainium_dust"
+    },
+    {
+      "type": "single",
+      "resource": "allthemodium:item/unobtainium_gear"
+    },
+    {
+      "type": "single",
+      "resource": "allthemodium:item/unobtainium_helmet"
+    },
+    {
+      "type": "single",
+      "resource": "allthemodium:item/unobtainium_hoe"
+    },
+    {
+      "type": "single",
+      "resource": "allthemodium:item/unobtainium_ingot"
+    },
+    {
+      "type": "single",
+      "resource": "allthemodium:item/unobtainium_leggings"
+    },
+    {
+      "type": "single",
+      "resource": "allthemodium:item/unobtainium_mace"
+    },
+    {
+      "type": "single",
+      "resource": "allthemodium:item/unobtainium_nugget"
+    },
+    {
+      "type": "single",
+      "resource": "allthemodium:item/unobtainium_pickaxe"
+    },
+    {
+      "type": "single",
+      "resource": "allthemodium:item/unobtainium_plate"
+    },
+    {
+      "type": "single",
+      "resource": "allthemodium:item/unobtainium_rod"
+    },
+    {
+      "type": "single",
+      "resource": "allthemodium:item/unobtainium_shard"
+    },
+    {
+      "type": "single",
+      "resource": "allthemodium:item/unobtainium_shovel"
+    },
+    {
+      "type": "single",
+      "resource": "allthemodium:item/unobtainium_sword"
+    },
+    {
+      "type": "single",
+      "resource": "allthemodium:item/unobtainium_upgrade_smithing_template"
+    },
+    {
+      "type": "single",
+      "resource": "allthemodium:item/unobtainium_vibranium_alloy_dust"
+    },
+    {
+      "type": "single",
+      "resource": "allthemodium:item/unobtainium_vibranium_alloy_ingot"
+    },
+    {
+      "type": "single",
+      "resource": "allthemodium:item/vibranium_allthemodium_alloy_dust"
+    },
+    {
+      "type": "single",
+      "resource": "allthemodium:item/vibranium_allthemodium_alloy_ingot"
+    },
+    {
+      "type": "single",
+      "resource": "allthemodium:item/vibranium_axe"
+    },
+    {
+      "type": "single",
+      "resource": "allthemodium:item/vibranium_bigshield"
+    },
+    {
+      "type": "single",
+      "resource": "allthemodium:item/vibranium_boots"
+    },
+    {
+      "type": "single",
+      "resource": "allthemodium:item/vibranium_brush"
+    },
+    {
+      "type": "single",
+      "resource": "allthemodium:item/vibranium_chestplate"
+    },
+    {
+      "type": "single",
+      "resource": "allthemodium:item/vibranium_clump"
+    },
+    {
+      "type": "single",
+      "resource": "allthemodium:item/vibranium_crystal"
+    },
+    {
+      "type": "single",
+      "resource": "allthemodium:item/vibranium_dust"
+    },
+    {
+      "type": "single",
+      "resource": "allthemodium:item/vibranium_gear"
+    },
+    {
+      "type": "single",
+      "resource": "allthemodium:item/vibranium_helmet"
+    },
+    {
+      "type": "single",
+      "resource": "allthemodium:item/vibranium_hoe"
+    },
+    {
+      "type": "single",
+      "resource": "allthemodium:item/vibranium_ingot"
+    },
+    {
+      "type": "single",
+      "resource": "allthemodium:item/vibranium_leggings"
+    },
+    {
+      "type": "single",
+      "resource": "allthemodium:item/vibranium_mace"
+    },
+    {
+      "type": "single",
+      "resource": "allthemodium:item/vibranium_nugget"
+    },
+    {
+      "type": "single",
+      "resource": "allthemodium:item/vibranium_pickaxe"
+    },
+    {
+      "type": "single",
+      "resource": "allthemodium:item/vibranium_plate"
+    },
+    {
+      "type": "single",
+      "resource": "allthemodium:item/vibranium_rod"
+    },
+    {
+      "type": "single",
+      "resource": "allthemodium:item/vibranium_shard"
+    },
+    {
+      "type": "single",
+      "resource": "allthemodium:item/vibranium_shovel"
+    },
+    {
+      "type": "single",
+      "resource": "allthemodium:item/vibranium_sword"
+    },
+    {
+      "type": "single",
+      "resource": "allthemodium:item/vibranium_upgrade_smithing_template"
+    }
+  ]
+}

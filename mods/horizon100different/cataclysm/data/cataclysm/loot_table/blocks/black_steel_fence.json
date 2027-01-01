@@ -1,0 +1,15 @@
+{
+  "type": "minecraft:block",
+  "pools": [
+    {
+      "rolls": 1,
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "cataclysm:black_steel_fence"
+        }
+      ]
+    }
+  ],
+  "random_sequence": "cataclysm:blocks/black_steel_fence"
+}

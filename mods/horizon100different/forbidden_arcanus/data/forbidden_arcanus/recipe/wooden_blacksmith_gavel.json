@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "equipment",
+  "pattern": [
+    "#X#",
+    "#S#",
+    " S "
+  ],
+  "key": {
+    "#": "#minecraft:planks",
+    "S": "minecraft:stick",
+    "X": "forbidden_arcanus:blacksmith_gavel_head"
+  },
+  "result": {
+    "count": 1,
+    "id": "forbidden_arcanus:wooden_blacksmith_gavel"
+  }
+}

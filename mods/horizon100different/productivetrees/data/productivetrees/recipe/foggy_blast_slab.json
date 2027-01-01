@@ -1,0 +1,13 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "###"
+  ],
+  "key": {
+    "#": "productivetrees:foggy_blast_planks"
+  },
+  "result": {
+    "id": "productivetrees:foggy_blast_slab",
+    "count": 6
+  }
+}

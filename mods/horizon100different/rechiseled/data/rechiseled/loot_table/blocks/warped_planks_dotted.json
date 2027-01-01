@@ -1,0 +1,1 @@
+{"type":"minecraft:block","pools":[{"rolls":1,"condition":{"type":"minecraft:survives_explosion"},"entries":[{"name":"rechiseled:warped_planks_dotted","type":"minecraft:item"}]}],"random_sequence":"rechiseled:blocks/warped_planks_dotted"}

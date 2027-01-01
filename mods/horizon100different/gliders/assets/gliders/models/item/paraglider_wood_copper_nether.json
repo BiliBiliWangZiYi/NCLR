@@ -1,0 +1,7 @@
+{
+  "parent": "minecraft:item/generated",
+  "textures": {
+    "layer0": "gliders:item/paraglider_wood",
+    "layer1": "gliders:item/combined_upgrades"
+  }
+}

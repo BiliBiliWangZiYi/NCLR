@@ -1,0 +1,15 @@
+{
+  "type": "minecraft:block",
+  "pools": [
+    {
+      "rolls": 1,
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "allthemodium:ancient_soulberries"
+        }
+      ]
+    }
+  ],
+  "random_sequence": "allthemodium:blocks/ancient_cavevines"
+}

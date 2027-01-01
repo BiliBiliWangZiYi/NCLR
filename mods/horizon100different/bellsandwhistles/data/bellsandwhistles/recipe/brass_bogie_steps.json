@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "group": "misc",
+  "pattern": [
+    "I I",
+    "# #",
+    "III"
+  ],
+  "key": {
+    "#": "minecraft:gold_ingot",
+    "I": "minecraft:gold_nugget"
+  },
+  "result": {
+    "id": "bellsandwhistles:brass_bogie_steps",
+    "count": 6
+  }
+}

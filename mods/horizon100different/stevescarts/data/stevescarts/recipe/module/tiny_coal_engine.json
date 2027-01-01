@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "group": "stevescarts",
+  "pattern": [
+    "#X#",
+    " P "
+  ],
+  "key": {
+    "X": "minecraft:furnace",
+    "P": "minecraft:piston",
+    "#": "minecraft:iron_ingot"
+  },
+  "result": {
+    "id": "stevescarts:module_tiny_coal_engine"
+  }
+}

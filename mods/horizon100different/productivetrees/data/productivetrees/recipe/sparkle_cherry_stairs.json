@@ -1,0 +1,15 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "#  ",
+    "## ",
+    "###"
+  ],
+  "key": {
+    "#": "productivetrees:sparkle_cherry_planks"
+  },
+  "result": {
+    "id": "productivetrees:sparkle_cherry_stairs",
+    "count": 4
+  }
+}

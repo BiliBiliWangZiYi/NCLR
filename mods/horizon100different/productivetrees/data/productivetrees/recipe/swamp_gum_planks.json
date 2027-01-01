@@ -1,0 +1,10 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "ingredients": [
+    "productivetrees:swamp_gum_log"
+  ],
+  "result": {
+    "id": "productivetrees:swamp_gum_planks",
+    "count": 4
+  }
+}

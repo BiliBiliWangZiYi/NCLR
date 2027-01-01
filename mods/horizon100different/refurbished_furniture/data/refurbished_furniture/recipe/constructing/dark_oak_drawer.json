@@ -1,0 +1,15 @@
+{
+  "type": "refurbished_furniture:workbench_constructing",
+  "materials": [
+    {
+      "count": 10,
+      "ingredient": {
+        "item": "minecraft:dark_oak_planks"
+      }
+    }
+  ],
+  "result": {
+    "count": 1,
+    "id": "refurbished_furniture:dark_oak_drawer"
+  }
+}

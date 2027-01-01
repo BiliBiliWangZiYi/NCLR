@@ -1,0 +1,13 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "redstone",
+  "key": {
+    "#": "deeperdarker:echo_planks"
+  },
+  "pattern": [
+    "##"
+  ],
+  "result": {
+    "id": "deeperdarker:echo_pressure_plate"
+  }
+}

@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "III",
+    "DRD",
+    "III"
+  ],
+  "key": {
+    "I": "minecraft:iron_ingot",
+    "D": "minecraft:dropper",
+    "R": "minecraft:redstone"
+  },
+  "result": {
+    "id": "pipez:item_pipe",
+    "count": 16
+  }
+}

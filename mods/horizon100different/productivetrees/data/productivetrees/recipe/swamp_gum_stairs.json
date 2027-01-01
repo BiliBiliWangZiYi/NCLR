@@ -1,0 +1,15 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "#  ",
+    "## ",
+    "###"
+  ],
+  "key": {
+    "#": "productivetrees:swamp_gum_planks"
+  },
+  "result": {
+    "id": "productivetrees:swamp_gum_stairs",
+    "count": 4
+  }
+}

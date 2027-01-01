@@ -1,0 +1,21 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "BEB",
+    "RSX",
+    "BGB"
+  ],
+  "key": {
+    "B": "mob_grinding_utils:fluid_xp_bucket",
+    "E": "minecraft:spider_eye",
+    "G": "#c:gunpowders",
+    "R": "minecraft:rotten_flesh",
+    "S": "#c:seeds",
+    "X": "#c:bones"
+  },
+  "result": {
+    "id": "mob_grinding_utils:gm_chicken_feed_cursed",
+    "count": 1
+  }
+}

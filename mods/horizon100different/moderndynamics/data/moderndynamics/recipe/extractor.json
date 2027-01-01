@@ -1,0 +1,19 @@
+{
+  "category": "misc",
+  "key": {
+    "h": "minecraft:hopper",
+    "m": "minecraft:iron_ingot",
+    "p": "minecraft:paper",
+    "r": "minecraft:redstone"
+  },
+  "pattern": [
+    " h ",
+    "mrm",
+    " p "
+  ],
+  "result": {
+    "count": 1,
+    "id": "moderndynamics:extractor"
+  },
+  "type": "minecraft:crafting_shaped"
+}

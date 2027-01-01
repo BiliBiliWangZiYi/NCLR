@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "group": "comforts:rope_and_nail",
+  "key": {
+    "A": "minecraft:string",
+    "X": "minecraft:iron_ingot"
+  },
+  "pattern": [
+    "AA ",
+    "AX ",
+    "  A"
+  ],
+  "result": {
+    "count": 2,
+    "id": "comforts:rope_and_nail"
+  }
+}

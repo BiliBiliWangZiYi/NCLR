@@ -1,0 +1,14 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "I I",
+    "SSS"
+  ],
+  "key": {
+    "I": "dawnoftime_jp:red_painted_log",
+    "S": "dawnoftime_jp:red_painted_support_slab"
+  },
+  "result": {
+    "id": "dawnoftime_jp:red_painted_roof_support"
+  }
+}

@@ -1,0 +1,14 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "II",
+    "ii"
+  ],
+  "key": {
+    "i": "dawnoftime_jp:stone_bricks_masonry",
+    "I": "dawnoftime_jp:flat_roof_tiles_slab"
+  },
+  "result": {
+    "id": "dawnoftime_jp:flat_roof_tiles_chimney"
+  }
+}

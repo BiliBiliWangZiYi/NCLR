@@ -1,0 +1,13 @@
+{
+  "title": "QuarryPlus",
+  "icon": "quarryplus:quarry",
+  "items": [
+    "quarryplus:quarry",
+    "quarryplus:adv_quarry",
+    "quarryplus:adv_pump",
+    "quarryplus:marker",
+    "quarryplus:flexible_marker",
+    "quarryplus:frame",
+    "quarryplus:chunk_marker"
+  ]
+}

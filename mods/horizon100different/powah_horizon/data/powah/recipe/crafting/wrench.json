@@ -1,0 +1,15 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "key": {
+    "i": "minecraft:iron_ingot",
+    "p": "powah:dielectric_paste"
+  },
+  "pattern": [
+    " ip",
+    " pi",
+    "p  "
+  ],
+  "result": {
+    "id": "powah:wrench"
+  }
+}

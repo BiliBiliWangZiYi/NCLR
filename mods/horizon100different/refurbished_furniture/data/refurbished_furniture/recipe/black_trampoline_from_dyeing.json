@@ -1,0 +1,12 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    "minecraft:black_dye",
+    "#refurbished_furniture:trampolines"
+  ],
+  "result": {
+    "count": 1,
+    "id": "refurbished_furniture:black_trampoline"
+  }
+}

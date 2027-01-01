@@ -1,0 +1,14 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "##",
+    "##"
+  ],
+  "key": {
+    "#": "productivetrees:ceylon_ebony_log"
+  },
+  "result": {
+    "id": "productivetrees:ceylon_ebony_wood",
+    "count": 3
+  }
+}

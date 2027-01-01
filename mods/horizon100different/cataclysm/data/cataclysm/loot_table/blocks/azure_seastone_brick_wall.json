@@ -1,0 +1,15 @@
+{
+  "type": "minecraft:block",
+  "pools": [
+    {
+      "rolls": 1,
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "cataclysm:azure_seastone_brick_wall"
+        }
+      ]
+    }
+  ],
+  "random_sequence": "cataclysm:blocks/azure_seastone_brick_wall"
+}

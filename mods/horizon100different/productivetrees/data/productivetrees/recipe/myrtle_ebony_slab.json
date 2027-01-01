@@ -1,0 +1,13 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "###"
+  ],
+  "key": {
+    "#": "productivetrees:myrtle_ebony_planks"
+  },
+  "result": {
+    "id": "productivetrees:myrtle_ebony_slab",
+    "count": 6
+  }
+}

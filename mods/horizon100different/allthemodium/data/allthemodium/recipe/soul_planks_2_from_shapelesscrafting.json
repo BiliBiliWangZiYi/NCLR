@@ -1,0 +1,11 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    "allthemodium:soul_log_2"
+  ],
+  "result": {
+    "id": "allthemodium:soul_planks",
+    "count": 4
+  }
+}

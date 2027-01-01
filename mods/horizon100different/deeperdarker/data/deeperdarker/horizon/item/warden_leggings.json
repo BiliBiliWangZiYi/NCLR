@@ -1,0 +1,52 @@
+{
+  "template": "minecraft:netherite_leggings",
+  "rarity": "rare",
+  "components": {
+    "minecraft:item_model": "deeperdarker:warden_leggings",
+    "minecraft:item_name": {
+      "translate": "item.deeperdarker.warden_leggings"
+    },
+    "minecraft:attribute_modifiers": [
+      {
+        "type": "minecraft:armor",
+        "amount": 7.0,
+        "id": "minecraft:armor.leggings",
+        "operation": "add_value",
+        "slot": "legs"
+      },
+      {
+        "type": "minecraft:armor_toughness",
+        "amount": 4.0,
+        "id": "minecraft:armor.leggings",
+        "operation": "add_value",
+        "slot": "legs"
+      },
+      {
+        "type": "minecraft:knockback_resistance",
+        "amount": 0.1,
+        "id": "minecraft:armor.leggings",
+        "operation": "add_value",
+        "slot": "legs"
+      },
+      {
+        "type": "minecraft:movement_speed",
+        "amount": 0.05,
+        "id": "deeperdarker:armor.warden",
+        "operation": "add_value",
+        "slot": "legs"
+      }
+    ],
+    "minecraft:equippable": {
+      "asset_id": "deeperdarker:warden",
+      "equip_sound": "minecraft:item.armor.equip_netherite",
+      "slot": "legs"
+    },
+    "minecraft:max_damage": 600,
+    "minecraft:enchantable": {
+      "value": 18
+    },
+    "minecraft:repairable": {
+      "items": "deeperdarker:reinforced_echo_shard"
+    }
+  }
+}

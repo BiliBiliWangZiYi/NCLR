@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "CCC",
+    "IRI",
+    "BBB"
+  ],
+  "key": {
+    "C": "minecraft:copper_ingot",
+    "I": "minecraft:iron_ingot",
+    "R": "minecraft:redstone_block",
+    "B": "createthrusters_bundled:blackstone_alloy"
+  },
+  "result": {
+    "id": "createthrusters_bundled:alternator",
+    "count": 1
+  }
+}

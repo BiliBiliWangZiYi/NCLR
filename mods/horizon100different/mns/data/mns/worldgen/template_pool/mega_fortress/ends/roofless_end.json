@@ -1,0 +1,102 @@
+{
+  "elements": [
+    {
+      "element": {
+        "element_type": "minecraft:single_pool_element",
+        "location": "mns:1_21_0/mega_fortress/ends/roofless_end_1",
+        "locations": {
+          "1.21-26.3": "mns:1_21_0/mega_fortress/ends/roofless_end_1"
+        },
+        "processors": "mns:pillars",
+        "projection": "rigid"
+      },
+      "weight": 1
+    },
+    {
+      "element": {
+        "element_type": "minecraft:single_pool_element",
+        "location": "mns:1_21_0/mega_fortress/ends/roofless_end_2",
+        "locations": {
+          "1.21-26.3": "mns:1_21_0/mega_fortress/ends/roofless_end_2"
+        },
+        "processors": "mns:pillars",
+        "projection": "rigid"
+      },
+      "weight": 1
+    },
+    {
+      "element": {
+        "element_type": "minecraft:single_pool_element",
+        "location": "mns:1_21_0/mega_fortress/ends/roofless_end_3",
+        "locations": {
+          "1.21-26.3": "mns:1_21_0/mega_fortress/ends/roofless_end_3"
+        },
+        "processors": "mns:pillars",
+        "projection": "rigid"
+      },
+      "weight": 1
+    },
+    {
+      "element": {
+        "element_type": "minecraft:single_pool_element",
+        "location": "mns:1_21_0/mega_fortress/ends/roofless_end_4",
+        "locations": {
+          "1.21-26.3": "mns:1_21_0/mega_fortress/ends/roofless_end_4"
+        },
+        "processors": "mns:pillars",
+        "projection": "rigid"
+      },
+      "weight": 1
+    },
+    {
+      "element": {
+        "element_type": "minecraft:single_pool_element",
+        "location": "mns:1_21_0/mega_fortress/ends/roofless_end_5",
+        "locations": {
+          "1.21-26.3": "mns:1_21_0/mega_fortress/ends/roofless_end_5"
+        },
+        "processors": "mns:pillars",
+        "projection": "rigid"
+      },
+      "weight": 1
+    },
+    {
+      "element": {
+        "element_type": "minecraft:single_pool_element",
+        "location": "mns:1_21_0/mega_fortress/ends/roofless_end_6",
+        "locations": {
+          "1.21-26.3": "mns:1_21_0/mega_fortress/ends/roofless_end_6"
+        },
+        "processors": "mns:pillars",
+        "projection": "rigid"
+      },
+      "weight": 1
+    },
+    {
+      "element": {
+        "element_type": "minecraft:single_pool_element",
+        "location": "mns:1_21_0/mega_fortress/ends/roofless_end_7",
+        "locations": {
+          "1.21-26.3": "mns:1_21_0/mega_fortress/ends/roofless_end_7"
+        },
+        "processors": "mns:pillars",
+        "projection": "rigid"
+      },
+      "weight": 1
+    },
+    {
+      "element": {
+        "element_type": "minecraft:single_pool_element",
+        "location": "mns:1_21_0/mega_fortress/ends/roofless_end_8",
+        "locations": {
+          "1.21-26.3": "mns:1_21_0/mega_fortress/ends/roofless_end_8"
+        },
+        "processors": "mns:pillars",
+        "projection": "rigid"
+      },
+      "weight": 1
+    }
+  ],
+  "fallback": "minecraft:empty",
+  "name": "mns:mega_fortress/ends/roofless_end"
+}

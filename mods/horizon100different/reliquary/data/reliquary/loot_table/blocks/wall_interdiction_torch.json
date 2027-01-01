@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:block",
+  "pools": [
+    {
+      "condition": {
+        "type": "minecraft:survives_explosion"
+      },
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "reliquary:interdiction_torch"
+        }
+      ],
+      "rolls": 1
+    }
+  ],
+  "random_sequence": "reliquary:blocks/wall_interdiction_torch"
+}

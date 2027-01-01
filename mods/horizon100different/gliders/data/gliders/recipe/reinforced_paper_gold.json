@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "group": "gliders",
+  "key": {
+    "M": "minecraft:gold_ingot",
+    "P": "gliders:reinforced_paper"
+  },
+  "pattern": [
+    "MMM",
+    "MPM",
+    "MMM"
+  ],
+  "result": {
+    "id": "gliders:reinforced_paper_gold",
+    "count": 1
+  }
+}

@@ -1,0 +1,7 @@
+{
+  "parent": "minecraft:block/template_daylight_detector",
+  "textures": {
+    "top": "createthrusters_bundled:block/gyroscope_link_top",
+    "side": "createthrusters_bundled:block/gyroscope_link_side"
+  }
+}

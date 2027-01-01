@@ -1,0 +1,7 @@
+{
+  "template": "minecraft:oak_hanging_sign",
+  "properties": {},
+  "item": true,
+  "wall_block": "deeperdarker:echo_wall_hanging_sign",
+  "wood_type": "deeperdarker:echo"
+}

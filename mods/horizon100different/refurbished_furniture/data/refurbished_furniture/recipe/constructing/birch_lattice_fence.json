@@ -1,0 +1,21 @@
+{
+  "type": "refurbished_furniture:workbench_constructing",
+  "materials": [
+    {
+      "count": 4,
+      "ingredient": {
+        "item": "minecraft:birch_planks"
+      }
+    },
+    {
+      "count": 4,
+      "ingredient": {
+        "item": "minecraft:stick"
+      }
+    }
+  ],
+  "result": {
+    "count": 1,
+    "id": "refurbished_furniture:birch_lattice_fence"
+  }
+}

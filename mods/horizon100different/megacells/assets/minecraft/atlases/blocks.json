@@ -1,0 +1,288 @@
+{
+  "sources": [
+    {
+      "type": "minecraft:single",
+      "resource": "megacells:block/crafting/16m_storage"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "megacells:block/crafting/1m_storage"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "megacells:block/crafting/256m_storage"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "megacells:block/crafting/4m_storage"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "megacells:block/crafting/64m_storage"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "megacells:block/crafting/accelerator"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "megacells:block/crafting/monitor"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "megacells:block/crafting/unit"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "megacells:block/drive/cells/misc_cell"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "megacells:block/drive/cells/standard_cell"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "megacells:block/drive/cells/standard_cell_tiers"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "megacells:block/mega_emc_interface"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "megacells:block/mega_energy_cell_0"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "megacells:block/mega_energy_cell_1"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "megacells:block/mega_energy_cell_2"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "megacells:block/mega_energy_cell_3"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "megacells:block/mega_energy_cell_4"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "megacells:block/mega_interface"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "megacells:block/mega_pattern_provider"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "megacells:block/mega_pattern_provider_alternate"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "megacells:block/mega_pattern_provider_alternate_arrow"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "megacells:block/mega_pattern_provider_alternate_front"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "megacells:block/sky_bronze_block"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "megacells:block/sky_osmium_block"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "megacells:block/sky_steel_block"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "megacells:item/accumulation_processor"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "megacells:item/accumulation_processor_press"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "megacells:item/bulk_cell_component"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "megacells:item/bulk_item_cell"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "megacells:item/cell_component_16m"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "megacells:item/cell_component_1m"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "megacells:item/cell_component_256m"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "megacells:item/cell_component_4m"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "megacells:item/cell_component_64m"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "megacells:item/compression_card"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "megacells:item/greater_energy_card"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "megacells:item/mega_chemical_cell_housing"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "megacells:item/mega_experience_cell_housing"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "megacells:item/mega_fluid_cell_housing"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "megacells:item/mega_item_cell_housing"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "megacells:item/mega_mana_cell_housing"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "megacells:item/mega_soul_cell_housing"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "megacells:item/mega_source_cell_housing"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "megacells:item/portable_cell_chemical_housing"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "megacells:item/portable_cell_experience_housing"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "megacells:item/portable_cell_fluid_housing"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "megacells:item/portable_cell_item_housing"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "megacells:item/portable_cell_mana_housing"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "megacells:item/portable_cell_side_16m"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "megacells:item/portable_cell_side_1m"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "megacells:item/portable_cell_side_256m"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "megacells:item/portable_cell_side_4m"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "megacells:item/portable_cell_side_64m"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "megacells:item/portable_cell_source_housing"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "megacells:item/portable_cell_workbench"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "megacells:item/printed_accumulation_processor"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "megacells:item/radioactive_cell_component"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "megacells:item/radioactive_chemical_cell"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "megacells:item/sky_bronze_ingot"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "megacells:item/sky_osmium_ingot"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "megacells:item/sky_steel_ingot"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "megacells:item/storage_cell_side_16m"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "megacells:item/storage_cell_side_1m"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "megacells:item/storage_cell_side_256m"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "megacells:item/storage_cell_side_4m"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "megacells:item/storage_cell_side_64m"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "megacells:part/cell_dock"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "megacells:part/decompression_module"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "megacells:part/mega_emc_interface"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "megacells:part/mega_interface"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "megacells:part/mega_pattern_provider"
+    }
+  ]
+}

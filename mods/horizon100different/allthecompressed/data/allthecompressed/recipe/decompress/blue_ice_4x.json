@@ -1,0 +1,11 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "building",
+  "ingredients": [
+    "allthecompressed:blue_ice_4x"
+  ],
+  "result": {
+    "count": 9,
+    "id": "allthecompressed:blue_ice_3x"
+  }
+}

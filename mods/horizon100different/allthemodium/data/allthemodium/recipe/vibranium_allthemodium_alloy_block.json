@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "group": "allthemodium",
+  "pattern": [
+    "aaa",
+    "aaa",
+    "aaa"
+  ],
+  "key": {
+    "a": "allthemodium:vibranium_allthemodium_alloy_ingot"
+  },
+  "result": {
+    "id": "allthemodium:vibranium_allthemodium_alloy_block",
+    "count": 1
+  }
+}

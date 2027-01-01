@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "group": "stevescarts",
+  "pattern": [
+    "XXX",
+    "XDX",
+    "X#X"
+  ],
+  "key": {
+    "D": "minecraft:diamond",
+    "X": "minecraft:redstone",
+    "#": "stevescarts:component_blank_upgrade"
+  },
+  "result": {
+    "id": "stevescarts:upgrade_batteries"
+  }
+}

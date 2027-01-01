@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    " C ",
+    "IFI",
+    " C "
+  ],
+  "key": {
+    "C": "minecraft:chest",
+    "F": "mffs:focus_matrix",
+    "I": "minecraft:iron_block"
+  },
+  "result": {
+    "count": 1,
+    "id": "mffs:block_access_module"
+  }
+}

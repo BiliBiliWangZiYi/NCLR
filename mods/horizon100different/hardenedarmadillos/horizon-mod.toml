@@ -1,0 +1,9 @@
+license = "MIT"
+id = "hardenedarmadillos"
+name = "Hardened Armadillos"
+version = "0.1.0-alpha.1"
+description = "Unofficial Horizon port of Hardened Armadillos (All Rights Reserved). Clean-room Rust rewrite matching ATM10 Aeronautics behavior: disables periodic scute shedding and brushing on armadillos, adds 1-3 scutes on kill, and adds a clean-room scute tooltip."
+authors = ["LobsterJonn", "Dawnforger (Horizon port)"]
+api = "0.2"
+side = "both"
+capabilities = ["registries"]

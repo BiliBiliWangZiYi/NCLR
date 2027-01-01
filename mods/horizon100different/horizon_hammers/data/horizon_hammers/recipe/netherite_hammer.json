@@ -1,0 +1,15 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "MSM",
+    " SM",
+    " S "
+  ],
+  "key": {
+    "M": "minecraft:netherite_ingot",
+    "S": "minecraft:stick"
+  },
+  "result": {
+    "id": "horizon_hammers:netherite_hammer"
+  }
+}

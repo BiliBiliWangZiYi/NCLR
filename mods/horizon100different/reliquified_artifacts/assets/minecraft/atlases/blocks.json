@@ -1,0 +1,8 @@
+{
+  "sources": [
+    {
+      "type": "minecraft:single",
+      "resource": "reliquified_artifacts:item/mimi_dust"
+    }
+  ]
+}

@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:block",
+  "pools": [
+    {
+      "rolls": 1,
+      "condition": {
+        "type": "minecraft:survives_explosion"
+      },
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "forbidden_arcanus:tiled_polished_darkstone_bricks"
+        }
+      ]
+    }
+  ],
+  "random_sequence": "forbidden_arcanus:blocks/tiled_polished_darkstone_bricks"
+}

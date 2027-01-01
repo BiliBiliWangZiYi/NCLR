@@ -57,6 +57,21 @@ def check(engine):
     if len(contract["imports"]) > 2119:
         checks.append(("grid biome mapper", contract["imports"][2119],
                        dict(id=2119, owner="Host", method="register_declarative_biome_mapper")))
+    # Freeze the published prefix plus the six new calls. Tags already occupy 2021..2028.
+    if len(contract["imports"]) > 2120:
+        checks.append(("imports 0..2125", digest(contract["imports"][:2126]),
+                       "1f75727e84270f41ee3bd5fba8824a1602c64c1a94b73c789ac411241cdb83de"))
+        keys = [(row["owner"], row["method"]) for row in contract["imports"]]
+        if len(keys) != len(set(keys)):
+            raise SystemExit("Duplicate Wasm import would renumber dispatch slots")
+    # The six runtime calls and five callbacks must arrive together.
+    if len(contract["imports"]) > 2126 or len(contract["exports"]) > 1052:
+        checks.extend([
+            ("imports 0..2131", digest(contract["imports"][:2132]),
+             "ff347d1af7b190d8920c16b21a1c14bdcdc12f521f4055c6d0f7ff8af2a80e0d"),
+            ("first 1057 callbacks", digest(contract["exports"][:1057]),
+             "6917e5c2d1116c749d3680c4a2d6ac7da305962dfd525a6caab1b2afd79fc5ef"),
+        ])
     methods = ("open", "poll", "seek", "analyze", "pause", "volume", "stop")
     for i, suffix in enumerate(methods, 1459):
         checks.append((suffix, contract["imports"][i], dict(id=i, owner="ClientHost", method="audio_" + suffix)))

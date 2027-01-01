@@ -1,0 +1,8 @@
+{
+  "parent": "block/inner_stairs",
+  "textures": {
+    "bottom": "dawnoftime_jp:block/gold_plated_smooth_block",
+    "top": "dawnoftime_jp:block/gold_plated_smooth_block",
+    "side": "dawnoftime_jp:block/gold_plated_smooth_block"
+  }
+}

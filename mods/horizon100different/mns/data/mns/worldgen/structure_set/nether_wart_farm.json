@@ -1,0 +1,14 @@
+{
+  "placement": {
+    "salt": 467578,
+    "separation": 41,
+    "spacing": 140,
+    "type": "minecraft:random_spread"
+  },
+  "structures": [
+    {
+      "structure": "mns:nether_wart_farm",
+      "weight": 1
+    }
+  ]
+}

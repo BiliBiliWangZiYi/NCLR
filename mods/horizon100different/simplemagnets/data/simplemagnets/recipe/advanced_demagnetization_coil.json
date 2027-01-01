@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    " A ",
+    "BCB",
+    "CDC"
+  ],
+  "key": {
+    "A": "minecraft:glowstone_dust",
+    "B": "minecraft:redstone",
+    "C": "minecraft:gold_ingot",
+    "D": "simplemagnets:basic_demagnetization_coil"
+  },
+  "result": {
+    "id": "simplemagnets:advanced_demagnetization_coil"
+  }
+}

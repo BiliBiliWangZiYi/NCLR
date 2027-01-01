@@ -1,0 +1,15 @@
+description = "Trees fall when their base is cut."
+authors = ["lavoide", "The Panda Oliver"]
+license = "GPL-3.0-only"
+# fallingtrees: a native trait mod (docs/native-mods.md, "Trait mods"). Build it with
+# `horizon-launcher native-build <this folder> --instance <instance> --trust-native-code`.
+id = "fallingtrees"
+name = "fallingtrees"
+version = "0.4.0"
+
+
+# A native mod: Rust in src/, compiled by the launcher against the game build [native] pins, beside data/ and assets/.
+api = "0.2"
+side = "both"
+# registries: "May add blocks, items, mob effects and entity types to your worlds".
+capabilities = ["registries"]

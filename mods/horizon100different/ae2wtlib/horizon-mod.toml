@@ -1,0 +1,9 @@
+license = "MIT"
+id = "ae2wtlib"
+name = "AE2WTLib"
+version = "0.1.0-alpha.1"
+description = "Unofficial Horizon port of AE2WTLib (MIT). Clean-room Rust rewrite matching ATM10 Aeronautics behavior."
+authors = ["mari_023, Ridanisaurus", "Dawnforger (Horizon port)"]
+api = "0.2"
+side = "both"
+capabilities = ["registries"]

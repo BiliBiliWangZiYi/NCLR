@@ -1,0 +1,82 @@
+{
+  "elements": [
+    {
+      "element": {
+        "element_type": "minecraft:single_pool_element",
+        "horizon:enhanced_terrain_adaptation": {
+          "bottom": "carve",
+          "kernel_distance": 8,
+          "kernel_size": 16,
+          "top": "carve"
+        },
+        "location": "mns:1_21_0/mega_fortress/upper/end_1",
+        "locations": {
+          "1.21-26.3": "mns:1_21_0/mega_fortress/upper/end_1"
+        },
+        "mirror": "NONE",
+        "processors": "mns:pillars",
+        "projection": "rigid"
+      },
+      "weight": 1
+    },
+    {
+      "element": {
+        "element_type": "minecraft:single_pool_element",
+        "horizon:enhanced_terrain_adaptation": {
+          "bottom": "carve",
+          "kernel_distance": 8,
+          "kernel_size": 16,
+          "top": "carve"
+        },
+        "location": "mns:1_21_0/mega_fortress/upper/end_2",
+        "locations": {
+          "1.21-26.3": "mns:1_21_0/mega_fortress/upper/end_2"
+        },
+        "mirror": "NONE",
+        "processors": "mns:pillars",
+        "projection": "rigid"
+      },
+      "weight": 1
+    },
+    {
+      "element": {
+        "element_type": "minecraft:single_pool_element",
+        "horizon:enhanced_terrain_adaptation": {
+          "bottom": "carve",
+          "kernel_distance": 8,
+          "kernel_size": 16,
+          "top": "carve"
+        },
+        "location": "mns:1_21_0/mega_fortress/upper/end_3",
+        "locations": {
+          "1.21-26.3": "mns:1_21_0/mega_fortress/upper/end_3"
+        },
+        "mirror": "NONE",
+        "processors": "mns:pillars",
+        "projection": "rigid"
+      },
+      "weight": 1
+    },
+    {
+      "element": {
+        "element_type": "minecraft:single_pool_element",
+        "horizon:enhanced_terrain_adaptation": {
+          "bottom": "carve",
+          "kernel_distance": 8,
+          "kernel_size": 16,
+          "top": "carve"
+        },
+        "location": "mns:1_21_0/mega_fortress/upper/end_4",
+        "locations": {
+          "1.21-26.3": "mns:1_21_0/mega_fortress/upper/end_4"
+        },
+        "mirror": "NONE",
+        "processors": "mns:pillars",
+        "projection": "rigid"
+      },
+      "weight": 1
+    }
+  ],
+  "fallback": "minecraft:empty",
+  "name": "mns:mega_fortress/upper/roofless_upper_end"
+}

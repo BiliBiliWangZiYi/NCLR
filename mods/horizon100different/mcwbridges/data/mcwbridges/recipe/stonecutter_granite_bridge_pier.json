@@ -1,0 +1,9 @@
+{
+  "type": "minecraft:stonecutting",
+  "ingredient": "minecraft:granite",
+  "result": {
+    "count": 1,
+    "id": "mcwbridges:granite_bridge_pier"
+  },
+  "group": "stonecutting"
+}

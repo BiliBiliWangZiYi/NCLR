@@ -1,0 +1,8 @@
+{
+  "parent": "minecraft:block/cube_bottom_top",
+  "textures": {
+    "side": "createthrusters_bundled:block/thruster_bearing_side",
+    "top": "createthrusters_bundled:block/thruster_bearing_top",
+    "bottom": "createthrusters_bundled:block/thruster_bearing_bottom"
+  }
+}

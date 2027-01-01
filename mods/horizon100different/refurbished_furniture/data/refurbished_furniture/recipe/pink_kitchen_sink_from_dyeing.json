@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "key": {
+    "D": "minecraft:pink_dye",
+    "K": "#refurbished_furniture:coloured_kitchen_sinks"
+  },
+  "pattern": [
+    "D",
+    "K"
+  ],
+  "result": {
+    "count": 1,
+    "id": "refurbished_furniture:pink_kitchen_sink"
+  }
+}

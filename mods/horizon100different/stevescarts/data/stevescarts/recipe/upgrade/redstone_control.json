@@ -1,0 +1,21 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "group": "stevescarts",
+  "pattern": [
+    "PXP",
+    "TLT",
+    "R#R"
+  ],
+  "key": {
+    "T": "minecraft:redstone_torch",
+    "R": "minecraft:redstone",
+    "X": "minecraft:repeater",
+    "L": "stevescarts:component_advanced_pcb",
+    "P": "stevescarts:component_simple_pcb",
+    "#": "stevescarts:component_blank_upgrade"
+  },
+  "result": {
+    "id": "stevescarts:upgrade_redstone_control"
+  }
+}

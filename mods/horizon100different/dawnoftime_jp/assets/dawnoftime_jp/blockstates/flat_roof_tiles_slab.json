@@ -1,0 +1,13 @@
+{
+  "variants": {
+    "type=bottom": {
+      "model": "dawnoftime_jp:block/german/flat_roof_tiles_slab_bottom"
+    },
+    "type=top": {
+      "model": "dawnoftime_jp:block/german/flat_roof_tiles_slab_top"
+    },
+    "type=double": {
+      "model": "dawnoftime_jp:block/german/flat_roof_tiles"
+    }
+  }
+}

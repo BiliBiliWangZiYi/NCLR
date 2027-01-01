@@ -1,0 +1,24 @@
+license = "Apache-2.0"
+id = "extradisks"
+name = "Extra Disks"
+version = "0.2.33"
+description = """A port of Extra Disks for Horizon: the 256k, 1024k, 4096k, 16384k, 65536k, 262144k and 1048576k item storages, each as a
+block holding 262,144, 1,048,576, 4,194,304, 16,777,216, 67,108,864, 268,435,456 or 1,073,741,824 items in up to 256 resources and as a
+portable disk carrying the same storage in its item component, plus the creative infinite rung, whose storage has no capacity limit,
+and the fluid rungs (16384b, 16,384,000 mB, 65536b, 65,536,000 mB, 262144b, 262,144,000 mB, 1048576b, 1,048,576,000 mB and infinite, with no capacity limit) as fluid storage blocks with the game's fluid capability and fluid storage disks, plus their five inert storage part items, the five inert chemical storage part items, the advanced machine casing block with the advanced storage housing item, and the two withering processor items. Upstream both are a Refined Storage
+network node with a GUI; this port has no network, so the block opens a paged storage
+menu on right-click (an insert slot, a page of take-only list slots and its page arrows) and the /extradisks commands serve the rest, and the disk by
+/extradisks disk. The chemical storage
+ladder and the other part families are not ported yet."""
+authors = ["MelanX", "AdLf0208"]
+# A native mod: Rust in src/, compiled by the launcher against the game build [native] pins,
+# beside data/ and assets/. The id is the resource namespace and the only identity: Cargo's
+# package name and version are not the mod's.
+api = "0.2"
+# "both" is the installation side, not the hook's: an integrated server belongs to the client
+# installation, so a LAN host or a single-player world needs both.
+side = "both"
+# The one shared value every manifest carries ("May add blocks, items, mob effects and entity
+# types"); this mod declares the block entity type its storage block uses, and its content half
+# declares the block, the disk item and the creative tab.
+capabilities = ["registries"]

@@ -1,0 +1,6 @@
+{
+  "parent": "minecraft:item/generated",
+  "textures": {
+    "layer0": "simulatedcoasters:item/red_balloon"
+  }
+}

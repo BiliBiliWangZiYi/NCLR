@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "BBB",
+    "ICI",
+    "BBB"
+  ],
+  "key": {
+    "B": "createthrusters_bundled:blackstone_alloy",
+    "I": "minecraft:iron_ingot",
+    "C": "createthrusters_bundled:ship_coupler"
+  },
+  "result": {
+    "id": "createthrusters_bundled:ship_dock",
+    "count": 1
+  }
+}

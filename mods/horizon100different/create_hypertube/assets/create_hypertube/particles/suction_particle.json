@@ -1,0 +1,8 @@
+{
+  "textures": ["create_hypertube:suction_particle"],
+  "horizon:behaviour": {
+    "lifetime": 15,
+    "alpha": [0.0, 0.33],
+    "friction": 1.0
+  }
+}

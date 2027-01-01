@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "group": "allthemodium",
+  "pattern": [
+    "   ",
+    "asa",
+    "asa"
+  ],
+  "key": {
+    "a": "allthemodium:ancient_planks",
+    "s": "minecraft:stick"
+  },
+  "result": {
+    "id": "allthemodium:ancient_wooden_fence",
+    "count": 3
+  }
+}

@@ -1,0 +1,8 @@
+{
+  "addFilterSlots": 2,
+  "addFluidTransfer": 1,
+  "addItemCount": 10,
+  "enableAdvancedBehavior": true,
+  "item": "techreborn:advanced_circuit",
+  "slotLimit": 6
+}

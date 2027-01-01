@@ -1,0 +1,29 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "building",
+  "group": "comforts:sleeping_bag",
+  "ingredients": [
+    "minecraft:red_dye",
+    [
+      "comforts:sleeping_bed",
+      "comforts:orange_sleeping_bed",
+      "comforts:magenta_sleeping_bed",
+      "comforts:light_blue_sleeping_bed",
+      "comforts:yellow_sleeping_bed",
+      "comforts:lime_sleeping_bed",
+      "comforts:pink_sleeping_bed",
+      "comforts:gray_sleeping_bed",
+      "comforts:light_gray_sleeping_bed",
+      "comforts:cyan_sleeping_bed",
+      "comforts:purple_sleeping_bed",
+      "comforts:blue_sleeping_bed",
+      "comforts:brown_sleeping_bed",
+      "comforts:green_sleeping_bed",
+      "comforts:black_sleeping_bed"
+    ]
+  ],
+  "result": {
+    "count": 1,
+    "id": "comforts:red_sleeping_bed"
+  }
+}

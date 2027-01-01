@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "DDD",
+    "DBD",
+    "DDD"
+  ],
+  "key": {
+    "D": "minecraft:diamond_block",
+    "B": "sophisticatedstorage:stack_upgrade_tier_3"
+  },
+  "result": {
+    "id": "sophisticatedstorage:stack_upgrade_tier_4",
+    "count": 1
+  }
+}

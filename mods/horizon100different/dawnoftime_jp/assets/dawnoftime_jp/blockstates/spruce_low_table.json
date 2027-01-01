@@ -1,0 +1,14 @@
+{
+  "variants": {
+    "axis=x": {
+      "model": "dawnoftime_jp:block/japanese/spruce_low_table"
+    },
+    "axis=z": {
+      "model": "dawnoftime_jp:block/japanese/spruce_low_table",
+      "y": 90
+    },
+    "axis=y": {
+      "model": "dawnoftime_jp:block/japanese/spruce_low_table"
+    }
+  }
+}

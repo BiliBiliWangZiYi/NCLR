@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "RSR",
+    "SDS",
+    "RSR"
+  ],
+  "key": {
+    "D": "minecraft:diamond_block",
+    "R": "minecraft:redstone",
+    "S": "#c:ingots/steel"
+  },
+  "result": {
+    "count": 9,
+    "id": "mffs:focus_matrix"
+  }
+}

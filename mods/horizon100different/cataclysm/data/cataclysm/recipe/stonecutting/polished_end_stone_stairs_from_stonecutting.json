@@ -1,0 +1,11 @@
+{
+  "type": "minecraft:stonecutting",
+  "ingredient": [
+    "minecraft:end_stone",
+    "cataclysm:polished_end_stone"
+  ],
+  "result": {
+    "id": "cataclysm:polished_end_stone_stairs",
+    "count": 1
+  }
+}

@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "#S#",
+    "IBI",
+    "###"
+  ],
+  "key": {
+    "#": "#minecraft:planks",
+    "I": "minecraft:iron_ingot",
+    "S": "minecraft:sticky_piston",
+    "B": "minecraft:brush"
+  },
+  "result": {
+    "id": "productivetrees:pollen_sifter",
+    "count": 1
+  }
+}

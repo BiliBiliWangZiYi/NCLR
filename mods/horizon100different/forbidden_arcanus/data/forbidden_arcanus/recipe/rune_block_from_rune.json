@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "###",
+    "###",
+    "###"
+  ],
+  "key": {
+    "#": "forbidden_arcanus:rune"
+  },
+  "result": {
+    "count": 1,
+    "id": "forbidden_arcanus:rune_block"
+  }
+}

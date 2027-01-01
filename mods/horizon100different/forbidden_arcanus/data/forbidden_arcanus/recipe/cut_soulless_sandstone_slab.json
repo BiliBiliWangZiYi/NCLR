@@ -1,0 +1,14 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "building",
+  "pattern": [
+    "###"
+  ],
+  "key": {
+    "#": "forbidden_arcanus:cut_soulless_sandstone"
+  },
+  "result": {
+    "count": 6,
+    "id": "forbidden_arcanus:cut_soulless_sandstone_slab"
+  }
+}

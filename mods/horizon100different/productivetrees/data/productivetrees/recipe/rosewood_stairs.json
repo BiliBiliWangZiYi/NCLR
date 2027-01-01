@@ -1,0 +1,15 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "#  ",
+    "## ",
+    "###"
+  ],
+  "key": {
+    "#": "productivetrees:rosewood_planks"
+  },
+  "result": {
+    "id": "productivetrees:rosewood_stairs",
+    "count": 4
+  }
+}

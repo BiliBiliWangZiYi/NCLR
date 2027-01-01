@@ -1,0 +1,8 @@
+{
+  "title": "itemGroup.createstockbridge.createstockbridge",
+  "icon": "createstockbridge:ae_bridge",
+  "items": [
+    "createstockbridge:ae_bridge",
+    "createstockbridge:request_pattern"
+  ]
+}

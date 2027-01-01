@@ -1,0 +1,15 @@
+{
+  "block.seedheart.seed_heart": "씨앗의 심장",
+  "item.seedheart.seed_heart": "씨앗의 심장",
+  "itemGroup.seedheart": "씨앗의 심장",
+  "container.seedheart.seed_heart": "씨앗의 심장",
+  "gui.seedheart.max": "최대",
+  "gui.seedheart.tooltip.dome": "레벨 %s / 5",
+  "gui.seedheart.tooltip.slot": "여기에 씨앗을 넣으세요. 강화에만 사용됩니다",
+  "gui.seedheart.tooltip.bar": "레벨 %s까지: %s / %s",
+  "gui.seedheart.tooltip.bar_max": "심장이 최대로 성장했습니다",
+  "gui.seedheart.tooltip.light": "레벨 %s: %sx%s 범위, 성장 x%s",
+  "gui.seedheart.tooltip.zone": "범위 표시",
+  "item.seedheart.seed_heart.level": "씨앗의 심장 (Lv. %s)",
+  "item.seedheart.seed_heart.level_progress": "씨앗의 심장 (Lv. %s • %s/%s)"
+}

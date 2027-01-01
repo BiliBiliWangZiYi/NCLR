@@ -1,0 +1,8 @@
+{
+  "parent": "minecraft:block/orientable",
+  "textures": {
+    "front": "immersiveengineering:block/furnace_heater_on",
+    "side": "immersiveengineering:block/sheetmetal_steel",
+    "top": "immersiveengineering:block/radiator"
+  }
+}

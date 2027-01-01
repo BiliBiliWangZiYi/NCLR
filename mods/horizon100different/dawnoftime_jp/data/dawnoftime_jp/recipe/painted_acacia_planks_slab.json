@@ -1,0 +1,13 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "III"
+  ],
+  "key": {
+    "I": "dawnoftime_jp:painted_acacia_planks"
+  },
+  "result": {
+    "count": 6,
+    "id": "dawnoftime_jp:painted_acacia_planks_slab"
+  }
+}

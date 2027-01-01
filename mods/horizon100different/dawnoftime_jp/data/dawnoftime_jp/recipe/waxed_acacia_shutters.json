@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "iII",
+    " II",
+    "iII"
+  ],
+  "key": {
+    "I": "dawnoftime_jp:waxed_acacia_planks",
+    "i": "minecraft:stick"
+  },
+  "result": {
+    "count": 4,
+    "id": "dawnoftime_jp:waxed_acacia_shutters"
+  }
+}

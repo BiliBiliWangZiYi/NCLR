@@ -1,0 +1,14 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "X X",
+    " X "
+  ],
+  "key": {
+    "X": "productivemetalworks:fire_brick"
+  },
+  "result": {
+    "id": "productivemetalworks:foundry_tap"
+  }
+}

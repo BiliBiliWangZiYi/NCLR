@@ -1,0 +1,15 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "M  ",
+    "MM ",
+    "MMM"
+  ],
+  "key": {
+    "M": "minecraft:terracotta"
+  },
+  "result": {
+    "id": "dawnoftime_jp:terracotta_stairs",
+    "count": 4
+  }
+}

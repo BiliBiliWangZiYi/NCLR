@@ -1,0 +1,5 @@
+{
+  "item.reliquified_artifacts.mimi_dust": "Mimi-Dust",
+  "tooltip.reliquified_artifacts.mimi_dust": "Use on a chest containing relics to awaken a mimic scaled by relic count.",
+  "tooltip.reliquified_artifacts.modified": "Modified by [Reliquified Artifacts]"
+}

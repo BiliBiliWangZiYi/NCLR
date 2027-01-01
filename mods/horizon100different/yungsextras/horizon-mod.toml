@@ -1,0 +1,39 @@
+# YUNG's Extras for Horizon — one flat SDK package (mod API 0.2).
+#
+# The mod is eleven Java *feature types* that place a structure template at a
+# feature's origin, plus one Java placement-modifier type
+# (`yungsextras:rng_initializer`) that reseeds the placement random. The package
+# carries its 62 templates as content and registers all eleven feature types
+# through the pin's `Registrar::register_feature_type`, each replaying the
+# upstream surface search, terrain tests and marker processing; the placement
+# modifier has no registration surface and is dropped from the shipped chains
+# (see notes.md).
+#
+# Licence: LGPL-3.0-only, read from the jar (`META-INF/neoforge.mods.toml` says
+# `license="LGPLv3"`; the jar ships the LGPL-3.0 text as `LICENSE_YungsExtras`);
+# rank 1, copyleft — publishable under the same licence with the complete
+# corresponding source. `LICENSE` and `LICENSE-NOTICE.md` travel inside the
+# package. Local-only until the maintainer approves publishing (ARCHITECTURE.md
+# section 8).
+id = "yungsextras"
+name = "YUNG's Extras"
+# The port's own version, not the original mod's 1.21.1-NeoForge-5.1.1: a
+# resubmission is always a new version.
+version = "0.2.10"
+description = """YUNG's Extras' scattered decoration for Horizon: six swamp families (arches, double arches, pillars, cubbies, a church and an ogre) and five desert families (wells, obelisks, ruins, a giant torch and a chillzone), carried as 62 structure templates. Native builds register and replay all eleven custom feature types and their biome placement. NCLR's WASM ABI cannot register feature types, so the .hmod keeps the templates, embedded table data, loot tables and pure placement rules, while automatic world generation and the reference worldgen JSON stay native/source-only. Every template can be placed by hand with `/place template`."""
+authors = ["YUNGNICKYOUNG (upstream)", "Acarii (upstream)", "AdLf0208"]
+# A native mod: Rust in src/, compiled by the launcher against the game build
+# [native] pins, beside the carried data/. The id is the resource namespace and
+# the only identity: Cargo's package name and version are not the mod's.
+api = "0.2"
+# The installation side, not the hook's: the content and the worldgen it feeds
+# belong to the server, and an integrated server belongs to the client
+# installation, so a single-player world or a LAN host needs both.
+side = "both"
+# The one shared value every manifest carries ("May add blocks, items, mob
+# effects and entity types"). This mod registers nothing from code; the field is
+# a schema requirement, not a claim.
+capabilities = ["registries"]
+license = "LGPL-3.0-only"
+homepage = "https://github.com/yungnickyoung/YUNGs-Extras"
+issues = "https://github.com/yungnickyoung/YUNGs-Extras/issues"

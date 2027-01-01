@@ -1,0 +1,8 @@
+{
+  "template": "minecraft:brick",
+  "components": {
+    "minecraft:item_name": {
+      "translate": "item.horizon_hammers.impact_core"
+    }
+  }
+}

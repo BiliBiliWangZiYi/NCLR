@@ -1,0 +1,12 @@
+id = "gliders"
+name = "Gliders"
+version = "0.1.4"
+description = "Craft a paraglider, jump off a cliff and press jump to glide down. Campfires, fire and magma lift you up. A Horizon port of Gliders by Jeryn99 and contributors."
+authors = ["OrangeRosee"]
+credits = "Gliders by Jeryn99, TommyBricks, Lucraft and cassiancc: mechanics, model, textures and sounds (GPL-3.0-or-later)"
+license = "GPL-3.0-or-later"
+api = "0.2"
+# Both sides: the items and the flight rules live on the server, the drawing on the client.
+side = "both"
+capabilities = ["registries"]
+ported_from = { id = "vc_gliders", version = "1.1.8", license = "GPL-3.0-or-later", url = "https://modrinth.com/mod/gliders" }

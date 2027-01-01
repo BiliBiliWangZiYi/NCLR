@@ -1,0 +1,15 @@
+{
+  "type": "minecraft:block",
+  "pools": [
+    {
+      "rolls": 1,
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "cataclysm:chiseled_azure_seastone"
+        }
+      ]
+    }
+  ],
+  "random_sequence": "cataclysm:blocks/chiseled_azure_seastone"
+}

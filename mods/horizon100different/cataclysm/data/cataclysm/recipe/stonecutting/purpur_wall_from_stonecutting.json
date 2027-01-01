@@ -1,0 +1,10 @@
+{
+  "type": "minecraft:stonecutting",
+  "ingredient": [
+    "minecraft:purpur_block"
+  ],
+  "result": {
+    "id": "cataclysm:purpur_wall",
+    "count": 1
+  }
+}

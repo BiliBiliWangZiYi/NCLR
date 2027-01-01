@@ -1,0 +1,8 @@
+{
+  "itemGroup.simplemagnets": "Simple Magnets",
+  "itemGroup.simplemagnets.simplemagnets": "Simple Magnets",
+  "block.simplemagnets.basic_demagnetization_coil": "Basic Demagnetization Coil",
+  "block.simplemagnets.advanced_demagnetization_coil": "Advanced Demagnetization Coil",
+  "item.simplemagnets.basicmagnet": "Basic Magnet",
+  "item.simplemagnets.advancedmagnet": "Advanced Magnet"
+}

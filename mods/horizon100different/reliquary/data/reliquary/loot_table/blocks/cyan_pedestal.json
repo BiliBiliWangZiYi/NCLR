@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:block",
+  "pools": [
+    {
+      "condition": {
+        "type": "minecraft:survives_explosion"
+      },
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "reliquary:cyan_pedestal"
+        }
+      ],
+      "rolls": 1
+    }
+  ],
+  "random_sequence": "reliquary:blocks/cyan_pedestal"
+}

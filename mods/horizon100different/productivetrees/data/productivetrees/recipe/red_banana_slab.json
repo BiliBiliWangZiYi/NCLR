@@ -1,0 +1,13 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "###"
+  ],
+  "key": {
+    "#": "productivetrees:red_banana_planks"
+  },
+  "result": {
+    "id": "productivetrees:red_banana_slab",
+    "count": 6
+  }
+}

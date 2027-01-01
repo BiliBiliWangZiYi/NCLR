@@ -1,0 +1,15 @@
+{
+  "type": "minecraft:block",
+  "pools": [
+    {
+      "rolls": 1,
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "cataclysm:mechanical_fusion_anvil"
+        }
+      ]
+    }
+  ],
+  "random_sequence": "cataclysm:blocks/mechanical_fusion_anvil"
+}

@@ -1,0 +1,7 @@
+{
+  "item": true,
+  "template": "minecraft:deepslate_iron_ore",
+  "properties": {
+    "requires_tool": true
+  }
+}

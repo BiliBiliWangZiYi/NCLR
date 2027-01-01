@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "#S#",
+    "#C#",
+    "###"
+  ],
+  "key": {
+    "#": "minecraft:netherite_ingot",
+    "C": "minecraft:deepslate",
+    "S": "allthemodium:allthemodium_upgrade_smithing_template"
+  },
+  "result": {
+    "id": "allthemodium:allthemodium_upgrade_smithing_template",
+    "count": 2
+  }
+}

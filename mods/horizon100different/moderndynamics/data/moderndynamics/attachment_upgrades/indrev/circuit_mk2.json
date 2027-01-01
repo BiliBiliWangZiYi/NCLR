@@ -1,0 +1,7 @@
+{
+  "addFilterSlots": 2,
+  "addFluidTransfer": 1,
+  "addItemCount": 20,
+  "item": "indrev:circuit_mk2",
+  "slotLimit": 6
+}

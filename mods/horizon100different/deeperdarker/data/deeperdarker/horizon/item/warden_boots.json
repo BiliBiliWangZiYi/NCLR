@@ -1,0 +1,45 @@
+{
+  "template": "minecraft:netherite_boots",
+  "rarity": "rare",
+  "components": {
+    "minecraft:item_model": "deeperdarker:warden_boots",
+    "minecraft:item_name": {
+      "translate": "item.deeperdarker.warden_boots"
+    },
+    "minecraft:attribute_modifiers": [
+      {
+        "type": "minecraft:armor",
+        "amount": 4.0,
+        "id": "minecraft:armor.boots",
+        "operation": "add_value",
+        "slot": "feet"
+      },
+      {
+        "type": "minecraft:armor_toughness",
+        "amount": 4.0,
+        "id": "minecraft:armor.boots",
+        "operation": "add_value",
+        "slot": "feet"
+      },
+      {
+        "type": "minecraft:knockback_resistance",
+        "amount": 0.1,
+        "id": "minecraft:armor.boots",
+        "operation": "add_value",
+        "slot": "feet"
+      }
+    ],
+    "minecraft:equippable": {
+      "asset_id": "deeperdarker:warden",
+      "equip_sound": "minecraft:item.armor.equip_netherite",
+      "slot": "feet"
+    },
+    "minecraft:max_damage": 520,
+    "minecraft:enchantable": {
+      "value": 18
+    },
+    "minecraft:repairable": {
+      "items": "deeperdarker:reinforced_echo_shard"
+    }
+  }
+}

@@ -1,0 +1,11 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "group": "recyclable_bridges",
+  "ingredients": [
+    "mcwbridges:nether_bricks_bridge_stair"
+  ],
+  "result": {
+    "count": 1,
+    "id": "mcwbridges:nether_bricks_bridge"
+  }
+}

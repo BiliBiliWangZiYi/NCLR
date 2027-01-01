@@ -1,0 +1,13 @@
+{
+  "variants": {
+    "type=bottom": {
+      "model": "dawnoftime_jp:block/german/sculpted_waxed_oak_slab_bottom"
+    },
+    "type=top": {
+      "model": "dawnoftime_jp:block/german/sculpted_waxed_oak_slab_top"
+    },
+    "type=double": {
+      "model": "dawnoftime_jp:block/german/sculpted_waxed_oak"
+    }
+  }
+}

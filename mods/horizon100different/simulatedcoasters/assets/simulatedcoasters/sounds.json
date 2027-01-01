@@ -1,0 +1,33 @@
+{
+  "rivet.rotate": {
+    "sounds": [
+      {
+        "type": "file",
+        "name": "simulatedcoasters:rivet/rivet_rotate"
+      }
+    ],
+    "subtitle": "simulatedcoasters.subtitle.rivet.rotate"
+  },
+  "rivet.place": {
+    "sounds": [
+      {
+        "type": "file",
+        "name": "simulatedcoasters:rivet/rivet_place_1"
+      },
+      {
+        "type": "file",
+        "name": "simulatedcoasters:rivet/rivet_place_2"
+      }
+    ],
+    "subtitle": "simulatedcoasters.subtitle.rivet.place"
+  },
+  "balloon.pop": {
+    "sounds": [
+      {
+        "type": "file",
+        "name": "simulatedcoasters:balloon/balloon_pop"
+      }
+    ],
+    "subtitle": "simulatedcoasters.subtitle.balloon.pop"
+  }
+}

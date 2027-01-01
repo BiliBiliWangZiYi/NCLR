@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "group": "stevescarts",
+  "pattern": [
+    "X X",
+    "# #",
+    "###"
+  ],
+  "key": {
+    "X": "stevescarts:component_tri_torch",
+    "#": "minecraft:iron_ingot"
+  },
+  "result": {
+    "id": "stevescarts:module_torch_placer"
+  }
+}

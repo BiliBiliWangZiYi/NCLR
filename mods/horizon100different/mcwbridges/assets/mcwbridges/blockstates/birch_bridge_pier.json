@@ -1,0 +1,9 @@
+{
+  "multipart": [
+    {
+      "apply": {
+        "model": "mcwbridges:block/birch_bridge_pier"
+      }
+    }
+  ]
+}

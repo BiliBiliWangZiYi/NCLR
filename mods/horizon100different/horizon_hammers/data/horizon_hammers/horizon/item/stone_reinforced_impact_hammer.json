@@ -1,0 +1,16 @@
+{
+  "template": "minecraft:stone_pickaxe",
+  "components": {
+    "minecraft:item_name": {
+      "translate": "item.horizon_hammers.stone_reinforced_impact_hammer"
+    },
+    "minecraft:max_damage": 6539,
+    "minecraft:lore": [
+      {
+        "text": "5×5×3",
+        "color": "gray",
+        "italic": false
+      }
+    ]
+  }
+}

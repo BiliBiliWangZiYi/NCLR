@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "i b",
+    "ibb",
+    "x x"
+  ],
+  "key": {
+    "b": "dawnoftime_jp:sandstone_bricks",
+    "i": "minecraft:gold_nugget",
+    "x": "minecraft:sandstone"
+  },
+  "result": {
+    "count": 4,
+    "id": "dawnoftime_jp:persian_emblem"
+  }
+}

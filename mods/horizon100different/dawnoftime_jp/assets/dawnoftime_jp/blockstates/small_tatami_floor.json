@@ -1,0 +1,14 @@
+{
+  "variants": {
+    "axis=x": {
+      "model": "dawnoftime_jp:block/japanese/small_tatami_floor",
+      "y": 90
+    },
+    "axis=y": {
+      "model": "dawnoftime_jp:block/japanese/small_tatami_floor"
+    },
+    "axis=z": {
+      "model": "dawnoftime_jp:block/japanese/small_tatami_floor"
+    }
+  }
+}

@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    " B ",
+    "CPC",
+    " B "
+  ],
+  "key": {
+    "B": "createthrusters_bundled:blackstone_alloy",
+    "C": "minecraft:copper_ingot",
+    "P": "minecraft:piston"
+  },
+  "result": {
+    "id": "createthrusters_bundled:thruster_bearing",
+    "count": 1
+  }
+}

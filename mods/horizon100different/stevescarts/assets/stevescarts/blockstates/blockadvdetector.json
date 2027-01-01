@@ -1,0 +1,37 @@
+{
+  "variants": {
+    "shape=north_south": {
+      "model": "stevescarts:block/advanced_detector_rail"
+    },
+    "shape=east_west": {
+      "model": "stevescarts:block/advanced_detector_rail",
+      "y": 90
+    },
+    "shape=ascending_east": {
+      "model": "stevescarts:block/advanced_detector_rail",
+      "y": 90
+    },
+    "shape=ascending_west": {
+      "model": "stevescarts:block/advanced_detector_rail",
+      "y": 90
+    },
+    "shape=ascending_north": {
+      "model": "stevescarts:block/advanced_detector_rail"
+    },
+    "shape=ascending_south": {
+      "model": "stevescarts:block/advanced_detector_rail"
+    },
+    "shape=south_east": {
+      "model": "stevescarts:block/advanced_detector_rail"
+    },
+    "shape=south_west": {
+      "model": "stevescarts:block/advanced_detector_rail"
+    },
+    "shape=north_west": {
+      "model": "stevescarts:block/advanced_detector_rail"
+    },
+    "shape=north_east": {
+      "model": "stevescarts:block/advanced_detector_rail"
+    }
+  }
+}

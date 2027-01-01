@@ -1,0 +1,14 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "##",
+    "##"
+  ],
+  "key": {
+    "#": "productivetrees:rainbow_gum_log"
+  },
+  "result": {
+    "id": "productivetrees:rainbow_gum_wood",
+    "count": 3
+  }
+}

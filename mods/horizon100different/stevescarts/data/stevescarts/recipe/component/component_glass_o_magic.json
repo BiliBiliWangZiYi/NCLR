@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "group": "stevescarts",
+  "pattern": [
+    "X#X",
+    "XRX",
+    "XXX"
+  ],
+  "key": {
+    "X": "minecraft:glass_pane",
+    "#": "minecraft:fermented_spider_eye",
+    "R": "minecraft:redstone"
+  },
+  "result": {
+    "id": "stevescarts:component_glass_o_magic"
+  }
+}

@@ -1,0 +1,13 @@
+{
+  "type": "minecraft:smelting",
+  "category": "misc",
+  "ingredient": [
+    "allthemodium:vibranium_ore",
+    "allthemodium:other_vibranium_ore"
+  ],
+  "experience": 0.15,
+  "cookingtime": 200,
+  "result": {
+    "id": "allthemodium:vibranium_ingot"
+  }
+}

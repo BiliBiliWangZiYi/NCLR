@@ -1,0 +1,22 @@
+license = "LGPL-3.0-or-later"
+id = "comforts"
+name = "Comforts"
+version = "0.2.14"
+description = """Comforts' sleeping bag for Horizon: a bed-shaped block that sleeps through the night
+and never sets the player's respawn point, with upstream's server config for the time window, the
+wake-time offsets, restrictSleeping and its rest multiplier, the phantom-rest restore and the break chance. All 16 dyed
+bags are carried (3 matching wool, or dye over another bag), plus all 16 hammocks hung between a
+partnered rope-and-nail pair for a daytime sleep (matching wool, or dye over another hammock); the
+rope is waterlogged and carries upstream's own `supporting` state and models. The auto-use sleeping-bag item, the block-entity cloth model
+and a waterlogged bag/hammock are not."""
+authors = ["Illusive Soulworks", "AdLf0208"]
+# A native mod: Rust in src/, compiled by the launcher against the game build [native] pins,
+# beside data/ and assets/. The id is the resource namespace and the only identity: Cargo's
+# package name and version are not the mod's.
+api = "0.2"
+# "both" is the installation side, not the hook's: an integrated server belongs to the client
+# installation, so a LAN host or a single-player world needs both.
+side = "both"
+# The one shared value every manifest carries ("May add blocks, items, mob effects and entity
+# types"); this mod declares comforts:sleeping_bed under data/comforts/horizon/block/.
+capabilities = ["registries"]

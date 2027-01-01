@@ -1,0 +1,22 @@
+id = "accelerateddecay"
+name = "Accelerated Decay"
+version = "0.2.4"
+description = """A port of Accelerated Decay for Horizon: one real second after a player fells a log, the
+ready-to-decay leaves around it (distance 7, not persistent) are removed in one flood fill over the
+26-neighbour cube. Each leaf is destroyed as a normal block break (its loot drops, with an empty
+tool as upstream), and a waterlogged leaf leaves water behind. A leaf is left standing when the
+player who felled the log died or left before the scan ran, as upstream drops the pending scan."""
+authors = ["ErrorMikey (upstream)", "nanite (Accelerated Decay)", "AdLf0208"]
+# A native mod: Rust in src/, compiled by the launcher against the game build [native] pins.
+# The id is the resource namespace and the only identity: Cargo's package name and version are
+# not the mod's.
+api = "0.2"
+# "both" is the installation side, not the hook's: the behaviour is server-side, but an integrated
+# server belongs to the client installation, so a single-player world or a LAN host needs both.
+side = "both"
+# The one shared value every manifest carries ("May add blocks, items, mob effects and entity
+# types"). This mod registers nothing; the field is a schema requirement, not a claim.
+capabilities = ["registries"]
+license = "GPL-3.0-only"
+homepage = "https://github.com/nanite/AcceleratedDecay"
+issues = "https://github.com/ErrorMikey/AcceleratedDecay/issues"

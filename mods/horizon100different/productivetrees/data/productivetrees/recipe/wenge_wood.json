@@ -1,0 +1,14 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "##",
+    "##"
+  ],
+  "key": {
+    "#": "productivetrees:wenge_log"
+  },
+  "result": {
+    "id": "productivetrees:wenge_wood",
+    "count": 3
+  }
+}

@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "group": "balustrade_bridges",
+  "pattern": [
+    "FFF",
+    "WWW"
+  ],
+  "key": {
+    "F": "minecraft:deepslate_brick_wall",
+    "W": "minecraft:deepslate_brick_slab"
+  },
+  "result": {
+    "count": 5,
+    "id": "mcwbridges:balustrade_deepslate_bricks_bridge"
+  }
+}

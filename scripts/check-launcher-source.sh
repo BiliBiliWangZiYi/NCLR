@@ -49,6 +49,9 @@ fi
 
 if grep -Eq '^[[:space:]]*#[[:space:]]*import[[:space:]]*[<"]NCLRDownloadCenter[.]h[>"]' "$MAIN_SOURCE"; then
     test -s "$ROOT/ios/NCLRDownloadCenter.swift"
+    for unit in NCLRCommunitySession NCLRCommunityViews NCLRProjectConversation; do
+        test -s "$ROOT/ios/$unit.swift"
+    done
     test -s "$ROOT/ios/NCLRDownloadCenter.h"
     test -s "$ROOT/ios/NCLRResourceCenter-Bridging.h"
     grep -Eq '@objc\(NCLRDownloadCenterController\)' "$ROOT/ios/NCLRDownloadCenter.swift"
@@ -62,6 +65,20 @@ if grep -Eq '^[[:space:]]*#[[:space:]]*import[[:space:]]*[<"]NCLRModCommunity[.]
     test -s "$ROOT/ios/NCLRModCommunity.m"
     grep -Fq 'NCLRCommunityNavigationController' "$ROOT/ios/NCLRModCommunity.m"
     grep -Fq 'preferredScreenEdgesDeferringSystemGestures' "$ROOT/ios/NCLRModCommunity.m"
+fi
+
+if grep -Eq '^[[:space:]]*#[[:space:]]*import[[:space:]]*[<"]NCLRMultiplayerRooms[.]h[>"]' "$MAIN_SOURCE"; then
+    test -s "$ROOT/ios/NCLRMultiplayerRooms.h"
+    test -s "$ROOT/ios/NCLRMultiplayerRoomsBridge.h"
+    test -s "$ROOT/ios/NCLRMultiplayerRooms.swift"
+    grep -Eq '@objc\(NCLRMultiplayerRoomsController\)' "$ROOT/ios/NCLRMultiplayerRooms.swift"
+    grep -Fq 'NCLRRoomActivateHost' "$ROOT/ios/NCLRMultiplayerRooms.swift"
+    grep -Fq 'NCLRRoomActivateGuest' "$ROOT/ios/NCLRMultiplayerRooms.swift"
+    grep -Fq 'nclr.multiplayer.preflight' "$ROOT/ios/NCLRMultiplayerRooms.swift"
+    grep -Fq 'nclr.multiplayer.superadmin.bypass' "$ROOT/ios/NCLRMultiplayerRooms.swift"
+    grep -Fq 'HORIZON_ROOM_STATE_FILE' "$MAIN_SOURCE"
+    grep -Fq 'NCLRRoomValidateLiveMods' "$MAIN_SOURCE"
+    grep -Fq 'NCLRRoomSessionReset();' "$MAIN_SOURCE"
 fi
 
 if grep -Fq 'horizon_ios_convert_fabric_item' "$MAIN_SOURCE"; then
@@ -170,6 +187,10 @@ if [ "$COMPILE" = 1 ]; then
         fi
         if grep -Eq '^[[:space:]]*#[[:space:]]*import[[:space:]]*[<"]NCLRDownloadCenter[.]h[>"]' "$MAIN_SOURCE"; then
             grep -Eq '[[:space:]]_OBJC_CLASS_\$_NCLRDownloadCenterController$' "$OBJECT_DIR/swift-symbols.txt"
+            grep -Eq '[[:space:]]_OBJC_CLASS_\$_NCLRCommunitySession$' "$OBJECT_DIR/swift-symbols.txt"
+        fi
+        if grep -Eq '^[[:space:]]*#[[:space:]]*import[[:space:]]*[<"]NCLRMultiplayerRooms[.]h[>"]' "$MAIN_SOURCE"; then
+            grep -Eq '[[:space:]]_OBJC_CLASS_\$_NCLRMultiplayerRoomsController$' "$OBJECT_DIR/swift-symbols.txt"
         fi
     fi
     if grep -Eq '^[[:space:]]*#[[:space:]]*import[[:space:]]*[<"]NCLRModCommunity[.]h[>"]' "$MAIN_SOURCE"; then

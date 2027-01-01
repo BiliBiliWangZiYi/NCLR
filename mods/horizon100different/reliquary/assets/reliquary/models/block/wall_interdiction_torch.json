@@ -1,0 +1,6 @@
+{
+  "parent": "minecraft:block/cross",
+  "textures": {
+    "cross": "reliquary:block/wall_interdiction_torch"
+  }
+}

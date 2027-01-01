@@ -1,0 +1,15 @@
+{
+  "type": "minecraft:block",
+  "pools": [
+    {
+      "rolls": 1,
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "forbidden_arcanus:spawner_scrap"
+        }
+      ]
+    }
+  ],
+  "random_sequence": "forbidden_arcanus:blocks/additions/spawner_scrap_addition"
+}

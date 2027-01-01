@@ -1,0 +1,11 @@
+license = "MIT"
+id = "shared_soul"
+name = "Shared Soul"
+version = "1.0.0"
+description = "A cooperative survival experience where every player shares the same health, hunger, inventory, experience and fate. Survive together, or die together."
+authors = ["fenomp12"]
+api = "0.2"
+# Everything happens on the server or the world's host; joining players need nothing.
+side = "server"
+# Every native mod declares this one. Shared Soul adds no blocks, items or other content.
+capabilities = ["registries"]

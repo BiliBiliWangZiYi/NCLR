@@ -1,0 +1,10 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "ingredients": [
+    "productivetrees:wild_cherry_log"
+  ],
+  "result": {
+    "id": "productivetrees:wild_cherry_planks",
+    "count": 4
+  }
+}

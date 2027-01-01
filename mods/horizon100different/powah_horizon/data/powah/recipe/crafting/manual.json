@@ -1,0 +1,10 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "ingredients": [
+    "powah:dielectric_paste",
+    "minecraft:book"
+  ],
+  "result": {
+    "id": "powah:book"
+  }
+}

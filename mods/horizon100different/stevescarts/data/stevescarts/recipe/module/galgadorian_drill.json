@@ -1,0 +1,19 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "group": "stevescarts",
+  "pattern": [
+    "#X ",
+    "BDX",
+    "#X "
+  ],
+  "key": {
+    "D": "stevescarts:module_hardened_drill",
+    "#": "stevescarts:component_galgadorian_metal",
+    "X": "stevescarts:component_enhanced_galgadorian_metal",
+    "B": "minecraft:diamond_block"
+  },
+  "result": {
+    "id": "stevescarts:module_galgadorian_drill"
+  }
+}

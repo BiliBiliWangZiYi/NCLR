@@ -1,0 +1,7 @@
+{
+  "parent": "mcwbridges:block/tpl_bridge_rope",
+  "textures": {
+    "mat": "mcwbridges:block/mat_acacia",
+    "particle": "mcwbridges:block/mat_acacia"
+  }
+}

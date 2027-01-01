@@ -1,0 +1,39 @@
+{
+  "multipart": [
+    {
+      "when": {
+        "facing": "north"
+      },
+      "apply": {
+        "model": "refurbished_furniture:block/cherry_light_ceiling_fan"
+      }
+    },
+    {
+      "when": {
+        "facing": "east"
+      },
+      "apply": {
+        "model": "refurbished_furniture:block/cherry_light_ceiling_fan",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "facing": "south"
+      },
+      "apply": {
+        "model": "refurbished_furniture:block/cherry_light_ceiling_fan",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "facing": "west"
+      },
+      "apply": {
+        "model": "refurbished_furniture:block/cherry_light_ceiling_fan",
+        "y": 270
+      }
+    }
+  ]
+}

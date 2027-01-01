@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:block",
+  "pools": [
+    {
+      "rolls": 1,
+      "condition": {
+        "type": "minecraft:survives_explosion"
+      },
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "refurbished_furniture:mangrove_storage_cabinet"
+        }
+      ]
+    }
+  ],
+  "random_sequence": "refurbished_furniture:blocks/mangrove_storage_cabinet"
+}

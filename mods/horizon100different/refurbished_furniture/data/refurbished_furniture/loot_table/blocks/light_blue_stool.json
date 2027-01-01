@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:block",
+  "pools": [
+    {
+      "rolls": 1,
+      "condition": {
+        "type": "minecraft:survives_explosion"
+      },
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "refurbished_furniture:light_blue_stool"
+        }
+      ]
+    }
+  ],
+  "random_sequence": "refurbished_furniture:blocks/light_blue_stool"
+}

@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "equipment",
+  "pattern": [
+    "#Z#",
+    "ZXZ",
+    "#Z#"
+  ],
+  "key": {
+    "#": "cataclysm:black_steel_nugget",
+    "X": "cataclysm:black_steel_ingot",
+    "Z": "#minecraft:planks"
+  },
+  "result": {
+    "id": "cataclysm:black_steel_targe",
+    "count": 1
+  }
+}

@@ -1,0 +1,19 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "group": "stevescarts",
+  "pattern": [
+    "OOO",
+    "#X#",
+    "P P"
+  ],
+  "key": {
+    "O": "minecraft:nether_bricks",
+    "#": "minecraft:obsidian",
+    "X": "minecraft:furnace",
+    "P": "minecraft:piston"
+  },
+  "result": {
+    "id": "stevescarts:module_thermal_engine"
+  }
+}

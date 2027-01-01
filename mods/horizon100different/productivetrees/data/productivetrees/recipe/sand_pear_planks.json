@@ -1,0 +1,10 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "ingredients": [
+    "productivetrees:sand_pear_log"
+  ],
+  "result": {
+    "id": "productivetrees:sand_pear_planks",
+    "count": 4
+  }
+}

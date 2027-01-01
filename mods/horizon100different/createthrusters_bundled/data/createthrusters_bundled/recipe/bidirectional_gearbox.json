@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    " I ",
+    "IMI",
+    " I "
+  ],
+  "key": {
+    "I": "minecraft:iron_ingot",
+    "M": "createthrusters_bundled:blackstone_casing"
+  },
+  "result": {
+    "id": "createthrusters_bundled:bidirectional_gearbox",
+    "count": 1
+  }
+}

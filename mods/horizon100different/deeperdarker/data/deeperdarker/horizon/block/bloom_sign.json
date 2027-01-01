@@ -1,0 +1,7 @@
+{
+  "template": "minecraft:oak_sign",
+  "properties": {},
+  "item": true,
+  "wall_block": "deeperdarker:bloom_wall_sign",
+  "wood_type": "deeperdarker:bloom"
+}

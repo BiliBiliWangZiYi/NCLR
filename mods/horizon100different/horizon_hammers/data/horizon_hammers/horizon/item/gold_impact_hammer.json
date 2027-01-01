@@ -1,0 +1,16 @@
+{
+  "template": "minecraft:golden_pickaxe",
+  "components": {
+    "minecraft:item_name": {
+      "translate": "item.horizon_hammers.gold_impact_hammer"
+    },
+    "minecraft:max_damage": 2991,
+    "minecraft:lore": [
+      {
+        "text": "3×3×3",
+        "color": "gray",
+        "italic": false
+      }
+    ]
+  }
+}

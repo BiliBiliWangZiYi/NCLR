@@ -1,0 +1,19 @@
+{
+  "variants": {
+    "facing=south": {
+      "model": "dawnoftime_jp:block/chinese/waxed_acacia_small_shutters_closed",
+      "y": 180
+    },
+    "facing=west": {
+      "model": "dawnoftime_jp:block/chinese/waxed_acacia_small_shutters_closed",
+      "y": 270
+    },
+    "facing=north": {
+      "model": "dawnoftime_jp:block/chinese/waxed_acacia_small_shutters_closed"
+    },
+    "facing=east": {
+      "model": "dawnoftime_jp:block/chinese/waxed_acacia_small_shutters_closed",
+      "y": 90
+    }
+  }
+}

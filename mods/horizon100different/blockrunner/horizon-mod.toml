@@ -1,0 +1,14 @@
+description = "Walk faster on path blocks."
+authors = ["lavoide", "Fuzs"]
+license = "MPL-2.0"
+# blockrunner: Block Runner 8.0.4 (Fuzs) with Homestead's config: `minecraft:dirt_path` x1.35,
+# `#minecraft:stone_bricks` x1.15. A BlockPart's `block_speed_factor` on those blocks (both sides,
+# so prediction and the server agree), tuned so that walking on them is that much faster.
+id = "blockrunner"
+name = "blockrunner"
+version = "0.4.0"
+
+
+api = "0.2"
+side = "both"
+capabilities = ["registries"]

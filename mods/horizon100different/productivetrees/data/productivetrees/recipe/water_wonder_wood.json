@@ -1,0 +1,14 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "##",
+    "##"
+  ],
+  "key": {
+    "#": "productivetrees:water_wonder_log"
+  },
+  "result": {
+    "id": "productivetrees:water_wonder_wood",
+    "count": 3
+  }
+}

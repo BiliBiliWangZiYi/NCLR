@@ -1,0 +1,15 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "#  ",
+    "## ",
+    "###"
+  ],
+  "key": {
+    "#": "productivetrees:cave_dweller_planks"
+  },
+  "result": {
+    "id": "productivetrees:cave_dweller_stairs",
+    "count": 4
+  }
+}

@@ -1,0 +1,7 @@
+{
+  "parent": "dawnoftime_jp:block/general/plate_outer",
+  "textures": {
+    "top": "dawnoftime_jp:block/waxed_acacia_planks",
+    "frieze": "dawnoftime_jp:block/waxed_acacia_planks"
+  }
+}

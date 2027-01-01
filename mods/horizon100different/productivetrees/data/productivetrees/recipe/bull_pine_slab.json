@@ -1,0 +1,13 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "###"
+  ],
+  "key": {
+    "#": "productivetrees:bull_pine_planks"
+  },
+  "result": {
+    "id": "productivetrees:bull_pine_slab",
+    "count": 6
+  }
+}

@@ -1,0 +1,10 @@
+{
+  "type": "refurbished_furniture:cutting_board_slicing",
+  "ingredient": {
+    "item": "minecraft:melon"
+  },
+  "result": {
+    "count": 9,
+    "id": "minecraft:melon_slice"
+  }
+}

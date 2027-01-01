@@ -1,0 +1,9 @@
+{
+  "template": "minecraft:dirt",
+  "properties": {
+    "hardness": 0.6,
+    "explosion_resistance": 0.6,
+    "sounds": "minecraft:mycelium",
+    "map_color": 24
+  }
+}

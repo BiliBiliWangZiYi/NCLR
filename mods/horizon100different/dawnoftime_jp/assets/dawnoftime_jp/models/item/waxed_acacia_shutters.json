@@ -1,0 +1,6 @@
+{
+  "parent": "item/generated",
+  "textures": {
+    "layer0": "dawnoftime_jp:item/waxed_acacia_shutters"
+  }
+}

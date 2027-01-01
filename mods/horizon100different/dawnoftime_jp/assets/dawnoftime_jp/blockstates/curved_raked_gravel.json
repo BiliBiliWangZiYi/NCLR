@@ -1,0 +1,19 @@
+{
+  "variants": {
+    "facing=north": {
+      "model": "dawnoftime_jp:block/japanese/curved_raked_gravel"
+    },
+    "facing=east": {
+      "model": "dawnoftime_jp:block/japanese/curved_raked_gravel",
+      "y": 90
+    },
+    "facing=south": {
+      "model": "dawnoftime_jp:block/japanese/curved_raked_gravel",
+      "y": 180
+    },
+    "facing=west": {
+      "model": "dawnoftime_jp:block/japanese/curved_raked_gravel",
+      "y": 270
+    }
+  }
+}

@@ -1,0 +1,10 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "ingredients": [
+    "productivetrees:zebrano_log"
+  ],
+  "result": {
+    "id": "productivetrees:zebrano_planks",
+    "count": 4
+  }
+}

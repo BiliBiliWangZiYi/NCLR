@@ -1,0 +1,19 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "group": "stevescarts",
+  "pattern": [
+    "X#X",
+    "#R#",
+    "X#X"
+  ],
+  "key": {
+    "X": "#minecraft:stone_crafting_materials",
+    "#": "stevescarts:component_simple_pcb",
+    "R": "minecraft:redstone"
+  },
+  "result": {
+    "count": 1,
+    "id": "stevescarts:blockdistributor"
+  }
+}

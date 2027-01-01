@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "group": "botanypots:basic_pot",
+  "pattern": [
+    "M M",
+    "MPM",
+    " M "
+  ],
+  "key": {
+    "M": "minecraft:end_stone_bricks",
+    "P": "minecraft:flower_pot"
+  },
+  "result": {
+    "id": "botanypots:end_stone_bricks_botany_pot",
+    "count": 1
+  }
+}

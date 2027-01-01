@@ -1,0 +1,19 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "key": {
+    "B": "minecraft:iron_bars",
+    "C": "minecraft:chest",
+    "D": "minecraft:black_dye",
+    "G": "minecraft:light_weighted_pressure_plate"
+  },
+  "pattern": [
+    "DGD",
+    "BCB",
+    "DGD"
+  ],
+  "result": {
+    "count": 16,
+    "id": "sfm:cable"
+  }
+}

@@ -1,0 +1,53 @@
+{
+	"format_version": "1.21.11",
+	"credit": "Made with Blockbench",
+	"parent": "block/block",
+	"textures": {
+		"0": "simulatedcoasters:block/coaster_anchor/anchor_side",
+		"1": "simulatedcoasters:block/coaster_anchor/anchor_top",
+		"2": "simulatedcoasters:block/coaster_anchor/anchor_bottom",
+		"3": "simulatedcoasters:block/coaster_anchor/track_anchorpoint_nub",
+		"4": "simulatedcoasters:block/coaster_track/track_anchorpoint_girder",
+		"particle": "simulatedcoasters:block/coaster_anchor/anchor_side"
+	},
+	"elements": [
+		{
+			"from": [0, 0, 0],
+			"to": [16, 8, 16],
+			"faces": {
+				"north": {"uv": [0, 8, 16, 16], "texture": "#0", "cullface": "north"},
+				"east": {"uv": [0, 8, 16, 16], "texture": "#0", "cullface": "east"},
+				"south": {"uv": [0, 8, 16, 16], "texture": "#0", "cullface": "south"},
+				"west": {"uv": [0, 8, 16, 16], "texture": "#0", "cullface": "west"},
+				"up": {"uv": [0, 0, 16, 16], "texture": "#1"},
+				"down": {"uv": [0, 0, 16, 16], "texture": "#2", "cullface": "down"}
+			}
+		},
+		{
+			"from": [3, 12, 3],
+			"to": [13, 16, 13],
+			"rotation": {"angle": 0, "axis": "y", "origin": [10, 12, 4]},
+			"faces": {
+				"north": {"uv": [3, 11, 13, 15], "texture": "#3"},
+				"east": {"uv": [3, 11, 13, 15], "texture": "#3"},
+				"south": {"uv": [3, 11, 13, 15], "texture": "#3"},
+				"west": {"uv": [3, 11, 13, 15], "texture": "#3"},
+				"up": {"uv": [3, 0, 13, 10], "texture": "#3"},
+				"down": {"uv": [3, 0, 13, 10], "texture": "#3"}
+			}
+		},
+		{
+			"from": [4, 8, 4],
+			"to": [12, 12, 12],
+			"rotation": {"angle": 0, "axis": "y", "origin": [7, 9, 7]},
+			"faces": {
+				"north": {"uv": [0, 5, 8, 9], "texture": "#4"},
+				"east": {"uv": [0, 5, 8, 9], "texture": "#4"},
+				"south": {"uv": [0, 5, 8, 9], "texture": "#4"},
+				"west": {"uv": [0, 5, 8, 9], "texture": "#4"},
+				"up": {"uv": [8, 8, 16, 16], "texture": "#4"},
+				"down": {"uv": [8, 8, 16, 16], "texture": "#4"}
+			}
+		}
+	]
+}

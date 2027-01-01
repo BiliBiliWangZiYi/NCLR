@@ -1,0 +1,10 @@
+{
+  "type": "minecraft:smithing_transform",
+  "template": "cataclysm:cursium_upgrade_smithing_template",
+  "base": "minecraft:netherite_boots",
+  "addition": "cataclysm:cursium_ingot",
+  "result": {
+    "id": "cataclysm:cursium_boots",
+    "count": 1
+  }
+}

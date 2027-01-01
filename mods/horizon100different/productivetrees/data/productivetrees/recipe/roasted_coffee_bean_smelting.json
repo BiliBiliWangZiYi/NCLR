@@ -1,0 +1,11 @@
+{
+  "type": "minecraft:smelting",
+  "category": "food",
+  "ingredient": "productivetrees:coffee_bean",
+  "result": {
+    "id": "productivetrees:roasted_coffee_bean",
+    "count": 1
+  },
+  "experience": 0.1,
+  "cookingtime": 120
+}

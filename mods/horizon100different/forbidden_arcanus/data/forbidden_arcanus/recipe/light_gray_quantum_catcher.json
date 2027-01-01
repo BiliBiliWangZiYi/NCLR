@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "equipment",
+  "pattern": [
+    " # ",
+    "#X#",
+    " # "
+  ],
+  "key": {
+    "#": "minecraft:light_gray_dye",
+    "X": "forbidden_arcanus:quantum_catcher"
+  },
+  "result": {
+    "count": 1,
+    "id": "forbidden_arcanus:light_gray_quantum_catcher"
+  }
+}

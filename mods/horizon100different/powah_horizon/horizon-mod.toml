@@ -1,0 +1,17 @@
+# The registry's `powah` is another author's port, so this one's id is `powah_horizon`.
+# The content keeps Powah's namespace: block and item ids are the original's.
+id = "powah_horizon"
+name = "Powah! Horizon"
+version = "0.1.0"
+description = """An unofficial port of Powah! (Rearchitected) for Horizon: generators, reactor, cables, Energy and Ender Cells, Energizing Orb and wireless charging, with their screens. Can't be on together with the registry's `powah`, which owns the same ids."""
+authors = ["owmii", "Technici4n", "shartte", "SmileZ115"]
+license = "LGPL-3.0-only"
+license_url = "https://github.com/SmileZ115/powah_horizon/blob/main/LICENSE"
+credits = "Based on Powah! by owmii, Technici4n, shartte and contributors (LGPL-3.0-only). Textures by the original's artists, among them Cyn and SammySemicolon."
+homepage = "https://github.com/SmileZ115/powah_horizon"
+issues = "https://github.com/SmileZ115/powah_horizon/issues"
+api = "0.2"
+side = "both"
+capabilities = ["registries"]
+namespaces = ["powah"]
+ported_from = { id = "powah", version = "26.3.0-alpha", license = "LGPL-3.0-only", url = "https://github.com/Technici4n/Powah" }

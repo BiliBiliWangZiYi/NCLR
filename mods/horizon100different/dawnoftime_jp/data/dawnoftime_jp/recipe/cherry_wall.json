@@ -1,0 +1,14 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "MMM",
+    "MMM"
+  ],
+  "key": {
+    "M": "minecraft:cherry_planks"
+  },
+  "result": {
+    "id": "dawnoftime_jp:cherry_wall",
+    "count": 6
+  }
+}

@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "III",
+    "RGR",
+    "IBI"
+  ],
+  "key": {
+    "I": "minecraft:iron_ingot",
+    "R": "minecraft:redstone",
+    "G": "minecraft:glass_pane",
+    "B": "#minecraft:buttons"
+  },
+  "result": {
+    "id": "pipez:filter_destination_tool",
+    "count": 1
+  }
+}

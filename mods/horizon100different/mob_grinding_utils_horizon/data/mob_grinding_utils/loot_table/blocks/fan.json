@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:block",
+  "pools": [
+    {
+      "condition": {
+        "type": "minecraft:survives_explosion"
+      },
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "mob_grinding_utils:fan"
+        }
+      ],
+      "rolls": 1
+    }
+  ],
+  "random_sequence": "mob_grinding_utils:blocks/fan"
+}

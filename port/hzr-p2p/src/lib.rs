@@ -8,7 +8,10 @@ mod wire;
 use futures_util::{SinkExt, StreamExt};
 use std::{
     collections::BTreeMap,
-    sync::{Arc, OnceLock},
+    sync::{
+        atomic::{AtomicBool, Ordering},
+        Arc, OnceLock,
+    },
     time::Duration,
 };
 use tokio::{
@@ -23,8 +26,8 @@ use tokio_tungstenite::{
     MaybeTlsStream, WebSocketStream,
     tungstenite::{Message, protocol::WebSocketConfig},
 };
-pub use wire::Version;
 use wire::{Event, Failure, Ice, Id, Key, MAX, Request};
+pub use wire::{Mismatch, Version};
 type Result<T> = std::result::Result<T, &'static str>;
 const SEC: Duration = Duration::from_secs(1);
 const SIGNAL: &str = "信令服务不可用";
@@ -59,18 +62,21 @@ const SERVER: Server = Server {
     force: None,
 };
 type Ws = WebSocketStream<MaybeTlsStream<TcpStream>>;
-async fn dial(server: Server, version: &mut Version) -> Result<Ws> {
+async fn dial(server: Server, version: &mut Version, diagnostics: bool) -> Result<Ws> {
+    // Opt in on the upgrade, keeping strict legacy Host/Join bodies unchanged.
+    let query = if diagnostics { "?hmod=1" } else { "" };
     // Downgrade only before sending any room operation. Never retry Join.
     if let Some(base) = server.url.strip_suffix("/v1") {
         for wire in (2..=server.max_wire).rev() {
-            if let Ok(Ok(socket)) = timeout(SEC * 5, open(&format!("{base}/v{wire}"))).await {
+            if let Ok(Ok(socket)) = timeout(SEC * 5, open(&format!("{base}/v{wire}{query}"))).await
+            {
                 version.wire = wire;
                 return Ok(socket);
             }
         }
     }
     version.wire = 1;
-    open(server.url).await
+    open(&format!("{}{query}", server.url)).await
 }
 async fn open(url: &str) -> Result<Ws> {
     let config = WebSocketConfig::default()
@@ -104,7 +110,9 @@ fn reason(f: Failure) -> &'static str {
         Failure::Denied => "房主拒绝加入",
         Failure::Closed => "房主已离开或房间已关闭",
         Failure::Full => "房间已满",
-        Failure::Version => "游戏版本或必需模组不兼容",
+        Failure::Version => {
+            "房间未提供差异详情。请与房主核对游戏版本和双方必需的 .hmod 版本，调整后重启游戏再加入。"
+        }
         Failure::Kicked => "已被移出房间",
         Failure::Timeout => "等待确认超时",
         Failure::Busy => "信令服务繁忙",
@@ -127,6 +135,7 @@ pub struct Status {
 pub struct Room {
     commands: mpsc::Sender<Request>,
     status: watch::Receiver<Status>,
+    auto_admit: Arc<AtomicBool>,
     task: tokio::task::JoinHandle<()>,
 }
 impl Drop for Room {
@@ -145,10 +154,12 @@ impl Room {
             ..Default::default()
         });
         let mut stop = lifetime().subscribe();
+        let auto_admit = Arc::new(AtomicBool::new(false));
+        let admit = auto_admit.clone();
         let task = runtime().spawn(async move {
             let err = tokio::select! {
                 _ = stop.changed() => "应用已进入后台，请重新创建房间",
-                result = host(port, version, server, rx, &tx) => result.err().unwrap_or(SIGNAL),
+                result = host(port, version, server, rx, &tx, admit) => result.err().unwrap_or(SIGNAL),
             };
             tx.send_modify(|s| {
                 s.code = None;
@@ -160,6 +171,7 @@ impl Room {
         Self {
             commands,
             status,
+            auto_admit,
             task,
         }
     }
@@ -171,6 +183,11 @@ impl Room {
     }
     pub fn remove(&self, id: Id) -> bool {
         self.commands.try_send(Request::Remove { id }).is_ok()
+    }
+    /// Community rooms admit every signaling-verified guest automatically.
+    /// Ordinary invite-code rooms keep the host's manual approval.
+    pub fn set_auto_admit(&self, enabled: bool) {
+        self.auto_admit.store(enabled, Ordering::Relaxed);
     }
 }
 enum Update {
@@ -184,12 +201,13 @@ async fn host(
     server: Server,
     mut commands: mpsc::Receiver<Request>,
     tx: &watch::Sender<Status>,
+    auto_admit: Arc<AtomicBool>,
 ) -> Result<()> {
     if port == 0 {
         return Err(GAME);
     }
     let mut version = version;
-    let mut ws = dial(server, &mut version).await?;
+    let mut ws = dial(server, &mut version, false).await?;
     send(&mut ws, Request::Host { version }).await?;
     let mut heartbeat = tokio::time::interval(SEC * 12);
     let mut online = true;
@@ -208,7 +226,11 @@ async fn host(
         Ok(Event::Created{code})=>tx.send_modify(|s|{s.code=Some(code);s.notice=""}),
         Ok(Event::Pending{id,name})=>{
         if tx.borrow().members.len()>=7{out=Some(Request::Remove{id})}
-        else{tx.send_modify(|s|{s.members.insert(id,Player{name,state:"申请加入",connected:false});})}
+        else{
+            let admit=auto_admit.load(Ordering::Relaxed);
+            tx.send_modify(|s|{s.members.insert(id,Player{name,state:if admit{"连接中"}else{"申请加入"},connected:false});});
+            if admit{out=Some(Request::Admit{id});}
+        }
         }
         Ok(Event::Begin{id,key,challenge,extensions})=>{
             if !tx.borrow().members.get(&id).is_some_and(|p|p.state=="连接中") || active.contains_key(&id){continue}
@@ -315,14 +337,45 @@ pub struct Tunnel {
 pub fn is_code(code: &str) -> bool {
     code.len() == 6 && code.bytes().all(|b| b.is_ascii_digit())
 }
+#[derive(Debug, PartialEq, Eq)]
+pub enum JoinError {
+    Message(&'static str),
+    /// None when the service only supports the original Version refusal.
+    Incompatible(Option<Mismatch>),
+}
+
+impl From<&'static str> for JoinError {
+    fn from(message: &'static str) -> Self {
+        Self::Message(message)
+    }
+}
+
+impl JoinError {
+    pub fn summary(&self) -> &'static str {
+        match self {
+            Self::Message(message) => message,
+            Self::Incompatible(_) => reason(Failure::Version),
+        }
+    }
+}
+
 pub fn join(
     code: &str,
     name: &str,
     version: Version,
-    mut progress: impl FnMut(&str) -> bool,
+    progress: impl FnMut(&str) -> bool,
 ) -> Result<Tunnel> {
+    join_detailed(code, name, version, progress).map_err(|error| error.summary())
+}
+
+pub fn join_detailed(
+    code: &str,
+    name: &str,
+    version: Version,
+    mut progress: impl FnMut(&str) -> bool,
+) -> std::result::Result<Tunnel, JoinError> {
     if !is_code(code) {
-        return Err("请输入六位邀请码");
+        return Err("请输入六位邀请码".into());
     }
     let (status, mut rx) = watch::channel("正在查找房间");
     runtime().block_on(async {
@@ -332,7 +385,7 @@ pub fn join(
         loop {
             tokio::select! {
             r=&mut job=>return r,
-            _=tick.tick()=>if !progress(&rx.borrow_and_update()){return Err("已取消")}
+            _=tick.tick()=>if !progress(&rx.borrow_and_update()){return Err("已取消".into())}
             }
         }
     })
@@ -343,10 +396,10 @@ async fn guest(
     version: Version,
     server: Server,
     status: &watch::Sender<&'static str>,
-) -> Result<Tunnel> {
+) -> std::result::Result<Tunnel, JoinError> {
     let mut stop = lifetime().subscribe();
     let mut version = version;
-    let mut ws = dial(server, &mut version).await?;
+    let mut ws = dial(server, &mut version, true).await?;
     send(
         &mut ws,
         Request::Join {
@@ -362,8 +415,8 @@ async fn guest(
     let mut pending = None;
     let link = loop {
         tokio::select! {
-        _=stop.changed()=>return Err("应用进入后台"),
-        _=&mut deadline=>return Err("等待房主确认超时"),
+        _=stop.changed()=>return Err("应用进入后台".into()),
+        _=&mut deadline=>return Err("等待房主确认超时".into()),
         _=beat.tick()=>send(&mut ws,Request::Beat{}).await?,
         event=next(&mut ws)=>match event?{
         Event::Waiting{}=>{status.send_replace("等待房主确认");}
@@ -371,7 +424,7 @@ async fn guest(
             status.send_replace("正在协商直连路径");
             let session=direct::Session{server,id,key,challenge,extensions:extensions.unwrap_or_default(),host:false};
             tokio::select!{
-                _=stop.changed()=>return Err("应用进入后台"),
+                _=stop.changed()=>return Err("应用进入后台".into()),
                 result=session.guest(&mut ws,&mut beat)=>break result?
             }
         }
@@ -384,13 +437,17 @@ async fn guest(
         }
         Event::Answer{key,ice}=>{
         let (peer,expected,stun)=pending.take().ok_or(SIGNAL)?;
-        if key!=expected{return Err(SIGNAL)}
+        if key!=expected{return Err(SIGNAL.into())}
         let (dc,path)=peer.connect(Some(&ice),key,stun).await?;
         break direct::Link::Ice(peer,dc,ice.max,path)
         }
-        Event::End{reason:f}=>return Err(reason(f)),
+        Event::Incompatible{detail} if pending.is_none()=>{
+            return Err(JoinError::Incompatible(detail.valid().then_some(detail)));
+        }
+        Event::End{reason:Failure::Version}=>return Err(JoinError::Incompatible(None)),
+        Event::End{reason:f}=>return Err(reason(f).into()),
         Event::Beat{}=>(),
-        _=>return Err(SIGNAL)
+        _=>return Err(SIGNAL.into())
         }
         }
     };

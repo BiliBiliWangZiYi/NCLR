@@ -1,0 +1,15 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "BI",
+    "IB"
+  ],
+  "key": {
+    "B": "createthrusters_bundled:blackstone_alloy",
+    "I": "minecraft:iron_ingot"
+  },
+  "result": {
+    "id": "createthrusters_bundled:scissor_piston_link",
+    "count": 2
+  }
+}

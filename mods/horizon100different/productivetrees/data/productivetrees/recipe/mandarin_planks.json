@@ -1,0 +1,10 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "ingredients": [
+    "productivetrees:mandarin_log"
+  ],
+  "result": {
+    "id": "productivetrees:mandarin_planks",
+    "count": 4
+  }
+}

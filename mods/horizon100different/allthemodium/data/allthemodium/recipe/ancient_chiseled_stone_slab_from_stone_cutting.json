@@ -1,0 +1,8 @@
+{
+  "type": "minecraft:stonecutting",
+  "ingredient": "allthemodium:ancient_chiseled_stone_bricks",
+  "result": {
+    "id": "allthemodium:ancient_chiseled_stone_brick_slabs",
+    "count": 2
+  }
+}

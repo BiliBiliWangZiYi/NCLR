@@ -1,0 +1,13 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "###"
+  ],
+  "key": {
+    "#": "productivetrees:night_fuchsia_planks"
+  },
+  "result": {
+    "id": "productivetrees:night_fuchsia_slab",
+    "count": 6
+  }
+}

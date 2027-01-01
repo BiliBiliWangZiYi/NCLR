@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "CCC",
+    "CBC",
+    "XXX"
+  ],
+  "key": {
+    "C": "minecraft:copper_ingot",
+    "B": "minecraft:bucket",
+    "X": "productivemetalworks:fire_brick"
+  },
+  "result": {
+    "id": "productivemetalworks:liquid_heating_coil"
+  }
+}

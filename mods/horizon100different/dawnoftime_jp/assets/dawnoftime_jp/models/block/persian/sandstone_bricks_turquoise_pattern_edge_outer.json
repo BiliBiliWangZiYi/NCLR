@@ -1,0 +1,7 @@
+{
+  "parent": "dawnoftime_jp:block/general/small_plate_outer",
+  "textures": {
+    "top": "dawnoftime_jp:block/sandstone_bricks_turquoise_pattern",
+    "frieze": "dawnoftime_jp:block/sandstone_bricks_turquoise_pattern"
+  }
+}

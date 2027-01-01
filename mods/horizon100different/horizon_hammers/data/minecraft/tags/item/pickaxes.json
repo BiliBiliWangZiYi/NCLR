@@ -1,0 +1,29 @@
+{
+  "values": [
+    "horizon_hammers:stone_hammer",
+    "horizon_hammers:stone_impact_hammer",
+    "horizon_hammers:stone_reinforced_hammer",
+    "horizon_hammers:stone_reinforced_impact_hammer",
+    "horizon_hammers:stone_destructor_hammer",
+    "horizon_hammers:iron_hammer",
+    "horizon_hammers:iron_impact_hammer",
+    "horizon_hammers:iron_reinforced_hammer",
+    "horizon_hammers:iron_reinforced_impact_hammer",
+    "horizon_hammers:iron_destructor_hammer",
+    "horizon_hammers:gold_hammer",
+    "horizon_hammers:gold_impact_hammer",
+    "horizon_hammers:gold_reinforced_hammer",
+    "horizon_hammers:gold_reinforced_impact_hammer",
+    "horizon_hammers:gold_destructor_hammer",
+    "horizon_hammers:diamond_hammer",
+    "horizon_hammers:diamond_impact_hammer",
+    "horizon_hammers:diamond_reinforced_hammer",
+    "horizon_hammers:diamond_reinforced_impact_hammer",
+    "horizon_hammers:diamond_destructor_hammer",
+    "horizon_hammers:netherite_hammer",
+    "horizon_hammers:netherite_impact_hammer",
+    "horizon_hammers:netherite_reinforced_hammer",
+    "horizon_hammers:netherite_reinforced_impact_hammer",
+    "horizon_hammers:netherite_destructor_hammer"
+  ]
+}

@@ -1,0 +1,15 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "#  ",
+    "## ",
+    "###"
+  ],
+  "key": {
+    "#": "productivetrees:blackthorn_planks"
+  },
+  "result": {
+    "id": "productivetrees:blackthorn_stairs",
+    "count": 4
+  }
+}

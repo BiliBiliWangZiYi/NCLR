@@ -1,0 +1,15 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "#  ",
+    "## ",
+    "###"
+  ],
+  "key": {
+    "#": "productivetrees:foggy_blast_planks"
+  },
+  "result": {
+    "id": "productivetrees:foggy_blast_stairs",
+    "count": 4
+  }
+}

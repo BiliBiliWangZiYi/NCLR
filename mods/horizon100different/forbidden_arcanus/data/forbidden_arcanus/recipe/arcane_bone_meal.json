@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    " # ",
+    "#X#",
+    " # "
+  ],
+  "key": {
+    "#": "minecraft:bone_meal",
+    "X": "forbidden_arcanus:arcane_crystal_dust"
+  },
+  "result": {
+    "count": 4,
+    "id": "forbidden_arcanus:arcane_bone_meal"
+  }
+}

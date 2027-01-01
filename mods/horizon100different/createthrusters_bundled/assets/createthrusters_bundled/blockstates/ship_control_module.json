@@ -1,0 +1,7 @@
+{
+  "variants": {
+    "": {
+      "model": "createthrusters_bundled:block/ship_control_module"
+    }
+  }
+}

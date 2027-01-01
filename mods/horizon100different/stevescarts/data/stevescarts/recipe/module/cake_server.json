@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "group": "stevescarts",
+  "pattern": [
+    " C ",
+    "XXX",
+    " # "
+  ],
+  "key": {
+    "X": "#minecraft:wooden_slabs",
+    "C": "minecraft:cake",
+    "#": "stevescarts:component_simple_pcb"
+  },
+  "result": {
+    "id": "stevescarts:module_cake_server"
+  }
+}

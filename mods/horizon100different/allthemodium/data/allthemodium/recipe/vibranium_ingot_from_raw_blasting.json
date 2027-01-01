@@ -1,0 +1,10 @@
+{
+  "type": "minecraft:blasting",
+  "category": "misc",
+  "ingredient": "allthemodium:raw_vibranium",
+  "experience": 0.15,
+  "cookingtime": 100,
+  "result": {
+    "id": "allthemodium:vibranium_ingot"
+  }
+}

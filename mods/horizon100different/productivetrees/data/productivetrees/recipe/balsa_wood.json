@@ -1,0 +1,14 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "##",
+    "##"
+  ],
+  "key": {
+    "#": "productivetrees:balsa_log"
+  },
+  "result": {
+    "id": "productivetrees:balsa_wood",
+    "count": 3
+  }
+}

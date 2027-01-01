@@ -1,0 +1,15 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "#  ",
+    "## ",
+    "###"
+  ],
+  "key": {
+    "#": "productivetrees:granny_smith_apple_planks"
+  },
+  "result": {
+    "id": "productivetrees:granny_smith_apple_stairs",
+    "count": 4
+  }
+}
