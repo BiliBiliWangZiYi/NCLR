@@ -87,6 +87,19 @@ private final class Mock: URLProtocol {
 }
 
 @main struct CommunityTests {
+    @MainActor static func checkSignedOutRooms(_ session: NCLRCommunitySession) async throws {
+        do { _ = try await session.verifyRoomAccount(); fatalError() }
+        catch CommunityError.expired {}
+        let operations = ["join", "close", "lobby", "chat", "ready", "kick", "leave", "launch"]
+        for (method, path) in [("GET", "rooms"), ("POST", "rooms")] + operations.map({ ("POST", "rooms/12345678/" + $0) }) {
+            let key = method + " v1/launcher/" + path
+            let before = Mock.calls(key).count
+            do { _ = try await session.roomRequest(path, for: session.generation, method: method); fatalError() }
+            catch CommunityError.expired {}
+            precondition(Mock.calls(key).count == before)
+        }
+    }
+
     @MainActor static func main() async throws {
         let vault = MemoryVault()
         let configuration = URLSessionConfiguration.ephemeral
@@ -97,6 +110,7 @@ private final class Mock: URLProtocol {
         let login = "POST auth/login", refresh = "POST auth/refresh"
         let me = "GET auth/session", publicPath = "GET v1/users/alice"
         session.select("game-key-A")
+        try await checkSignedOutRooms(session)
         Mock.enqueue(login, .init(200, pair))
         try await session.login(username: " alice ", password: "mockPassword")
         let sent = Mock.calls(login)[0].2
@@ -251,5 +265,52 @@ private final class Mock: URLProtocol {
         _ = try? await session.syncProfile()
         precondition(session.user == nil && session.authMessage != nil && vault.values.isEmpty)
         print("PASS logout while rotating, player change during login, locked Keychain and revoked refresh")
+
+        try await checkSignedOutRooms(session)
+        var fresh = pair
+        fresh["expiresIn"] = 900
+        Mock.enqueue(login, .init(200, fresh))
+        try await session.login(username: "alice", password: "mock")
+        session.select("game-key-B")
+        try await checkSignedOutRooms(session)
+        session.select("other")
+        precondition(session.user?.username == "alice")
+        let rooms = "GET v1/launcher/rooms"
+        Mock.enqueue(me, .init(0))
+        do { _ = try await session.verifyRoomAccount(); fatalError() } catch CommunityError.offline {}
+        precondition(session.user != nil && Mock.calls(rooms).isEmpty)
+        Mock.enqueue(me, .init(200, ["user": ["username": "bob"]]))
+        do { _ = try await session.verifyRoomAccount(); fatalError() } catch CommunityError.invalid {}
+        Mock.enqueue(me, .init(200, ["user": user]))
+        let owner = try await session.verifyRoomAccount()
+        Mock.enqueue(rooms, .init(200, ["items": []]))
+        _ = try await session.roomRequest("rooms", for: owner)
+        precondition(Mock.calls(rooms).last?.1 == "Bearer first")
+
+        // Even returning to the same username cannot revive a previous dialog or a late request.
+        Mock.enqueue(rooms, .init(200, ["items": [["id": "12345678"]]], delay: 0.12))
+        let pendingRooms = Task { try await session.roomRequest("rooms", for: owner) }
+        for _ in 0..<100 where Mock.calls(rooms).count < 2 { try await Task.sleep(nanoseconds: 5_000_000) }
+        precondition(Mock.calls(rooms).count == 2)
+        session.select("game-key-B")
+        session.select("other")
+        do { _ = try await pendingRooms.value; fatalError() } catch CommunityError.changed {}
+        do { _ = try await session.roomRequest("rooms", for: owner, method: "POST"); fatalError() }
+        catch CommunityError.changed {}
+        precondition(Mock.calls("POST v1/launcher/rooms").isEmpty)
+        Mock.enqueue(me, .init(200, ["user": user]))
+        let current = try await session.verifyRoomAccount()
+        Mock.enqueue(rooms, .init(401))
+        Mock.enqueue(refresh, .init(401))
+        do { _ = try await session.roomRequest("rooms", for: current); fatalError() }
+        catch CommunityError.http(401, _) {}
+        precondition(session.user == nil && session.authMessage != nil)
+        try await checkSignedOutRooms(session)
+        Mock.enqueue(login, .init(200, fresh))
+        try await session.login(username: "alice", password: "mock")
+        Mock.enqueue("POST auth/logout", .init(204))
+        try session.logout()
+        try await checkSignedOutRooms(session)
+        print("PASS 10 signed-out room operations, cached identity, offline retry, stale responses, revocation and logout")
     }
 }

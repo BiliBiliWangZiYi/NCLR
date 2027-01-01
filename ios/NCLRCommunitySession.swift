@@ -595,11 +595,23 @@ final class NCLRCommunitySession: NSObject, ObservableObject {
         try save(pair)
     }
 
-    // Community rooms are live and short-lived: never serve them from the
-    // public catalogue cache, and always authenticate with the player's
-    // community account.
-    func roomRequest(_ path: String, method: String = "GET", body: CommunityJSON? = nil) async throws -> CommunityJSON {
+    // A player slot may have a cached profile long after its session was revoked.
+    // Only expose the rooms UI after the server confirms this exact account.
+    func verifyRoomAccount() async throws -> UUID {
+        guard user != nil, credentials != nil else { throw CommunityError.expired }
+        if unavailable { throw CommunityError.offline }
+        let owner = generation
+        try await syncProfile()
+        try check(owner)
+        return owner
+    }
+
+    // Bind queued actions to the account that opened the UI. Never serve rooms
+    // from the catalogue cache or retry an old action as the next player.
+    func roomRequest(_ path: String, for owner: UUID, method: String = "GET",
+                     body: CommunityJSON? = nil) async throws -> CommunityJSON {
         guard user != nil else { throw CommunityError.expired }
+        try check(owner)
         if unavailable { throw CommunityError.offline }
         return try await authorized("v1/launcher/" + path, method: method, body: body)
     }

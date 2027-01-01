@@ -267,6 +267,7 @@ private extension RoomRequiredMod {
 
 @MainActor
 private final class MultiplayerRoomsModel: ObservableObject {
+    let generation: UUID
     let snapshot: RoomLocalSnapshot
     let launchHandler: () -> Void
     @Published private(set) var rooms: [CommunityRoom] = []
@@ -290,7 +291,8 @@ private final class MultiplayerRoomsModel: ObservableObject {
     private var requestID = 0
     private var listRequest = 0
 
-    init(snapshot: RoomLocalSnapshot, launchHandler: @escaping () -> Void) {
+    init(generation: UUID, snapshot: RoomLocalSnapshot, launchHandler: @escaping () -> Void) {
+        self.generation = generation
         self.snapshot = snapshot
         self.launchHandler = launchHandler
         active = RoomActiveContext(NCLRRoomActiveContext())
@@ -318,28 +320,15 @@ private final class MultiplayerRoomsModel: ObservableObject {
         active = next
     }
 
-    func activate(_ session: NCLRCommunitySession) async {
-        refreshActive()
-        if let current = active, current.accountOwner != session.user?.username {
-            NCLRRoomSessionReset()
-            refreshActive()
-        }
-        guard session.user != nil else { rooms = []; return }
-        let generation = session.generation
-        try? await session.syncProfile()
-        guard generation == session.generation, !Task.isCancelled else { return }
-        if active == nil { await loadRooms(session) }
-    }
-
     func loadRooms(_ session: NCLRCommunitySession) async {
-        guard session.user != nil, active == nil else { return }
+        guard generation == session.generation, session.user != nil, active == nil else { return }
         listRequest += 1
         let issued = listRequest
         loading = true
         error = nil
         defer { if issued == listRequest { loading = false } }
         do {
-            let json = try await session.roomRequest("rooms")
+            let json = try await session.roomRequest("rooms", for: generation)
             guard issued == listRequest, active == nil else { return }
             guard let rows = json["items"] as? [CommunityJSON] else { throw CommunityError.invalid }
             let parsed = rows.compactMap { CommunityRoom($0) }
@@ -355,7 +344,7 @@ private final class MultiplayerRoomsModel: ObservableObject {
     }
 
     func createRoom(world: String, password: String, session: NCLRCommunitySession) async throws -> CommunityRoom {
-        guard let user = session.user, active == nil else { throw CommunityError.changed }
+        guard generation == session.generation, let user = session.user, active == nil else { throw CommunityError.changed }
         let mods = snapshot.mods.filter { $0.enabled && $0.side != "client" }
         guard mods.count <= 1024 else { throw RoomLocalError("双端和服务端模组总数不能超过 1024 个。") }
         if let bad = mods.first(where: { $0.versionMismatch || !$0.loadFailure.isEmpty || $0.version.isEmpty }) {
@@ -366,14 +355,14 @@ private final class MultiplayerRoomsModel: ObservableObject {
         }]
         if !password.isEmpty { body["password"] = password }
         if !snapshot.gameVersion.isEmpty { body["gameVersion"] = snapshot.gameVersion }
-        let json = try await session.roomRequest("rooms", method: "POST", body: body)
+        let json = try await session.roomRequest("rooms", for: generation, method: "POST", body: body)
         guard let raw = json["room"] as? CommunityJSON, let room = CommunityRoom(raw),
               let token = json["roomToken"] as? String, let seat = json["seat"] as? String else {
             throw CommunityError.invalid
         }
         guard NCLRRoomActivateHost(room.id, token, seat, world, snapshot.instanceID,
                                   snapshot.gameHome, snapshot.gameVersion, user.username) else {
-            _ = try? await session.roomRequest("rooms/\(room.id)/close", method: "POST")
+            _ = try? await session.roomRequest("rooms/\(room.id)/close", for: generation, method: "POST")
             throw RoomLocalError("无法保存房间信息，请检查存档名称后重试。")
         }
         refreshActive()
@@ -382,16 +371,16 @@ private final class MultiplayerRoomsModel: ObservableObject {
     }
 
     func join(_ room: CommunityRoom, password: String, session: NCLRCommunitySession) async throws {
-        guard let user = session.user, active == nil else { throw CommunityError.changed }
+        guard generation == session.generation, let user = session.user, active == nil else { throw CommunityError.changed }
         var body: CommunityJSON = ["lobby": true]
         if !password.isEmpty { body["password"] = password }
-        let json = try await session.roomRequest("rooms/\(room.id)/join", method: "POST", body: body)
+        let json = try await session.roomRequest("rooms/\(room.id)/join", for: generation, method: "POST", body: body)
         guard let seat = json["seat"] as? String else { throw CommunityError.invalid }
         guard let raw = json["room"] as? CommunityJSON, let joined = CommunityRoom(raw), joined.id == room.id,
               NCLRRoomActivateGuest(joined.id, seat, "", "", joined.launchHostName, snapshot.instanceID,
                                     snapshot.gameHome, snapshot.gameVersion, user.username,
                                     joined.requiredMods.map(\.json)) else {
-            _ = try? await session.roomRequest("rooms/\(room.id)/leave", method: "POST", body: ["seat": seat])
+            _ = try? await session.roomRequest("rooms/\(room.id)/leave", for: generation, method: "POST", body: ["seat": seat])
             throw RoomLocalError("无法保存成员信息，请检查实例和模组后重试。")
         }
         refreshActive()
@@ -409,7 +398,7 @@ private final class MultiplayerRoomsModel: ObservableObject {
 
     func poll(_ session: NCLRCommunitySession) async {
         guard let context = active, session.user?.username == context.accountOwner else { return }
-        while !Task.isCancelled && active?.seat == context.seat {
+        while !Task.isCancelled && generation == session.generation && active?.seat == context.seat {
             if !busy { await sync(session, context) }
             do { try await Task.sleep(nanoseconds: 2_500_000_000) } catch { return }
         }
@@ -421,7 +410,7 @@ private final class MultiplayerRoomsModel: ObservableObject {
         var body: CommunityJSON = ["seat": context.seat, "after": messages.last?.id ?? 0]
         if !revision.isEmpty { body["knownMods"] = revision }
         do {
-            let json = try await session.roomRequest("rooms/\(context.roomID)/lobby", method: "POST", body: body)
+            let json = try await session.roomRequest("rooms/\(context.roomID)/lobby", for: generation, method: "POST", body: body)
             guard issued == requestID, !Task.isCancelled, active?.seat == context.seat else { return }
             guard let raw = json["room"] as? CommunityJSON, let hash = json["modRevision"] as? String,
                   let people = json["members"] as? [CommunityJSON],
@@ -450,14 +439,14 @@ private final class MultiplayerRoomsModel: ObservableObject {
 
     @discardableResult
     func action(_ path: String, _ data: CommunityJSON = [:], session: NCLRCommunitySession) async -> Bool {
-        guard let context = active, !busy, session.user?.username == context.accountOwner else { return false }
+        guard generation == session.generation, let context = active, !busy, session.user?.username == context.accountOwner else { return false }
         busy = true
         requestID += 1
         defer { busy = false }
         do {
             var body = data
             body["seat"] = context.seat
-            _ = try await session.roomRequest("rooms/\(context.roomID)/\(path)", method: "POST", body: body)
+            _ = try await session.roomRequest("rooms/\(context.roomID)/\(path)", for: generation, method: "POST", body: body)
             guard active?.seat == context.seat else { return false }
             if path == "leave" {
                 ended(context, context.role == "host" ? "房间已解散。" : "已退出房间，名额已释放。", session)
@@ -476,7 +465,7 @@ private final class MultiplayerRoomsModel: ObservableObject {
 
     func closeRoom(_ id: String, session: NCLRCommunitySession) async {
         do {
-            _ = try await session.roomRequest("rooms/\(id)/close", method: "POST")
+            _ = try await session.roomRequest("rooms/\(id)/close", for: generation, method: "POST")
             notice = "房间 #\(id) 已关闭。"
             await loadRooms(session)
         } catch {
@@ -488,7 +477,8 @@ private final class MultiplayerRoomsModel: ObservableObject {
 @MainActor
 @objc(NCLRMultiplayerRoomsController)
 final class NCLRMultiplayerRoomsController: UIViewController {
-    private let model: MultiplayerRoomsModel
+    private let snapshot: RoomLocalSnapshot
+    private let launchHandler: () -> Void
     private let palette: NCLRAccountPalette
 
     @objc(verifyLaunch:)
@@ -499,9 +489,10 @@ final class NCLRMultiplayerRoomsController: UIViewController {
             completion("请先重新登录房间绑定的社区账号。")
             return
         }
+        let generation = session.generation
         Task {
             do {
-                let json = try await session.roomRequest("rooms/\(current.roomID)/launch",
+                let json = try await session.roomRequest("rooms/\(current.roomID)/launch", for: generation,
                                                          method: "POST", body: ["seat": current.seat])
                 guard RoomActiveContext(NCLRRoomActiveContext())?.seat == current.seat,
                       let raw = json["room"] as? CommunityJSON, let room = CommunityRoom(raw),
@@ -532,10 +523,11 @@ final class NCLRMultiplayerRoomsController: UIViewController {
         guard let current = RoomActiveContext(NCLRRoomActiveContext()) else { return }
         let session = NCLRCommunitySession.shared
         guard current.accountOwner == session.user?.username else { NCLRRoomSessionReset(); return }
+        let generation = session.generation
         Task {
             // If the network is unavailable, keep the lobby so the user can retry.
             do {
-                _ = try await session.roomRequest("rooms/\(current.roomID)/leave",
+                _ = try await session.roomRequest("rooms/\(current.roomID)/leave", for: generation,
                                                   method: "POST", body: ["seat": current.seat])
             } catch { if !lostRoom(error) { return } }
             if RoomActiveContext(NCLRRoomActiveContext())?.seat == current.seat { NCLRRoomSessionReset() }
@@ -557,9 +549,9 @@ final class NCLRMultiplayerRoomsController: UIViewController {
                 versionMismatch: (raw["versionMismatch"] as? NSNumber)?.boolValue == true,
                 loadFailure: raw["loadFailure"] as? String ?? "")
         }
-        let snapshot = RoomLocalSnapshot(gameHome: gameHome, instanceID: instanceID,
-                                         instanceName: instanceName, gameVersion: gameVersion, mods: local)
-        model = MultiplayerRoomsModel(snapshot: snapshot, launchHandler: launchHandler)
+        snapshot = RoomLocalSnapshot(gameHome: gameHome, instanceID: instanceID,
+                                     instanceName: instanceName, gameVersion: gameVersion, mods: local)
+        self.launchHandler = launchHandler
         self.palette = palette
         super.init(nibName: nil, bundle: nil)
     }
@@ -570,7 +562,8 @@ final class NCLRMultiplayerRoomsController: UIViewController {
     override func viewDidLoad() {
         super.viewDidLoad()
         view.backgroundColor = palette.canvasColor
-        let hosting = UIHostingController(rootView: NCLRMultiplayerRoomsView(model: model, palette: palette))
+        let hosting = UIHostingController(rootView: NCLRMultiplayerRoomsView(
+            snapshot: snapshot, launchHandler: launchHandler, palette: palette))
         hosting.view.backgroundColor = palette.canvasColor
         addChild(hosting)
         hosting.view.translatesAutoresizingMaskIntoConstraints = false
@@ -589,29 +582,118 @@ final class NCLRMultiplayerRoomsController: UIViewController {
 }
 
 private struct NCLRMultiplayerRoomsView: View {
-    @ObservedObject var model: MultiplayerRoomsModel
-    @ObservedObject private var session = NCLRCommunitySession.shared
+    let snapshot: RoomLocalSnapshot
+    let launchHandler: () -> Void
     let palette: NCLRAccountPalette
+    @ObservedObject private var session = NCLRCommunitySession.shared
     @State private var showLogin = false
-    @State private var showCreate = false
-    @State private var joinTarget: CommunityRoom?
-    @Environment(\.scenePhase) private var phase
+    @State private var model: MultiplayerRoomsModel?
+    @State private var verificationError: String?
+    @State private var attempt: UUID? = UIApplication.shared.applicationState == .background ? nil : UUID()
 
     var body: some View {
         ZStack {
             palette.canvas.ignoresSafeArea()
             if session.user == nil {
-                loginGate
-            } else if let active = model.active, active.accountOwner == session.user?.username {
-                RoomLobby(model: model, session: session, active: active, palette: palette).id(active.seat)
+                GeometryReader { bounds in
+                    ScrollView(showsIndicators: false) {
+                        loginGate(compact: bounds.size.height < 420)
+                            .frame(maxWidth: .infinity, minHeight: bounds.size.height)
+                    }
+                }
+            } else if let model, model.generation == session.generation {
+                // Keep sheets, passwords, chat and account-specific state inside this identity.
+                RoomContent(model: model, session: session, palette: palette).id(model.generation)
+            } else if let verificationError {
+                VStack(spacing: 14) {
+                    Text("暂时无法验证社区登录状态").font(.headline)
+                    Text(verificationError).font(.callout).foregroundStyle(palette.secondary)
+                    Button("重新验证") { attempt = UUID() }
+                        .communityButton(palette, prominent: true)
+                }
+                .multilineTextAlignment(.center).padding(20)
+                .accessibilityIdentifier("nclr.multiplayer.retry")
             } else {
-                roomList
+                ProgressView("正在验证社区登录状态…")
+                    .accessibilityIdentifier("nclr.multiplayer.verifying")
             }
         }
         .tint(palette.accent)
         .foregroundStyle(palette.foreground)
         .sheet(isPresented: $showLogin) {
             CommunityLoginView(palette: palette)
+        }
+        .onChange(of: session.generation) { _ in showLogin = false }
+        // UIKit hosts this page. Remove the lobby and stop polling in the background.
+        .onReceive(NotificationCenter.default.publisher(for: UIApplication.didEnterBackgroundNotification)) { _ in
+            model = nil
+            attempt = nil
+        }
+        .onReceive(NotificationCenter.default.publisher(for: UIApplication.willEnterForegroundNotification)) { _ in
+            attempt = UUID()
+        }
+        .task(id: [session.generation, attempt]) {
+            model = nil
+            verificationError = nil
+            if let active = RoomActiveContext(NCLRRoomActiveContext()), active.accountOwner != session.user?.username {
+                NCLRRoomSessionReset()
+            }
+            guard session.user != nil, attempt != nil, !Task.isCancelled else { return }
+            let owner = session.generation
+            do {
+                let verified = try await session.verifyRoomAccount()
+                guard !Task.isCancelled, attempt != nil, verified == session.generation else { return }
+                let rooms = MultiplayerRoomsModel(generation: verified, snapshot: snapshot, launchHandler: launchHandler)
+                model = rooms
+                if rooms.active == nil { await rooms.loadRooms(session) }
+            } catch {
+                guard !Task.isCancelled, owner == session.generation else { return }
+                verificationError = error.localizedDescription
+            }
+        }
+    }
+
+    private func loginGate(compact: Bool) -> some View {
+        VStack(spacing: compact ? 10 : 18) {
+            Image(systemName: "person.2.fill")
+                .font(.system(size: compact ? 32 : 46, weight: .semibold))
+                .foregroundStyle(palette.accent)
+                .frame(width: compact ? 64 : 92, height: compact ? 64 : 92)
+                .background(palette.accent.opacity(0.12), in: RoundedRectangle(cornerRadius: compact ? 18 : 27, style: .continuous))
+            Text("联机需要登录 NCLR 社区")
+                .font(.title2.weight(.bold))
+            Text("登录后即可查看、创建和加入房间。\n社区账号与游戏账号相互独立。")
+                .font(.callout).foregroundStyle(palette.secondary)
+            Button("登录 NCLR 社区") { showLogin = true }
+                .communityButton(palette, prominent: true)
+                .accessibilityIdentifier("nclr.multiplayer.login")
+            if let message = session.authMessage {
+                Text(message).font(.footnote).foregroundStyle(.orange)
+            }
+            if session.offline {
+                Label("当前网络离线，请联网后登录社区。", systemImage: "wifi.slash")
+                    .font(.footnote).foregroundStyle(palette.secondary)
+            }
+        }
+        .multilineTextAlignment(.center)
+        .padding(compact ? 14 : 28).frame(maxWidth: 660).accessibilityIdentifier("nclr.multiplayer.gate")
+    }
+}
+
+private struct RoomContent: View {
+    @ObservedObject var model: MultiplayerRoomsModel
+    @ObservedObject var session: NCLRCommunitySession
+    let palette: NCLRAccountPalette
+    @State private var showCreate = false
+    @State private var joinTarget: CommunityRoom?
+
+    var body: some View {
+        Group {
+            if let active = model.active {
+                RoomLobby(model: model, session: session, active: active, palette: palette).id(active.seat)
+            } else {
+                roomList
+            }
         }
         .sheet(isPresented: $showCreate) {
             RoomCreateSheet(model: model, session: session, palette: palette)
@@ -623,39 +705,6 @@ private struct NCLRMultiplayerRoomsView: View {
                                            set: { if !$0 { model.error = nil } })) {
             Button("好", role: .cancel) {}
         } message: { Text(model.error ?? "") }
-        .task(id: session.generation) {
-            await model.activate(session)
-        }
-        .onChange(of: phase) { newPhase in
-            guard newPhase == .active, session.user != nil else { return }
-            Task { await model.activate(session) }
-        }
-    }
-
-    private var loginGate: some View {
-        VStack(spacing: 18) {
-            Image(systemName: "person.2.fill")
-                .font(.system(size: 46, weight: .semibold))
-                .foregroundStyle(palette.accent)
-                .frame(width: 92, height: 92)
-                .background(palette.accent.opacity(0.12), in: RoundedRectangle(cornerRadius: 27, style: .continuous))
-            Text("登录社区账号后使用联机房间")
-                .font(.title2.weight(.bold))
-            Text("联机房间绑定 NCLR 社区账号。登录后才能查看房间、创建房间和加入房间；游戏账号不会被更改。")
-                .font(.callout).foregroundStyle(palette.secondary)
-                .multilineTextAlignment(.center).frame(maxWidth: 520)
-            Button("登录 NCLR 社区") { showLogin = true }
-                .communityButton(palette, prominent: true)
-                .accessibilityIdentifier("nclr.multiplayer.login")
-            if let message = session.authMessage {
-                Text(message).font(.footnote).foregroundStyle(.orange)
-            }
-            if session.offline {
-                Label("当前网络离线，登录后恢复连接才能加载房间。", systemImage: "wifi.slash")
-                    .font(.footnote).foregroundStyle(palette.secondary)
-            }
-        }
-        .padding(28).frame(maxWidth: 660).accessibilityIdentifier("nclr.multiplayer.gate")
     }
 
     private var roomList: some View {
@@ -828,7 +877,6 @@ private struct RoomLobby: View {
     @ObservedObject var session: NCLRCommunitySession
     let active: RoomActiveContext
     let palette: NCLRAccountPalette
-    @State private var foreground = UIApplication.shared.applicationState != .background
     @State private var draft = ""
     @State private var tab = 0
     @State private var target: LobbyMember?
@@ -881,17 +929,7 @@ private struct RoomLobby: View {
             .padding(.horizontal, compact ? 12 : 22).padding(.vertical, short ? 6 : 18)
             .frame(maxWidth: 1100).frame(maxWidth: .infinity, maxHeight: .infinity)
         }
-        // The launcher embeds SwiftUI in UIKit. Follow the app lifecycle
-        // even when the hosting controller has no SwiftUI Scene owner.
-        .onReceive(NotificationCenter.default.publisher(for: UIApplication.didEnterBackgroundNotification)) { _ in
-            foreground = false
-        }
-        .onReceive(NotificationCenter.default.publisher(for: UIApplication.willEnterForegroundNotification)) { _ in
-            foreground = true
-        }
-        .task(id: foreground) {
-            if foreground { await model.poll(session) }
-        }
+        .task { await model.poll(session) }
         .alert("移出房间？", isPresented: Binding(get: { target != nil }, set: { if !$0 { target = nil } }),
                presenting: target) { person in
             Button("取消", role: .cancel) {}
