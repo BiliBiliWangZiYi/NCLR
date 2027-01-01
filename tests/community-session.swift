@@ -161,7 +161,7 @@ private final class Mock: URLProtocol {
         do { _ = try await session.verifyRoomAccount(); fatalError() }
         catch CommunityError.expired {}
         let operations = ["join", "close", "lobby", "chat", "ready", "kick", "leave", "launch"]
-        for (method, path) in [("GET", "rooms"), ("POST", "rooms")] + operations.map({ ("POST", "rooms/12345678/" + $0) }) {
+        for (method, path) in [("GET", "rooms"), ("GET", "rooms/12345678"), ("POST", "rooms")] + operations.map({ ("POST", "rooms/12345678/" + $0) }) {
             let key = method + " v1/launcher/" + path
             let before = Mock.calls(key).count
             do { _ = try await session.roomRequest(path, for: session.generation, method: method); fatalError() }
@@ -425,6 +425,6 @@ private final class Mock: URLProtocol {
         Mock.enqueue("POST auth/logout", .init(204))
         try session.logout()
         try await checkSignedOutRooms(session)
-        print("PASS 10 signed-out room operations, cached identity, offline retry, stale responses, revocation and logout")
+        print("PASS 11 signed-out room operations, cached identity, offline retry, stale responses, revocation and logout")
     }
 }

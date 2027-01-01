@@ -27,6 +27,7 @@ struct CommunityRoom: Identifiable, Equatable {
     let gameVersion: String?
     let status: String
     let passwordProtected: Bool
+    let hidden: Bool
     let capacity: Int
     let memberCount: Int
     let requiredMods: [RoomRequiredMod]
@@ -59,6 +60,7 @@ struct CommunityRoom: Identifiable, Equatable {
             requiredMods = mods.compactMap(RoomRequiredMod.init)
             guard requiredMods.count == mods.count else { return nil }
         }
+        hidden = (raw["hidden"] as? NSNumber)?.boolValue == true
         hasLobby = (raw["lobby"] as? NSNumber)?.boolValue == true
         isHost = (raw["isHost"] as? NSNumber)?.boolValue == true
         joined = (raw["joined"] as? NSNumber)?.boolValue == true
@@ -272,6 +274,7 @@ private final class MultiplayerRoomsModel: ObservableObject {
     let launchHandler: () -> Void
     @Published private(set) var rooms: [CommunityRoom] = []
     @Published private(set) var loading = false
+    @Published private(set) var lookupID: String?
     @Published private(set) var active: RoomActiveContext?
     @Published private(set) var lobby: CommunityRoom? {
         didSet {
@@ -310,6 +313,7 @@ private final class MultiplayerRoomsModel: ObservableObject {
         listRequest += 1
         loading = false
         rooms = []
+        lookupID = nil
         members = []
         messages = []
         lobby = nil
@@ -320,21 +324,35 @@ private final class MultiplayerRoomsModel: ObservableObject {
         active = next
     }
 
-    func loadRooms(_ session: NCLRCommunitySession) async {
+    func loadRooms(_ session: NCLRCommunitySession, matching id: String? = nil) async {
         guard generation == session.generation, session.user != nil, active == nil else { return }
+        if let id, id.utf8.count != 8 || !id.utf8.allSatisfy({ (48...57).contains($0) }) { return }
+        if lookupID != id { rooms = [] }
+        lookupID = id
         listRequest += 1
         let issued = listRequest
         loading = true
         error = nil
         defer { if issued == listRequest { loading = false } }
         do {
+            if let id {
+                let json = try await session.roomRequest("rooms/\(id)", for: generation)
+                guard issued == listRequest, active == nil else { return }
+                guard let raw = json["room"] as? CommunityJSON, let room = CommunityRoom(raw),
+                      room.id == id else { throw CommunityError.invalid }
+                rooms = [room]
+                return
+            }
             let json = try await session.roomRequest("rooms", for: generation)
             guard issued == listRequest, active == nil else { return }
             guard let rows = json["items"] as? [CommunityJSON] else { throw CommunityError.invalid }
             let parsed = rows.compactMap { CommunityRoom($0) }
             guard parsed.count == rows.count else { throw CommunityError.invalid }
-            rooms = parsed
+            rooms = parsed.filter { !$0.hidden }
+        } catch CommunityError.http(_, "room_not_found") where id != nil {
+            if issued == listRequest { rooms = [] }
         } catch {
+            if issued == listRequest && id != nil { rooms = [] }
             if issued == listRequest && session.user != nil && !Task.isCancelled { self.error = error.localizedDescription }
         }
     }
@@ -343,7 +361,7 @@ private final class MultiplayerRoomsModel: ObservableObject {
         RoomLocalSnapshot.check(required: room.requiredMods, local: snapshot.mods)
     }
 
-    func createRoom(world: String, password: String, allowOffline: Bool, session: NCLRCommunitySession) async throws -> CommunityRoom {
+    func createRoom(world: String, password: String, hidden: Bool, allowOffline: Bool, session: NCLRCommunitySession) async throws -> CommunityRoom {
         guard generation == session.generation, let user = session.user, active == nil else { throw CommunityError.changed }
         let mods = snapshot.mods.filter { $0.enabled && $0.side != "client" }
         guard mods.count <= 1024 else { throw RoomLocalError("双端和服务端模组总数不能超过 1024 个。") }
@@ -353,6 +371,7 @@ private final class MultiplayerRoomsModel: ObservableObject {
         var body: CommunityJSON = ["lobby": true, "requiredMods": mods.map {
             ["id": $0.id, "version": $0.version, "side": $0.side]
         }]
+        if hidden { body["hidden"] = true }
         if !password.isEmpty { body["password"] = password }
         if !snapshot.gameVersion.isEmpty { body["gameVersion"] = snapshot.gameVersion }
         let json = try await session.roomRequest("rooms", for: generation, method: "POST", body: body)
@@ -601,9 +620,9 @@ private struct NCLRMultiplayerRoomsView: View {
                             .frame(maxWidth: .infinity, minHeight: bounds.size.height)
                     }
                 }
-            } else if let model, model.generation == session.generation {
+            } else if let model, model.generation == session.generation, let user = session.user {
                 // Keep sheets, passwords, chat and account-specific state inside this identity.
-                RoomContent(model: model, session: session, palette: palette).id(model.generation)
+                RoomConsent(model: model, session: session, palette: palette, username: user.username).id(model.generation)
             } else if let verificationError {
                 VStack(spacing: 14) {
                     Text("暂时无法验证社区登录状态").font(.headline)
@@ -645,7 +664,6 @@ private struct NCLRMultiplayerRoomsView: View {
                 guard !Task.isCancelled, attempt != nil, verified == session.generation else { return }
                 let rooms = MultiplayerRoomsModel(generation: verified, snapshot: snapshot, launchHandler: launchHandler)
                 model = rooms
-                if rooms.active == nil { await rooms.loadRooms(session) }
             } catch {
                 guard !Task.isCancelled, owner == session.generation else { return }
                 verificationError = error.localizedDescription
@@ -680,11 +698,109 @@ private struct NCLRMultiplayerRoomsView: View {
     }
 }
 
+private struct RoomConsent: View {
+    @ObservedObject var model: MultiplayerRoomsModel
+    @ObservedObject var session: NCLRCommunitySession
+    let palette: NCLRAccountPalette
+    @AppStorage private var accepted: Bool
+    @State private var presented = false
+    @State private var prompted = false
+
+    init(model: MultiplayerRoomsModel, session: NCLRCommunitySession, palette: NCLRAccountPalette, username: String) {
+        self.model = model
+        self.session = session
+        self.palette = palette
+        _accepted = AppStorage(wrappedValue: false, "nclr.rooms.terms.v1.\(username)")
+    }
+
+    var body: some View {
+        Group {
+            if accepted {
+                RoomContent(model: model, session: session, palette: palette)
+                    .task { if model.active == nil { await model.loadRooms(session) } }
+            } else {
+                VStack(spacing: 14) {
+                    Image(systemName: "doc.text").font(.largeTitle).foregroundStyle(palette.accent)
+                    Text("首次使用联机房间").font(.title2.bold())
+                    Text("请先阅读并同意联机用户协议。").foregroundStyle(palette.secondary)
+                    Button("查看协议") { presented = true }.communityButton(palette, prominent: true)
+                }
+                .onAppear {
+                    guard !prompted else { return }
+                    prompted = true
+                    presented = true
+                }
+                .sheet(isPresented: $presented) {
+                    RoomTerms(palette: palette, agree: {
+                        guard model.generation == session.generation, session.user != nil else { return }
+                        presented = false
+                        accepted = true
+                    })
+                }
+            }
+        }
+    }
+}
+
+private struct RoomTerms: View {
+    let palette: NCLRAccountPalette
+    let agree: (() -> Void)?
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        VStack(spacing: 0) {
+            HStack {
+                Text("联机用户协议").font(.title2.bold())
+                Spacer()
+                Text("版本 1.0").font(.caption).foregroundStyle(palette.secondary)
+            }.padding(20)
+            Divider()
+            ScrollView {
+                VStack(alignment: .leading, spacing: 20) {
+                    section("person.2.fill", "房间由玩家管理",
+                            "世界由房主在自己的设备上开放。房主可以踢出成员或解散房间，你也可以随时退出。玩家的聊天、游戏行为和分享的内容仅代表本人，不代表 NCLR 的立场。")
+                    section("bubble.left.and.bubble.right.fill", "为自己的言行负责",
+                            "请尊重其他玩家，遵守法律和社区规则。禁止骚扰、诈骗、恶意破坏存档或传播违法内容和恶意模组。遇到异常行为时，请停止互动并退出房间。")
+                    section("network", "保护个人信息",
+                            "P2P 直连可能让其他玩家看到你的公网 IP。社区服务会处理成员信息、准备状态并保存近期房间聊天。请勿在聊天里发送密码、住址等敏感信息。")
+                    section("externaldrive.fill", "保护账号和存档",
+                            "离线游戏名可能被冒用。隐藏房间仍能通过完整房间号找到，建议设置密码。联机前请备份存档，谨慎安装他人提供的 .hmod，避免私下交易。")
+                    section("shield.lefthalf.filled", "责任与权益",
+                            "因玩家言行、恶作剧、私下交易或第三方内容引发的纠纷和损失，由相关责任方依法承担。在法律允许的范围内，NCLR 不对上述用户行为造成的损失承担责任。本协议不限制你的法定权利，也不免除 NCLR 依法应承担的责任。")
+                }.padding(20)
+            }
+            Divider()
+            HStack {
+                Button(agree == nil ? "关闭" : "暂不同意") { dismiss() }
+                    .frame(minHeight: 44).accessibilityIdentifier("nclr.multiplayer.terms.close")
+                Spacer()
+                if let agree {
+                    Button("同意并继续", action: agree).communityButton(palette, prominent: true)
+                        .accessibilityIdentifier("nclr.multiplayer.terms.accept")
+                }
+            }.padding(.horizontal, 20).padding(.vertical, 10)
+        }
+        .foregroundStyle(palette.foreground).tint(palette.accent)
+        .background(palette.canvas.ignoresSafeArea())
+        .interactiveDismissDisabled(agree != nil)
+    }
+
+    private func section(_ icon: String, _ title: String, _ body: String) -> some View {
+        VStack(alignment: .leading, spacing: 7) {
+            Label(title, systemImage: icon).font(.headline).foregroundStyle(palette.accent)
+            Text(body).font(.callout).lineSpacing(4).fixedSize(horizontal: false, vertical: true)
+        }
+    }
+}
+
 private struct RoomContent: View {
     @ObservedObject var model: MultiplayerRoomsModel
     @ObservedObject var session: NCLRCommunitySession
     let palette: NCLRAccountPalette
     @State private var showCreate = false
+    @State private var query = ""
+    @FocusState private var searchFocused: Bool
+    @State private var showTerms = false
     @State private var joinTarget: CommunityRoom?
 
     var body: some View {
@@ -695,6 +811,8 @@ private struct RoomContent: View {
                 roomList
             }
         }
+        .onChange(of: model.active?.seat) { _ in query = "" }
+        .sheet(isPresented: $showTerms) { RoomTerms(palette: palette, agree: nil) }
         .sheet(isPresented: $showCreate) {
             RoomCreateSheet(model: model, session: session, palette: palette)
         }
@@ -708,66 +826,111 @@ private struct RoomContent: View {
     }
 
     private var roomList: some View {
-        ScrollView {
-            LazyVStack(alignment: .leading, spacing: 14) {
-                header
-                if let notice = model.notice {
-                    noticeBanner(notice)
-                }
-                if model.loading && model.rooms.isEmpty {
-                    HStack(spacing: 10) {
-                        ProgressView()
-                        Text("正在加载联机房间…").foregroundStyle(palette.secondary)
-                    }.frame(maxWidth: .infinity, minHeight: 120)
-                } else if model.rooms.isEmpty {
-                    emptyRooms
-                } else {
-                    ForEach(model.rooms) { room in
-                        roomCard(room)
+        GeometryReader { bounds in
+            let compact = bounds.size.width < 600 || bounds.size.height < 460
+            ScrollView {
+                VStack(alignment: .leading, spacing: compact ? 10 : 18) {
+                    header(compact: compact)
+                    searchBar
+                    if let notice = model.notice { noticeBanner(notice) }
+                    HStack {
+                        Text(model.lookupID == nil ? "公开房间" : "搜索结果").font(.headline)
+                        if model.loading { ProgressView().scaleEffect(0.8) }
+                        Spacer()
+                        if model.lookupID != nil {
+                            Button("返回公开列表") { clearSearch() }.font(.subheadline)
+                        } else {
+                            Button { showTerms = true } label: {
+                                Label("联机协议", systemImage: "doc.text").font(.footnote)
+                            }.foregroundStyle(palette.secondary)
+                        }
+                    }.frame(minHeight: 32)
+                    if model.loading && model.rooms.isEmpty {
+                        Text("正在加载房间…").foregroundStyle(palette.secondary)
+                            .frame(maxWidth: .infinity, minHeight: 100)
+                    } else if model.rooms.isEmpty {
+                        emptyRooms
+                    } else {
+                        LazyVGrid(columns: [GridItem(.adaptive(minimum: min(340, max(1, bounds.size.width - 44))), spacing: 14)],
+                                  alignment: .leading, spacing: 14) {
+                            ForEach(model.rooms) { room in roomCard(room) }
+                        }
+                    }
+                    if session.offline {
+                        Label("离线，显示的是本次会话最后一次结果", systemImage: "wifi.slash")
+                            .font(.footnote).foregroundStyle(.orange)
                     }
                 }
-                footer
+                .padding(.horizontal, compact ? 14 : 24).padding(.vertical, compact ? 10 : 22)
+                .frame(maxWidth: 1100).frame(maxWidth: .infinity)
             }
-            .padding(.horizontal, 22).padding(.vertical, 18)
-            .frame(maxWidth: 920).frame(maxWidth: .infinity)
+            .refreshable { await model.loadRooms(session, matching: model.lookupID) }
+            .accessibilityIdentifier("nclr.multiplayer.rooms")
         }
-        .refreshable { await model.loadRooms(session) }
-        .accessibilityIdentifier("nclr.multiplayer.rooms")
     }
 
-    private var header: some View {
-        HStack(alignment: .center, spacing: 14) {
+    private func header(compact: Bool) -> some View {
+        HStack(spacing: 10) {
             VStack(alignment: .leading, spacing: 4) {
-                Text("联机房间").font(.largeTitle.weight(.bold))
-                Text("P2P 直连 · 房间号由系统生成 · 只显示 8 位数字 ID")
-                    .font(.subheadline).foregroundStyle(palette.secondary)
-            }
-            Spacer(minLength: 8)
-            VStack(alignment: .trailing, spacing: 2) {
-                HStack(spacing: 6) {
-                    Text(session.user?.name ?? "").font(.subheadline.weight(.semibold)).lineLimit(1)
-                    if session.user?.isSuperadmin == true {
-                        Label("超级管理员", systemImage: "checkmark.shield.fill")
-                            .communityBadge(palette.accent)
-                    }
+                Text("联机房间").font(compact ? .title2.bold() : .largeTitle.bold()).lineLimit(1)
+                if !compact {
+                    Text("\(session.user?.name ?? "")  ·  \(model.snapshot.instanceName)  ·  P2P 直连")
+                        .font(.subheadline).foregroundStyle(palette.secondary).lineLimit(1)
                 }
-                Text("实例：\(model.snapshot.instanceName)")
-                    .font(.footnote).foregroundStyle(palette.secondary).lineLimit(1)
             }
+            Spacer(minLength: 0)
             Button {
-                Task { await model.loadRooms(session) }
+                Task { await model.loadRooms(session, matching: model.lookupID) }
             } label: {
                 Image(systemName: "arrow.clockwise").font(.headline)
                     .frame(width: 44, height: 44).background(palette.surface, in: Circle())
-            }
-            .disabled(model.loading).accessibilityLabel("刷新房间")
-            Button {
-                showCreate = true
-            } label: {
-                Label("创建房间", systemImage: "plus")
-                    .communityButton(palette, prominent: true)
+            }.disabled(model.loading).accessibilityLabel("刷新房间")
+            Button { showCreate = true } label: {
+                Label("创建房间", systemImage: "plus").communityButton(palette, prominent: true).fixedSize()
             }.accessibilityIdentifier("nclr.multiplayer.create")
         }
+    }
+
+    private var searchBar: some View {
+        HStack(spacing: 10) {
+            Image(systemName: "magnifyingglass").foregroundStyle(palette.secondary)
+            TextField("输入完整的 8 位房间号", text: $query)
+                .keyboardType(.numberPad).submitLabel(.search).focused($searchFocused)
+                .onSubmit { search() }
+                .onChange(of: query) { _ in
+                    guard let previous = model.lookupID, previous != number else { return }
+                    Task {
+                        guard model.lookupID == previous, previous != number else { return }
+                        await model.loadRooms(session)
+                    }
+                }
+                .accessibilityIdentifier("nclr.multiplayer.search")
+            if !query.isEmpty {
+                Button { clearSearch() } label: {
+                    Image(systemName: "xmark.circle.fill").foregroundStyle(palette.secondary)
+                        .frame(width: 32, height: 44)
+                }.accessibilityLabel("清空房间号")
+            }
+            Button("查找") { search() }
+                .communityButton(palette).disabled(!validQuery).opacity(validQuery ? 1 : 0.55)
+                .accessibilityIdentifier("nclr.multiplayer.lookup")
+        }
+        .padding(.leading, 16).padding(.trailing, 7).padding(.vertical, 5).communityPanel(palette)
+    }
+
+    private var number: String { query.trimmingCharacters(in: .whitespacesAndNewlines) }
+    private var validQuery: Bool { number.utf8.count == 8 && number.utf8.allSatisfy { (48...57).contains($0) } }
+
+    private func search() {
+        guard validQuery else { return }
+        searchFocused = false
+        let id = number
+        Task { await model.loadRooms(session, matching: id) }
+    }
+
+    private func clearSearch() {
+        query = ""
+        searchFocused = false
     }
 
     private func noticeBanner(_ text: String) -> some View {
@@ -784,90 +947,65 @@ private struct RoomContent: View {
     }
 
     private var emptyRooms: some View {
-        VStack(spacing: 12) {
-            Image(systemName: "person.2.slash").font(.system(size: 34)).foregroundStyle(palette.secondary)
-            Text("现在没有可显示的联机房间").font(.headline)
-            Text("创建房间后，可以先和好友在大厅聊天、准备，再回到主页启动游戏。")
+        VStack(spacing: 10) {
+            Image(systemName: model.lookupID == nil ? "person.2" : "magnifyingglass")
+                .font(.system(size: 30)).foregroundStyle(palette.accent)
+            Text(model.lookupID.map { "未找到房间 #\($0)" } ?? "还没有公开房间").font(.headline)
+            Text(model.lookupID == nil ? "创建房间邀请好友，或输入房间号查找隐藏房间。" : "请核对房间号，或向房主确认房间是否仍然开放。")
                 .font(.subheadline).foregroundStyle(palette.secondary).multilineTextAlignment(.center)
         }
-        .padding(28).frame(maxWidth: .infinity, minHeight: 190)
-        .communityPanel(palette)
-    }
-
-    private var footer: some View {
-        HStack {
-            if session.offline {
-                Label("离线，显示的是本次会话最后一次结果", systemImage: "wifi.slash")
-                    .font(.footnote).foregroundStyle(.orange)
-            } else {
-                Label("房主回到主页启动游戏后，成员就能从多人游戏列表连接世界。", systemImage: "clock")
-                    .font(.footnote).foregroundStyle(palette.secondary)
-            }
-            Spacer()
-        }.padding(.top, 2)
+        .padding(24).frame(maxWidth: .infinity, minHeight: 150).communityPanel(palette)
     }
 
     private func roomCard(_ room: CommunityRoom) -> some View {
-        let checks = model.checks(for: room)
-        let blockers = checks.filter(\.blocking).count
+        let blockers = model.checks(for: room).filter(\.blocking).count
         let available = room.status == "open" || room.hasLobby
-        return VStack(alignment: .leading, spacing: 11) {
-            HStack(alignment: .firstTextBaseline, spacing: 10) {
-                Text("联机房间 #\(room.id)")
-                    .font(.title3.weight(.bold)).monospacedDigit()
-                Text(room.statusTitle)
-                    .communityBadge(room.status == "open" ? .green : .orange)
+        let full = room.memberCount >= room.capacity && !room.joined
+        let bypass = session.user?.isSuperadmin == true && !room.isHost
+        return VStack(alignment: .leading, spacing: 12) {
+            HStack(spacing: 6) {
+                Text("#\(room.id)").font(.title3.bold()).monospacedDigit().lineLimit(1).minimumScaleFactor(0.8)
+                if room.hidden {
+                    Image(systemName: "eye.slash.fill").foregroundStyle(palette.secondary).accessibilityLabel("隐藏房间")
+                }
                 if room.passwordProtected {
-                    Label(session.user?.isSuperadmin == true && !room.isHost ? "免密进入" : "需要密码",
-                          systemImage: session.user?.isSuperadmin == true && !room.isHost ? "checkmark.shield.fill" : "lock.fill")
-                        .font(.caption.weight(.semibold))
-                        .foregroundStyle(session.user?.isSuperadmin == true && !room.isHost ? palette.accent : palette.secondary)
+                    Image(systemName: bypass ? "checkmark.shield.fill" : "lock.fill")
+                        .foregroundStyle(bypass ? palette.accent : palette.secondary)
+                        .accessibilityLabel(bypass ? "免密进入" : "需要密码")
                 }
-                Spacer(minLength: 8)
-                Text("\(room.memberCount)/\(room.capacity) 人")
-                    .font(.footnote.weight(.medium)).foregroundStyle(palette.secondary)
+                Spacer(minLength: 0)
+                Text(room.statusTitle).communityBadge(room.status == "open" ? palette.accent : .orange).fixedSize()
             }
             HStack(spacing: 10) {
-                CommunityAvatar(name: room.hostName, url: nil, size: 38, palette: palette)
-                VStack(alignment: .leading, spacing: 2) {
-                    HStack(spacing: 6) {
-                        Text(room.hostName).font(.subheadline.weight(.semibold)).lineLimit(1)
-                        Text("@\(room.hostUsername)").font(.footnote).foregroundStyle(palette.secondary).lineLimit(1)
-                    }
-                    Text("房主 · \(room.gameVersion.map { "游戏版本 \($0)" } ?? "游戏版本未指定")")
-                        .font(.footnote).foregroundStyle(palette.secondary)
+                CommunityAvatar(name: room.hostName, url: nil, size: 36, palette: palette)
+                VStack(alignment: .leading, spacing: 3) {
+                    Text(room.hostName).font(.subheadline.weight(.semibold)).lineLimit(1)
+                    Text("房主  ·  \(room.gameVersion ?? "版本未指定")").font(.caption)
+                        .foregroundStyle(palette.secondary).lineLimit(1)
                 }
-                Spacer()
+                Spacer(minLength: 4)
+                Label("\(room.memberCount)/\(room.capacity)", systemImage: "person.2.fill")
+                    .font(.footnote.monospacedDigit()).foregroundStyle(palette.secondary).fixedSize()
             }
-            if room.requiredMods.isEmpty && blockers == 0 {
-                Label("房主未要求额外服务端模组", systemImage: "shippingbox")
-                    .font(.footnote).foregroundStyle(palette.secondary)
-            } else {
-                Label("房主必需模组 \(room.requiredMods.count) 项 · 本地\(blockers == 0 ? "全部通过" : "有 \(blockers) 项阻断")",
-                      systemImage: blockers == 0 ? "checkmark.circle.fill" : "exclamationmark.triangle.fill")
-                    .font(.footnote.weight(.medium)).foregroundStyle(blockers == 0 ? .green : .orange)
-            }
-            HStack(spacing: 10) {
+            Divider()
+            HStack(spacing: 6) {
+                Label(blockers > 0 ? "\(blockers) 项模组待处理" : room.requiredMods.isEmpty ? "无需额外模组" : "\(room.requiredMods.count) 项模组已就绪",
+                      systemImage: blockers > 0 ? "exclamationmark.triangle.fill" : "shippingbox")
+                    .font(.footnote).foregroundStyle(blockers > 0 ? .orange : palette.secondary).lineLimit(2)
+                Spacer(minLength: 0)
                 if room.isHost {
-                    Text("这是你创建的房间").font(.subheadline).foregroundStyle(palette.secondary)
-                    Spacer()
                     Button("关闭房间") { Task { await model.closeRoom(room.id, session: session) } }
                         .buttonStyle(.bordered)
                 } else {
-                    Text(room.status == "open" ? "世界已开启，进入大厅后可去主页启动游戏。" :
-                         available ? "可先进入大厅聊天、准备，等待房主打开世界。" : "等待旧版房主启动游戏。")
-                        .font(.footnote).foregroundStyle(palette.secondary)
-                    Spacer()
                     Button { joinTarget = room } label: {
-                        Text(available ? "进入大厅" : "等待房主启动").communityButton(palette, prominent: available)
-                    }
-                    .disabled(!available)
+                        Text(full ? "已满员" : available ? "进入大厅" : "等待开局")
+                            .communityButton(palette, prominent: available && !full).fixedSize()
+                    }.disabled(!available || full)
                     .accessibilityIdentifier("nclr.multiplayer.join.\(room.id)")
                 }
             }
         }
-        .padding(16)
-        .communityPanel(palette)
+        .padding(16).communityPanel(palette)
         .accessibilityIdentifier("nclr.multiplayer.room.\(room.id)")
     }
 }
@@ -911,7 +1049,7 @@ private struct RoomLobby: View {
                 if compact {
                     if !typing {
                         Picker("房间大厅", selection: $tab) {
-                            Text("成员 \(model.members.count)/\(model.lobby?.capacity ?? 8)").tag(0)
+                            Text("房间成员").tag(0)
                             Text("房间聊天").tag(1)
                         }.pickerStyle(.segmented)
                     }
@@ -919,7 +1057,7 @@ private struct RoomLobby: View {
                 } else {
                     HStack(alignment: .top, spacing: 14) {
                         if !short || !typing {
-                            roster(short: short).frame(width: min(334, max(270, geo.size.width * 0.38)))
+                            roster(short: short).frame(width: min(372, max(290, geo.size.width * 0.40)))
                         }
                         chat(short: short)
                     }
@@ -930,14 +1068,14 @@ private struct RoomLobby: View {
             .frame(maxWidth: 1100).frame(maxWidth: .infinity, maxHeight: .infinity)
         }
         .task { await model.poll(session) }
-        .alert("移出房间？", isPresented: Binding(get: { target != nil }, set: { if !$0 { target = nil } }),
+        .alert("踢出房间？", isPresented: Binding(get: { target != nil }, set: { if !$0 { target = nil } }),
                presenting: target) { person in
             Button("取消", role: .cancel) {}
-            Button("移出", role: .destructive) {
+            Button("踢出", role: .destructive) {
                 Task { await model.action("kick", ["target": person.id], session: session) }
             }
         } message: { person in
-            Text("移出 \(person.name)（@\(person.username)）后会释放名额，对方本场无法再次加入。")
+            Text("踢出 \(person.name)（@\(person.username)）后会释放名额，对方本场无法再次加入。")
         }
         .alert(isHost ? "解散房间？" : "退出房间？", isPresented: $confirmLeave) {
             Button("取消", role: .cancel) {}
@@ -955,7 +1093,10 @@ private struct RoomLobby: View {
         HStack(spacing: compact ? 6 : 12) {
             VStack(alignment: .leading, spacing: 5) {
                 HStack(spacing: 8) {
-                    Text("房间 #\(active.roomID)").font(compact ? .headline : .title.bold())
+                    if model.lobby?.hidden == true {
+                        Image(systemName: "eye.slash.fill").foregroundStyle(palette.accent).accessibilityLabel("隐藏房间")
+                    }
+                    Text("#\(active.roomID)").font(compact ? .headline : .title.bold())
                         .monospacedDigit().lineLimit(1).minimumScaleFactor(0.8)
                     Button {
                         UIPasteboard.general.string = active.roomID
@@ -965,7 +1106,7 @@ private struct RoomLobby: View {
                     }.accessibilityLabel("复制房间号")
                 }
                 if !compact {
-                    Text("\(model.snapshot.instanceName)  ·  \(model.lobby?.gameVersion ?? "版本未指定")  ·  P2P 直连")
+                    Text("\(model.lobby?.hidden == true ? "隐藏房间" : "公开房间")  ·  \(model.snapshot.instanceName)  ·  \(model.lobby?.gameVersion ?? "版本未指定")  ·  P2P 直连")
                         .font(.subheadline).foregroundStyle(palette.secondary).lineLimit(1)
                 }
             }
@@ -1033,16 +1174,17 @@ private struct RoomLobby: View {
             Label(member.ready ? "已准备" : "未准备", systemImage: member.ready ? "checkmark.circle.fill" : "circle")
                 .font(.caption.weight(.medium)).foregroundStyle(member.ready ? palette.accent : palette.secondary)
                 .fixedSize()
-            if isHost && !member.host {
+            if isHost && !member.host && member.id != active.seat {
                 Button { target = member } label: {
-                    Image(systemName: "person.badge.minus").font(.body)
-                        .frame(width: 42, height: 44).foregroundStyle(.red).contentShape(Rectangle())
+                    Text("踢出").font(.caption.weight(.semibold)).foregroundStyle(.red)
+                        .frame(width: 48, height: 30).background(Color.red.opacity(0.12), in: Capsule())
+                        .frame(height: 44).contentShape(Rectangle()).fixedSize()
                 }
-                .disabled(model.busy).accessibilityLabel("移出 \(member.name)")
+                .disabled(model.busy).accessibilityLabel("踢出 \(member.name)")
                 .accessibilityIdentifier("nclr.multiplayer.kick.\(member.username)")
             }
         }
-        .padding(.leading, 14).padding(.trailing, isHost && !member.host ? 4 : 16)
+        .padding(.leading, 14).padding(.trailing, isHost && !member.host ? 10 : 16)
         .frame(minHeight: short ? 54 : 72)
     }
 
@@ -1196,6 +1338,7 @@ private struct RoomCreateSheet: View {
     @State private var worlds: [RoomLocalWorld] = []
     @State private var world: String?
     @State private var allowOffline = true
+    @State private var hidden = false
     private let canRequireMicrosoft = NCLRRoomCanRequireMicrosoft()
     @State private var password = ""
     @State private var busy = false
@@ -1223,8 +1366,8 @@ private struct RoomCreateSheet: View {
                     HStack(alignment: .top, spacing: 12) {
                         Image(systemName: "number.circle.fill").font(.title2).foregroundStyle(palette.accent)
                         VStack(alignment: .leading, spacing: 3) {
-                            Text("房间号完全由服务器生成").font(.subheadline.weight(.semibold))
-                            Text("房间没有自定义名称，界面只显示系统分配的 8 位数字 ID。请选择当前实例的本地存档作为联机房世界。")
+                            Text("选择你的本地世界").font(.subheadline.weight(.semibold))
+                            Text("建房后系统会分配 8 位房间号，复制给好友即可邀请他们加入。")
                                 .font(.footnote).foregroundStyle(palette.secondary)
                         }
                     }
@@ -1273,6 +1416,14 @@ private struct RoomCreateSheet: View {
                             }.communityPanel(palette)
                         }
                     }
+
+                    VStack(alignment: .leading, spacing: 6) {
+                        Toggle("隐藏房间", isOn: $hidden)
+                            .font(.subheadline.weight(.semibold)).tint(palette.accent).disabled(busy)
+                            .accessibilityIdentifier("nclr.multiplayer.hidden")
+                        Text(hidden ? "仅可用完整的 8 位房间号查找。知道号码的人都可以尝试加入，建议同时设置密码。" : "当前房间将出现在公开列表，登录社区的玩家都能看到。")
+                            .font(.footnote).foregroundStyle(palette.secondary)
+                    }.padding(14).communityPanel(palette)
 
                     VStack(alignment: .leading, spacing: 6) {
                         Toggle("允许离线游戏账号", isOn: $allowOffline)
@@ -1326,7 +1477,7 @@ private struct RoomCreateSheet: View {
         error = nil
         defer { busy = false }
         do {
-            _ = try await model.createRoom(world: world, password: password, allowOffline: allowOffline, session: session)
+            _ = try await model.createRoom(world: world, password: password, hidden: hidden, allowOffline: allowOffline, session: session)
             dismiss()
         } catch {
             self.error = error.localizedDescription
