@@ -254,6 +254,7 @@ impl Session {
         port: u16,
         updates: mpsc::Sender<Update>,
         incoming: mpsc::Receiver<Event>,
+        lobby: bool,
     ) -> Result<()> {
         let (tx, mut rx) = mpsc::channel(12);
         let job = self.negotiate(tx, incoming);
@@ -264,9 +265,7 @@ impl Session {
                 Some(req)=rx.recv()=>updates.send(Update::Signal(self.id,req)).await.map_err(|_|SIGNAL)?
             }
         };
-        let tcp = TcpStream::connect((std::net::Ipv4Addr::LOCALHOST, port))
-            .await
-            .map_err(|_| GAME)?;
+        let (tcp, _bridge) = connect_game(port, lobby).await?;
         updates
             .send(Update::Connected(self.id, link.label()))
             .await

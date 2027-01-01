@@ -327,6 +327,7 @@ sources = [
     root / "patches/nclr-p2p-lobby.patch",
     root / "patches/nclr-frame-reaudit.patch",
     root / "patches/nclr-keypad-outlines.patch",
+    root / "patches/nclr-p2p-offline.patch",
     root / "patches/fabric-placement-models.patch", root / "port/hzr-fabric/inheritance.rs",
 ]
 with zipfile.ZipFile(ipa) as archive:

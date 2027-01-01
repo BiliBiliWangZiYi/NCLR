@@ -315,7 +315,7 @@ NSDictionary<NSString *, id> *NCLRRoomActiveContext(void) {
 
 BOOL NCLRRoomActivateHost(NSString *roomID, NSString *roomToken, NSString *seat, NSString *world,
                           NSString *instanceID, NSString *instanceHome, NSString *gameVersion,
-                          NSString *accountOwner) {
+                          NSString *accountOwner, BOOL allowOffline) {
     if (![NSThread isMainThread] || !NCLRRoomDigits(roomID, 8) || seat.length != 32 ||
         ![roomToken isKindOfClass:NSString.class] || roomToken.length != 43 ||
         [roomToken rangeOfCharacterFromSet:
@@ -327,7 +327,7 @@ BOOL NCLRRoomActivateHost(NSString *roomID, NSString *roomToken, NSString *seat,
         !NCLRRoomText(accountOwner, 64)) return NO;
     NSMutableDictionary *session = [@{
         @"room_id": roomID, @"role": @"host", @"room_token": roomToken,
-        @"world": world, @"instance_id": instanceID,
+        @"world": world, @"instance_id": instanceID, @"allow_offline": @(allowOffline),
         @"required_mods": @[],
     } mutableCopy];
     if (gameVersion.length) session[@"game_version"] = gameVersion;
@@ -7592,6 +7592,10 @@ typedef void (^NCLRAuthCompletion)(NSString *token, NSString *name, NSString *er
     });
 }
 @end
+
+BOOL NCLRRoomCanRequireMicrosoft(void) {
+    return [NCLRAuth.shared.selectedAccount[@"type"] isEqual:@"msa"];
+}
 
 #pragma mark - UI helpers
 

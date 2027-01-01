@@ -343,7 +343,7 @@ private final class MultiplayerRoomsModel: ObservableObject {
         RoomLocalSnapshot.check(required: room.requiredMods, local: snapshot.mods)
     }
 
-    func createRoom(world: String, password: String, session: NCLRCommunitySession) async throws -> CommunityRoom {
+    func createRoom(world: String, password: String, allowOffline: Bool, session: NCLRCommunitySession) async throws -> CommunityRoom {
         guard generation == session.generation, let user = session.user, active == nil else { throw CommunityError.changed }
         let mods = snapshot.mods.filter { $0.enabled && $0.side != "client" }
         guard mods.count <= 1024 else { throw RoomLocalError("双端和服务端模组总数不能超过 1024 个。") }
@@ -361,7 +361,7 @@ private final class MultiplayerRoomsModel: ObservableObject {
             throw CommunityError.invalid
         }
         guard NCLRRoomActivateHost(room.id, token, seat, world, snapshot.instanceID,
-                                  snapshot.gameHome, snapshot.gameVersion, user.username) else {
+                                  snapshot.gameHome, snapshot.gameVersion, user.username, allowOffline) else {
             _ = try? await session.roomRequest("rooms/\(room.id)/close", for: generation, method: "POST")
             throw RoomLocalError("无法保存房间信息，请检查存档名称后重试。")
         }
@@ -1195,6 +1195,8 @@ private struct RoomCreateSheet: View {
     @Environment(\.dismiss) private var dismiss
     @State private var worlds: [RoomLocalWorld] = []
     @State private var world: String?
+    @State private var allowOffline = true
+    private let canRequireMicrosoft = NCLRRoomCanRequireMicrosoft()
     @State private var password = ""
     @State private var busy = false
     @State private var error: String?
@@ -1272,6 +1274,22 @@ private struct RoomCreateSheet: View {
                         }
                     }
 
+                    VStack(alignment: .leading, spacing: 6) {
+                        Toggle("允许离线游戏账号", isOn: $allowOffline)
+                            .font(.subheadline.weight(.semibold))
+                            .tint(palette.accent)
+                            .disabled(!canRequireMicrosoft || busy)
+                            .accessibilityIdentifier("nclr.multiplayer.allowOffline")
+                        Text(allowOffline
+                             ? "成员仍需登录 NCLR 社区。访客进度按游戏名保存，请使用不同的游戏名。"
+                             : "成员进入世界时需要通过微软正版验证。切换验证方式后，访客的背包和进度可能不同。")
+                            .font(.footnote).foregroundStyle(palette.secondary)
+                        if !canRequireMicrosoft {
+                            Text("房主使用微软游戏账号时可以关闭此选项。")
+                                .font(.footnote).foregroundStyle(palette.secondary)
+                        }
+                    }.padding(14).communityPanel(palette)
+
                     VStack(alignment: .leading, spacing: 8) {
                         Text("房间密码（可选）").font(.subheadline.weight(.semibold)).foregroundStyle(palette.secondary)
                         HStack(spacing: 10) {
@@ -1308,7 +1326,7 @@ private struct RoomCreateSheet: View {
         error = nil
         defer { busy = false }
         do {
-            _ = try await model.createRoom(world: world, password: password, session: session)
+            _ = try await model.createRoom(world: world, password: password, allowOffline: allowOffline, session: session)
             dismiss()
         } catch {
             self.error = error.localizedDescription
@@ -1366,6 +1384,9 @@ private struct RoomJoinSheet: View {
                                 .communityBadge(superadminBypass ? palette.accent : .orange)
                         }
                     }.padding(14).communityPanel(palette)
+
+                    Text("使用离线游戏账号进入世界，需要房主在建房时开启“允许离线游戏账号”。")
+                        .font(.footnote).foregroundStyle(palette.secondary)
 
                     if superadminBypass {
                         Label("当前社区账号拥有 superadmin 角色。服务端会验证该权限并跳过房主密码，无需填写密码。", systemImage: "checkmark.shield.fill")

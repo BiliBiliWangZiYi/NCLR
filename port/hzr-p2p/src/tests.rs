@@ -277,6 +277,26 @@ fn lobby_tunnel() {
     };
     exercise(server, server, true, true);
 }
+#[test]
+fn lobby_marker_is_bound_to_one_live_connection() {
+    runtime().block_on(async {
+        let game = TcpListener::bind(("127.0.0.1", 0)).await.unwrap();
+        let port = game.local_addr().unwrap().port();
+        let (_tcp, guard) = connect_game(port, true).await.unwrap();
+        let approved = game.accept().await.unwrap().0.into_std().unwrap();
+        let (_other, _) = connect_game(port, false).await.unwrap();
+        let ordinary = game.accept().await.unwrap().0.into_std().unwrap();
+        assert!(!claim_lobby_stream(&ordinary));
+        assert!(claim_lobby_stream(&approved));
+        assert!(!claim_lobby_stream(&approved));
+        drop(guard);
+        let (_cancelled, guard) = connect_game(port, true).await.unwrap();
+        let cancelled = game.accept().await.unwrap().0.into_std().unwrap();
+        drop(guard);
+        assert!(!claim_lobby_stream(&cancelled));
+    });
+}
+
 fn exercise(server: Server, guest_server: Server, check_denial: bool, lobby: bool) {
     runtime().block_on(async {
         timeout(SEC * 65, async {
@@ -376,6 +396,10 @@ fn exercise(server: Server, guest_server: Server, check_denial: bool, lobby: boo
                 client.write_all(b"ping").await.unwrap();
                 let mut word = [0; 4];
                 host.read_exact(&mut word).await.unwrap();
+                let socket = host.into_std().unwrap();
+                assert_eq!(claim_lobby_stream(&socket), lobby);
+                assert!(!claim_lobby_stream(&socket));
+                let mut host = TcpStream::from_std(socket).unwrap();
                 host.write_all(&word).await.unwrap();
                 client.read_exact(&mut word).await.unwrap();
                 assert_eq!(&word, b"ping");

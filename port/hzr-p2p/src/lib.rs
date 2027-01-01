@@ -8,7 +8,8 @@ mod wire;
 use futures_util::{SinkExt, StreamExt};
 use std::{
     collections::BTreeMap,
-    sync::{Arc, OnceLock},
+    net::SocketAddr,
+    sync::{Arc, Mutex, OnceLock},
     time::Duration,
 };
 use tokio::{
@@ -245,7 +246,7 @@ async fn host(
             inputs.insert(id,input);
             let updates=updates.clone();
             let session=direct::Session{server,id,key,challenge,extensions:extensions.unwrap_or_default(),host:true};
-            let task=tasks.spawn(async move{(id,session.accept(port,updates,incoming).await)});
+            let task=tasks.spawn(async move{(id,session.accept(port,updates,incoming,lobby).await)});
             active.insert(id,task);
         }
         Ok(e @ Event::Extra{id,..})=>{if let Some(input)=inputs.get(&id){let _=input.try_send(e);}}
@@ -254,7 +255,7 @@ async fn host(
         if !tx.borrow().members.contains_key(&id){continue}
         if !tx.borrow().members.get(&id).is_some_and(|p|p.state=="连接中")||active.contains_key(&id){return Err(SIGNAL)}
         let updates=updates.clone();
-        let task=tasks.spawn(async move{(id,accept(port,ice,key,server,id,updates).await)});
+        let task=tasks.spawn(async move{(id,accept(port,ice,key,server,id,updates,lobby).await)});
         active.insert(id,task);
         }
         Ok(Event::Left{id})=>{
@@ -312,6 +313,61 @@ async fn host(
         }
     }
 }
+// Only host bridges that passed lobby admission and transport negotiation register.
+// The game consumes this exact socket pair once, after the bridge writes its first
+// byte. A loopback address, a claimed player name or a handshake field is not proof.
+type Endpoints = (SocketAddr, SocketAddr);
+static LOBBY_BRIDGES: Mutex<BTreeMap<Endpoints, Arc<()>>> = Mutex::new(BTreeMap::new());
+
+struct LobbyBridge(Endpoints, Arc<()>);
+
+impl Drop for LobbyBridge {
+    fn drop(&mut self) {
+        let mut bridges = LOBBY_BRIDGES.lock().unwrap_or_else(|e| e.into_inner());
+        if bridges
+            .get(&self.0)
+            .is_some_and(|id| Arc::ptr_eq(id, &self.1))
+        {
+            bridges.remove(&self.0);
+        }
+    }
+}
+
+async fn connect_game(port: u16, lobby: bool) -> Result<(TcpStream, Option<LobbyBridge>)> {
+    let tcp = TcpStream::connect((std::net::Ipv4Addr::LOCALHOST, port))
+        .await
+        .map_err(|_| GAME)?;
+    let guard = if lobby {
+        let pair = (
+            tcp.local_addr().map_err(|_| GAME)?,
+            tcp.peer_addr().map_err(|_| GAME)?,
+        );
+        let id = Arc::new(());
+        LOBBY_BRIDGES
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .insert(pair, id.clone());
+        Some(LobbyBridge(pair, id))
+    } else {
+        None
+    };
+    Ok((tcp, guard))
+}
+
+/// Called on the integrated server's accepted side of a local bridge.
+pub fn claim_lobby_stream(stream: &std::net::TcpStream) -> bool {
+    let (Ok(peer), Ok(local)) = (stream.peer_addr(), stream.local_addr()) else {
+        return false;
+    };
+    peer.ip().is_loopback()
+        && local.ip().is_loopback()
+        && LOBBY_BRIDGES
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .remove(&(peer, local))
+            .is_some()
+}
+
 async fn accept(
     port: u16,
     ice: Ice,
@@ -319,6 +375,7 @@ async fn accept(
     server: Server,
     id: Id,
     tx: mpsc::Sender<Update>,
+    lobby: bool,
 ) -> Result<()> {
     let (peer, answer) = timeout(SEC * 12, peer::Peer::start(Some(&ice), server, false))
         .await
@@ -328,9 +385,7 @@ async fn accept(
         .await
         .map_err(|_| SIGNAL)?;
     let (dc, path) = peer.connect(None, key, stun).await?;
-    let tcp = TcpStream::connect((std::net::Ipv4Addr::LOCALHOST, port))
-        .await
-        .map_err(|_| GAME)?;
+    let (tcp, _bridge) = connect_game(port, lobby).await?;
     tx.send(Update::Connected(id, path))
         .await
         .map_err(|_| SIGNAL)?;
