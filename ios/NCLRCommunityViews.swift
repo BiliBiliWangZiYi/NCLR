@@ -137,12 +137,12 @@ struct CommunityAccountRow: View {
                 if let user = session.user { CommunityEditView(user: user, palette: palette) }
             } label: { EmptyView() }
         }
-        .confirmationDialog("退出当前玩家的社区账号？", isPresented: $confirming, titleVisibility: .visible) {
+        .confirmationDialog("退出社区账号？", isPresented: $confirming, titleVisibility: .visible) {
             Button("退出社区账号", role: .destructive) {
                 do { try session.logout() } catch { self.error = error.localizedDescription }
             }
             Button("取消", role: .cancel) {}
-        } message: { Text("游戏账号会保持登录。") }
+        } message: { Text("社区登录与游戏账号切换相互独立。") }
         .communityError($error)
         .onChange(of: session.generation) { _ in login = false; edit = false; confirming = false }
         .task(id: phase) {

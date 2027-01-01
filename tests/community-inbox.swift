@@ -5,6 +5,7 @@ private final class TestVault: CommunityVault {
     var data: [String: Data] = [:]
     func read(_ key: String) throws -> Data? { data[key] }
     func store(_ bytes: Data?, for key: String) throws { data[key] = bytes }
+    func keys() throws -> [String] { Array(data.keys) }
 }
 
 private final class InboxProtocol: URLProtocol {
@@ -16,6 +17,12 @@ private final class InboxProtocol: URLProtocol {
         lock.lock()
         defer { lock.unlock() }
         queue.append((path, status, body, delay))
+    }
+
+    static var pending: Int {
+        lock.lock()
+        defer { lock.unlock() }
+        return queue.count
     }
 
     override class func canInit(with request: URLRequest) -> Bool { true }
@@ -70,7 +77,6 @@ private final class InboxProtocol: URLProtocol {
         let first: CommunityJSON = ["items": [comment, follow], "page": 1, "hasMore": true, "unread": 3]
         let bad = try InboxMessage(row("d", "future", ["project": "../private", "username": "/x", "message": "你好"]), date: Date())
         precondition(bad.destination == nil && bad.detail == "你好")
-        s.select("A")
         await inbox.refresh()
         precondition(inbox.items.isEmpty && s.currentInboxFile == nil)
         InboxProtocol.reply("auth/login", 200, ["user": ["username": "member"], "accessToken": "test-access",
@@ -123,23 +129,29 @@ private final class InboxProtocol: URLProtocol {
         let delayed = Task { await inbox.refresh(force: true) }
         while !inbox.loading { await Task.yield() }
         try await Task.sleep(nanoseconds: 30_000_000)
-        s.select("B")
+        InboxProtocol.reply("auth/logout", 204)
+        try s.logout()
         await delayed.value
         precondition(inbox.items.isEmpty && inbox.unread == 0 && restored.items.isEmpty && !inbox.loading)
-        s.select("A")
+        for _ in 0..<100 where InboxProtocol.pending > 0 { try await Task.sleep(nanoseconds: 1_000_000) }
+        InboxProtocol.reply("auth/login", 200, ["user": ["username": "member"], "accessToken": "test-access",
+                                                "refreshToken": "test-refresh", "expiresIn": 900])
+        try await s.login(username: "member", password: "local")
+        let currentOwner = s.generation
         InboxProtocol.reply(get, 200, first)
         await inbox.refresh()
         await inbox.markRead(nil, owner: owner)
         precondition(inbox.unread == 3)
         InboxProtocol.reply(ack, 204, delay: 0.15)
-        let current = s.generation
-        let write = Task { await inbox.markRead(nil, owner: current) }
+        let write = Task { await inbox.markRead(nil, owner: currentOwner) }
         while inbox.marking.isEmpty { await Task.yield() }
         try await Task.sleep(nanoseconds: 30_000_000)
-        s.forget("A")
+        InboxProtocol.reply("auth/logout", 204)
+        try s.logout()
         await write.value
+        for _ in 0..<100 where InboxProtocol.pending > 0 { try await Task.sleep(nanoseconds: 1_000_000) }
         precondition(inbox.unread == 0 && inbox.items.isEmpty && !FileManager.default.fileExists(atPath: file.path))
-        precondition(InboxProtocol.queue.isEmpty)
+        precondition(InboxProtocol.pending == 0)
         print("PASS stale GET, stale button action, removal during POST and cache erasure")
     }
 }

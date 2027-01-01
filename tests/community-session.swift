@@ -9,6 +9,13 @@ private final class MemoryVault: CommunityVault {
         if locked { throw CommunityError.storage }
         values[key] = data
     }
+    func keys() throws -> [String] { Array(values.keys) }
+    var hasCredentials: Bool {
+        values.values.contains { data in
+            guard let object = try? JSONSerialization.jsonObject(with: data) as? CommunityJSON else { return false }
+            return object["access"] is String && object["refresh"] is String
+        }
+    }
 }
 
 private final class Mock: URLProtocol {
@@ -87,6 +94,69 @@ private final class Mock: URLProtocol {
 }
 
 @main struct CommunityTests {
+    static func storedCredentials(_ username: String, access: String, refresh: String, expires: Date) throws -> Data {
+        let user: CommunityJSON = [
+            "username": username, "name": username, "bio": "", "hidden": false, "developer": false,
+            "preferences": [String: Bool](), "roles": [String]()
+        ]
+        return try JSONSerialization.data(withJSONObject: [
+            "user": user, "access": access, "refresh": refresh,
+            "expires": expires.timeIntervalSinceReferenceDate
+        ])
+    }
+
+    @MainActor static func checkLegacyMigration() throws {
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let configuration = URLSessionConfiguration.ephemeral
+        configuration.protocolClasses = [Mock.self]
+        let legacyA = String(repeating: "a", count: 64), legacyB = String(repeating: "b", count: 64)
+        let now = Date()
+        let vault = MemoryVault()
+        vault.values[legacyA] = try storedCredentials("older", access: "old-access", refresh: "old-refresh",
+                                                      expires: now.addingTimeInterval(120))
+        vault.values["guest"] = try storedCredentials("guest", access: "guest-access", refresh: "guest-refresh",
+                                                      expires: now.addingTimeInterval(60))
+        vault.values[legacyB] = try storedCredentials("newest", access: "new-access", refresh: "new-refresh",
+                                                      expires: now.addingTimeInterval(900))
+        let legacyInbox = folder.appendingPathComponent("nclr-inbox-v1-\(legacyB).json")
+        let inboxBytes = Data("selected-inbox".utf8)
+        try inboxBytes.write(to: legacyInbox)
+
+        let session = NCLRCommunitySession(vault: vault, configuration: configuration, monitor: false,
+                                           inboxDirectory: folder)
+        precondition(session.user?.username == "newest")
+        precondition(vault.hasCredentials && vault.values[legacyA] == nil && vault.values[legacyB] == nil)
+        precondition(vault.values["guest"] == nil)
+        let currentInbox = session.currentInboxFile
+        precondition(currentInbox != nil && currentInbox != legacyInbox)
+        let migratedInbox = try Data(contentsOf: currentInbox!)
+        precondition(migratedInbox == inboxBytes)
+        precondition(!FileManager.default.fileExists(atPath: legacyInbox.path))
+
+        let restored = NCLRCommunitySession(vault: vault, configuration: configuration, monitor: false,
+                                            inboxDirectory: folder)
+        precondition(restored.user?.username == "newest")
+        Mock.enqueue("POST auth/logout", .init(204))
+        try restored.logout()
+        precondition(restored.user == nil && !vault.hasCredentials)
+        let afterLogout = NCLRCommunitySession(vault: vault, configuration: configuration, monitor: false,
+                                               inboxDirectory: folder)
+        precondition(afterLogout.user == nil && !vault.hasCredentials)
+
+        let locked = MemoryVault()
+        locked.values[legacyA] = try storedCredentials("locked", access: "locked-access", refresh: "locked-refresh",
+                                                      expires: now.addingTimeInterval(300))
+        locked.locked = true
+        let blocked = NCLRCommunitySession(vault: locked, configuration: configuration, monitor: false)
+        precondition(blocked.user == nil && blocked.authMessage != nil && locked.values[legacyA] != nil)
+        locked.locked = false
+        let migrated = NCLRCommunitySession(vault: locked, configuration: configuration, monitor: false)
+        precondition(migrated.user?.username == "locked" && locked.hasCredentials)
+        print("PASS legacy launcher account migration, latest-session selection, inbox adoption, logout and locked Keychain")
+    }
+
     @MainActor static func checkSignedOutRooms(_ session: NCLRCommunitySession) async throws {
         do { _ = try await session.verifyRoomAccount(); fatalError() }
         catch CommunityError.expired {}
@@ -143,6 +213,7 @@ private final class Mock: URLProtocol {
     }
 
     @MainActor static func main() async throws {
+        try checkLegacyMigration()
         let vault = MemoryVault()
         let configuration = URLSessionConfiguration.ephemeral
         configuration.protocolClasses = [Mock.self]
@@ -151,14 +222,13 @@ private final class Mock: URLProtocol {
         let pair: CommunityJSON = ["user": user, "accessToken": "first", "refreshToken": "one", "expiresIn": 1]
         let login = "POST auth/login", refresh = "POST auth/refresh"
         let me = "GET auth/session", publicPath = "GET v1/users/alice"
-        session.select("game-key-A")
         try await checkSignedOutRooms(session)
         Mock.enqueue(login, .init(200, pair))
         try await session.login(username: " alice ", password: "mockPassword")
         let sent = Mock.calls(login)[0].2
         precondition(sent["kind"] as? String == "app" && sent["username"] as? String == "alice")
-        precondition(!String(decoding: vault.values.values.first!, as: UTF8.self).contains("mockPassword"))
-        precondition(!vault.values.keys.contains("game-key-A"))
+        precondition(vault.hasCredentials)
+        precondition(vault.values.values.allSatisfy { !String(decoding: $0, as: UTF8.self).contains("mockPassword") })
         Mock.enqueue(refresh, .init(200, ["accessToken": "second", "refreshToken": "two", "expiresIn": 900], delay: 0.1))
         for _ in 0..<4 { Mock.enqueue(me, .init(200, ["user": user])) }
         try await withThrowingTaskGroup(of: Void.self) { group in
@@ -167,17 +237,17 @@ private final class Mock: URLProtocol {
         }
         precondition(Mock.calls(refresh).count == 1 && Mock.calls(refresh)[0].2["refreshToken"] as? String == "one")
         precondition(Mock.calls(me).allSatisfy { $0.1 == "Bearer second" })
-        session.select("game-key-B")
-        precondition(session.user == nil)
-        session.select("game-key-A")
-        precondition(session.user?.username == "alice")
+        let persisted = URLSessionConfiguration.ephemeral
+        persisted.protocolClasses = [Mock.self]
+        let restarted = NCLRCommunitySession(vault: vault, configuration: persisted, monitor: false)
+        precondition(restarted.user?.username == "alice")
         Mock.enqueue(me, .init(200, ["user": NSNull()]))
         Mock.enqueue(refresh, .init(200, ["accessToken": "third", "refreshToken": "three", "expiresIn": 900]))
         Mock.enqueue(me, .init(200, ["user": user]))
         try await session.syncProfile()
         precondition(Mock.calls(refresh).last?.2["refreshToken"] as? String == "two")
         precondition(Mock.calls(me).last?.1 == "Bearer third")
-        print("PASS app login, player slots, atomic refresh, concurrent refresh and null session")
+        print("PASS app login, launcher-level persistence, atomic refresh, concurrent refresh and null session")
 
         Mock.enqueue(publicPath, .init(200, user, headers: ["ETag": "abc"]))
         _ = try await session.publicProfile("alice")
@@ -290,15 +360,15 @@ private final class Mock: URLProtocol {
         Mock.enqueue("POST auth/logout", .init(204))
         try session.logout()
         _ = await rotating.result
-        precondition(session.user == nil && session.following.isEmpty && vault.values.isEmpty)
+        precondition(session.user == nil && session.following.isEmpty && !vault.hasCredentials)
         precondition(session.likes.isEmpty && session.likeCounts.isEmpty)
         precondition(Mock.calls("POST auth/logout").contains { $0.1 == "Bearer late" })
         Mock.enqueue(login, .init(200, pair, delay: 0.1))
         let late = Task { try await session.login(username: "alice", password: "mock") }
         for _ in 0..<100 where Mock.calls(login).count < 2 { try await Task.sleep(nanoseconds: 5_000_000) }
-        session.select("other")
+        try session.logout()
         _ = await late.result
-        precondition(session.user == nil && vault.values.isEmpty)
+        precondition(session.user == nil && !vault.hasCredentials)
         vault.locked = true
         Mock.enqueue(login, .init(200, pair))
         do { try await session.login(username: "alice", password: "mock"); fatalError() } catch CommunityError.storage {}
@@ -308,17 +378,14 @@ private final class Mock: URLProtocol {
         try await session.login(username: "alice", password: "mock")
         Mock.enqueue(refresh, .init(401))
         _ = try? await session.syncProfile()
-        precondition(session.user == nil && session.authMessage != nil && vault.values.isEmpty)
-        print("PASS logout while rotating, player change during login, locked Keychain and revoked refresh")
+        precondition(session.user == nil && session.authMessage != nil && !vault.hasCredentials)
+        print("PASS logout while rotating, session reset during login, locked Keychain and revoked refresh")
 
         try await checkSignedOutRooms(session)
         var fresh = pair
         fresh["expiresIn"] = 900
         Mock.enqueue(login, .init(200, fresh))
         try await session.login(username: "alice", password: "mock")
-        session.select("game-key-B")
-        try await checkSignedOutRooms(session)
-        session.select("other")
         precondition(session.user?.username == "alice")
         let rooms = "GET v1/launcher/rooms"
         Mock.enqueue(me, .init(0))
@@ -337,12 +404,14 @@ private final class Mock: URLProtocol {
         let pendingRooms = Task { try await session.roomRequest("rooms", for: owner) }
         for _ in 0..<100 where Mock.calls(rooms).count < 2 { try await Task.sleep(nanoseconds: 5_000_000) }
         precondition(Mock.calls(rooms).count == 2)
-        session.select("game-key-B")
-        session.select("other")
+        Mock.enqueue("POST auth/logout", .init(204))
+        try session.logout()
         do { _ = try await pendingRooms.value; fatalError() } catch CommunityError.changed {}
         do { _ = try await session.roomRequest("rooms", for: owner, method: "POST"); fatalError() }
         catch CommunityError.changed {}
         precondition(Mock.calls("POST v1/launcher/rooms").isEmpty)
+        Mock.enqueue(login, .init(200, fresh))
+        try await session.login(username: "alice", password: "mock")
         Mock.enqueue(me, .init(200, ["user": user]))
         let current = try await session.verifyRoomAccount()
         Mock.enqueue(rooms, .init(401))

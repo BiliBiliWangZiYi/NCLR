@@ -7239,7 +7239,6 @@ typedef void (^NCLRAuthCompletion)(NSString *token, NSString *name, NSString *er
     for (void (^waiter)(NSDictionary *, NSError *) in waiters) {
         dispatch_async(dispatch_get_main_queue(), ^{ waiter(nil, [self accountChangedError]); });
     }
-    [NCLRCommunitySession forgetPlayer:key];
     NSUserDefaults *defaults = NSUserDefaults.standardUserDefaults;
     if ([[defaults stringForKey:NCLRSelectedAccountKey] isEqual:key]) {
         [defaults removeObjectForKey:NCLRSelectedAccountKey];
@@ -14186,7 +14185,6 @@ static CIContext *NCLRTransitionCIContext(void) {
 @implementation NCLRRootController
 - (void)viewDidLoad {
     [super viewDidLoad];
-    [NCLRCommunitySession selectPlayer:NCLRAuth.shared.selectedAccount[@"key"]];
     self.view.backgroundColor = NCLRCanvas();
     [NSNotificationCenter.defaultCenter addObserver:self
                                            selector:@selector(resourcesDidChange:)
@@ -14641,7 +14639,6 @@ static CIContext *NCLRTransitionCIContext(void) {
 
 - (void)refreshAccount {
     NSDictionary *account = NCLRAuth.shared.selectedAccount;
-    [NCLRCommunitySession selectPlayer:account[@"key"]];
     NSString *name = account[@"name"] ?: @"未登录";
     NSString *detail = account ? NCLRAccountKind(account) : @"添加账号";
     NSUInteger revision = ++self.accountAvatarRevision;

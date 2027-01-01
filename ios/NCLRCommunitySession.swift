@@ -1,5 +1,4 @@
 import Combine
-import CryptoKit
 import Foundation
 import Security
 import Network
@@ -84,7 +83,7 @@ enum CommunityError: LocalizedError {
         case .expired: return "社区登录已过期，请重新登录。"
         case .storage: return "无法访问系统钥匙串，请解锁设备后重试。"
         case .offline: return "无法连接社区，请检查网络后重试。"
-        case .changed: return "当前账号已切换。"
+        case .changed: return "当前社区账户状态已变化。"
         case let .http(status, code):
             if code == "invalid_credentials" { return "用户名或密码不正确。" }
             if code == "feature_disabled" { return "社区暂时关闭了这项功能。" }
@@ -126,12 +125,15 @@ enum CommunityError: LocalizedError {
 protocol CommunityVault {
     func read(_ key: String) throws -> Data?
     func store(_ data: Data?, for key: String) throws
+    func keys() throws -> [String]
 }
 
 private struct CommunityKeychain: CommunityVault {
+    private static let service = "top.nclauncher.community.app.v1"
+
     func query(_ key: String) -> CommunityJSON {
         [kSecClass as String: kSecClassGenericPassword,
-         kSecAttrService as String: "top.nclauncher.community.app.v1",
+         kSecAttrService as String: Self.service,
          kSecAttrAccount as String: key]
     }
 
@@ -159,6 +161,20 @@ private struct CommunityKeychain: CommunityVault {
             status = SecItemAdd(request.merging(values) { _, new in new } as CFDictionary, nil)
         }
         guard status == errSecSuccess else { throw CommunityError.storage }
+    }
+
+    func keys() throws -> [String] {
+        let request: CommunityJSON = [
+            kSecClass as String: kSecClassGenericPassword,
+            kSecAttrService as String: Self.service,
+            kSecReturnAttributes as String: true,
+            kSecMatchLimit as String: kSecMatchLimitAll
+        ]
+        var result: CFTypeRef?
+        let status = SecItemCopyMatching(request as CFDictionary, &result)
+        if status == errSecItemNotFound { return [] }
+        guard status == errSecSuccess, let items = result as? [CommunityJSON] else { throw CommunityError.storage }
+        return items.compactMap { $0[kSecAttrAccount as String] as? String }
     }
 }
 
@@ -204,6 +220,9 @@ private struct CommunityCredentials: Codable {
 final class NCLRCommunitySession: NSObject, ObservableObject {
     static let shared = NCLRCommunitySession(vault: CommunityKeychain(), configuration: .ephemeral,
         inboxDirectory: FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask).first)
+    private static let accountKey = "launcher-account-v1"
+    private static let migrationKey = "launcher-account-migration-v1"
+
     @Published private(set) var user: CommunityUser?
     @Published private(set) var generation = UUID()
     @Published private(set) var offline = false
@@ -220,7 +239,6 @@ final class NCLRCommunitySession: NSObject, ObservableObject {
     private let vault: CommunityVault
     private let http: URLSession
     private let inboxDirectory: URL?
-    private var slot = ""
     private var credentials: CommunityCredentials?
     private var pending = [String: Task<CommunityCredentials, Error>]()
     private var profileTasks = [String: Task<CommunityResult, Error>]()
@@ -262,45 +280,64 @@ final class NCLRCommunitySession: NSObject, ObservableObject {
             }
             monitor.start(queue: DispatchQueue(label: "top.nclauncher.community.network"))
         }
+        restoreAccount()
     }
 
     deinit { pathMonitor?.cancel(); http.invalidateAndCancel() }
 
-    private static func key(_ player: String?) -> String {
-        guard let player, !player.isEmpty else { return "guest" }
-        return SHA256.hash(data: Data(player.utf8)).map { String(format: "%02x", $0) }.joined()
+    private static func isLegacyKey(_ key: String) -> Bool {
+        key == "guest" || (key.count == 64 && key.allSatisfy(\.isHexDigit))
     }
 
-    @objc(selectPlayer:) static func selectPlayer(_ player: String?) { shared.select(player) }
-    @objc(forgetPlayer:) static func forgetPlayer(_ player: String) { shared.forget(player) }
-
-    func select(_ player: String?) {
-        let next = Self.key(player)
-        guard slot != next || (credentials == nil && authMessage != nil) else { return }
-        slot = next
-        reset()
+    private func restoreAccount() {
         do {
-            if let data = try vault.read(slot) {
+            if let data = try vault.read(Self.accountKey) {
                 let stored = try JSONDecoder().decode(CommunityCredentials.self, from: data)
                 credentials = stored
                 user = stored.user
             }
-        } catch { authMessage = CommunityError.storage.localizedDescription }
+            let legacy = try vault.keys().filter(Self.isLegacyKey)
+            if try vault.read(Self.migrationKey) == nil {
+                if credentials == nil {
+                    var best: (String, Data, CommunityCredentials)?
+                    for key in legacy {
+                        guard let data = try vault.read(key),
+                              let stored = try? JSONDecoder().decode(CommunityCredentials.self, from: data) else { continue }
+                        if best == nil || stored.expires > best!.2.expires { best = (key, data, stored) }
+                    }
+                    if let best {
+                        try vault.store(best.1, for: Self.accountKey)
+                        adoptLegacyInbox(best.0)
+                        credentials = best.2
+                        user = best.2.user
+                    }
+                }
+                try vault.store(Data([1]), for: Self.migrationKey)
+            }
+            for key in legacy {
+                try? vault.store(nil, for: key)
+                clearInboxFile(key)
+            }
+        } catch {
+            authMessage = CommunityError.storage.localizedDescription
+        }
     }
 
-    func forget(_ player: String) {
-        let key = Self.key(player)
-        if key == slot { reset() }
-        try? vault.store(nil, for: key)
-        clearInboxFile(key)
+    private func adoptLegacyInbox(_ key: String) {
+        guard let old = inboxFile(key), let current = inboxFile(Self.accountKey),
+              FileManager.default.fileExists(atPath: old.path) else { return }
+        try? FileManager.default.removeItem(at: current)
+        do { try FileManager.default.moveItem(at: old, to: current) }
+        catch { try? FileManager.default.copyItem(at: old, to: current) }
     }
 
-    // Use the game account slot, never the user's name or bearer token, for the file name.
+    // Use the launcher-level account key, never the user's name or bearer token,
+    // for the file name.
     private func inboxFile(_ key: String) -> URL? {
         inboxDirectory?.appendingPathComponent("nclr-inbox-v1-\(key).json")
     }
 
-    var currentInboxFile: URL? { credentials == nil ? nil : inboxFile(slot) }
+    var currentInboxFile: URL? { credentials == nil ? nil : inboxFile(Self.accountKey) }
 
     private func clearInboxFile(_ key: String) {
         if let url = inboxFile(key) { try? FileManager.default.removeItem(at: url) }
@@ -356,15 +393,15 @@ final class NCLRCommunitySession: NSObject, ObservableObject {
     }
 
     private func save(_ pair: CommunityCredentials) throws {
-        try vault.store(JSONEncoder().encode(pair), for: slot)
+        try vault.store(JSONEncoder().encode(pair), for: Self.accountKey)
         credentials = pair
         if user != pair.user { user = pair.user }
         authMessage = nil
     }
 
     private func expire() {
-        try? vault.store(nil, for: slot)
-        clearInboxFile(slot)
+        try? vault.store(nil, for: Self.accountKey)
+        clearInboxFile(Self.accountKey)
         reset()
         authMessage = CommunityError.expired.localizedDescription
     }
@@ -441,7 +478,7 @@ final class NCLRCommunitySession: NSObject, ObservableObject {
     func login(username: String, password: String) async throws {
         try Task.checkCancellation()
         let id = generation
-        guard credentials == nil, !slot.isEmpty else { throw CommunityError.changed }
+        guard credentials == nil else { throw CommunityError.changed }
         let (response, _) = try await request("auth/login", method: "POST",
             body: ["username": username.trimmingCharacters(in: .whitespacesAndNewlines),
                    "password": password, "kind": "app", "label": "NCLR · iOS"])
@@ -454,8 +491,8 @@ final class NCLRCommunitySession: NSObject, ObservableObject {
         }
         guard let identity else { throw CommunityError.invalid }
         let pair = try CommunityCredentials(response, user: identity)
-        try vault.store(JSONEncoder().encode(pair), for: slot)
-        clearInboxFile(slot)
+        try vault.store(JSONEncoder().encode(pair), for: Self.accountKey)
+        clearInboxFile(Self.accountKey)
         reset()
         credentials = pair
         user = pair.user
@@ -463,9 +500,14 @@ final class NCLRCommunitySession: NSObject, ObservableObject {
 
     func logout() throws {
         let old = credentials
-        let rotating = pending[slot]
-        try vault.store(nil, for: slot)
-        clearInboxFile(slot)
+        let rotating = pending[Self.accountKey]
+        try vault.store(nil, for: Self.accountKey)
+        clearInboxFile(Self.accountKey)
+        for key in (try? vault.keys())?.filter(Self.isLegacyKey) ?? [] {
+            try? vault.store(nil, for: key)
+            clearInboxFile(key)
+        }
+        try? vault.store(Data([1]), for: Self.migrationKey)
         let room = takeRoom()
         reset()
         guard let old else { return }
@@ -486,11 +528,11 @@ final class NCLRCommunitySession: NSObject, ObservableObject {
     }
 
     // The refresh token is single use. A shared, uncancelled task owns the rotation,
-    // even if the initiating view has disappeared or a different player is active.
+    // even if the initiating view disappeared or the community account changed.
     private func access(rejected: String? = nil) async throws -> String {
         guard let old = credentials else { throw CommunityError.expired }
         if old.access != rejected, old.expires.timeIntervalSinceNow > 45 { return old.access }
-        let key = slot, id = generation
+        let key = Self.accountKey, id = generation
         let task: Task<CommunityCredentials, Error>
         if let existing = pending[key] {
             task = existing
@@ -510,12 +552,12 @@ final class NCLRCommunitySession: NSObject, ObservableObject {
                     let pair = try CommunityCredentials(json, user: current.user)
                     do { try vault.store(JSONEncoder().encode(pair), for: key) }
                     catch { try? vault.store(nil, for: key); throw CommunityError.storage }
-                    if slot == key && credentials?.refresh == old.refresh { credentials = pair }
+                    if credentials?.refresh == old.refresh { credentials = pair }
                     return pair
                 } catch let error as CommunityError {
                     switch error {
                     case .http(401, _), .http(403, _), .invalid, .storage:
-                        if slot == key && credentials?.refresh == old.refresh { expire() }
+                        if credentials?.refresh == old.refresh { expire() }
                     default: break
                     }
                     throw error
@@ -641,7 +683,7 @@ final class NCLRCommunitySession: NSObject, ObservableObject {
         try save(pair)
     }
 
-    // A player slot may have a cached profile long after its session was revoked.
+    // A community session may have a cached profile long after it was revoked.
     // Only expose the rooms UI after the server confirms this exact account.
     func verifyRoomAccount() async throws -> UUID {
         guard user != nil, credentials != nil else { throw CommunityError.expired }
@@ -653,11 +695,11 @@ final class NCLRCommunitySession: NSObject, ObservableObject {
     }
 
     // Bind queued actions to the account that opened the UI. Never serve rooms
-    // from the catalogue cache or retry an old action as the next player.
+    // from the catalogue cache or retry an old action in a later community session.
     func roomRequest(_ path: String, for owner: UUID, method: String = "GET",
                      body: CommunityJSON? = nil) async throws -> CommunityJSON {
-        guard user != nil else { throw CommunityError.expired }
         try check(owner)
+        guard user != nil else { throw CommunityError.expired }
         if unavailable { throw CommunityError.offline }
         return try await authorized("v1/launcher/" + path, method: method, body: body)
     }
