@@ -622,7 +622,8 @@ private struct NCLRMultiplayerRoomsView: View {
                 }
             } else if let model, model.generation == session.generation, let user = session.user {
                 // Keep sheets, passwords, chat and account-specific state inside this identity.
-                RoomConsent(model: model, session: session, palette: palette, username: user.username).id(model.generation)
+                RoomConsent(model: model, session: session, palette: palette, username: user.username)
+                    .id(model.generation)
             } else if let verificationError {
                 VStack(spacing: 14) {
                     Text("暂时无法验证社区登录状态").font(.headline)
@@ -742,6 +743,46 @@ private struct RoomConsent: View {
     }
 }
 
+private struct RoomListSkeleton: View {
+    let palette: NCLRAccountPalette
+    @State private var shimmer = false
+
+    var body: some View {
+        VStack(spacing: 12) {
+            ForEach(0..<2) { _ in
+                VStack(alignment: .leading, spacing: 10) {
+                    capsule(width: 0.48, height: 16)
+                    capsule(width: 0.9, height: 11)
+                    capsule(width: 0.68, height: 11)
+                }
+                .padding(16).frame(maxWidth: .infinity, alignment: .leading)
+                .communityPanel(palette)
+            }
+        }.onAppear { shimmer = true }
+    }
+
+    private func capsule(width: CGFloat, height: CGFloat) -> some View {
+        GeometryReader { geometry in
+            Capsule().fill(palette.foreground.opacity(0.07)).overlay {
+                Capsule().fill(LinearGradient(colors: [.clear, .white.opacity(0.23), .clear], startPoint: .leading, endPoint: .trailing))
+                    .frame(width: geometry.size.width * 0.4)
+                    .offset(x: shimmer ? geometry.size.width : -geometry.size.width * 0.4)
+            }.frame(width: geometry.size.width * width, height: height).clipped()
+        }.frame(height: height).animation(.easeInOut(duration: 1.7).repeatForever(autoreverses: false), value: shimmer)
+    }
+}
+
+private extension View {
+    @ViewBuilder
+    func roomProminentGlassButtonStyle() -> some View {
+        if #available(iOS 26.0, *) {
+            self.buttonStyle(.glassProminent)
+        } else {
+            self.buttonStyle(.borderedProminent)
+        }
+    }
+}
+
 private struct RoomTerms: View {
     let palette: NCLRAccountPalette
     let agree: (() -> Void)?
@@ -808,13 +849,41 @@ private struct RoomContent: View {
             if let active = model.active {
                 RoomLobby(model: model, session: session, active: active, palette: palette).id(active.seat)
             } else {
-                roomList
+                LauncherNavigation {
+                    roomList
+                        .background { palette.canvas.ignoresSafeArea() }
+                        .navigationTitle("联机房间")
+                        .navigationBarTitleDisplayMode(.inline)
+                        .toolbar {
+                            ToolbarItem(placement: .primaryAction) {
+                                Button {
+                                    Task { await model.loadRooms(session, matching: model.lookupID) }
+                                } label: {
+                                    Label("刷新房间", systemImage: "arrow.clockwise")
+                                }
+                                .tint(palette.foreground)
+                                .disabled(model.loading)
+                                .accessibilityIdentifier("nclr.multiplayer.refresh")
+                            }
+                            ToolbarItem(placement: .primaryAction) {
+                                Button { showCreate = true } label: {
+                                    Label("创建房间", systemImage: "plus")
+                                }
+                                .roomProminentGlassButtonStyle()
+                                .tint(palette.accent)
+                                .accessibilityIdentifier("nclr.multiplayer.create")
+                            }
+                        }
+                }
             }
         }
         .onChange(of: model.active?.seat) { _ in query = "" }
         .sheet(isPresented: $showTerms) { RoomTerms(palette: palette, agree: nil) }
         .sheet(isPresented: $showCreate) {
-            RoomCreateSheet(model: model, session: session, palette: palette)
+            LauncherNavigation {
+                RoomCreateSheet(model: model, session: session, palette: palette)
+            }
+            .tint(palette.foreground)
         }
         .sheet(item: $joinTarget) { room in
             RoomJoinSheet(model: model, session: session, room: room, palette: palette)
@@ -830,7 +899,6 @@ private struct RoomContent: View {
             let compact = bounds.size.width < 600 || bounds.size.height < 460
             ScrollView {
                 VStack(alignment: .leading, spacing: compact ? 10 : 18) {
-                    header(compact: compact)
                     searchBar
                     if let notice = model.notice { noticeBanner(notice) }
                     HStack {
@@ -846,8 +914,9 @@ private struct RoomContent: View {
                         }
                     }.frame(minHeight: 32)
                     if model.loading && model.rooms.isEmpty {
-                        Text("正在加载房间…").foregroundStyle(palette.secondary)
-                            .frame(maxWidth: .infinity, minHeight: 100)
+                        RoomListSkeleton(palette: palette)
+                            .frame(maxWidth: .infinity, minHeight: 220)
+                            .accessibilityIdentifier("nclr.multiplayer.skeleton")
                     } else if model.rooms.isEmpty {
                         emptyRooms
                     } else {
@@ -866,28 +935,6 @@ private struct RoomContent: View {
             }
             .refreshable { await model.loadRooms(session, matching: model.lookupID) }
             .accessibilityIdentifier("nclr.multiplayer.rooms")
-        }
-    }
-
-    private func header(compact: Bool) -> some View {
-        HStack(spacing: 10) {
-            VStack(alignment: .leading, spacing: 4) {
-                Text("联机房间").font(compact ? .title2.bold() : .largeTitle.bold()).lineLimit(1)
-                if !compact {
-                    Text("\(session.user?.name ?? "")  ·  \(model.snapshot.instanceName)  ·  P2P 直连")
-                        .font(.subheadline).foregroundStyle(palette.secondary).lineLimit(1)
-                }
-            }
-            Spacer(minLength: 0)
-            Button {
-                Task { await model.loadRooms(session, matching: model.lookupID) }
-            } label: {
-                Image(systemName: "arrow.clockwise").font(.headline)
-                    .frame(width: 44, height: 44).background(palette.surface, in: Circle())
-            }.disabled(model.loading).accessibilityLabel("刷新房间")
-            Button { showCreate = true } label: {
-                Label("创建房间", systemImage: "plus").communityButton(palette, prominent: true).fixedSize()
-            }.accessibilityIdentifier("nclr.multiplayer.create")
         }
     }
 
@@ -1350,121 +1397,124 @@ private struct RoomCreateSheet: View {
     }
 
     var body: some View {
-        VStack(spacing: 0) {
-            HStack {
-                Button("取消") { dismiss() }.disabled(busy).frame(minWidth: 54, minHeight: 44)
-                Spacer()
-                Text("创建联机房间").font(.headline).accessibilityAddTraits(.isHeader)
-                Spacer()
+        ScrollView {
+            VStack(alignment: .leading, spacing: 16) {
+                HStack(alignment: .top, spacing: 12) {
+                    Image(systemName: "number.circle.fill").font(.title2).foregroundStyle(palette.accent)
+                    VStack(alignment: .leading, spacing: 3) {
+                        Text("选择你的本地世界").font(.subheadline.weight(.semibold))
+                        Text("建房后系统会分配 8 位房间号，复制给好友即可邀请他们加入。")
+                            .font(.footnote).foregroundStyle(palette.secondary)
+                    }
+                }
+                .padding(14).frame(maxWidth: .infinity, alignment: .leading)
+                .background(palette.accent.opacity(0.10), in: RoundedRectangle(cornerRadius: 15, style: .continuous))
+
+                VStack(alignment: .leading, spacing: 8) {
+                    Text("当前实例").font(.subheadline.weight(.semibold)).foregroundStyle(palette.secondary)
+                    HStack {
+                        Image(systemName: "square.stack.3d.up.fill").foregroundStyle(palette.accent)
+                        Text(model.snapshot.instanceName).font(.headline)
+                        Spacer()
+                        Text("游戏 \(model.snapshot.gameVersion)").font(.footnote).foregroundStyle(palette.secondary)
+                    }.padding(14).communityPanel(palette)
+                }
+
+                VStack(alignment: .leading, spacing: 8) {
+                    Text("选择要开放的本地世界").font(.subheadline.weight(.semibold)).foregroundStyle(palette.secondary)
+                    if worlds.isEmpty {
+                        VStack(spacing: 8) {
+                            Image(systemName: "map").font(.title2).foregroundStyle(palette.secondary)
+                            Text("当前实例没有本地存档").font(.headline)
+                            Text("请先启动一次游戏并在单人游戏中创建世界，再回来创建联机房间。")
+                                .font(.footnote).foregroundStyle(palette.secondary).multilineTextAlignment(.center)
+                        }.padding(22).frame(maxWidth: .infinity).communityPanel(palette)
+                    } else {
+                        VStack(spacing: 0) {
+                            ForEach(Array(worlds.enumerated()), id: \.element.id) { index, item in
+                                Button {
+                                    world = item.id
+                                } label: {
+                                    HStack(spacing: 12) {
+                                        Image(systemName: world == item.id ? "checkmark.circle.fill" : "circle")
+                                            .foregroundStyle(world == item.id ? palette.accent : palette.secondary)
+                                        VStack(alignment: .leading, spacing: 2) {
+                                            Text(item.name).font(.subheadline.weight(.semibold)).lineLimit(1)
+                                            if item.name != item.id {
+                                                Text("文件夹：\(item.id)").font(.caption).foregroundStyle(palette.secondary).lineLimit(1)
+                                            }
+                                        }
+                                        Spacer()
+                                    }.padding(.horizontal, 14).frame(minHeight: 52).contentShape(Rectangle())
+                                }.accessibilityIdentifier("nclr.multiplayer.world.\(item.id)")
+                                if index + 1 < worlds.count { Divider().padding(.leading, 42) }
+                            }
+                        }.communityPanel(palette)
+                    }
+                }
+
+                VStack(alignment: .leading, spacing: 6) {
+                    Toggle("隐藏房间", isOn: $hidden)
+                        .font(.subheadline.weight(.semibold)).tint(palette.accent).disabled(busy)
+                        .accessibilityIdentifier("nclr.multiplayer.hidden")
+                    Text(hidden ? "仅可用完整的 8 位房间号查找。知道号码的人都可以尝试加入，建议同时设置密码。" : "当前房间将出现在公开列表，登录社区的玩家都能看到。")
+                        .font(.footnote).foregroundStyle(palette.secondary)
+                }.padding(14).communityPanel(palette)
+
+                VStack(alignment: .leading, spacing: 6) {
+                    Toggle("允许离线游戏账号", isOn: $allowOffline)
+                        .font(.subheadline.weight(.semibold))
+                        .tint(palette.accent)
+                        .disabled(!canRequireMicrosoft || busy)
+                        .accessibilityIdentifier("nclr.multiplayer.allowOffline")
+                    Text(allowOffline
+                         ? "成员仍需登录 NCLR 社区。访客进度按游戏名保存，请使用不同的游戏名。"
+                         : "成员进入世界时需要通过微软正版验证。切换验证方式后，访客的背包和进度可能不同。")
+                        .font(.footnote).foregroundStyle(palette.secondary)
+                    if !canRequireMicrosoft {
+                        Text("房主使用微软游戏账号时可以关闭此选项。")
+                            .font(.footnote).foregroundStyle(palette.secondary)
+                    }
+                }.padding(14).communityPanel(palette)
+
+                VStack(alignment: .leading, spacing: 8) {
+                    Text("房间密码（可选）").font(.subheadline.weight(.semibold)).foregroundStyle(palette.secondary)
+                    HStack(spacing: 10) {
+                        Image(systemName: "lock").foregroundStyle(palette.secondary)
+                        SecureField("留空表示不设密码，最多 64 个字符", text: $password)
+                            .focused($passwordFocused).submitLabel(.done)
+                            .onSubmit { if valid { Task { await create() } } }
+                            .accessibilityIdentifier("nclr.multiplayer.password")
+                    }.padding(.horizontal, 14).frame(minHeight: 50).communityPanel(palette)
+                    if password.utf16.count > 64 {
+                        Text("密码不能超过 64 个字符。").font(.footnote).foregroundStyle(.red)
+                    }
+                }
+
+                if let error { Text(error).font(.footnote).foregroundStyle(.red) }
+                Text("创建后进入独立大厅，好友可以先加入。回主页启动游戏后，会自动打开所选存档并开启 P2P 联机。")
+                    .font(.footnote).foregroundStyle(palette.secondary)
+            }.padding(.horizontal, 18).padding(.vertical, 16)
+        }
+        .frame(maxWidth: 700).frame(maxWidth: .infinity)
+        .foregroundStyle(palette.foreground)
+        .background { palette.canvas.ignoresSafeArea() }
+        .navigationTitle("创建联机房间")
+        .navigationBarTitleDisplayMode(.inline)
+        .toolbar {
+            ToolbarItem(placement: .cancellationAction) {
+                Button("取消") { dismiss() }.tint(palette.foreground).disabled(busy)
+            }
+            ToolbarItem(placement: .confirmationAction) {
                 Button { Task { await create() } } label: {
                     if busy { ProgressView() } else { Text("创建").fontWeight(.semibold) }
-                }.disabled(!valid).frame(minWidth: 54, minHeight: 44)
-                    .accessibilityIdentifier("nclr.multiplayer.create.confirm")
-            }.padding(.horizontal, 12).padding(.top, 6)
-            ScrollView {
-                VStack(alignment: .leading, spacing: 16) {
-                    HStack(alignment: .top, spacing: 12) {
-                        Image(systemName: "number.circle.fill").font(.title2).foregroundStyle(palette.accent)
-                        VStack(alignment: .leading, spacing: 3) {
-                            Text("选择你的本地世界").font(.subheadline.weight(.semibold))
-                            Text("建房后系统会分配 8 位房间号，复制给好友即可邀请他们加入。")
-                                .font(.footnote).foregroundStyle(palette.secondary)
-                        }
-                    }
-                    .padding(14).frame(maxWidth: .infinity, alignment: .leading)
-                    .background(palette.accent.opacity(0.10), in: RoundedRectangle(cornerRadius: 15, style: .continuous))
-
-                    VStack(alignment: .leading, spacing: 8) {
-                        Text("当前实例").font(.subheadline.weight(.semibold)).foregroundStyle(palette.secondary)
-                        HStack {
-                            Image(systemName: "square.stack.3d.up.fill").foregroundStyle(palette.accent)
-                            Text(model.snapshot.instanceName).font(.headline)
-                            Spacer()
-                            Text("游戏 \(model.snapshot.gameVersion)").font(.footnote).foregroundStyle(palette.secondary)
-                        }.padding(14).communityPanel(palette)
-                    }
-
-                    VStack(alignment: .leading, spacing: 8) {
-                        Text("选择要开放的本地世界").font(.subheadline.weight(.semibold)).foregroundStyle(palette.secondary)
-                        if worlds.isEmpty {
-                            VStack(spacing: 8) {
-                                Image(systemName: "map").font(.title2).foregroundStyle(palette.secondary)
-                                Text("当前实例没有本地存档").font(.headline)
-                                Text("请先启动一次游戏并在单人游戏中创建世界，再回来创建联机房间。")
-                                    .font(.footnote).foregroundStyle(palette.secondary).multilineTextAlignment(.center)
-                            }.padding(22).frame(maxWidth: .infinity).communityPanel(palette)
-                        } else {
-                            VStack(spacing: 0) {
-                                ForEach(Array(worlds.enumerated()), id: \.element.id) { index, item in
-                                    Button {
-                                        world = item.id
-                                    } label: {
-                                        HStack(spacing: 12) {
-                                            Image(systemName: world == item.id ? "checkmark.circle.fill" : "circle")
-                                                .foregroundStyle(world == item.id ? palette.accent : palette.secondary)
-                                            VStack(alignment: .leading, spacing: 2) {
-                                                Text(item.name).font(.subheadline.weight(.semibold)).lineLimit(1)
-                                                if item.name != item.id {
-                                                    Text("文件夹：\(item.id)").font(.caption).foregroundStyle(palette.secondary).lineLimit(1)
-                                                }
-                                            }
-                                            Spacer()
-                                        }.padding(.horizontal, 14).frame(minHeight: 52).contentShape(Rectangle())
-                                    }.accessibilityIdentifier("nclr.multiplayer.world.\(item.id)")
-                                    if index + 1 < worlds.count { Divider().padding(.leading, 42) }
-                                }
-                            }.communityPanel(palette)
-                        }
-                    }
-
-                    VStack(alignment: .leading, spacing: 6) {
-                        Toggle("隐藏房间", isOn: $hidden)
-                            .font(.subheadline.weight(.semibold)).tint(palette.accent).disabled(busy)
-                            .accessibilityIdentifier("nclr.multiplayer.hidden")
-                        Text(hidden ? "仅可用完整的 8 位房间号查找。知道号码的人都可以尝试加入，建议同时设置密码。" : "当前房间将出现在公开列表，登录社区的玩家都能看到。")
-                            .font(.footnote).foregroundStyle(palette.secondary)
-                    }.padding(14).communityPanel(palette)
-
-                    VStack(alignment: .leading, spacing: 6) {
-                        Toggle("允许离线游戏账号", isOn: $allowOffline)
-                            .font(.subheadline.weight(.semibold))
-                            .tint(palette.accent)
-                            .disabled(!canRequireMicrosoft || busy)
-                            .accessibilityIdentifier("nclr.multiplayer.allowOffline")
-                        Text(allowOffline
-                             ? "成员仍需登录 NCLR 社区。访客进度按游戏名保存，请使用不同的游戏名。"
-                             : "成员进入世界时需要通过微软正版验证。切换验证方式后，访客的背包和进度可能不同。")
-                            .font(.footnote).foregroundStyle(palette.secondary)
-                        if !canRequireMicrosoft {
-                            Text("房主使用微软游戏账号时可以关闭此选项。")
-                                .font(.footnote).foregroundStyle(palette.secondary)
-                        }
-                    }.padding(14).communityPanel(palette)
-
-                    VStack(alignment: .leading, spacing: 8) {
-                        Text("房间密码（可选）").font(.subheadline.weight(.semibold)).foregroundStyle(palette.secondary)
-                        HStack(spacing: 10) {
-                            Image(systemName: "lock").foregroundStyle(palette.secondary)
-                            SecureField("留空表示不设密码，最多 64 个字符", text: $password)
-                                .focused($passwordFocused).submitLabel(.done)
-                                .onSubmit { if valid { Task { await create() } } }
-                                .accessibilityIdentifier("nclr.multiplayer.password")
-                        }.padding(.horizontal, 14).frame(minHeight: 50).communityPanel(palette)
-                        if password.utf16.count > 64 {
-                            Text("密码不能超过 64 个字符。").font(.footnote).foregroundStyle(.red)
-                        }
-                    }
-
-                    if let error { Text(error).font(.footnote).foregroundStyle(.red) }
-                    Text("创建后进入独立大厅，好友可以先加入。回主页启动游戏后，会自动打开所选存档并开启 P2P 联机。")
-                        .font(.footnote).foregroundStyle(palette.secondary)
-                }.padding(.horizontal, 18).padding(.vertical, 16)
+                }
+                .tint(palette.accent)
+                .disabled(!valid)
+                .accessibilityIdentifier("nclr.multiplayer.create.confirm")
             }
         }
         .interactiveDismissDisabled(busy)
-        .frame(maxWidth: 700).frame(maxWidth: .infinity)
-        .background(palette.canvas.ignoresSafeArea())
-        .tint(palette.accent)
         .onAppear {
             worlds = RoomLocalWorld.load(gameHome: model.snapshot.gameHome)
             if world == nil { world = worlds.first?.id }

@@ -2252,7 +2252,7 @@ private struct LauncherProgress: UIViewRepresentable {
     }
 }
 
-private struct LauncherNavigation<Content: View>: View {
+struct LauncherNavigation<Content: View>: View {
     @ViewBuilder let content: () -> Content
 
     var body: some View {

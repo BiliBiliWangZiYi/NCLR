@@ -2387,7 +2387,28 @@ final class NCLRDownloadCenterController: UIViewController {
     }
 }
 
-// The download center hosts a UIKit button in both the navigation bar and search row.
+private extension View {
+    @ViewBuilder
+    func translationToolbar(_ palette: NCLRAccountPalette, visible: Bool) -> some View {
+        let control = NCLRTranslationControl(palette: palette).fixedSize()
+        if #available(iOS 26, *) {
+            toolbar {
+                if visible {
+                    // The button supplies its own glass. Leave the neighboring actions on the bar's glass.
+                    ToolbarItem(placement: .navigationBarTrailing) { control }
+                        .sharedBackgroundVisibility(.hidden)
+                }
+            }
+        } else {
+            toolbar {
+                ToolbarItemGroup(placement: .navigationBarTrailing) {
+                    if visible { control }
+                }
+            }
+        }
+    }
+}
+
 private struct NCLRTranslationControl: UIViewRepresentable {
     let palette: NCLRAccountPalette
     var inline = false
@@ -2395,6 +2416,7 @@ private struct NCLRTranslationControl: UIViewRepresentable {
 
     func makeUIView(context: Context) -> NCLRTranslationButton {
         let button = NCLRTranslationButton(type: .custom)
+        button.accessibilityIdentifier = "nclr.translation.toggle"
         button.accessibilityLabel = "自动翻译"
         button.addTarget(button, action: #selector(NCLRTranslationButton.toggleTranslation), for: .primaryActionTriggered)
         return button
@@ -2424,7 +2446,16 @@ private final class NCLRTranslationButton: UIButton {
         accessibilityValue = enabled ? "已开启" : "已关闭"
         accessibilityHint = enabled ? "切换到原文" : "将模组简介和项目介绍翻译为中文"
 
-        var style = UIButton.Configuration.plain()
+        var style: UIButton.Configuration
+        if #available(iOS 26.0, *) {
+            tintColor = accent
+            style = enabled ? .prominentGlass() : .clearGlass()
+        } else {
+            style = .plain()
+            style.background.backgroundColor = enabled ? accent : surface
+            style.background.cornerRadius = inline ? 12 : 22
+            style.cornerStyle = .fixed
+        }
         style.title = enabled ? "译文" : "原文"
         let font = UIFontMetrics(forTextStyle: .subheadline).scaledFont(
             for: .systemFont(ofSize: 14, weight: .semibold), maximumPointSize: 18, compatibleWith: traitCollection)
@@ -2442,10 +2473,6 @@ private final class NCLRTranslationButton: UIButton {
         style.imagePadding = 5
         style.contentInsets = .init(top: 0, leading: 12, bottom: 0, trailing: 12)
         style.baseForegroundColor = ink
-        style.background.backgroundColor = enabled ? accent : (inline ? surface : .clear)
-        style.background.backgroundInsets = .init(top: inline ? 0 : 5, leading: 0, bottom: inline ? 0 : 5, trailing: 0)
-        style.background.cornerRadius = 14
-        style.cornerStyle = inline ? .fixed : .capsule
         configuration = style
     }
 }
@@ -2714,6 +2741,7 @@ private struct NCLRDownloadCenterView: View {
         .background { palette.canvas.ignoresSafeArea() }
         .navigationTitle("下载")
         .navigationBarTitleDisplayMode(.inline)
+        .translationToolbar(palette, visible: model.kind == .mods && !inlineTranslation)
         .toolbar {
             ToolbarItem(placement: .principal) {
                 Picker("资源类型", selection: Binding(get: { model.kind }, set: model.selectKind)) {
@@ -2724,7 +2752,6 @@ private struct NCLRDownloadCenterView: View {
                 .pickerStyle(.segmented)
             }
             ToolbarItemGroup(placement: .navigationBarTrailing) {
-                if model.kind == .mods && !inlineTranslation { NCLRTranslationControl(palette: palette).fixedSize() }
                 filterButton
                 NavigationLink(destination: NCLRDownloadTasksView(model: model, palette: palette)) {
                     Image(systemName: "arrow.down.to.line.compact")
@@ -3098,7 +3125,9 @@ private struct NCLRResourceCatalog: View {
     private var status: some View {
         VStack(spacing: 12) {
             if model.isLoading {
-                ProgressView("正在加载\(model.kind.title)…")
+                NCLRCatalogSkeleton(palette: palette)
+                    .accessibilityElement(children: .ignore)
+                    .accessibilityLabel("正在加载\(model.kind.title)")
             } else if let error = model.catalog.error {
                 Text(error).foregroundStyle(.secondary)
                 Button("重试", action: model.retrySearch).buttonStyle(.borderedProminent)
@@ -3136,6 +3165,42 @@ private struct NCLRResourceCatalog: View {
             }
             .catalogRow()
         }
+    }
+}
+
+private struct NCLRCatalogSkeleton: View {
+    let palette: NCLRAccountPalette
+    @State private var shimmer = false
+    var body: some View {
+        VStack(alignment: .leading, spacing: 16) {
+            ForEach(0..<3) { index in
+                VStack(alignment: .leading, spacing: 10) {
+                    skeletonLine(width: index == 1 ? 0.62 : 0.48, height: 17)
+                    skeletonLine(width: 0.94, height: 12)
+                    skeletonLine(width: index == 2 ? 0.72 : 0.84, height: 12)
+                    HStack(spacing: 8) {
+                        skeletonLine(width: 0.22, height: 18)
+                        skeletonLine(width: 0.26, height: 18)
+                        Spacer(minLength: 0)
+                    }
+                }
+                .padding(16).frame(maxWidth: .infinity, minHeight: 112, alignment: .leading)
+                .background(palette.surface, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+            }
+        }
+        .frame(maxWidth: .infinity).onAppear { shimmer = true }
+        .accessibilityIdentifier("nclr.catalog.skeleton")
+    }
+    private func skeletonLine(width: CGFloat, height: CGFloat) -> some View {
+        GeometryReader { geometry in
+            Capsule().fill(palette.foreground.opacity(0.075)).overlay {
+                GeometryReader { shine in
+                    Capsule().fill(LinearGradient(colors: [.clear, .white.opacity(0.25), .clear], startPoint: .leading, endPoint: .trailing))
+                        .frame(width: shine.size.width * 0.42)
+                        .offset(x: shimmer ? shine.size.width : -shine.size.width * 0.42)
+                }.clipped()
+            }.frame(width: geometry.size.width * width, height: height)
+        }.frame(height: height).animation(.easeInOut(duration: 1.65).repeatForever(autoreverses: false), value: shimmer)
     }
 }
 
@@ -3882,6 +3947,7 @@ private struct NCLRProfileView: View {
         .background { palette.canvas.ignoresSafeArea() }
         .navigationBarHidden(false)
         .navigationTitle(own ? "我的社区主页" : "社区主页").navigationBarTitleDisplayMode(.inline)
+        .translationToolbar(palette, visible: tab == .projects || tab == .favorites)
         .toolbar {
             ToolbarItemGroup(placement: .navigationBarTrailing) {
                 if own {
@@ -3895,9 +3961,6 @@ private struct NCLRProfileView: View {
                             Text(following ? "已关注" : "关注")
                         }.font(.subheadline.weight(.semibold)).fixedSize()
                     }.accessibilityIdentifier("nclr.community.follow")
-                }
-                if tab == .projects || tab == .favorites {
-                    NCLRTranslationControl(palette: palette).fixedSize()
                 }
                 if let url = member.website {
                     Link(destination: url) { Image(systemName: "safari") }.accessibilityLabel("在官网查看主页")
@@ -4034,6 +4097,11 @@ private struct NCLRDirectoryView: View {
     @State private var error: String?
     @State private var attempt = 0
 
+    private var showsTranslation: Bool {
+        if case .collection = directory { return true }
+        return false
+    }
+
     var body: some View {
         GeometryReader { geometry in
             let compact = geometry.size.width < 480 || typeSize >= .xxLarge
@@ -4075,11 +4143,7 @@ private struct NCLRDirectoryView: View {
         }
         .background { palette.canvas.ignoresSafeArea() }
         .navigationTitle(directory.title).navigationBarTitleDisplayMode(.inline)
-        .toolbar {
-            ToolbarItem(placement: .navigationBarTrailing) {
-                if case .collection = directory { NCLRTranslationControl(palette: palette).fixedSize() }
-            }
-        }
+        .translationToolbar(palette, visible: showsTranslation)
         .task(id: attempt) {
             guard content == nil else { return }
             error = nil
