@@ -8,10 +8,7 @@ mod wire;
 use futures_util::{SinkExt, StreamExt};
 use std::{
     collections::BTreeMap,
-    sync::{
-        atomic::{AtomicBool, Ordering},
-        Arc, OnceLock,
-    },
+    sync::{Arc, OnceLock},
     time::Duration,
 };
 use tokio::{
@@ -121,6 +118,8 @@ fn reason(f: Failure) -> &'static str {
 }
 #[derive(Clone)]
 pub struct Player {
+    /// A room-scoped fingerprint, never the raw credential or a player nickname.
+    pub ticket_hash: Option<String>,
     pub name: String,
     pub state: &'static str,
     pub connected: bool,
@@ -135,7 +134,6 @@ pub struct Status {
 pub struct Room {
     commands: mpsc::Sender<Request>,
     status: watch::Receiver<Status>,
-    auto_admit: Arc<AtomicBool>,
     task: tokio::task::JoinHandle<()>,
 }
 impl Drop for Room {
@@ -145,21 +143,22 @@ impl Drop for Room {
 }
 impl Room {
     pub fn create(game_port: u16, version: Version) -> Self {
-        Self::start(game_port, version, SERVER)
+        Self::start(game_port, version, SERVER, false)
     }
-    fn start(port: u16, version: Version, server: Server) -> Self {
+    pub fn create_lobby(game_port: u16, version: Version) -> Self {
+        Self::start(game_port, version, SERVER, true)
+    }
+    fn start(port: u16, version: Version, server: Server, lobby: bool) -> Self {
         let (commands, rx) = mpsc::channel(16);
         let (tx, status) = watch::channel(Status {
             notice: "正在创建房间",
             ..Default::default()
         });
         let mut stop = lifetime().subscribe();
-        let auto_admit = Arc::new(AtomicBool::new(false));
-        let admit = auto_admit.clone();
         let task = runtime().spawn(async move {
             let err = tokio::select! {
                 _ = stop.changed() => "应用已进入后台，请重新创建房间",
-                result = host(port, version, server, rx, &tx, admit) => result.err().unwrap_or(SIGNAL),
+                result = host(port, version, server, rx, &tx, lobby) => result.err().unwrap_or(SIGNAL),
             };
             tx.send_modify(|s| {
                 s.code = None;
@@ -171,7 +170,6 @@ impl Room {
         Self {
             commands,
             status,
-            auto_admit,
             task,
         }
     }
@@ -184,11 +182,10 @@ impl Room {
     pub fn remove(&self, id: Id) -> bool {
         self.commands.try_send(Request::Remove { id }).is_ok()
     }
-    /// Community rooms admit every signaling-verified guest automatically.
-    /// Ordinary invite-code rooms keep the host's manual approval.
-    pub fn set_auto_admit(&self, enabled: bool) {
-        self.auto_admit.store(enabled, Ordering::Relaxed);
-    }
+}
+fn ticket_hash(ticket: &str) -> String {
+    let digest = ring::digest::digest(&ring::digest::SHA256, ticket.as_bytes());
+    digest.as_ref().iter().map(|b| format!("{b:02x}")).collect()
 }
 enum Update {
     Signal(Id, Request),
@@ -201,14 +198,19 @@ async fn host(
     server: Server,
     mut commands: mpsc::Receiver<Request>,
     tx: &watch::Sender<Status>,
-    auto_admit: Arc<AtomicBool>,
+    lobby: bool,
 ) -> Result<()> {
     if port == 0 {
         return Err(GAME);
     }
     let mut version = version;
     let mut ws = dial(server, &mut version, false).await?;
-    send(&mut ws, Request::Host { version }).await?;
+    let request = if lobby {
+        Request::LobbyHost { version }
+    } else {
+        Request::Host { version }
+    };
+    send(&mut ws, request).await?;
     let mut heartbeat = tokio::time::interval(SEC * 12);
     let mut online = true;
     let mut last = tokio::time::Instant::now();
@@ -224,13 +226,18 @@ async fn host(
         last=tokio::time::Instant::now();
         match item{
         Ok(Event::Created{code})=>tx.send_modify(|s|{s.code=Some(code);s.notice=""}),
-        Ok(Event::Pending{id,name})=>{
-        if tx.borrow().members.len()>=7{out=Some(Request::Remove{id})}
-        else{
-            let admit=auto_admit.load(Ordering::Relaxed);
-            tx.send_modify(|s|{s.members.insert(id,Player{name,state:if admit{"连接中"}else{"申请加入"},connected:false});});
-            if admit{out=Some(Request::Admit{id});}
+        Ok(Event::Pending{id,name}) if !lobby => {
+            if tx.borrow().members.len() >= 7 {out=Some(Request::Remove{id})}
+            else {tx.send_modify(|s|{s.members.insert(id,Player{name,state:"申请加入",connected:false,ticket_hash:None});});}
         }
+        Ok(Event::LobbyPending{id,name,ticket}) if lobby => {
+            let hash = ticket_hash(&ticket);
+            let duplicate = tx.borrow().members.values().any(|m|m.ticket_hash.as_ref()==Some(&hash));
+            if duplicate || ticket.len()!=43 || tx.borrow().members.len()>=7 {
+                out=Some(Request::Remove{id});
+            } else {
+                tx.send_modify(|s|{s.members.insert(id,Player{name,state:"验证成员",connected:false,ticket_hash:Some(hash)});});
+            }
         }
         Ok(Event::Begin{id,key,challenge,extensions})=>{
             if !tx.borrow().members.get(&id).is_some_and(|p|p.state=="连接中") || active.contains_key(&id){continue}
@@ -260,7 +267,7 @@ async fn host(
         }
         }
         Some(command)=commands.recv()=>match command{
-        Request::Admit{id} if online && tx.borrow().members.get(&id).is_some_and(|p|p.state=="申请加入")=>{
+        Request::Admit{id} if online && tx.borrow().members.get(&id).is_some_and(|p|matches!(p.state,"申请加入"|"验证成员"))=>{
         tx.send_modify(|s|s.members.get_mut(&id).unwrap().state="连接中");
         out=Some(Request::Admit{id});
         }
@@ -372,6 +379,16 @@ pub fn join_detailed(
     code: &str,
     name: &str,
     version: Version,
+    progress: impl FnMut(&str) -> bool,
+) -> std::result::Result<Tunnel, JoinError> {
+    join_with_ticket(code, name, version, None, progress)
+}
+
+pub fn join_with_ticket(
+    code: &str,
+    name: &str,
+    version: Version,
+    ticket: Option<&str>,
     mut progress: impl FnMut(&str) -> bool,
 ) -> std::result::Result<Tunnel, JoinError> {
     if !is_code(code) {
@@ -379,7 +396,7 @@ pub fn join_detailed(
     }
     let (status, mut rx) = watch::channel("正在查找房间");
     runtime().block_on(async {
-        let job = guest(code, name, version, SERVER, &status);
+        let job = guest_with_ticket(code, name, version, SERVER, &status, ticket);
         tokio::pin!(job);
         let mut tick = tokio::time::interval(Duration::from_millis(300));
         loop {
@@ -390,6 +407,7 @@ pub fn join_detailed(
         }
     })
 }
+#[cfg(test)]
 async fn guest(
     code: &str,
     name: &str,
@@ -397,18 +415,33 @@ async fn guest(
     server: Server,
     status: &watch::Sender<&'static str>,
 ) -> std::result::Result<Tunnel, JoinError> {
+    guest_with_ticket(code, name, version, server, status, None).await
+}
+async fn guest_with_ticket(
+    code: &str,
+    name: &str,
+    version: Version,
+    server: Server,
+    status: &watch::Sender<&'static str>,
+    ticket: Option<&str>,
+) -> std::result::Result<Tunnel, JoinError> {
     let mut stop = lifetime().subscribe();
     let mut version = version;
     let mut ws = dial(server, &mut version, true).await?;
-    send(
-        &mut ws,
-        Request::Join {
+    let request = match ticket {
+        None => Request::Join {
             version,
             code: code.into(),
             name: name.into(),
         },
-    )
-    .await?;
+        Some(ticket) => Request::LobbyJoin {
+            version,
+            code: code.into(),
+            name: name.into(),
+            ticket: ticket.into(),
+        },
+    };
+    send(&mut ws, request).await?;
     let mut beat = tokio::time::interval(SEC * 12);
     let deadline = tokio::time::sleep(SEC * 100);
     tokio::pin!(deadline);
@@ -419,7 +452,7 @@ async fn guest(
         _=&mut deadline=>return Err("等待房主确认超时".into()),
         _=beat.tick()=>send(&mut ws,Request::Beat{}).await?,
         event=next(&mut ws)=>match event?{
-        Event::Waiting{}=>{status.send_replace("等待房主确认");}
+        Event::Waiting{}=>{status.send_replace(if ticket.is_some() {"正在核实房间成员资格"} else {"等待房主确认"});}
         Event::Begin{id,key,challenge,extensions} if pending.is_none()=>{
             status.send_replace("正在协商直连路径");
             let session=direct::Session{server,id,key,challenge,extensions:extensions.unwrap_or_default(),host:false};

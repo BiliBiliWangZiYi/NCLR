@@ -91,7 +91,13 @@ enum CommunityError: LocalizedError {
             if code == "report_exists" { return "已有待处理的举报。" }
             if code == "invalid_media" { return "头像不可用，请重新选择图片。" }
             switch code {
-            case "room_not_ready": return "房主还在启动游戏，请稍后再加入。"
+            case "room_not_ready": return "房主尚未打开世界，请在房间大厅等待。"
+            case "room_kicked": return "你已被房主移出房间，本场无法再次加入。"
+            case "room_membership_lost": return "房间席位已失效，请重新加入。"
+            case "room_host_required": return "只有房主可以移出成员。"
+            case "room_kick_self": return "房主请使用解散房间。"
+            case "room_member_gone": return "该成员已离开房间。"
+            case "room_update_required": return "请更新启动器后加入房间大厅。"
             case "room_closed": return "房间已关闭。"
             case "room_failed": return "房主启动联机房间失败，请稍后重试。"
             case "room_owner": return "这是你创建的房间，无需加入。"
@@ -281,7 +287,23 @@ final class NCLRCommunitySession: NSObject, ObservableObject {
         try? vault.store(nil, for: key)
     }
 
+    // Capture the previous account before replacing credentials. A delayed
+    // request is scoped to this exact admission, even after a rapid rejoin.
+    private func takeRoom() -> (String, String)? {
+        #if os(iOS)
+        guard let raw = NCLRRoomActiveContext(), let id = raw["roomID"] as? String,
+              let seat = raw["seat"] as? String, raw["accountOwner"] as? String == user?.username else { return nil }
+        NCLRRoomSessionReset()
+        return ("v1/launcher/rooms/\(id)/leave", seat)
+        #else
+        return nil
+        #endif
+    }
+
     private func reset() {
+        if let (path, seat) = takeRoom(), let token = credentials?.access {
+            Task { _ = try? await request(path, method: "POST", token: token, body: ["seat": seat]) }
+        }
         generation = UUID()
         credentials = nil
         user = nil
@@ -406,6 +428,7 @@ final class NCLRCommunitySession: NSObject, ObservableObject {
         let old = credentials
         let rotating = pending[slot]
         try vault.store(nil, for: slot)
+        let room = takeRoom()
         reset()
         guard let old else { return }
         // Never hold the UI open for revocation. A pending refresh handles its
@@ -416,6 +439,9 @@ final class NCLRCommunitySession: NSObject, ObservableObject {
                let (json, _) = try? await request("auth/refresh", method: "POST", body: ["refreshToken": old.refresh]),
                let access = json["accessToken"] as? String {
                 token = access
+            }
+            if let (path, seat) = room {
+                _ = try? await request(path, method: "POST", token: token, body: ["seat": seat])
             }
             _ = try? await request("auth/logout", method: "POST", token: token)
         }

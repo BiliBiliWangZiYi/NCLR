@@ -211,7 +211,7 @@ fn hmod_admission() {
 #[ignore = "needs the companion service, started by scripts/test-direct.sh"]
 fn tunnel() {
     if std::env::var_os("DIRECT_PUBLIC").is_some() {
-        exercise(SERVER, SERVER, true);
+        exercise(SERVER, SERVER, true, false);
         return;
     }
     let new = Server {
@@ -264,14 +264,24 @@ fn tunnel() {
             host.force,
             host.secondary.is_some()
         );
-        exercise(host, guest, index == 0);
+        exercise(host, guest, index == 0, false);
     }
 }
-fn exercise(server: Server, guest_server: Server, check_denial: bool) {
+#[test]
+#[ignore = "uses the loopback companion service from scripts/test-direct.sh"]
+fn lobby_tunnel() {
+    let server = Server {
+        url: "ws://127.0.0.1:18674/direct/v1",
+        stun: "stun:127.0.0.1:3478",
+        ..SERVER
+    };
+    exercise(server, server, true, true);
+}
+fn exercise(server: Server, guest_server: Server, check_denial: bool, lobby: bool) {
     runtime().block_on(async {
         timeout(SEC * 65, async {
             let game = TcpListener::bind("127.0.0.1:0").await.unwrap();
-            let room = Room::start(game.local_addr().unwrap().port(), version(), server);
+            let room = Room::start(game.local_addr().unwrap().port(), version(), server, lobby);
             let code = loop {
                 let s = room.status();
                 assert!(!s.closed, "{}", s.notice);
@@ -287,7 +297,16 @@ fn exercise(server: Server, guest_server: Server, check_denial: bool) {
                 let start = Instant::now();
                 let c = code.clone();
                 let joining = tokio::spawn(async move {
-                    guest(&c, "Guest", version(), guest_server, &watch::channel("").0).await
+                    let ticket = lobby.then(|| "T".repeat(43));
+                    guest_with_ticket(
+                        &c,
+                        "Guest",
+                        version(),
+                        guest_server,
+                        &watch::channel("").0,
+                        ticket.as_deref(),
+                    )
+                    .await
                 });
                 let id = loop {
                     if let Some(id) = room.status().members.keys().next() {
@@ -301,6 +320,11 @@ fn exercise(server: Server, guest_server: Server, check_denial: bool) {
                         .await
                         .is_err()
                 );
+                if lobby {
+                    let player = room.status().members[&id].clone();
+                    assert_eq!(player.ticket_hash, Some(ticket_hash(&"T".repeat(43))));
+                    assert_eq!(player.state, "验证成员");
+                }
                 if !approve {
                     assert!(room.remove(id));
                     assert_eq!(

@@ -17,4 +17,5 @@ run_local_suite() (
     cargo test --locked --manifest-path "$ROOT/port/hzr-p2p/Cargo.toml" "$1" -- --ignored --exact --nocapture
 )
 run_local_suite tests::hmod_admission
+run_local_suite tests::lobby_tunnel
 run_local_suite tests::tunnel

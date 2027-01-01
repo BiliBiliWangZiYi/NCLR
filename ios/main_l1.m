@@ -256,7 +256,6 @@ static NSString *NCLRInstanceConfigHome(void) {
 // chosen room across the trip back to the Home page and only materialises the
 // engine JSON immediately before a game launch.
 static NSDictionary *NCLRRoomPendingContext;
-static NSString *NCLRRoomAccountOwner;
 
 static BOOL NCLRRoomText(NSString *value, NSUInteger maximum) {
     if (![value isKindOfClass:NSString.class] || value.length == 0 ||
@@ -303,6 +302,7 @@ NSDictionary<NSString *, id> *NCLRRoomActiveContext(void) {
         @"role": session[@"role"] ?: @"",
         @"roomID": session[@"room_id"] ?: @"",
         @"accountOwner": pending[@"accountOwner"] ?: @"",
+        @"seat": pending[@"seat"] ?: @"",
         @"instanceID": pending[@"instanceID"] ?: @"",
         @"instanceHome": pending[@"instanceHome"] ?: @"",
         @"gameVersion": pending[@"gameVersion"] ?: @"",
@@ -313,10 +313,10 @@ NSDictionary<NSString *, id> *NCLRRoomActiveContext(void) {
     return visible;
 }
 
-BOOL NCLRRoomActivateHost(NSString *roomID, NSString *roomToken, NSString *world,
+BOOL NCLRRoomActivateHost(NSString *roomID, NSString *roomToken, NSString *seat, NSString *world,
                           NSString *instanceID, NSString *instanceHome, NSString *gameVersion,
                           NSString *accountOwner) {
-    if (![NSThread isMainThread] || !NCLRRoomDigits(roomID, 8) ||
+    if (![NSThread isMainThread] || !NCLRRoomDigits(roomID, 8) || seat.length != 32 ||
         ![roomToken isKindOfClass:NSString.class] || roomToken.length != 43 ||
         [roomToken rangeOfCharacterFromSet:
             [[NSCharacterSet characterSetWithCharactersInString:
@@ -333,14 +333,15 @@ BOOL NCLRRoomActivateHost(NSString *roomID, NSString *roomToken, NSString *world
     if (gameVersion.length) session[@"game_version"] = gameVersion;
     NCLRRoomPendingContext = @{@"session": session, @"instanceID": instanceID,
         @"instanceHome": instanceHome, @"gameVersion": gameVersion ?: @"",
-        @"accountOwner": accountOwner};
+        @"accountOwner": accountOwner, @"seat": seat};
     return YES;
 }
 
-BOOL NCLRRoomActivateGuest(NSString *roomID, NSString *code, NSString *hostName,
+BOOL NCLRRoomActivateGuest(NSString *roomID, NSString *seat, NSString *code, NSString *ticket, NSString *hostName,
                            NSString *instanceID, NSString *instanceHome, NSString *gameVersion,
                            NSString *accountOwner, NSArray<NSDictionary *> *requiredMods) {
-    if (![NSThread isMainThread] || !NCLRRoomDigits(roomID, 8) || !NCLRRoomDigits(code, 6) ||
+    if (![NSThread isMainThread] || !NCLRRoomDigits(roomID, 8) || seat.length != 32 ||
+        (code.length && !NCLRRoomDigits(code, 6)) || (ticket.length && ticket.length != 43) ||
         !NCLRRoomText(hostName, 80) || !NCLRRoomText(instanceID, 160) ||
         ![instanceHome isKindOfClass:NSString.class] || !instanceHome.isAbsolutePath ||
         (gameVersion.length && !NCLRRoomText(gameVersion, 64)) ||
@@ -365,10 +366,11 @@ BOOL NCLRRoomActivateGuest(NSString *roomID, NSString *code, NSString *hostName,
         @"room_id": roomID, @"role": @"guest", @"code": code, @"host_name": hostName,
         @"required_mods": clean,
     } mutableCopy];
+    if (ticket.length) session[@"ticket"] = ticket;
     if (gameVersion.length) session[@"game_version"] = gameVersion;
     NCLRRoomPendingContext = @{@"session": session, @"instanceID": instanceID,
         @"instanceHome": instanceHome, @"gameVersion": gameVersion ?: @"",
-        @"accountOwner": accountOwner};
+        @"accountOwner": accountOwner, @"seat": seat};
     return YES;
 }
 
@@ -705,7 +707,7 @@ static void NCLRFinishGameBackground(BOOL disconnect) {
     NCLRGameBackgroundTask = UIBackgroundTaskInvalid;
     ++NCLRGameBackgroundGeneration;
     if (disconnect) {
-        NCLRRoomSessionReset();
+        [NCLRMultiplayerRoomsController finishRoom];
         if (nclr_direct_background) nclr_direct_background();
     }
     if (task != UIBackgroundTaskInvalid) {
@@ -7943,7 +7945,7 @@ static void NCLRShowLauncher(NCLRDisplayCadence *cadence, CADisplayLink *link) {
     game.hidden = YES;
     [NCLRStore.shared captureSharedSettings];
     NCLRRunningInstanceID = nil;
-    NCLRRoomSessionReset();
+    [NCLRMultiplayerRoomsController finishRoom];
     unsetenv("HORIZON_SESSION_FILE");
     unsetenv("HORIZON_PLAYER_NAME");
     unsetenv("HORIZON_OFFLINE_SKIN");
@@ -8106,7 +8108,7 @@ static void NCLRPrepareShaderCaches(void) {
         [NCLRStore.shared captureSharedSettings];
         unsetenv("HORIZON_SESSION_FILE");
         [files removeItemAtPath:sessionPath error:nil];
-        NCLRRoomSessionReset();
+        NCLRRoomLaunchCleanup();
         return 6;
     }
     NCLRGameAudioActive = YES;
@@ -8221,7 +8223,7 @@ static void NCLRPrepareShaderCaches(void) {
     [display invalidate];
     unsetenv("HORIZON_SESSION_FILE");
     [files removeItemAtPath:sessionPath error:nil];
-    NCLRRoomSessionReset();
+    [NCLRMultiplayerRoomsController finishRoom];
     launcherWindow.userInteractionEnabled = YES;
     [launcherWindow makeKeyAndVisible];
     return result;
@@ -8303,6 +8305,7 @@ static NSString *NCLRRoomPrepareLaunch(NSString *gameHome, NSString *instanceID,
             !directory)
             return [NSString stringWithFormat:@"房主选择的本地存档“%@”已不存在，无法启动联机房。", world ?: @""];
     } else if ([session[@"role"] isEqual:@"guest"]) {
+        if (!NCLRRoomDigits(session[@"code"], 6)) return @"房主还没有打开世界，请回到联机大厅等待。";
         NSString *problem = NCLRRoomValidateLiveMods(session[@"required_mods"] ?: @[]);
         if (problem.length) return problem;
     } else {
@@ -8622,6 +8625,10 @@ static NSString *NCLRRoomPrepareLaunch(NSString *gameHome, NSString *instanceID,
 }
 
 - (void)launchGameIfReady {
+    [self launchGameWithVerifiedSeat:nil];
+}
+
+- (void)launchGameWithVerifiedSeat:(NSString *)verifiedSeat {
     if (NCLRHardwareGameActive || NCLRResourcePreparer.shared.preparing || self.checkingAccount) return;
     NCLRAuth *auth = NCLRAuth.shared;
     __block NSDictionary *account = auth.selectedAccount;
@@ -8717,6 +8724,24 @@ static NSString *NCLRRoomPrepareLaunch(NSString *gameHome, NSString *instanceID,
         [self updateLaunchControlsAnimated:YES];
         return;
     }
+    // Check membership and the host's actual mod list after slow resource
+    // preparation. A navigation or account change cancels this launch.
+    NSString *seat = NCLRRoomActiveContext()[@"seat"];
+    if (seat.length && ![verifiedSeat isEqual:seat]) {
+        self.checkingAccount = YES;
+        self.prepareStatus = @"正在核对联机房间和模组…";
+        [self updateLaunchControlsAnimated:YES];
+        [NCLRMultiplayerRoomsController verifyLaunch:^(NSString *problem) {
+            self.checkingAccount = NO;
+            self.prepareStatus = nil;
+            [self updateLaunchControlsAnimated:YES];
+            if (!self.viewIfLoaded.window || UIApplication.sharedApplication.applicationState != UIApplicationStateActive ||
+                ![auth.selectedAccount[@"key"] isEqual:account[@"key"]]) return;
+            if (problem.length) { [self showLaunchError:problem]; return; }
+            if ([NCLRRoomActiveContext()[@"seat"] isEqual:seat]) [self launchGameWithVerifiedSeat:seat];
+        }];
+        return;
+    }
     if (![NCLRStore.shared prepareRuntimeLinks]) {
         [self showLaunchError:@"无法打开实例目录，请检查文件权限和可用空间。"];
         return;
@@ -8804,7 +8829,7 @@ static NSString *NCLRRoomPrepareLaunch(NSString *gameHome, NSString *instanceID,
     if (![NCLRStore.shared prepareGameSettings]) {
         unsetenv("HORIZON_SESSION_FILE");
         [files removeItemAtPath:sessionPath error:nil];
-        NCLRRoomSessionReset();
+        NCLRRoomLaunchCleanup();
         [self showLaunchError:@"无法同步实例的游戏设置或资源配置，请检查文件权限和可用空间。"];
         return;
     }
@@ -8824,7 +8849,6 @@ static NSString *NCLRRoomPrepareLaunch(NSString *gameHome, NSString *instanceID,
     __weak typeof(self) weakHome = self;
     loading.didReturn = ^{
         NCLRHomeController *home = weakHome;
-        NCLRRoomSessionReset();
         BOOL failed = horizon_ios_launcher_parked() == 2;
         home.prepareStatus = failed ? @"游戏启动失败，请检查模组和账号后重试。"
                                     : @"已返回启动器，可切换账号、模组和启动配置。";
@@ -8844,7 +8868,7 @@ static NSString *NCLRRoomPrepareLaunch(NSString *gameHome, NSString *instanceID,
             [NCLRStore.shared captureSharedSettings];
             unsetenv("HORIZON_SESSION_FILE");
             [files removeItemAtPath:sessionPath error:nil];
-            NCLRRoomSessionReset();
+            NCLRRoomLaunchCleanup();
             NCLRResumeWasmQueue();
             [self updateLaunchControlsAnimated:NO];
             return;
@@ -14180,9 +14204,6 @@ static CIContext *NCLRTransitionCIContext(void) {
 
 - (void)refreshAccount {
     NSDictionary *account = NCLRAuth.shared.selectedAccount;
-    NSString *roomOwner = account[@"key"] ?: @"";
-    if (NCLRRoomAccountOwner != nil && ![NCLRRoomAccountOwner isEqual:roomOwner]) NCLRRoomSessionReset();
-    NCLRRoomAccountOwner = roomOwner;
     [NCLRCommunitySession selectPlayer:account[@"key"]];
     NSString *name = account[@"name"] ?: @"未登录";
     NSString *detail = account ? NCLRAccountKind(account) : @"添加账号";

@@ -155,6 +155,16 @@ pub enum Extra {
 #[derive(Serialize, Deserialize)]
 #[serde(tag = "t", deny_unknown_fields)]
 pub enum Request {
+    // Explicitly opt in on both ends. Legacy invite messages keep their wire shape.
+    LobbyHost {
+        version: Version,
+    },
+    LobbyJoin {
+        version: Version,
+        code: String,
+        name: String,
+        ticket: String,
+    },
     Host {
         version: Version,
     },
@@ -205,6 +215,11 @@ pub enum Event {
         code: String,
     },
     Waiting {},
+    LobbyPending {
+        id: Id,
+        name: String,
+        ticket: String,
+    },
     Pending {
         id: Id,
         name: String,

@@ -324,6 +324,7 @@ sources = [
     root / "patches/nclr-p2p-hmod.patch",
     root / "patches/nclr-p2p-rooms.patch",
     root / "patches/nclr-jank-stability.patch",
+    root / "patches/nclr-p2p-lobby.patch",
     root / "patches/fabric-placement-models.patch", root / "port/hzr-fabric/inheritance.rs",
 ]
 with zipfile.ZipFile(ipa) as archive:
