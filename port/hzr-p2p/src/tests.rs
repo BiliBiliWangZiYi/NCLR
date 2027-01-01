@@ -93,6 +93,39 @@ fn hmod_diagnostics_are_typed_bounded_and_unique() {
 }
 
 #[test]
+fn lobby_timeout_explains_host_verification_only_for_community_guests() {
+    runtime().block_on(async {
+        let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let server = Server {
+            url: Box::leak(format!("ws://{}/direct/v1", listener.local_addr().unwrap()).into_boxed_str()),
+            max_wire: 1,
+            ..SERVER
+        };
+        for lobby in [true, false] {
+            let service = async {
+                let (socket, _) = listener.accept().await.unwrap();
+                let mut ws = tokio_tungstenite::accept_async(socket).await.unwrap();
+                ws.next().await.unwrap().unwrap();
+                for event in [Event::Waiting {}, Event::End { reason: Failure::Timeout }] {
+                    ws.send(Message::Text(serde_json::to_string(&event).unwrap().into()))
+                        .await
+                        .unwrap();
+                }
+            };
+            let (status, rx) = watch::channel("");
+            let ticket = lobby.then(|| "T".repeat(43));
+            let join = guest_with_ticket("123456", "Guest", version(), server, &status, ticket.as_deref());
+            let (_, result) = timeout(SEC * 5, async { tokio::join!(service, join) })
+                .await
+                .unwrap();
+            let expected = if lobby { LOBBY_TIMEOUT } else { reason(Failure::Timeout) };
+            assert_eq!(result.err(), Some(JoinError::Message(expected)));
+            assert_eq!(rx.borrow().contains("社区"), lobby);
+        }
+    });
+}
+
+#[test]
 fn hmod_legacy_server_and_invalid_details_use_the_safe_fallback() {
     runtime().block_on(async {
         let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();

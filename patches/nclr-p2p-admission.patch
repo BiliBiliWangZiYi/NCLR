@@ -1,0 +1,251 @@
+diff --git a/crates/horizon-client/src/game/network/friends.rs b/crates/horizon-client/src/game/network/friends.rs
+--- a/crates/horizon-client/src/game/network/friends.rs
++++ b/crates/horizon-client/src/game/network/friends.rs
+@@ -2 +2 @@
+-//! The menu owns the sharing lifetime. Only the integrated server chooses a port.
++//! The host window owns the sharing lifetime. Only the integrated server chooses a port.
+@@ -118,0 +119,3 @@ impl Game<'_> {
++        if community.is_some() {
++            self.room_share_attempted = true;
++        }
+@@ -125,0 +129,7 @@ impl Game<'_> {
++        let (access, reporter) = if let Some(session) = &community {
++            let access = room_session::LobbyAccess::start(session).ok_or("无法验证房间成员")?;
++            let reporter = RoomReporter::start(session).ok_or("无法启动联机房间上报")?;
++            (Some(access), Some(reporter))
++        } else {
++            (None, None)
++        };
+@@ -141,3 +151,2 @@ impl Game<'_> {
+-        let (room, access) = if let Some(session) = &community {
+-            let access = room_session::LobbyAccess::start(session).ok_or("无法验证房间成员")?;
+-            (Room::create_lobby(port, horizon_client::net::direct_version()), Some(access))
++        let room = if community.is_some() {
++            Room::create_lobby(port, horizon_client::net::direct_version())
+@@ -145 +154 @@ impl Game<'_> {
+-            (Room::create(port, horizon_client::net::direct_version()), None)
++            Room::create(port, horizon_client::net::direct_version())
+@@ -155 +164 @@ impl Game<'_> {
+-            reporter: community.and_then(|session| RoomReporter::start(&session)),
++            reporter,
+@@ -174 +183,4 @@ impl Game<'_> {
+-            if self.friends_shown() && room_session::is_host() {
++            if self.room_world_requested && !self.room_share_attempted
++                && self.friends_shown() && self.remote.as_ref().is_some_and(|r| r.joined)
++                && room_session::is_host()
++            {
+@@ -176,0 +189 @@ impl Game<'_> {
++                    self.system_message(Text::literal(self.direct_notice.clone()));
+@@ -204,8 +217,14 @@ impl Game<'_> {
+-            if let (Some(code), Some(reporter)) = (state.code.as_deref(), s.reporter.as_ref())
+-                && s.reported_code.as_deref() != Some(code)
+-            {
+-                reporter.open(code);
+-                s.reported_code = Some(code.to_owned());
+-            }
+-            if let (Some(access), Some(code)) = (s.access.as_mut(), s.reported_code.as_deref()) {
+-                access.tick(&s.room, &state, code);
++            if let (Some(reporter), Some(access)) = (s.reporter.as_ref(), s.access.as_mut()) {
++                if let Some(code) = state.code.as_deref()
++                    && s.reported_code.as_deref() != Some(code)
++                    && reporter.open(code)
++                {
++                    s.reported_code = Some(code.to_owned());
++                }
++                // Live peers can outlast signaling. Keep checking their membership
++                // against the last published code while the tunnel remains open.
++                if let Some(code) = s.reported_code.as_deref()
++                    && reporter.confirmed(code)
++                {
++                    access.tick(&s.room, &state, code);
++                }
+@@ -331 +349,0 @@ impl Game<'_> {
+-        self.tick_friends();
+diff --git a/crates/horizon-client/src/game/runtime/window_handler.rs b/crates/horizon-client/src/game/runtime/window_handler.rs
+--- a/crates/horizon-client/src/game/runtime/window_handler.rs
++++ b/crates/horizon-client/src/game/runtime/window_handler.rs
+@@ -518 +518,7 @@ impl Game<'_> {
+-        self.tick_room_host_entry();
++        {
++            self.tick_room_host_entry();
++            // This client owns the Room and the integrated server handle. Its
++            // logical server runs tick_world on a different Game. Keep processing
++            // admissions even while playing, paused or outside the Friends menu.
++            horizon_client::spans::time("tick_friends", || self.tick_friends());
++        }
+diff --git a/crates/horizon-client/src/game.rs b/crates/horizon-client/src/game.rs
+--- a/crates/horizon-client/src/game.rs
++++ b/crates/horizon-client/src/game.rs
+@@ -2198,0 +2199,3 @@ struct Game<'a> {
++    /// Start the community tunnel once. Closing it must not reopen it on the next frame.
++    #[cfg(feature = "friends")]
++    room_share_attempted: bool,
+@@ -5337 +5339,0 @@ impl Game<'_> {
+-        span("tick_friends", || self.tick_friends());
+@@ -12480,0 +12483,2 @@ impl<'a> Game<'a> {
++            #[cfg(feature = "friends")]
++            room_share_attempted: false,
+diff --git a/crates/horizon-client/src/room_session.rs b/crates/horizon-client/src/room_session.rs
+--- a/crates/horizon-client/src/room_session.rs
++++ b/crates/horizon-client/src/room_session.rs
+@@ -333,0 +334 @@ pub struct RoomReporter {
++    confirmed: Arc<Mutex<Option<String>>>,
+@@ -345,0 +347,2 @@ impl RoomReporter {
++        let confirmed = Arc::new(Mutex::new(None));
++        let published = confirmed.clone();
+@@ -348 +351 @@ impl RoomReporter {
+-            .spawn(move || room_report_worker(url, token, mods, rx))
++            .spawn(move || room_report_worker(url, token, mods, rx, published))
+@@ -351,0 +355 @@ impl RoomReporter {
++            confirmed,
+@@ -356,4 +360,8 @@ impl RoomReporter {
+-    pub fn open(&self, code: &str) {
+-        if code.len() == 6 && code.bytes().all(|b| b.is_ascii_digit()) {
+-            let _ = self.tx.try_send(ReportCommand::Open(code.to_owned()));
+-        }
++    pub fn open(&self, code: &str) -> bool {
++        code.len() == 6 && code.bytes().all(|b| b.is_ascii_digit())
++            && self.tx.try_send(ReportCommand::Open(code.to_owned())).is_ok()
++    }
++
++    /// Only the community service's acknowledgment makes /access valid for this code.
++    pub fn confirmed(&self, code: &str) -> bool {
++        self.confirmed.lock().unwrap_or_else(|e| e.into_inner()).as_deref() == Some(code)
+@@ -407,0 +416 @@ fn room_report_worker(
++    confirmed: Arc<Mutex<Option<String>>>,
+@@ -413,0 +423 @@ fn room_report_worker(
++    let mut interval = REPORT_INTERVAL;
+@@ -415 +425 @@ fn room_report_worker(
+-        let command = match rx.recv_timeout(REPORT_INTERVAL) {
++        let command = match rx.recv_timeout(interval) {
+@@ -418,18 +428,2 @@ fn room_report_worker(
+-                if let Some(code) = opened.as_deref() {
+-                    match &mods {
+-                        Ok(mods) => {
+-                            let _ = post_report(&agent, &url, &token, &open_body(code, mods));
+-                        }
+-                        Err(reason) => {
+-                            log::warn!("NCLR room cannot report required mods: {reason}");
+-                            let _ = post_report(
+-                                &agent,
+-                                &url,
+-                                &token,
+-                                &terminal_body("failed"),
+-                            );
+-                            opened = None;
+-                        }
+-                    }
+-                }
+-                continue;
++                let Some(code) = opened.as_ref() else { continue };
++                ReportCommand::Open(code.clone())
+@@ -448,2 +442,13 @@ fn room_report_worker(
+-                opened = Some(code.clone());
+-                let _ = post_report(&agent, &url, &token, &open_body(&code, loaded));
++                let success = post_report(&agent, &url, &token, &open_body(&code, loaded));
++                let mut published = confirmed.lock().unwrap_or_else(|e| e.into_inner());
++                if success {
++                    *published = Some(code.clone());
++                }
++                // A transient heartbeat failure must not halt revocation checks.
++                // Retry an unacknowledged initial report promptly.
++                interval = if published.as_deref() == Some(&code) {
++                    REPORT_INTERVAL
++                } else {
++                    Duration::from_secs(3)
++                };
++                opened = Some(code);
+@@ -519 +524,4 @@ impl LobbyAccess {
+-                            .and_then(|s| serde_json::from_str::<AccessReply>(&s).ok()) else { continue };
++                            .and_then(|s| serde_json::from_str::<AccessReply>(&s).ok()) else {
++                                log::warn!("NCLR room admission: invalid response");
++                                continue;
++                            };
+@@ -523,2 +531,11 @@ impl LobbyAccess {
+-                    Err(ureq::Error::Status(401 | 403 | 404 | 410, _)) => AccessReply { allowed: Vec::new() },
+-                    _ => continue,
++                    Err(ureq::Error::Status(status, _)) => {
++                        log::warn!("NCLR room admission: HTTP {status}");
++                        if !matches!(status, 401 | 403 | 404 | 410) {
++                            continue;
++                        }
++                        AccessReply { allowed: Vec::new() }
++                    }
++                    Err(ureq::Error::Transport(error)) => {
++                        log::warn!("NCLR room admission: {}", error.kind());
++                        continue;
++                    }
+@@ -542,0 +560,13 @@ impl LobbyAccess {
++        self.poll(state, code, |id, approve| {
++            if approve { room.approve(id); } else { room.remove(id); }
++        });
++    }
++
++    fn poll(&mut self, state: &hzr_p2p::Status, code: &str, mut decide: impl FnMut(u64, bool)) {
++        // No guests to check. A newly arrived guest should be queried immediately,
++        // even after a long wait alone. Never skip a pending kick.
++        if state.members.is_empty() && self.kicks.is_empty() {
++            self.next_check = Instant::now();
++            *self.verified.lock().unwrap_or_else(|e| e.into_inner()) = self.next_check;
++            return;
++        }
+@@ -548 +578 @@ impl LobbyAccess {
+-                    room.remove(id);
++                    decide(id, false);
+@@ -550 +580 @@ impl LobbyAccess {
+-                    room.approve(id);
++                    decide(id, true);
+@@ -559 +589 @@ impl LobbyAccess {
+-                room.remove(id);
++                decide(id, false);
+@@ -578,0 +609,50 @@ mod tests {
++    #[test]
++    fn room_requires_acknowledgment_for_the_current_code() {
++        let (tx, rx) = sync_channel(1);
++        let reporter = RoomReporter {
++            tx,
++            confirmed: Arc::new(Mutex::new(None)),
++            terminal: std::sync::atomic::AtomicBool::new(false),
++        };
++        assert!(reporter.open("123456"));
++        assert!(!reporter.confirmed("123456"), "a queued report is not an acknowledgment");
++        assert!(matches!(rx.try_recv(), Ok(ReportCommand::Open(code)) if code == "123456"));
++        *reporter.confirmed.lock().unwrap() = Some("123456".to_owned());
++        assert!(reporter.confirmed("123456"));
++        assert!(!reporter.confirmed("654321"));
++    }
++
++    #[test]
++    fn first_guest_after_idle_requires_fresh_approval_and_revocation_still_works() {
++        let (tx, rx) = sync_channel(1);
++        let mut access = LobbyAccess {
++            tx,
++            replies: Arc::new(Mutex::new(Vec::new())),
++            next_check: Instant::now() + Duration::from_secs(3),
++            verified: Arc::new(Mutex::new(Instant::now() - Duration::from_secs(60))),
++            kicks: vec![],
++        };
++        let mut state = hzr_p2p::Status::default();
++        let mut actions = Vec::new();
++        access.poll(&state, "123456", |id, ok| actions.push((id, ok)));
++        assert!(rx.try_recv().is_err());
++        state.members.insert(12, hzr_p2p::Player {
++            name: "Guest".into(),
++            state: "验证成员",
++            connected: false,
++            ticket_hash: Some("ticket".into()),
++        });
++        access.poll(&state, "123456", |id, ok| actions.push((id, ok)));
++        assert!(actions.is_empty(), "never admit or reject before the first reply");
++        let request = rx.try_recv().unwrap();
++        assert_eq!(request.peers, [(12, "ticket".into(), false)]);
++        *access.replies.lock().unwrap() = request.decisions(&AccessReply {
++            allowed: vec!["ticket".into()],
++        });
++        access.poll(&state, "123456", |id, ok| actions.push((id, ok)));
++        state.members.get_mut(&12).unwrap().connected = true;
++        *access.replies.lock().unwrap() = request.decisions(&AccessReply { allowed: vec![] });
++        access.poll(&state, "123456", |id, ok| actions.push((id, ok)));
++        assert_eq!(actions, [(12, true), (12, false)]);
++    }
++

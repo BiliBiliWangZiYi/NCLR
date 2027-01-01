@@ -30,6 +30,7 @@ type Result<T> = std::result::Result<T, &'static str>;
 const SEC: Duration = Duration::from_secs(1);
 const SIGNAL: &str = "信令服务不可用";
 const DIRECT: &str = "无法 P2P 直连，请切换网络或尝试更换房主";
+const LOBBY_TIMEOUT: &str = "房间成员验证超时。请确认房主已更新启动器、保持游戏在前台且能连接社区，再重新加入。";
 const GAME: &str = "游戏服务端连接失败";
 fn runtime() -> &'static Runtime {
     static RT: OnceLock<Runtime> = OnceLock::new();
@@ -501,13 +502,18 @@ async fn guest_with_ticket(
     let deadline = tokio::time::sleep(SEC * 100);
     tokio::pin!(deadline);
     let mut pending = None;
+    let mut waiting_for_lobby = false;
     let link = loop {
         tokio::select! {
         _=stop.changed()=>return Err("应用进入后台".into()),
-        _=&mut deadline=>return Err("等待房主确认超时".into()),
+        _=&mut deadline=>return Err(if waiting_for_lobby {LOBBY_TIMEOUT} else {"等待房主确认超时"}.into()),
         _=beat.tick()=>send(&mut ws,Request::Beat{}).await?,
         event=next(&mut ws)=>match event?{
-        Event::Waiting{}=>{status.send_replace(if ticket.is_some() {"正在核实房间成员资格"} else {"等待房主确认"});}
+        Event::Waiting{}=>{
+            waiting_for_lobby=ticket.is_some();
+            status.send_replace(if waiting_for_lobby {"正在等待房主验证社区房间成员资格"} else {"等待房主确认"});
+        }
+        Event::End{reason:Failure::Timeout} if waiting_for_lobby=>return Err(LOBBY_TIMEOUT.into()),
         Event::Begin{id,key,challenge,extensions} if pending.is_none()=>{
             status.send_replace("正在协商直连路径");
             let session=direct::Session{server,id,key,challenge,extensions:extensions.unwrap_or_default(),host:false};
@@ -517,6 +523,7 @@ async fn guest_with_ticket(
             }
         }
         Event::Go{key,..} if pending.is_none()=>{
+        waiting_for_lobby=false;
         status.send_replace("正在建立点对点连接");
         let (peer,ice)=timeout(SEC*12,peer::Peer::start(None,server,false)).await.map_err(|_|DIRECT)??;
         let stun=ice.paths.iter().any(|p|p.reflexive);
