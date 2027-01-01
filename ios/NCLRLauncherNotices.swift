@@ -85,6 +85,39 @@ final class LauncherNoticeStore: ObservableObject {
     var unreadCount: Int { items.filter { read[$0.id] != $0.date }.count }
     var hasUnread: Bool { unreadCount > 0 }
 
+    // Limit cancellation to the two automatic reads. User actions and room
+    // membership checks belong to their own tasks.
+    @Published private(set) var homeRefreshPaused = false
+    private var homeReads = [UUID: Task<Void, Never>]()
+
+    func setHomeRefreshPaused(_ paused: Bool) {
+        guard homeRefreshPaused != paused else { return }
+        homeRefreshPaused = paused
+        if paused {
+            for read in homeReads.values { read.cancel() }
+        }
+    }
+
+    @discardableResult
+    func refreshHome(inbox: @escaping @MainActor () async -> Void) -> Task<Void, Never>? {
+        guard !homeRefreshPaused else { return nil }
+        // A fast return can beat the cancelled requests' defer blocks. Let
+        // them clear their in-flight flags before asking for fresh data.
+        let draining = homeReads.values.filter { $0.isCancelled }
+        let id = UUID()
+        let read = Task { [weak self] in
+            guard let self else { return }
+            defer { self.homeReads[id] = nil }
+            for old in draining { await old.value }
+            guard !Task.isCancelled, !self.homeRefreshPaused else { return }
+            async let notices: Void = self.refresh()
+            await inbox()
+            await notices
+        }
+        homeReads[id] = read
+        return read
+    }
+
     private let defaults: UserDefaults
     fileprivate let session: URLSession
     private let endpoint: URL
@@ -122,6 +155,7 @@ final class LauncherNoticeStore: ObservableObject {
     }
 
     func refresh(force: Bool = false) async {
+        guard !Task.isCancelled else { return }
         let now = Date()
         if items.contains(where: { ($0.expiresAt ?? .distantFuture) <= now }) {
             items.removeAll { ($0.expiresAt ?? .distantFuture) <= now }
@@ -204,7 +238,6 @@ struct HomeNoticeButton: View {
     @ObservedObject private var inbox = CommunityInbox.shared
     @ObservedObject private var session = NCLRCommunitySession.shared
     @State private var presented = false
-    private let timer = Timer.publish(every: 60, on: .main, in: .common).autoconnect()
     private var unread: Bool { store.hasUnread || inbox.unread > 0 }
 
     var body: some View {
@@ -227,13 +260,18 @@ struct HomeNoticeButton: View {
         .accessibilityIdentifier("nclr.home.notices")
         .accessibilityLabel("通知")
         .accessibilityValue(unread ? "有未读通知" : "无未读通知")
-        .onAppear { refresh() }
+        .task(id: store.homeRefreshPaused) {
+            guard !store.homeRefreshPaused else { return }
+            refresh()
+            while !Task.isCancelled {
+                do { try await Task.sleep(nanoseconds: 60_000_000_000) } catch { return }
+                guard !Task.isCancelled, !store.homeRefreshPaused else { return }
+                if UIApplication.shared.applicationState == .active { refresh() }
+            }
+        }
         .onChange(of: session.generation) { _ in refresh() }
         .onReceive(NotificationCenter.default.publisher(for: UIApplication.didBecomeActiveNotification)) { _ in
             refresh(foreground: true)
-        }
-        .onReceive(timer) { _ in
-            if UIApplication.shared.applicationState == .active { refresh() }
         }
         .fullScreenCover(isPresented: $presented) {
             let palette = NoticePalette(colorScheme)
@@ -249,8 +287,7 @@ struct HomeNoticeButton: View {
     }
 
     private func refresh(foreground: Bool = false) {
-        Task { await store.refresh() }
-        Task { await inbox.refresh(force: foreground) }
+        store.refreshHome { [inbox] in await inbox.refresh(force: foreground) }
     }
 }
 

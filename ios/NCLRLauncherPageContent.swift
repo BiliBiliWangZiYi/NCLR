@@ -50,6 +50,10 @@ final class NCLRLauncherPageContent: NSObject {
 
     @objc static func virtualCursorPoints() -> Int { VirtualCursor.points }
 
+    @objc static func setHomeRefreshPaused(_ paused: Bool) {
+        LauncherNoticeStore.shared.setHomeRefreshPaused(paused)
+    }
+
     @objc static func resetHomeAppearance() {
         UserDefaults.standard.removeObject(forKey: HomePlacement.key)
         try? HomeBackground.write(nil)

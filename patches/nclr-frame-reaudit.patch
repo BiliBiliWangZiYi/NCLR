@@ -1,0 +1,2227 @@
+diff --git a/crates/horizon-client-render/src/deferred_drop.rs b/crates/horizon-client-render/src/deferred_drop.rs
+--- a/crates/horizon-client-render/src/deferred_drop.rs
++++ b/crates/horizon-client-render/src/deferred_drop.rs
+@@ -52,14 +52,17 @@
+     match std::thread::Builder::new()
+         .name("Horizon deferred drop".into())
+         .spawn(move || {
++            let mut batch = Vec::with_capacity(BATCH_SIZE);
+             loop {
+-                let mut batch = Vec::new();
+                 {
+                     let mut guard = worker_queue
+                         .state
+                         .lock()
+                         .unwrap_or_else(std::sync::PoisonError::into_inner);
+-                    while guard.0.is_empty() && !guard.1 {
++                    // A timeout is also a chance for this thread to release
++                    // allocator caches after a pressure request. Never collect
++                    // or run destructors while holding the producer lock.
++                    if guard.0.is_empty() && !guard.1 {
+                         let (next, _) = worker_queue
+                             .ready
+                             .wait_timeout(guard, Duration::from_millis(500))
+@@ -72,7 +75,7 @@
+                     let take = guard.0.len().min(BATCH_SIZE);
+                     batch.extend(guard.0.drain(..take));
+                 }
+-                for task in batch {
++                for task in batch.drain(..) {
+                     // One bad destructor must not take down the shared worker and
+                     // make every later bulk drop run on the render thread.
+                     let _ = catch_unwind(AssertUnwindSafe(|| task()));
+@@ -111,9 +114,12 @@
+             .lock()
+             .unwrap_or_else(std::sync::PoisonError::into_inner);
+         if !guard.1 && guard.0.len() < QUEUE_CAPACITY {
++            let wake = guard.0.is_empty();
+             guard.0.push_back(task);
+             drop(guard);
+-            queue.ready.notify_one();
++            if wake {
++                queue.ready.notify_one();
++            }
+             return;
+         }
+         // Worker stopped: clear its reference so the next batch respawns it.
+diff --git a/crates/horizon-client-render/src/gfx.rs b/crates/horizon-client-render/src/gfx.rs
+--- a/crates/horizon-client-render/src/gfx.rs
++++ b/crates/horizon-client-render/src/gfx.rs
+@@ -1120,6 +1120,19 @@
+     let whole = camera.floor();
+     whole + ((camera - whole) * 65536.0).round() / 65536.0
+ }
++/// Compare every lane, including signed zero and the packed fade/step bits.
++/// The ordinary case of a changed camera fails on the first instance.
++fn same_section_instances(
++    uploaded: &[[f32; 4]],
++    camera: &[resident::Visible],
++    shadow: &[resident::Visible],
++) -> bool {
++    uploaded.len() == camera.len() + shadow.len()
++        && uploaded.iter().zip(camera.iter().chain(shadow)).all(|(a, v)| {
++            a.map(f32::to_bits) == section_instance(v.origin, 0, 1.0).map(f32::to_bits)
++        })
++}
++
+ /// A new value for `Renderer::block_entity_revision`.
+ fn next_block_entity_revision() -> u64 {
+     static NEXT: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+@@ -2465,6 +2478,10 @@
+     shadow_lods: Vec<lod::Visible>,
+     /// The sections a shader pack's shadow camera sees (`external::ShadowView`).
+     shadow_visible: Vec<resident::Visible>,
++    /// Saved with the presented near shadow list, never with an abandoned one.
++    shadow_walk: Option<external::ShadowWalkKey>,
++    /// Mesh changes and the last step of any fade must reach both shadow maps.
++    shadow_content_dirty: bool,
+     /// Chunk columns a mod's chunk render filter hides this frame.
+     hidden_chunk_columns: Vec<(i32, i32)>,
+     /// The external shader pipeline world frames call (`external`); `None` draws vanilla's way.
+@@ -5950,6 +5967,8 @@
+             visible_lods: Vec::new(),
+             shadow_lods: Vec::new(),
+             shadow_visible: Vec::new(),
++            shadow_walk: None,
++            shadow_content_dirty: true,
+             hidden_chunk_columns: Vec::new(),
+             translucent_draws: Vec::new(),
+             origins: Vec::new(),
+@@ -6290,17 +6309,24 @@
+             }
+         }
+     }
++    fn forget_shadow_maps(&mut self) {
++        if let Some(native) = &mut self.external {
++            native.forget_kept_shadow();
++        }
++        if let Some((_, Some(pack))) = &mut self.pack_post {
++            external::ExternalPipeline::forget_kept_shadow(pack);
++        }
++    }
++
+     /// After a frame given up whose uploads never reached the GPU (#13624): what frames upload
+     /// only when it changes is uploaded again.
+     fn upload_again(&mut self) {
+         self.world_primitives.pipelines.forget();
+         // The kept terrain shadow was saved by commands that never ran.
+-        if let Some(native) = &mut self.external {
+-            native.forget_kept_shadow();
+-        }
+-        if let Some((_, Some(pack))) = &mut self.pack_post {
+-            external::ExternalPipeline::forget_kept_shadow(pack);
+-        }
++        self.forget_shadow_maps();
++        self.origins.clear();
++        self.shadow_walk = None;
++        self.shadow_content_dirty = true;
+         self.lightmap_uploaded = false;
+         self.lightmap_key = None;
+         self.lightmap_from_cpu = false;
+@@ -6624,7 +6650,12 @@
+     pub fn set_hidden_chunk_columns(&mut self, mut columns: Vec<(i32, i32)>) {
+         columns.sort_unstable();
+         columns.dedup();
+-        self.hidden_chunk_columns = columns;
++        if columns != self.hidden_chunk_columns {
++            self.shadow_walk = None;
++            self.shadow_content_dirty = true;
++            self.forget_shadow_maps();
++            self.hidden_chunk_columns = columns;
++        }
+     }
+     pub fn set_section_cull(&mut self, on: bool) -> Result<()> {
+         if on && self.cull.is_none() {
+@@ -7618,6 +7649,7 @@
+         self.shadow_lods.shrink_to_fit();
+         self.shadow_boxed_scratch = Vec::new();
+         self.shadow_slots = Vec::new();
++        self.shadow_walk = None;
+         self.shadow_visible.clear();
+         self.shadow_visible.shrink_to_fit();
+         self.translucent_draws.clear();
+@@ -7795,6 +7827,7 @@
+             )
+         {
+             self.instances = buffer;
++            self.origins.clear();
+             self.instance_capacity = instance_capacity;
+         }
+         let prepared_capacity = 64;
+@@ -11085,6 +11118,19 @@
+             self.lods.visible(camera, &view, now, &mut visible_lods);
+             visible_lods.sort_unstable_by_key(|v| (v.distance, v.key));
+         }
++        let shaders_pack = !frame.title
++            && self
++                .pack_post
++                .as_ref()
++                .and_then(|p| p.1.as_ref())
++                .is_some_and(|p| p.has_terrain() || p.has_shadow());
++        let shadow_walk = shadow_view.as_ref()
++            .filter(|_| self.world_warp.is_none() && camera.is_finite())
++            .map(|v| external::ShadowWalkKey::new(
++                &self.sections, camera, radius, v, cull_proj, shaders_pack,
++            ));
++        let previous_walk = self.shadow_walk.take();
++        let repeat_shadow = shadow_walk.is_some() && shadow_walk == previous_walk;
+         let mut shadow_visible = std::mem::take(&mut self.shadow_visible);
+         if shadow_view.is_none() {
+             shadow_visible.clear();
+@@ -11092,7 +11138,6 @@
+         let mut shadow_lods = std::mem::take(&mut self.shadow_lods);
+         shadow_lods.clear();
+         if let Some(v) = &shadow_view {
+-            let radius = (frame.detail_distance / 16.0) as i32;
+             // Shadow terrain is drawn bent as the view's is: its culls bend each box first too.
+             let light = ShadowCull {
+                 light: shadow_box(v).warped(self.world_warp),
+@@ -11101,98 +11146,89 @@
+                     .then(|| shadow_casters(cull_proj, v.light).map(|f| f.warped(self.world_warp))),
+                 reach: v.distance,
+             };
+-            let mut boxed = std::mem::take(&mut self.shadow_boxed_scratch);
+-            boxed.clear();
+-            crate::spans::time("shadow visibility", || {
+-                let packed = light.columns();
+-                // Within the unculled distance every section, plus those in the light's box.
+-                if let Some(d) = v.unculled {
+-                    let all = ShadowCull {
+-                        light: Frustum {
+-                            planes: [glam::Vec4::W; 6],
+-                            warp: None,
+-                        },
+-                        casters: None,
+-                        reach: v.distance,
+-                    };
+-                    let near = radius.min((d / 16.0).ceil() as i32);
+-                    if let Some(cull) = &packed {
+-                        self.sections
+-                            .shadow_union(camera, near, radius, &all, cull, &mut boxed);
++            if !repeat_shadow {
++                let mut boxed = std::mem::take(&mut self.shadow_boxed_scratch);
++                boxed.clear();
++                crate::spans::time("shadow visibility", || {
++                    let packed = light.columns();
++                    // Within the unculled distance every section, plus those in the light's box.
++                    if let Some(d) = v.unculled {
++                        let all = ShadowCull {
++                            light: Frustum {
++                                planes: [glam::Vec4::W; 6],
++                                warp: None,
++                            },
++                            casters: None,
++                            reach: v.distance,
++                        };
++                        let near = radius.min((d / 16.0).ceil() as i32);
++                        if let Some(cull) = &packed {
++                            self.sections
++                                .shadow_union(camera, near, radius, &all, cull, &mut boxed);
++                        } else {
++                            self.sections
++                                .shadow_union(camera, near, radius, &all, &light, &mut boxed);
++                        }
++                    } else if let Some(cull) = &packed {
++                        self.sections.visible_unsorted(
++                            camera,
++                            radius,
++                            cull,
++                            |_| true,
++                            |_, _| false,
++                            &mut boxed,
++                        );
+                     } else {
+-                        self.sections
+-                            .shadow_union(camera, near, radius, &all, &light, &mut boxed);
++                        self.sections.visible_unsorted(
++                            camera,
++                            radius,
++                            &light,
++                            |_| true,
++                            |_, _| false,
++                            &mut boxed,
++                        );
+                     }
+-                } else if let Some(cull) = &packed {
+-                    self.sections.visible_unsorted(
+-                        camera,
+-                        radius,
+-                        cull,
+-                        |_| true,
+-                        |_, _| false,
+-                        &mut boxed,
+-                    );
+-                } else {
+-                    self.sections.visible_unsorted(
+-                        camera,
+-                        radius,
+-                        &light,
+-                        |_| true,
+-                        |_, _| false,
+-                        &mut boxed,
+-                    );
+-                }
+-            });
+-            sort_shadow_sections(
+-                &mut shadow_visible,
+-                &mut boxed,
+-                &mut self.shadow_slots,
+-                self.sections.len(),
+-                &mut self.shadow_order_light,
+-                v.light,
+-            );
+-            self.shadow_boxed_scratch = boxed;
++                });
++                sort_shadow_sections(
++                    &mut shadow_visible,
++                    &mut boxed,
++                    &mut self.shadow_slots,
++                    self.sections.len(),
++                    &mut self.shadow_order_light,
++                    v.light,
++                );
++                self.shadow_boxed_scratch = boxed;
++            }
+             for v in &shadow_visible {
+                 self.sort_unseen(&mut encoder, v.slot, v.key, camera);
+             }
+-            // Far tiles cast within the shadow camera's box (the pack's map distance).
+-            shadow_lods.extend(
+-                self.lods
+-                    .iter()
+-                    .filter_map(|(&key, tile)| tile.shadow_caster(key, camera, &light, now)),
+-            );
++            // The first upload batch cannot cast until it is shown. A tile
++            // leaving alone can still draw, just as in the camera walk.
++            if !self.lod_tracker.waiting_for_batch(&self.lods) {
++                self.lods.shadow_visible(camera, &light, now, &mut shadow_lods);
++            }
+             shadow_lods.sort_unstable_by_key(|v| v.key);
+         }
+         if !self.hidden_chunk_columns.is_empty() {
+             let hidden = &self.hidden_chunk_columns;
+             let is_hidden = |x: i32, z: i32| hidden.binary_search(&(x, z)).is_ok();
+             visible.retain(|v| !is_hidden(v.key.0, v.key.2));
+-            shadow_visible.retain(|v| !is_hidden(v.key.0, v.key.2));
+-            let tile_hidden = |key: crate::lod::TileKey| {
+-                let chunks = (key.size() >> 4).max(1);
+-                let (x0, z0) = (key.x * chunks, key.z * chunks);
+-                (0..chunks).any(|dx| (0..chunks).any(|dz| is_hidden(x0 + dx, z0 + dz)))
+-            };
+-            visible_lods.retain(|v| !tile_hidden(v.key));
+-            shadow_lods.retain(|v| !tile_hidden(v.key));
++            if !repeat_shadow {
++                shadow_visible.retain(|v| !is_hidden(v.key.0, v.key.2));
++            }
++            visible_lods.retain(|v| !lod::tile_hidden(hidden, v.key));
++            shadow_lods.retain(|v| !lod::tile_hidden(hidden, v.key));
+         }
+         crate::spans::time("world view visibility", || {
+             self.walk_world_views(&mut encoder, frame, radius)
+         });
+         // A `shaders/` pack that draws the terrain, or its shadow, sees it as Iris does.
+-        let shaders_pack = !frame.title
+-            && self
+-                .pack_post
+-                .as_ref()
+-                .and_then(|p| p.1.as_ref())
+-                .is_some_and(|p| p.has_terrain() || p.has_shadow());
+         if shaders_pack {
+             let from = pack_terrain_camera(camera);
+             let lists = self.world_views.sections.sections_mut();
+-            for v in visible
+-                .iter_mut()
+-                .chain(shadow_visible.iter_mut())
+-                .chain(lists)
++            // A reused list already contains the pack's rounded origins.
++            let shadow = if repeat_shadow { &mut [][..] } else { &mut shadow_visible[..] };
++            for v in visible.iter_mut().chain(shadow).chain(lists)
+             {
+                 v.origin = resident::origin(v.key, self.sections.min_y(), from)
+                     .as_vec3()
+@@ -11279,14 +11315,23 @@
+             };
+             self.instance_capacity = capacity;
+             self.instances = buffer;
+-        }
+-        self.origins.clear();
+-        let (sections, retiring) = (&self.sections, &self.lod_retiring);
++            self.origins.clear();
++        }
+         laps.lap("r_cameras");
+         // `LevelRenderer.extractSectionDrawGroups`: each section's `getVisibility`. Once
+         // nothing is fading (the usual frame), every section is whole without a lookup.
+         let fading_in = self.sections_fading_in(fade_ms, now);
+         let fading_over_lods = self.sections_fading_over_lods(now);
++        if frame.shadow_cache && shadow_view.is_some() {
++            // World revisions alone miss delayed mesh uploads, filters, and
++            // changed view-dependent caster sets with the same draw count.
++            let fading = fading_in || shadow_lods.iter().any(|v| v.fade != 0);
++            if !repeat_shadow || self.shadow_content_dirty || fading {
++                self.forget_shadow_maps();
++            }
++            self.shadow_content_dirty = fading;
++        }
++        let (sections, retiring) = (&self.sections, &self.lod_retiring);
+         let fade_code = move |section: &SectionGpu, key: &SectionKey| {
+             if fading_over_lods {
+                 section.fade(retiring.contains(key))
+@@ -11301,58 +11346,62 @@
+             }
+             section_visibility(uploaded.get(&key), fade_ms, now)
+         };
+-        self.origins.reserve(
+-            visible.len()
+-                + visible_lods.len()
+-                + shadow_lods.len()
+-                + shadow_visible.len()
+-                + self.world_views.sections.sections().size_hint().0,
+-        );
+-        if !fading_in && !fading_over_lods {
+-            for v in &visible {
+-                self.origins.push(section_instance(v.origin, 0, 1.0));
+-            }
+-            for v in &visible_lods {
+-                self.origins.push(lod::instance(v.origin, v.fade));
+-            }
+-            for v in &shadow_lods {
+-                self.origins.push(lod::instance(v.origin, v.fade));
+-            }
+-            for v in &shadow_visible {
+-                self.origins.push(section_instance(v.origin, 0, 1.0));
+-            }
+-            for v in self.world_views.sections.sections() {
+-                self.origins.push(section_instance(v.origin, 0, 1.0));
+-            }
+-        } else {
+-            for v in &visible {
+-                let code = fade_code(sections.get(v.slot), &v.key);
+-                self.origins
+-                    .push(section_instance(v.origin, code, visibility(v.key)));
+-            }
+-            for v in &visible_lods {
+-                self.origins.push(lod::instance(v.origin, v.fade));
+-            }
+-            for v in &shadow_lods {
+-                self.origins.push(lod::instance(v.origin, v.fade));
+-            }
+-            for v in &shadow_visible {
+-                self.origins
+-                    .push(section_instance(v.origin, 0, visibility(v.key)));
+-            }
+-            for v in self.world_views.sections.sections() {
+-                let code = fade_code(sections.get(v.slot), &v.key);
+-                self.origins
+-                    .push(section_instance(v.origin, code, visibility(v.key)));
+-            }
+-        }
+-        if !self.origins.is_empty() {
+-            self.uploads.buffer(
+-                &mut encoder,
+-                &self.instances,
+-                0,
+-                bytemuck::cast_slice(&self.origins),
+-            );
++        // The scratch list already holds the exact bytes sent to the instance
++        // buffer. Repeated camera frames need no staging allocation or copy.
++        // Fades, LODs and extra views keep the complete writer below.
++        let reuse_origins = !fading_in
++            && !fading_over_lods
++            && instances == visible.len() + shadow_visible.len()
++            && same_section_instances(&self.origins, &visible, &shadow_visible);
++        if !reuse_origins {
++            self.origins.clear();
++            self.origins.reserve(instances);
++            if !fading_in && !fading_over_lods {
++                for v in &visible {
++                    self.origins.push(section_instance(v.origin, 0, 1.0));
++                }
++                for v in &visible_lods {
++                    self.origins.push(lod::instance(v.origin, v.fade));
++                }
++                for v in &shadow_lods {
++                    self.origins.push(lod::instance(v.origin, v.fade));
++                }
++                for v in &shadow_visible {
++                    self.origins.push(section_instance(v.origin, 0, 1.0));
++                }
++                for v in self.world_views.sections.sections() {
++                    self.origins.push(section_instance(v.origin, 0, 1.0));
++                }
++            } else {
++                for v in &visible {
++                    let code = fade_code(sections.get(v.slot), &v.key);
++                    self.origins
++                        .push(section_instance(v.origin, code, visibility(v.key)));
++                }
++                for v in &visible_lods {
++                    self.origins.push(lod::instance(v.origin, v.fade));
++                }
++                for v in &shadow_lods {
++                    self.origins.push(lod::instance(v.origin, v.fade));
++                }
++                for v in &shadow_visible {
++                    self.origins
++                        .push(section_instance(v.origin, 0, visibility(v.key)));
++                }
++                for v in self.world_views.sections.sections() {
++                    let code = fade_code(sections.get(v.slot), &v.key);
++                    self.origins
++                        .push(section_instance(v.origin, code, visibility(v.key)));
++                }
++            }
++            if !self.origins.is_empty() {
++                self.uploads.buffer(
++                    &mut encoder,
++                    &self.instances,
++                    0,
++                    bytemuck::cast_slice(&self.origins),
++                );
++            }
+         }
+         // `[displacement]`: the visible sections' solid quads, nearest first, for its grid to
+         // take those it reaches.
+@@ -15907,6 +15956,7 @@
+                 visible_lods,
+                 shadow_lods,
+                 shadow_visible,
++                shadow_walk,
+                 culling,
+                 gpu_stats: gpu_frame.then_some((serial, cpu)),
+             }),
+@@ -16301,6 +16351,7 @@
+             self.visible_lods = world.visible_lods;
+             self.shadow_lods = world.shadow_lods;
+             self.shadow_visible = world.shadow_visible;
++            self.shadow_walk = world.shadow_walk;
+         }
+     }
+ }
+@@ -16819,6 +16870,7 @@
+     visible_lods: Vec<lod::Visible>,
+     shadow_lods: Vec<lod::Visible>,
+     shadow_visible: Vec<resident::Visible>,
++    shadow_walk: Option<external::ShadowWalkKey>,
+     culling: bool,
+     gpu_stats: Option<(u64, [usize; 3])>,
+ }
+@@ -19408,6 +19460,73 @@
+ #[cfg(test)]
+ mod shadow_caster_tests {
+     use super::*;
++
++    #[test]
++    fn section_uploads_are_reused_only_for_identical_bytes_and_order() {
++        let mut sections = [0.0, 1.0, 2.0].map(|x| resident::Visible {
++            distance: 0,
++            key: (x as i32, 0, 0),
++            slot: x as u32,
++            origin: [x, 1.0, -2.0],
++        });
++        let mut upload = sections.map(|v| section_instance(v.origin, 0, 1.0));
++        let same = |u: &[[f32; 4]], v: &[resident::Visible]| {
++            same_section_instances(u, &v[..1], &v[1..])
++        };
++        assert!(same(&upload, &sections));
++        assert!(!same(&[], &sections));
++        assert!(!same(&upload[..2], &sections));
++        upload[2] = section_instance(sections[2].origin, 0, 0.5);
++        assert!(!same(&upload, &sections));
++        upload[2] = section_instance(sections[2].origin, 0, 1.0);
++        sections[0].origin[0] = -0.0;
++        assert!(!same(&upload, &sections));
++        sections[0].origin[0] = 0.0;
++        sections.swap(1, 2);
++        assert!(!same(&upload, &sections));
++    }
++
++    #[test]
++    fn shadow_walk_tracks_turns_projection_mesh_edits_and_pack_origins() {
++        let mut sections = resident::Resident::default();
++        let mut view = external::ShadowView {
++            cull: Mat4::IDENTITY,
++            light: Vec3::Y,
++            distance: Some(128.0),
++            unculled: None,
++            every_face: true,
++            view_casters: true,
++            depth_planes: false,
++        };
++        let key = |sections: &resident::Resident<()>, v: &external::ShadowView, x, yaw, pack| {
++            external::ShadowWalkKey::new(
++                sections, DVec3::new(x, 70.0, 1.5), 8, v, Mat4::from_rotation_y(yaw), pack,
++            )
++        };
++        let original = |s: &resident::Resident<()>, v: &external::ShadowView| key(s, v, -2.0, 0.0, true);
++        let a = original(&sections, &view);
++        assert_eq!(a, original(&sections, &view));
++        assert_ne!(a, key(&sections, &view, -1.9999999999, 0.0, true));
++        assert_ne!(a, key(&sections, &view, -2.0, 0.001, true));
++        assert_ne!(a, key(&sections, &view, -2.0, 0.0, false));
++        view.view_casters = false;
++        let native = original(&sections, &view);
++        assert_ne!(native, a);
++        assert_eq!(native, key(&sections, &view, -2.0, 0.4, true));
++        view.unculled = Some(f32::INFINITY);
++        assert_ne!(native, original(&sections, &view));
++        view.unculled = None;
++        view.light = Vec3::Z;
++        assert_ne!(native, original(&sections, &view));
++        view.light = Vec3::Y;
++        sections.insert((0, 1, 0), ());
++        let added = original(&sections, &view);
++        assert_ne!(native, added);
++        sections.insert((0, 1, 0), ());
++        assert_ne!(added, original(&sections, &view));
++        sections.remove((0, 1, 0));
++        assert_ne!(native, original(&sections, &view));
++    }
+ 
+     #[test]
+     fn packed_shadow_planes_match_the_original_frusta() {
+diff --git a/crates/horizon-client-render/src/gfx/external.rs b/crates/horizon-client-render/src/gfx/external.rs
+--- a/crates/horizon-client-render/src/gfx/external.rs
++++ b/crates/horizon-client-render/src/gfx/external.rs
+@@ -572,6 +572,51 @@
+     pub depth_planes: bool,
+ }
+ 
++/// Everything read by the near shadow walk and its ordering. A repeat
++/// refresh can use the submitted list directly. The renderer separately
++/// invalidates it on filter changes and never saves a warped walk.
++#[derive(Clone, Debug, PartialEq, Eq)]
++pub(super) struct ShadowWalkKey {
++    camera: [u64; 3],
++    radius: i32,
++    min_y: i32,
++    meshes: (u64, u64),
++    cull: [u32; 16],
++    casters: Option<[u32; 16]>,
++    light: [u32; 3],
++    distance: Option<u32>,
++    unculled: Option<u32>,
++    depth_planes: bool,
++    every_face: bool,
++    pack_origins: bool,
++}
++
++impl ShadowWalkKey {
++    pub(super) fn new<T>(
++        sections: &super::resident::Resident<T>,
++        camera: glam::DVec3,
++        radius: i32,
++        view: &ShadowView,
++        projection: glam::Mat4,
++        pack_origins: bool,
++    ) -> Self {
++        Self {
++            camera: camera.to_array().map(f64::to_bits),
++            radius,
++            min_y: sections.min_y(),
++            meshes: (sections.insertions(), sections.removals()),
++            cull: view.cull.to_cols_array().map(f32::to_bits),
++            casters: view.view_casters.then(|| projection.to_cols_array().map(f32::to_bits)),
++            light: view.light.to_array().map(f32::to_bits),
++            distance: view.distance.map(f32::to_bits),
++            unculled: view.unculled.map(f32::to_bits),
++            depth_planes: view.depth_planes,
++            every_face: view.every_face,
++            pack_origins,
++        }
++    }
++}
++
+ /// A shader pack's shadow camera's box, and with `casters` only what can shade the camera's view
+ /// (`shadow_casters`): a box must meet all of them.
+ #[derive(Clone, Copy, Debug)]
+@@ -707,7 +752,7 @@
+     for s in &mut *current {
+         s.distance = shadow_order(s.origin, light);
+     }
+-    super::resident::sort_turn(sections, current, indices, slots, |list| {
++    super::resident::sort_turn(sections, current, indices, slots, false, |list| {
+         list.sort_unstable_by_key(|s| (s.distance, s.key));
+     });
+ }
+diff --git a/crates/horizon-client-render/src/gfx/frame_targets.rs b/crates/horizon-client-render/src/gfx/frame_targets.rs
+--- a/crates/horizon-client-render/src/gfx/frame_targets.rs
++++ b/crates/horizon-client-render/src/gfx/frame_targets.rs
+@@ -249,6 +249,10 @@
+     /// took is asked for again. `render` then uploads the HUD's patches again, and where the
+     /// frame's commands are dropped, the next frame what they uploaded (`upload_again`).
+     pub(super) fn abandon_frame(&mut self, frame: Abandoned) -> crate::Result<bool> {
++        self.origins.clear();
++        self.shadow_walk = None;
++        self.shadow_content_dirty = true;
++        self.forget_shadow_maps();
+         let lost = frame.backstop.is_some_and(|backstop| {
+             let (memory, validation) = backstop.errors();
+             frame_lost(memory, validation)
+diff --git a/crates/horizon-client-render/src/gfx/lod.rs b/crates/horizon-client-render/src/gfx/lod.rs
+--- a/crates/horizon-client-render/src/gfx/lod.rs
++++ b/crates/horizon-client-render/src/gfx/lod.rs
+@@ -14,6 +14,23 @@
+ 
+ mod cells;
+ pub(super) use cells::Tiles;
++
++/// Does this tile cover any of the sorted (x, z) columns hidden by a mod?
++/// The coarsest tile spans millions of chunks on each axis. Only inspect
++/// hidden columns in its x range, never enumerate the area of the tile.
++pub(super) fn tile_hidden(hidden: &[(i32, i32)], key: TileKey) -> bool {
++    if key.level == 0 {
++        return hidden.binary_search(&(key.x, key.z)).is_ok();
++    }
++    let width = 1_i64 << key.level;
++    let x = i64::from(key.x) * width;
++    let z = i64::from(key.z) * width;
++    let first = hidden.partition_point(|&(cx, _)| i64::from(cx) < x);
++    hidden[first..]
++        .iter()
++        .take_while(|&&(cx, _)| i64::from(cx) < x + width)
++        .any(|&(_, cz)| (z..z + width).contains(&i64::from(cz)))
++}
+ 
+ /// Finished tile meshes not uploaded yet, the tiles they replace (removed
+ /// once every mesh is in) and the columns they leave out.
+@@ -353,7 +370,7 @@
+ /// (`upload_lods`): no pixel fought over, no hole. None: nothing to draw yet.
+ pub(super) fn fade_code(shown: Option<Instant>, level: u8, now: Instant) -> Option<u32> {
+     let faded = now.saturating_duration_since(shown?).as_secs_f32() / FADE.as_secs_f32();
+-    let shown = (faded * 64.0) as u32 + 1;
++    let shown = ((faded * 64.0) as u32).min(63) + 1;
+     Some(if shown >= 64 {
+         0
+     } else {
+@@ -368,7 +385,7 @@
+ /// what stays behind it; once `FADE` has passed it draws nothing.
+ pub(super) fn fade_out_code(since: Instant, level: u8, now: Instant) -> u32 {
+     let faded = now.saturating_duration_since(since).as_secs_f32() / FADE.as_secs_f32();
+-    1 + u32::from(level) * 129 + 64 + ((faded * 64.0) as u32 + 1).min(64)
++    1 + u32::from(level) * 129 + 64 + ((faded * 64.0) as u32).min(63) + 1
+ }
+ 
+ #[derive(Clone, Copy, Debug, PartialEq)]
+@@ -504,17 +521,17 @@
+ 
+     /// The tile as a solid shadow caster within the shadow camera's box, with
+     /// the same camera-relative origin and drawable state as `visible`.
+-    pub fn shadow_caster(
++    fn shadow_caster(
+         &self,
+         key: TileKey,
+         camera: DVec3,
+         cull: &ShadowCull,
+         now: Instant,
++        whole: Option<Instant>,
+     ) -> Option<Visible> {
+-        let fade = match self.dying {
+-            Some(since) if self.alone => fade_out_code(since, key.level, now),
+-            _ => fade_code(self.shown, key.level, now)?,
+-        };
++        if self.shown.is_none() && (!self.alone || self.dying.is_none()) {
++            return None;
++        }
+         let origin = DVec3::from(key.origin().map(f64::from)) - camera;
+         // Cull the mesh drawn this frame: while a stand-in stands in, that
+         // is its mesh, whose bounds the replacement's may no longer meet.
+@@ -525,6 +542,11 @@
+         if !bounds.shadow_hits(origin.as_vec3(), cull) {
+             return None;
+         }
++        let fade = match self.dying {
++            Some(since) if self.alone => fade_out_code(since, key.level, now),
++            _ if self.shown <= whole => 0,
++            _ => fade_code(self.shown, key.level, now)?,
++        };
+         Some(Visible {
+             key,
+             distance: 0,
+@@ -541,6 +563,7 @@
+     /// its old mesh stands in while they fade in. A new one waits for the rest of its job
+     /// (`upload_lods`), then fades in.
+     pub fn upload_lod(&mut self, key: TileKey, mesh: &SectionMesh, keep: bool) {
++        self.shadow_content_dirty = true;
+         if let Some(copies) = &mut self.capture_copies {
+             copies.tile(key, mesh);
+         }
+@@ -611,6 +634,7 @@
+     }
+ 
+     pub fn remove_lod(&mut self, key: TileKey) {
++        self.shadow_content_dirty = true;
+         if let Some(copies) = &mut self.capture_copies {
+             copies.forget_tile(key);
+         }
+@@ -622,6 +646,7 @@
+     }
+ 
+     pub fn clear_lods(&mut self) {
++        self.shadow_content_dirty = true;
+         if let Some(copies) = &mut self.capture_copies {
+             copies.clear_tiles();
+         }
+@@ -687,6 +712,7 @@
+             self.remove_lod(key);
+         }
+         for previous in self.lod_tracker.expire_previous(&mut self.lods, start) {
++            self.shadow_content_dirty = true;
+             self.release_mesh(previous);
+         }
+         let Some(pending) = self.lod_pending.as_ref() else {
+@@ -713,6 +739,7 @@
+                 .find(|key| pending.meshes.contains_key(key));
+             let Some(key) = next else {
+                 let pending = self.lod_pending.take().expect("pending tiles");
++                self.shadow_content_dirty = true;
+                 self.lod_tracker.finish_batch(
+                     &mut self.lods,
+                     pending.removed,
+@@ -906,6 +933,35 @@
+         };
+         assert!(bounds.shadow_hits(Vec3::new(40.0, -8.0, 0.0), &near));
+         assert!(!bounds.shadow_hits(Vec3::new(80.0, -8.0, 0.0), &near));
++    }
++
++    #[test]
++    fn hidden_tiles_match_individual_chunk_queries_and_scale_to_the_world() {
++        let mut hidden = Vec::new();
++        for x in -33_i32..=33 {
++            for z in -37_i32..=37 {
++                if (13 * x + 31 * z).rem_euclid(47) == 0 || (x < 0 && z == -16) {
++                    hidden.push((x, z));
++                }
++            }
++        }
++        for level in 0..=5 {
++            let n = 1 << level;
++            for x in -40 / n - 2..=40 / n + 2 {
++                for z in -40 / n - 2..=40 / n + 2 {
++                    let key = TileKey { x, z, level };
++                    let expected = (x * n..x * n + n)
++                        .any(|cx| (z * n..z * n + n).any(|cz| hidden.binary_search(&(cx, cz)).is_ok()));
++                    assert_eq!(tile_hidden(&hidden, key), expected, "{key:?}");
++                }
++            }
++        }
++        let world = TileKey { x: -1, z: 0, level: MAX_LEVEL };
++        let n = 1 << MAX_LEVEL;
++        assert!(tile_hidden(&[(-n, 0)], world));
++        assert!(tile_hidden(&[(-1, n - 1)], world));
++        assert!(!tile_hidden(&[(-n - 1, 1), (-1, -1), (-1, n), (0, 0)], world));
++        assert!(!tile_hidden(&hidden, TileKey { x: i32::MAX, ..world }));
+     }
+ 
+     type MockTile = Tile<u32>;
+@@ -1093,6 +1149,64 @@
+         }
+         lods.remove(&edge);
+         assert!(check(&lods, DVec3::ZERO, slice(16.0)).is_empty());
++    }
++
++    #[test]
++    fn shadow_cells_preserve_stand_ins_fades_unshown_tiles_and_clip_edges() {
++        let start = Instant::now();
++        let mut tiles = Tiles::default();
++        for x in -19_i32..=19 {
++            for z in -9_i32..=9 {
++                let id = ((x + 19) * 19 + z + 9) as u32;
++                let key = TileKey { x, z, level: (id % 5) as u8 };
++                let mut tile = whole_tile(id, (!id.is_multiple_of(7)).then_some(start));
++                if id.is_multiple_of(11) {
++                    tile.alone = true;
++                    tile.dying = Some(start);
++                }
++                if id.is_multiple_of(13) {
++                    tile.previous = Some(Box::new(StandIn {
++                        mesh: id,
++                        bounds: Bounds { min: Vec3::splat(-96.0), max: Vec3::splat(224.0) },
++                        since: Some(start),
++                    }));
++                }
++                tiles.insert(key, tile);
++            }
++        }
++        for i in 0..96 {
++            let camera = DVec3::new(f64::from(i - 48) * 8.125, 6.0, -128.0);
++            let now = start + Duration::from_millis(i as u64 * 17);
++            let slice = Frustum::boxed(Vec3::splat(-64.0), Vec3::splat(64.0));
++            let cull = ShadowCull {
++                light: Frustum::boxed(Vec3::splat(-128.0), Vec3::splat(128.0)),
++                casters: (i % 2 == 0).then_some([slice, slice]),
++                reach: (i % 3 == 0).then_some(34.0),
++            };
++            let mut actual = Vec::new();
++            tiles.shadow_visible(camera, &cull, now, &mut actual);
++            let mut expected = Vec::new();
++            for (&key, tile) in tiles.iter() {
++                let fade = match tile.dying {
++                    Some(since) if tile.alone => fade_out_code(since, key.level, now),
++                    _ => match fade_code(tile.shown, key.level, now) {
++                        Some(code) => code,
++                        None => continue,
++                    },
++                };
++                let origin = (DVec3::from(key.origin().map(f64::from)) - camera).as_vec3();
++                let bounds = tile.previous.as_ref().map_or(tile.bounds, |old| old.bounds);
++                if cull.intersects(origin + bounds.min, origin + bounds.max) {
++                    let old = tile.previous.is_some() || tile.dying.is_some();
++                    expected.push((key, origin.to_array(), fade, old));
++                }
++            }
++            let got: Vec<_> = actual.iter().map(|v| (v.key, v.origin, v.fade, v.old)).collect();
++            assert_eq!(got, expected, "frame {i}");
++            if i == 50 {
++                tiles.remove(&TileKey { x: -19, z: -9, level: 0 });
++            }
++        }
+     }
+ 
+     fn snapshot(lods: &Tiles<u32>) -> FxHashMap<TileKey, MockTile> {
+diff --git a/crates/horizon-client-render/src/gfx/lod/cells.rs b/crates/horizon-client-render/src/gfx/lod/cells.rs
+--- a/crates/horizon-client-render/src/gfx/lod/cells.rs
++++ b/crates/horizon-client-render/src/gfx/lod/cells.rs
+@@ -1,6 +1,9 @@
+ //! Group resident fine tiles at upload, not at every draw. Each tile lives in
+ //! just one map. Tiles at least a cell wide have nothing to share a test with.
+-use super::{Bounds, DVec3, Frustum, FxHashMap, Instant, SectionGpu, Tile, TileKey, Visible};
++use super::{
++    Bounds, Cull, DVec3, Frustum, FxHashMap, Instant, SectionGpu, ShadowCull, Tile, TileKey,
++    Visible,
++};
+ 
+ const WIDTH: i32 = 128;
+ type Coord = (i32, i32);
+@@ -146,6 +149,41 @@
+                 .sum::<usize>();
+         capacity * (size_of::<TileKey>() + size_of::<Tile<M>>() + 1)
+             + self.fine.capacity() * (size_of::<Coord>() + size_of::<Cell<M>>() + 1)
++    }
++
++    /// The camera and shadow frusta differ. Reuse the same resident cells,
++    /// but round the relative origin to f32 *before* adding the mesh offsets
++    /// to enclose the exact leaf tests in Bounds::shadow_hits.
++    pub(in crate::gfx) fn shadow_visible(
++        &self,
++        camera: DVec3,
++        cull: &ShadowCull,
++        now: Instant,
++        out: &mut Vec<Visible>,
++    ) {
++        let whole = now.checked_sub(super::FADE);
++        let can_group = camera.is_finite()
++            && cull.light.warp.is_none()
++            && cull.casters.as_ref().is_none_or(|pair| pair.iter().all(|f| f.warp.is_none()));
++        let fine = self.fine.iter().filter_map(|(&(x, z), group)| {
++            if can_group && group.tiles.len() > 1 {
++                let first = DVec3::new(f64::from(x * WIDTH), 0.0, f64::from(z * WIDTH));
++                let last = first + DVec3::new(WIDTH as f64, 0.0, WIDTH as f64);
++                let min = (first - camera).as_vec3() + group.bounds.min;
++                let max = (last - camera).as_vec3() + group.bounds.max;
++                if !cull.intersects(min, max) {
++                    return None;
++                }
++            }
++            Some(&group.tiles)
++        });
++        for tiles in std::iter::once(&self.coarse).chain(fine) {
++            for (&key, tile) in tiles {
++                if let Some(v) = tile.shadow_caster(key, camera, cull, now, whole) {
++                    out.push(v);
++                }
++            }
++        }
+     }
+ 
+     pub(in crate::gfx) fn visible(
+diff --git a/crates/horizon-client-render/src/gfx/pack_post.rs b/crates/horizon-client-render/src/gfx/pack_post.rs
+--- a/crates/horizon-client-render/src/gfx/pack_post.rs
++++ b/crates/horizon-client-render/src/gfx/pack_post.rs
+@@ -17,7 +17,6 @@
+ 
+ use std::collections::HashMap;
+ 
+-use glam::{DMat4, DVec3};
+ use horizon_shaders::{BUFFERS, Format, Group, Kind, Post, SHADOW_COLORS};
+ use smallvec::SmallVec;
+ 
+@@ -325,16 +324,58 @@
+ 
+ type EntityDraw = super::pack_entities::Draw;
+ 
+-fn classify_entities(lists: &mut [EntityLists; PROGRAMS], draws: &[EntityDraw]) {
+-    for list in lists.iter_mut() { list.reset(draws.len()); }
++/// Include shadow-only runs even when the camera cannot see the entity.
++/// The bins retain submission order, including interleaved portal faces.
++#[derive(Default)]
++struct ShadowDraws {
++    indices: [Vec<usize>; 2],
++    portals: [bool; 2],
++}
++
++impl ShadowDraws {
++    fn is_empty(&self) -> bool {
++        self.indices.iter().all(Vec::is_empty)
++    }
++}
++
++fn classify_entities(
++    lists: &mut [EntityLists; PROGRAMS],
++    shadow: &mut ShadowDraws,
++    draws: &[EntityDraw],
++) {
++    for list in lists.iter_mut() {
++        list.reset(draws.len());
++    }
++    shadow.portals = [false; 2];
++    for list in &mut shadow.indices {
++        list.clear();
++        if list.capacity() > 16384 && draws.len() < list.capacity() / 8 {
++            list.shrink_to(draws.len().max(1024));
++        }
++    }
+     for (i, d) in draws.iter().enumerate() {
+-        if !d.pack { continue; }
+-        let Some(list) = lists.get_mut(d.program) else { continue; };
++        if d.shadow {
++            let program = super::pack_entities::shadow_program(d.program);
++            if let Some(indices) = shadow.indices.get_mut(program) {
++                indices.push(i);
++                shadow.portals[program] |= d.portal;
++            }
++        }
++        if !d.pack {
++            continue;
++        }
++        let Some(list) = lists.get_mut(d.program) else { continue };
+         list.portal |= d.portal;
+-        if !d.no_depth_write && !d.water_mask { list.solid.push(i); }
++        if !d.no_depth_write && !d.water_mask {
++            list.solid.push(i);
++        }
+         // These two filters are independent, including for modded material layers.
+-        if d.no_depth_write { list.glow.push(i); }
+-        if d.water_mask { list.mask.push(i); }
++        if d.no_depth_write {
++            list.glow.push(i);
++        }
++        if d.water_mask {
++            list.mask.push(i);
++        }
+     }
+ }
+ 
+@@ -379,7 +420,16 @@
+     draws[6].pack = false;
+     draws[7].program = 1;
+     let mut bins = <[EntityLists; PROGRAMS]>::default();
+-    classify_entities(&mut bins, &draws);
++    let mut shadows = ShadowDraws::default();
++    draws[2].shadow = true;
++    draws[6].shadow = true;
++    draws[6].program = super::pack_entities::BLOCK_TRANSLUCENT;
++    draws[6].portal = true;
++    draws[7].shadow = true;
++    classify_entities(&mut bins, &mut shadows, &draws);
++    assert_eq!(shadows.indices[0], [2]);
++    assert_eq!(shadows.indices[1], [6, 7]);
++    assert_eq!(shadows.portals, [false, true]);
+     assert_eq!(bins[0].solid, [0, 1, 2, 3, 8]);
+     assert_eq!(bins[0].glow, [4]);
+     assert_eq!(bins[0].mask, [5]);
+@@ -390,7 +440,9 @@
+     assert_eq!(runs(8), [(0, 3), (12, 1), (32, 1)]);
+     assert_eq!(runs(2), [(0, 2), (8, 1), (12, 1), (32, 1)]);
+     assert_eq!(runs(0).len(), 5);
+-    classify_entities(&mut bins, &[]);
++    classify_entities(&mut bins, &mut shadows, &[]);
++    assert!(shadows.is_empty());
++    assert_eq!(shadows.portals, [false; 2]);
+     assert!(bins[0].solid.is_empty() && !bins[0].portal);
+ }
+ 
+@@ -404,7 +456,7 @@
+     late: [bool; PROGRAMS],
+     /// What draws entities and block entities into the shadow map (2.4).
+     shadow: [Option<Pass>; 2],
+-    shadow_indices: [Vec<usize>; 2],
++    shadow_draws: ShadowDraws,
+     /// Only the player, only block entities that emit light (3.2).
+     only: (bool, bool),
+ }
+@@ -926,7 +978,9 @@
+ struct ShadowCacheKey {
+     sun_angle: f32,
+     moon_angle: f32,
+-    snapped_camera: Option<DVec3>,
++    // The pack uses camera-relative vertices and a separate f32 remainder
++    // in shadowModelView. A cell in light space cannot identify both.
++    camera: [u64; 3],
+     shadow_settings_hash: u64,
+     shadow_scene_revision: (u64, u64),
+     ticks: u64,
+@@ -946,6 +1000,10 @@
+     shadow_cache: ShadowCache,
+     /// Immutable eligibility of the finalized shadow programs for temporal reuse.
+     shadow_cache_eligible: bool,
++    /// Fixed for the lifetime of this pack. Hash each dynamic slot only once
++    /// even when multiple shadow programs (including compute) read it.
++    shadow_settings_hash: u64,
++    shadow_hash_slots: Vec<usize>,
+     /// What draws terrain (`gbuffers_terrain` or its fallback), between `prepare` and `deferred`;
+     /// when the pack draws terrain in two parts, solid terrain only (`gbuffers_terrain_solid` or
+     /// its fallback).
+@@ -3556,7 +3614,7 @@
+                 passes: entity_passes,
+                 late,
+                 shadow: shadow_entities,
+-                shadow_indices: Default::default(),
++                shadow_draws: Default::default(),
+                 only: shadow_only,
+             });
+         let cloud_geometry = world.clouds.map(|layout| Geometry {
+@@ -4047,6 +4105,18 @@
+                 )
+             })
+         });
++        let shadow_settings_hash = Self::shadow_settings_hash(&shadow_config);
++        let mut shadow_hash_slots = Vec::new();
++        for pass in shadow_terrain
++            .iter()
++            .chain(shadow_water.iter())
++            .chain(&shadow_comp)
++            .chain(entities.iter().flat_map(|e| e.shadow.iter().flatten()))
++        {
++            Self::collect_shadow_slots(pass, &mut shadow_hash_slots);
++        }
++        shadow_hash_slots.sort_unstable();
++        shadow_hash_slots.dedup();
+         let built = Self {
+             notes,
+             setup_pending: true,
+@@ -4240,6 +4310,8 @@
+             },
+             shadow_cache: Default::default(),
+             shadow_cache_eligible,
++            shadow_settings_hash,
++            shadow_hash_slots,
+         };
+         Ok((built, jobs))
+     }
+@@ -4912,7 +4984,7 @@
+             && plain(solid)
+             && plain(water)
+             && !self.entities.as_ref().is_some_and(|e| {
+-                e.shadow.iter().any(Option::is_some) && e.geometry.draws.iter().any(|d| d.shadow)
++                e.shadow.iter().any(Option::is_some) && !e.shadow_draws.is_empty()
+             })
+     }
+ 
+@@ -5113,31 +5185,12 @@
+         let Some(mut entities) = self.entities.take() else {
+             return;
+         };
+-        if entities.shadow.iter().all(Option::is_none) || entities.geometry.draws.is_empty() {
+-            for list in &mut entities.shadow_indices {
+-                if list.capacity() > 16384 { *list = Vec::new(); }
+-            }
++        if entities.shadow_draws.is_empty() {
+             self.entities = Some(entities);
+             return;
+         }
+         let geometry = &entities.geometry;
+-        let mut portals = [false; 2];
+-        let indices = &mut entities.shadow_indices;
+-        for list in indices.iter_mut() {
+-            list.clear();
+-            // Release exceptionally large crowds once the scene has settled.
+-            if list.capacity() > 16384 && geometry.draws.len() < list.capacity() / 8 {
+-                list.shrink_to(geometry.draws.len().max(1024));
+-            }
+-        }
+-        for (i, d) in geometry.draws.iter().enumerate() {
+-            if !d.shadow { continue; }
+-            let program = super::pack_entities::shadow_program(d.program);
+-            if let Some(list) = indices.get_mut(program) {
+-                list.push(i);
+-                portals[program] |= d.portal;
+-            }
+-        }
++        let ShadowDraws { indices, portals } = &entities.shadow_draws;
+         for (program, pass) in entities.shadow.iter_mut().enumerate() {
+             let Some(pass) = pass else { continue; };
+             if indices[program].is_empty() { continue; }
+@@ -5221,7 +5274,7 @@
+             skin,
+             motion,
+         );
+-        classify_entities(&mut e.lists, &e.geometry.draws);
++        classify_entities(&mut e.lists, &mut e.shadow_draws, &e.geometry.draws);
+     }
+ 
+     /// Every stage a posable subject can use must have a compiled fallback.
+@@ -5830,7 +5883,7 @@
+     fn shadow_plan(&self, frame: &super::Frame, lods: &[super::lod::Visible]) -> (Option<ShadowCacheKey>, bool) {
+         if !frame.shadow_cache || !self.shadow_cache_eligible || self.shadow_targets.is_none()
+             || !self.images.is_empty()
+-            || self.entities.as_ref().is_some_and(|e| e.geometry.draws.iter().any(|d| d.shadow))
++            || self.entities.as_ref().is_some_and(|e| !e.shadow_draws.is_empty())
+         {
+             return (None, false);
+         }
+@@ -5980,99 +6033,75 @@
+ 
+     /// Computes the cache key for the current frame.
+     fn compute_shadow_cache_key(&self, frame: &super::Frame, shadow_lods_hash: u64) -> ShadowCacheKey {
+-        let shadow = &self.uniforms.shadow;
+-        // Use the same logic as shadow_camera to compute the light direction and snapped camera.
+-        // Use the public shadow_light function which returns the normalized light direction.
+-        let light = super::pack_uniforms::shadow_light(frame, shadow);
+-        let light = light.as_dvec3();
+-        let up = if light.z.abs() > 0.99 {
+-            DVec3::Y
+-        } else {
+-            DVec3::Z
+-        };
+-        let rotation = DMat4::look_to_rh(DVec3::ZERO, -light, up);
+-        let at = rotation.transform_vector3(frame.camera);
+-        let step = f64::from(shadow.interval);
+-        let snapped_camera = if step > 0.0 {
+-            Some((at / step).floor() * step)
+-        } else {
+-            Some(at)
+-        };
+-
+-        // Hash the shadow settings that affect the shadow map.
++        let shadow_uniforms_hash =
++            Self::shadow_uniforms_values_hash(&self.shadow_hash_slots, &self.uniforms.values);
++
++        ShadowCacheKey {
++            sun_angle: frame.sky.sun_angle,
++            moon_angle: frame.sky.moon_angle,
++            camera: frame.camera.to_array().map(f64::to_bits),
++            shadow_settings_hash: self.shadow_settings_hash,
++            shadow_scene_revision: frame.shadow_scene_revision,
++            ticks: frame.ticks,
++            day_time: frame.pack.day_time,
++            shadow_uniforms_hash,
++            shadow_lods_hash,
++        }
++    }
++
++    /// Pass layouts and settings are immutable until the pack and its cache
++    /// are replaced together. Compute stages can read additional uniforms.
++    fn collect_shadow_slots(pass: &Pass, slots: &mut Vec<usize>) {
++        slots.extend(pass.uniforms.iter().filter_map(|(index, _, _)| *index));
++        for compute in &pass.compute {
++            Self::collect_shadow_slots(compute, slots);
++        }
++    }
++
++    fn shadow_settings_hash(shadow: &horizon_shaders::Shadow) -> u64 {
+         use std::hash::{Hash, Hasher};
+         let mut hasher = std::collections::hash_map::DefaultHasher::new();
+         shadow.resolution.hash(&mut hasher);
+         shadow.distance.to_bits().hash(&mut hasher);
+         shadow.render_mul.to_bits().hash(&mut hasher);
++        shadow.voxel_distance.to_bits().hash(&mut hasher);
++        shadow.euclidean_snap.hash(&mut hasher);
+         shadow.interval.to_bits().hash(&mut hasher);
+         shadow.sun_path_rotation.to_bits().hash(&mut hasher);
+         shadow.fov.map(|f| f.to_bits()).hash(&mut hasher);
+         shadow.near.map(f32::to_bits).hash(&mut hasher);
+         shadow.far.map(f32::to_bits).hash(&mut hasher);
+-        for hf in &shadow.hardware_filtering {
+-            hf.hash(&mut hasher);
+-        }
++        shadow.hardware_filtering.hash(&mut hasher);
++        shadow.nearest.hash(&mut hasher);
+         for color in &shadow.colors {
+-            format!("{:?}", color.format).hash(&mut hasher);
++            color.format.channels.hash(&mut hasher);
++            color.format.bits.hash(&mut hasher);
++            std::mem::discriminant(&color.format.kind).hash(&mut hasher);
+             color.clear.hash(&mut hasher);
+-            if let Some(cc) = color.clear_color {
+-                for c in cc {
+-                    c.to_bits().hash(&mut hasher);
++            color.clear_color.map(|c| c.map(f32::to_bits)).hash(&mut hasher);
++            color.mipmap.hash(&mut hasher);
++        }
++        hasher.finish()
++    }
++
++    fn shadow_uniforms_values_hash(slots: &[usize], values: &[pack_uniforms::Value]) -> u64 {
++        use std::hash::{Hash, Hasher};
++        let mut hasher = std::collections::hash_map::DefaultHasher::new();
++        for &index in slots {
++            let Some(value) = values.get(index) else {
++                2u8.hash(&mut hasher);
++                continue;
++            };
++            match value {
++                pack_uniforms::Value::F(values) => {
++                    0u8.hash(&mut hasher);
++                    for value in values {
++                        value.to_bits().hash(&mut hasher);
++                    }
+                 }
+-            }
+-            color.mipmap.hash(&mut hasher);
+-        }
+-        let shadow_settings_hash = hasher.finish();
+-        let shadow_uniforms_hash = self.shadow_uniforms_hash();
+-
+-        ShadowCacheKey {
+-            sun_angle: frame.sky.sun_angle,
+-            moon_angle: frame.sky.moon_angle,
+-            snapped_camera,
+-            shadow_settings_hash,
+-            shadow_scene_revision: frame.shadow_scene_revision,
+-            ticks: frame.ticks,
+-            day_time: frame.pack.day_time,
+-            shadow_uniforms_hash,
+-            shadow_lods_hash,
+-        }
+-    }
+-
+-    fn shadow_uniforms_hash(&self) -> u64 {
+-        use std::hash::{Hash, Hasher};
+-
+-        let mut hasher = std::collections::hash_map::DefaultHasher::new();
+-        let passes = self
+-            .shadow_terrain
+-            .iter()
+-            .chain(self.shadow_water.iter())
+-            .chain(self.shadow_comp.iter())
+-            .chain(
+-                self.entities
+-                    .iter()
+-                    .flat_map(|entities| entities.shadow.iter().flatten()),
+-            );
+-        for pass in passes {
+-            pass.name.hash(&mut hasher);
+-            for (index, ty, offset) in &pass.uniforms {
+-                index.hash(&mut hasher);
+-                ty.hash(&mut hasher);
+-                offset.hash(&mut hasher);
+-                let Some(value) = index.and_then(|index| self.uniforms.values.get(index)) else {
+-                    continue;
+-                };
+-                match value {
+-                    pack_uniforms::Value::F(values) => {
+-                        0u8.hash(&mut hasher);
+-                        for value in values {
+-                            value.to_bits().hash(&mut hasher);
+-                        }
+-                    }
+-                    pack_uniforms::Value::I(values) => {
+-                        1u8.hash(&mut hasher);
+-                        values.hash(&mut hasher);
+-                    }
++                pack_uniforms::Value::I(values) => {
++                    1u8.hash(&mut hasher);
++                    values.hash(&mut hasher);
+                 }
+             }
+         }
+@@ -6640,7 +6669,7 @@
+         let key = ShadowCacheKey {
+             sun_angle: 0.0,
+             moon_angle: 180.0,
+-            snapped_camera: Some(DVec3::ZERO),
++            camera: [0; 3],
+             shadow_settings_hash: 1,
+             shadow_scene_revision: (2, 3),
+             ticks: 4,
+@@ -6657,6 +6686,9 @@
+             }
+         );
+         assert_ne!(key, ShadowCacheKey { day_time: 9, ..key });
++        for x in [-2.0_f64, -1.9999999999, -0.0000000001, 0.0000000001] {
++            assert_ne!(key, ShadowCacheKey { camera: [x.to_bits(), 0, 0], ..key });
++        }
+         assert_ne!(
+             key,
+             ShadowCacheKey {
+@@ -6670,6 +6702,60 @@
+                 shadow_lods_hash: 11,
+                 ..key
+             }
++        );
++    }
++
++    /// The immutable settings hash is computed once per pack: equal settings
++    /// hash equal, and any setting the key tracks changes it.
++    #[test]
++    fn shadow_settings_hash_tracks_the_immutable_settings() {
++        let base = horizon_shaders::Shadow::default();
++        let hashed = PackPost::shadow_settings_hash(&base);
++        assert_eq!(hashed, PackPost::shadow_settings_hash(&base));
++
++        let mut changed = base.clone();
++        changed.resolution = 2048;
++        assert_ne!(hashed, PackPost::shadow_settings_hash(&changed));
++
++        let mut changed = base.clone();
++        changed.colors[0].format = horizon_shaders::Format::parse("RGBA16F").unwrap();
++        assert_ne!(hashed, PackPost::shadow_settings_hash(&changed));
++
++        let mut changed = base.clone();
++        changed.interval = 1.0;
++        assert_ne!(hashed, PackPost::shadow_settings_hash(&changed));
++    }
++
++    /// Only values read by shadow passes affect their per-frame hash.
++    #[test]
++    fn shadow_uniforms_values_hash_tracks_only_values() {
++        let slots = [1, 3, 4];
++        let values = vec![
++            pack_uniforms::Value::I([0; 3]),
++            pack_uniforms::Value::I([9; 3]),
++            pack_uniforms::Value::F([0.0; 16]),
++            pack_uniforms::Value::F([1.0; 16]),
++        ];
++        let hashed = PackPost::shadow_uniforms_values_hash(&slots, &values);
++        assert_eq!(
++            hashed,
++            PackPost::shadow_uniforms_values_hash(&slots, &values)
++        );
++        let mut changed = values.clone();
++        changed[3] = pack_uniforms::Value::F([2.0; 16]);
++        assert_ne!(
++            hashed,
++            PackPost::shadow_uniforms_values_hash(&slots, &changed)
++        );
++        let mut extended = values.clone();
++        extended.push(pack_uniforms::Value::F([0.0; 16]));
++        assert_ne!(hashed, PackPost::shadow_uniforms_values_hash(&slots, &extended));
++        // A value no shadow pass reads leaves the hash alone.
++        let mut untouched = values;
++        untouched[0] = pack_uniforms::Value::I([7; 3]);
++        assert_eq!(
++            hashed,
++            PackPost::shadow_uniforms_values_hash(&slots, &untouched)
+         );
+     }
+ 
+diff --git a/crates/horizon-client-render/src/gfx/pack_post/atlas_filter_tests.rs b/crates/horizon-client-render/src/gfx/pack_post/atlas_filter_tests.rs
+--- a/crates/horizon-client-render/src/gfx/pack_post/atlas_filter_tests.rs
++++ b/crates/horizon-client-render/src/gfx/pack_post/atlas_filter_tests.rs
+@@ -171,7 +171,8 @@
+         "shadowcomp.csh",
+         "#version 430\nlayout(local_size_x=1) in;\nconst ivec3 workGroups=ivec3(1);\n\
+          layout(std430,binding=0) buffer State { uint v[]; };\n\
+-         void main(){atomicAdd(v[3],1u);}\n",
++         uniform float rainStrength;\n\
++         void main(){atomicAdd(v[3],1u);v[4]=floatBitsToUint(rainStrength);}\n",
+     );
+     add(
+         "final.vsh",
+@@ -282,6 +283,11 @@
+     post.shadow_cache_eligible = true;
+     assert_eq!(draw(&mut post), left_anisotropic + 2);
+     assert_eq!(draw(&mut post), left_anisotropic + 2);
++    // The compute program is the only stage reading rainStrength.
++    let rain = super::pack_uniforms::index("rainStrength").unwrap();
++    post.uniforms.values[rain] = super::pack_uniforms::Value::F([0.375; 16]);
++    assert_eq!(draw(&mut post), left_anisotropic + 3);
++    assert_eq!(draw(&mut post), left_anisotropic + 3);
+ }
+ 
+ #[test]
+diff --git a/crates/horizon-client-render/src/gfx/pack_uniforms.rs b/crates/horizon-client-render/src/gfx/pack_uniforms.rs
+--- a/crates/horizon-client-render/src/gfx/pack_uniforms.rs
++++ b/crates/horizon-client-render/src/gfx/pack_uniforms.rs
+@@ -1205,15 +1205,22 @@
+     /// program kind our probe pack read it in (gbuffers_terrain and deferred, in a cave and in
+     /// the Nether), where `fogDensity` read 0 too.
+     pub fn fog(&self) -> [Vec4; 2] {
+-        let get = |name| match index(name).and_then(|i| self.values.get(i)) {
++        // Every program binds this same compatibility block. Resolve the
++        // fixed names once, then always read this frame's current values.
++        static SLOTS: std::sync::LazyLock<[usize; 4]> = std::sync::LazyLock::new(|| {
++            ["fogColor", "fogStart", "fogEnd", "fogDensity"]
++                .map(|name| index(name).expect("built-in fog uniform"))
++        });
++        let [color, start, end, density] = *SLOTS;
++        let get = |i: usize| match self.values.get(i) {
+             Some(Value::F(f)) => *f,
+             _ => [0.0; 16],
+         };
+-        let (color, start, end) = (get("fogColor"), get("fogStart")[0], get("fogEnd")[0]);
++        let (color, start, end) = (get(color), get(start)[0], get(end)[0]);
+         [
+             Vec4::new(color[0], color[1], color[2], 1.0),
+             Vec4::new(
+-                get("fogDensity")[0],
++                get(density)[0],
+                 start,
+                 end,
+                 1.0 / (end - start).max(1e-3),
+diff --git a/crates/horizon-client-render/src/gfx/resident.rs b/crates/horizon-client-render/src/gfx/resident.rs
+--- a/crates/horizon-client-render/src/gfx/resident.rs
++++ b/crates/horizon-client-render/src/gfx/resident.rs
+@@ -101,6 +101,7 @@
+         use std::mem::size_of;
+         self.flight.candidates.capacity() * size_of::<Visible>()
+             + self.flight.edges.capacity() * size_of::<u32>()
++            + self.flight.clipped.capacity() * size_of::<u32>()
+             + self.items.capacity() * size_of::<(SectionKey, T)>()
+             + self.bounds.capacity() * size_of::<Option<[Vec3; 2]>>()
+             + self.marked.capacity() * size_of::<bool>()
+@@ -464,8 +465,10 @@
+ struct Flight {
+     key: Option<FlightKey>,
+     region: Option<[DVec3; 2]>,
+-    /// With no region, candidates hold the last exact walk at this position.
++    /// Candidates minus the rejected fringe match this exact camera.
+     exact: Option<DVec3>,
++    /// In sorted candidate order. Only a regional walk has a fringe.
++    clipped: Vec<u32>,
+     candidates: Vec<Visible>,
+     /// Region: column to retest or ALWAYS for interior. Turn: slot to current index.
+     edges: Vec<u32>,
+@@ -512,11 +515,15 @@
+             self.visible_unsorted(camera, radius, view, reachable, |_, _| false, out);
+             let flight = &mut self.flight;
+             if reuse {
++                // A turn in place cannot change the distance or tie break
++                // of a surviving slot. A membership edit clears the key.
++                let same_order = camera.is_finite() && flight.key.is_some() && flight.exact == Some(camera);
+                 sort_turn(
+                     &mut flight.candidates,
+                     out,
+                     &mut flight.edges,
+                     self.items.len(),
++                    same_order,
+                     sort_visible,
+                 );
+                 out.clone_from(&flight.candidates);
+@@ -527,6 +534,7 @@
+             // Also keep the first walk and the one after a large turn. When
+             // touch input pauses, the next refresh can immediately reuse it.
+             flight.exact = Some(camera);
++            flight.clipped.clear();
+             flight.key = Some(key);
+             flight.region = None;
+             return;
+@@ -535,10 +543,21 @@
+         // Input may arrive less often than refreshes. A repeat frame between
+         // two swipes needs neither a new region nor another visibility walk.
+         if flight.exact == Some(camera) {
+-            out.extend_from_slice(&flight.candidates);
++            if flight.clipped.is_empty() {
++                out.extend_from_slice(&flight.candidates);
++                return;
++            }
++            let mut begin = 0;
++            out.reserve(flight.candidates.len() - flight.clipped.len());
++            for &index in &flight.clipped {
++                out.extend_from_slice(&flight.candidates[begin..index as usize]);
++                begin = index as usize + 1;
++            }
++            out.extend_from_slice(&flight.candidates[begin..]);
+             return;
+         }
+-        flight.exact = None;
++        flight.exact = Some(camera);
++        flight.clipped.clear();
+         let fresh = !flight
+             .region
+             .is_some_and(|[lo, hi]| camera.cmpge(lo).all() && camera.cmple(hi).all());
+@@ -616,18 +635,20 @@
+             sort_visible(list);
+         }
+         out.reserve(list.len());
+-        for &v in list.iter() {
++        for (i, &v) in list.iter().enumerate() {
+             let edge = flight.edges[v.slot as usize];
+             if edge != ALWAYS {
+                 let h = self.column_headers[edge as usize];
+                 let min = origin((h.x, h.low, h.z), min_y, camera).as_vec3();
+                 let max = origin((h.x, h.high, h.z), min_y, camera).as_vec3() + Vec3::splat(16.0);
+                 if !view.intersects(min, max) {
++                    flight.clipped.push(i as u32);
+                     continue;
+                 }
+                 let [bmin, bmax] = resolve_bounds(self.bounds[v.slot as usize]);
+                 let p = Vec3::from(v.origin);
+                 if !view.contains(min, max) && !view.intersects(p + bmin, p + bmax) {
++                    flight.clipped.push(i as u32);
+                     continue;
+                 }
+             }
+@@ -644,6 +665,7 @@
+     current: &mut Vec<Visible>,
+     indices: &mut Vec<u32>,
+     slots: usize,
++    same_order: bool,
+     sort: impl Fn(&mut [Visible]),
+ ) {
+     if current.len() < 128 || out.len() > 2 * current.len() || out.len() * 2 < current.len() {
+@@ -675,7 +697,7 @@
+     } else {
+         current.retain(|v| v.slot != ALWAYS);
+     }
+-    if current.len() > out.len() / 2 || !reorder_nearby(out, 6) {
++    if current.len() > out.len() / 2 || (!same_order && !reorder_nearby(out, 6)) {
+         out.extend_from_slice(current);
+         sort(out);
+         return;
+diff --git a/crates/horizon-client-render/src/gfx/resident_tests.rs b/crates/horizon-client-render/src/gfx/resident_tests.rs
+--- a/crates/horizon-client-render/src/gfx/resident_tests.rs
++++ b/crates/horizon-client-render/src/gfx/resident_tests.rs
+@@ -1,5 +1,32 @@
+ use super::*;
+ use std::collections::{HashMap, HashSet};
++
++#[test]
++fn a_pause_after_moving_replays_the_exact_region_without_its_clipped_fringe() {
++    let mut r = Resident::default();
++    for x in -8..=8 {
++        for z in -8..=8 {
++            for y in 4..12 {
++                r.insert((x, y, z), ());
++            }
++        }
++    }
++    let view = Frustum::boxed(Vec3::splat(-24.0), Vec3::splat(24.0));
++    let mut saw_fringe = false;
++    for x in [7.25, 7.75, 8.5, 8.75, 9.0, 14.5, 16.0, 15.25] {
++        let camera = DVec3::new(x, 70.0, 8.5);
++        let mut expected = Vec::new();
++        r.visible(camera, 8, &view, |_| true, |_, _| false, &mut expected);
++        for _ in 0..3 {
++            let mut actual = Vec::new();
++            r.walk_camera(camera, 8, &view, None, |_| true, &mut actual);
++            assert_eq!(actual, expected);
++            assert_eq!(r.flight.exact, Some(camera));
++            saw_fringe |= !r.flight.clipped.is_empty();
++        }
++    }
++    assert!(saw_fringe);
++}
+ 
+ #[test]
+ fn stopped_swipes_reuse_the_first_exact_walk_even_after_mesh_edits() {
+diff --git a/crates/horizon-client/src/game/modding/native_block_entity_draw.rs b/crates/horizon-client/src/game/modding/native_block_entity_draw.rs
+--- a/crates/horizon-client/src/game/modding/native_block_entity_draw.rs
++++ b/crates/horizon-client/src/game/modding/native_block_entity_draw.rs
+@@ -992,6 +992,7 @@
+     }
+     /// What is kept at `pos` when it was drawn with `key` and its block
+     /// entity at `revision`, marked drawn at `now`.
++    #[cfg(test)]
+     fn get(
+         &mut self,
+         pos: [i32; 3],
+@@ -999,8 +1000,9 @@
+         revision: ModRevision,
+         now: i64,
+     ) -> Option<&KeptEntry> {
+-        self.lookup(pos, key, revision, None, now)
+-    }
++        self.lookup(pos, key, revision, |_| true, now)
++    }
++    #[cfg(test)]
+     fn get_auto(
+         &mut self,
+         pos: [i32; 3],
+@@ -1009,21 +1011,20 @@
+         neighbours: [u32; 6],
+         now: i64,
+     ) -> Option<&KeptEntry> {
+-        self.lookup(pos, key, revision, Some(neighbours), now)
++        self.lookup(pos, key, revision, |old| old == Some(neighbours), now)
+     }
+     fn lookup(
+         &mut self,
+         pos: [i32; 3],
+         key: KeptKey,
+         revision: ModRevision,
+-        neighbours: Option<[u32; 6]>,
++        valid: impl FnOnce(Option<[u32; 6]>) -> bool,
+         now: i64,
+     ) -> Option<&KeptEntry> {
+-        let entry = self.entries.get_mut(&pos).filter(|e| {
+-            e.key == key
+-                && e.revision == revision
+-                && (neighbours.is_none() || e.neighbours == neighbours)
+-        })?;
++        let entry = self.entries.get_mut(&pos)?;
++        if entry.key != key || entry.revision != revision || !valid(entry.neighbours) {
++            return None;
++        }
+         entry.used = now;
+         Some(entry)
+     }
+@@ -1241,15 +1242,24 @@
+                 light,
+                 glyphs: self.gui.atlas.font.epoch(),
+             };
+-            let is_auto_or_new = kept
+-                .entries
+-                .get(&pos)
+-                .is_none_or(|e| e.neighbours.is_some());
+-            let neighbours = is_auto_or_new.then(|| self.kept_neighbour_states(pos));
+-            let entry = match neighbours {
+-                None => kept.get(pos, key, entity.revision(), now),
+-                Some(nb) => kept.get_auto(pos, key, entity.revision(), nb, now),
+-            };
++            // Only a matching automatic entry needs the six world reads.
++            // A cold, culled or dynamic entity may never be stored at all.
++            let mut neighbours = None;
++            let entry = kept.lookup(
++                pos,
++                key,
++                entity.revision(),
++                |stored| match stored {
++                    // Explicitly kept geometry is independent of its neighbours.
++                    None => true,
++                    Some(old) => {
++                        let current = self.kept_neighbour_states(pos);
++                        neighbours = Some(current);
++                        old == current
++                    }
++                },
++                now,
++            );
+             if let Some(entry) = entry {
+                 if in_frustum(self.view_frustum.as_ref(), origin, entry.bounds) {
+                     let start = draw.vertices.len();
+@@ -3902,6 +3912,7 @@
+         let nb = [1, 1, 2, 2, 3, 3];
+         let mut nb2 = nb;
+         nb2[4] = 99;
++        assert!(kept.lookup(pos, KEY, drawn, |_| panic!("cold lookup"), 0).is_none());
+         // Explicit keep: neighbours do not invalidate it.
+         kept.keep(
+             pos,
+@@ -3913,6 +3924,13 @@
+             0,
+         );
+         assert!(kept.get(pos, KEY, drawn, 1).is_some());
++        assert!(
++            kept.lookup(pos, KEY, drawn, |stored| {
++                assert_eq!(stored, None);
++                true
++            }, 1)
++            .is_some()
++        );
+         assert!(kept.get_auto(pos, KEY, drawn, nb, 1).is_none());
+         // Auto cache: neighbours do invalidate it.
+         kept.store(
+@@ -3930,6 +3948,7 @@
+         assert!(kept.get_auto(pos, KEY, drawn, nb2, 2).is_none());
+         entity.data[0] = 1;
+         assert!(kept.get_auto(pos, KEY, entity.revision(), nb, 2).is_none());
++        assert!(kept.lookup(pos, KEY, entity.revision(), |_| panic!("stale lookup"), 2).is_none());
+     }
+ 
+     #[test]
+diff --git a/crates/horizon-mod-wasm/src/lib.rs b/crates/horizon-mod-wasm/src/lib.rs
+--- a/crates/horizon-mod-wasm/src/lib.rs
++++ b/crates/horizon-mod-wasm/src/lib.rs
+@@ -1191,7 +1191,7 @@
+             )"#,
+                 *mod_api::wire::LAYOUT,
+                 crate::calls::answering::<&str>(
+-                    &[],
++                    &["Hooks::subscribed"],
+                     &format!(
+                         "{stores} i64.const {}",
+                         (1024u64 << 32) | subscriptions.bytes().len() as u64
+@@ -1222,7 +1222,7 @@
+     }
+ 
+     /// The same guest with an explicit `horizon_mod_abi` export. An incompatible
+-    /// ABI is needed to exercise the strict layout refusal under NclRf, because a
++    /// ABI is needed to exercise the early ABI refusal under NclRf, because a
+     /// missing export means legacy ABI 1 and is accepted across layout changes.
+     fn subscription_guest_abi(layout: u64, body: &str, mod_abi: Option<u32>) -> Vec<u8> {
+         let mod_abi = mod_abi
+@@ -1237,7 +1237,7 @@
+                 (func (export "horizon_in") (param i32) (result i32) i32.const 512)
+                 (func (export "horizon_hook") (param i32) (result i64) {})
+             )"#,
+-            crate::calls::answering::<&str>(&[], body),
++            crate::calls::answering::<&str>(&["Hooks::subscribed"], body),
+         ))
+         .unwrap()
+     }
+@@ -1288,16 +1288,17 @@
+     }
+ 
+     #[test]
+-    fn a_layout_mismatch_still_advises_rebuilding() {
++    fn an_incompatible_abi_still_advises_rebuilding() {
+         crate::test_stack::on_guest_stack(|| {
+             let mut package = package("outdated_layout", "1.0.0", "", 'd', "t", "");
+             package.module = subscription_guest_abi(*mod_api::wire::LAYOUT ^ 1, "i64.const 0", Some(0));
+             let loaded = load(&subscription_std(), vec![package]);
+             assert!(loaded.mods.is_empty());
+             assert_eq!(loaded.refused.len(), 1);
+-            assert!(matches!(loaded.refused[0].1, Refusal::Layout { .. }));
++            assert!(matches!(&loaded.refused[0].1, Refusal::Runtime(s)
++                if s.contains("mod ABI 0 differs from runtime ABI 1")));
+             let reason = loaded.refused[0].1.to_string();
+-            assert!(reason.contains("rebuild it"), "{reason}");
++            assert!(reason.contains("Rebuild with the matching SDK"), "{reason}");
+         });
+     }
+ 
+diff --git a/crates/horizon-mod-wasm/src/runtime.rs b/crates/horizon-mod-wasm/src/runtime.rs
+--- a/crates/horizon-mod-wasm/src/runtime.rs
++++ b/crates/horizon-mod-wasm/src/runtime.rs
+@@ -222,7 +222,7 @@
+     fn record_call_outcome(&mut self, overrun: bool, mod_id: &str) {
+         let now = Instant::now();
+         if let Some(start) = self.window_call_start.take() {
+-            let spent = start.elapsed().as_millis() as u64;
++            let spent = now.saturating_duration_since(start).as_millis() as u64;
+             self.window_used_ms = self.window_used_ms.saturating_add(spent);
+         }
+         if !overrun {
+@@ -2173,6 +2173,20 @@
+             note(why.clone());
+             return Ok(CallOutcome::Failed(why));
+         }
++        // The named ABI fixes the missing set at load. A hook added after
++        // this mod was built cannot run, even if a worker holds its group.
++        // Preserve payload contention and the next call's deferred releases.
++        let missing = self.missing.binary_search(&id).is_ok();
++        if missing
++            && !payload
++            && id != crate::prepared::RELEASE
++            && !self.released.pending.load(Ordering::Acquire)
++            && !self.prepared_releases.pending.load(Ordering::Acquire)
++        {
++            let why = format!("{} was built before export {id}", self.id);
++            note(why.clone());
++            return Ok(CallOutcome::Failed(why));
++        }
+         let key = Arc::as_ptr(&self.running) as usize;
+         // A synchronous import can call any provider/handler, not just a named
+         // callback trait. Such reentry shares the enclosing call's remaining budget.
+@@ -2391,6 +2405,9 @@
+                     return Err(WireError::Trailing.into());
+                 }
+             }
++            if missing {
++                return Err(CallError::Refused(wasmtime::Error::msg("guest export unavailable")));
++            }
+             w.clear();
+             if let Some(handler) = handler {
+                 w.put(&handler);
+@@ -2420,7 +2437,7 @@
+                 // No old panel could show a non-item extra well. This callback returns ().
+                 return reply(&mut Reader::new(&[])).map_err(CallError::Undecodable);
+             }
+-            self.invoke(&mut store, id, &w, &mut output)?;
++            self.invoke_available(&mut store, id, &w, &mut output)?;
+             if self.old_callbacks & (1 << 41) != 0 && Some(id) == crate::boundary::export_id("Hooks", "health_hud") {
+                 upgrade_health_draws(&mut output).map_err(CallError::Undecodable)?;
+             }
+@@ -2481,9 +2498,7 @@
+             _ => None,
+         };
+         // An export added after the mod was built: the mod has none, which is no failure.
+-        let absent =
+-            matches!(result, Err(CallError::Refused(_))) && self.missing.binary_search(&id).is_ok();
+-        if absent {
++        if missing && matches!(result, Err(CallError::Refused(_))) {
+             drop(panic_stop);
+             drop(resources);
+             drop(scope);
+@@ -2569,6 +2584,16 @@
+         if self.missing.binary_search(&id).is_ok() {
+             return Err(CallError::Refused(wasmtime::Error::msg("guest export unavailable")));
+         }
++        self.invoke_available(store, id, input, output)
++    }
++
++    fn invoke_available(
++        &self,
++        store: &mut StoreContextMut<'_, State>,
++        id: u32,
++        input: &Writer,
++        output: &mut Vec<u8>,
++    ) -> Result<(), CallError> {
+         if let Some(error) = input.error() {
+             return Err(error.into());
+         }
+diff --git a/crates/horizon-mod-wasm/src/runtime_tests.rs b/crates/horizon-mod-wasm/src/runtime_tests.rs
+--- a/crates/horizon-mod-wasm/src/runtime_tests.rs
++++ b/crates/horizon-mod-wasm/src/runtime_tests.rs
+@@ -123,7 +123,19 @@
+ ];
+ pub(super) fn guest_with_exports(layout: u64, body: &str, exports: &str) -> Vec<u8> {
+     let (imports, host) = crate::calls::host_shim(CALLS);
+-    let body = crate::calls::answering(&crate::calls::shim_keys(CALLS), body);
++    // These fixtures implement the following exports via horizon_hook.
++    // Declare them just like the current SDK so they reach guest code.
++    let mut keys = crate::calls::shim_keys(CALLS);
++    keys.extend([
++        "Hooks::subscribed",
++        "Hooks::server_tick",
++        "Hooks::render_frame_pre",
++        "StructurePiece::bounding_box",
++        "EnergyHandler::amount",
++        "IPayloadHandler::handle",
++        "PayloadWork::run",
++    ]);
++    let body = crate::calls::answering(&keys, body);
+     wat::parse_str(format!(
+         r#"(module
+       (@custom "dylink.0" "\01\04\00\00\00\00")
+@@ -857,44 +869,33 @@
+ }
+ 
+ #[test]
+-fn layout_mismatch_is_a_mods_page_refusal() {
++fn incompatible_abi_is_refused_and_older_compatible_layout_is_flagged() {
+     crate::test_stack::on_guest_stack(|| {
+         let engine = engine().unwrap();
+-        // NclRf lets ABI-compatible mods (including legacy guests without
+-        // `horizon_mod_abi`, which default to ABI 1) carry an older layout.
+-        // Declare an incompatible mod ABI here so this still exercises the
+-        // strict Layout refusal.
+-        let bytes = guest_with_exports(
+-            *mod_api::wire::LAYOUT ^ 1,
++        let layout = *mod_api::wire::LAYOUT ^ 1;
++        let wrong_abi = guest_with_exports(
++            layout,
+             "i64.const 0",
+             r#"(func (export "horizon_mod_abi") (result i32) i32.const 0)"#,
+         );
+-        let members = [Member {
+-            name: "test",
+-            module: &bytes,
+-        }];
+-        let refusal = WasmMod::instantiate_with_layout_policy(
+-            &engine,
+-            DEFAULT_GROUP_MEMORY_MIB,
+-            &members,
+-            None,
+-            false,
+-        )
+-        .err()
+-        .unwrap();
+-        assert!(matches!(refusal, Refusal::Layout { .. }));
+-        assert!(refusal.to_string().contains("rebuild it"), "{refusal}");
+-        // A mismatched guest still loads under the iOS policy (the Mods page flags it
+-        // through `layout_mismatch`) instead of refusing the whole group.
+-        let modules = WasmMod::instantiate_with_layout_policy(
+-            &engine,
+-            DEFAULT_GROUP_MEMORY_MIB,
+-            &members,
+-            None,
+-            true,
+-        )
+-        .unwrap();
+-        assert!(modules[0].layout_mismatch);
++        let older = guest(layout, "i64.const 0");
++        for allow_mismatch in [false, true] {
++            let load = |module: &[u8]| {
++                WasmMod::instantiate_with_layout_policy(
++                    &engine,
++                    DEFAULT_GROUP_MEMORY_MIB,
++                    &[Member { name: "test", module }],
++                    None,
++                    allow_mismatch,
++                )
++            };
++            // The ABI gate precedes layout selection under both policies.
++            let refusal = load(&wrong_abi).err().unwrap();
++            assert!(matches!(&refusal, Refusal::Runtime(s)
++                if s.contains("mod ABI 0 differs from runtime ABI 1")
++                    && s.contains("Rebuild with the matching SDK")));
++            assert!(load(&older).unwrap()[0].layout_mismatch);
++        }
+     })
+ }
+ 
+@@ -1585,8 +1586,8 @@
+ fn growth_limits_return_failure_without_stopping_the_group() {
+     crate::test_stack::on_guest_stack(|| {
+         for body in [
+-            // Past the default 1 GiB (16,384 pages) on top of what the guest already has.
+-            "i32.const 16384 memory.grow",
++            // Past the default 2 GiB (32,768 pages) on top of what the guest already has.
++            "i32.const 32768 memory.grow",
+             "ref.null func i32.const 1048576 table.grow",
+         ] {
+             let module = module(&format!(
+@@ -1605,14 +1606,14 @@
+ #[test]
+ fn a_handled_refused_growth_does_not_explain_a_later_trap() {
+     crate::test_stack::on_guest_stack(|| {
+-        // First call: memory.grow past 1 GiB answers -1, the guest drops it and replies 42.
++        // First call: memory.grow past 2 GiB answers -1, the guest drops it and replies 42.
+         // Second call: an unrelated trap.
+         let module = module(
+             r#"
+             i32.const 100 i32.const 100 i32.load i32.const 1 i32.add i32.store
+             i32.const 100 i32.load i32.const 1 i32.eq
+             if (result i64)
+-                i32.const 16384 memory.grow i32.const -1 i32.ne if unreachable end
++                i32.const 32768 memory.grow i32.const -1 i32.ne if unreachable end
+                 i64.const 2199023255556
+             else unreachable end"#,
+         );
+@@ -2353,8 +2354,8 @@
+ 
+ #[test]
+ fn a_group_grows_past_256_mib_to_its_default_limit_and_goes_on_there() {
+-    // 1 GiB of 64 KiB pages: four times the old 256 MiB.
+-    assert_eq!(grow_until_refused(DEFAULT_GROUP_MEMORY_MIB), 16_384);
++    // The default group is 2 GiB, expressed as 64 KiB Wasm pages.
++    assert_eq!(grow_until_refused(DEFAULT_GROUP_MEMORY_MIB), 32_768);
+ }
+ 
+ #[test]
+diff --git a/crates/horizon-mod-wasm/src/runtime_tests/calls.rs b/crates/horizon-mod-wasm/src/runtime_tests/calls.rs
+--- a/crates/horizon-mod-wasm/src/runtime_tests/calls.rs
++++ b/crates/horizon-mod-wasm/src/runtime_tests/calls.rs
+@@ -250,7 +250,7 @@
+                 Frame::default(),
+                 id,
+                 None,
+-                |_| {},
++                |_| panic!("absent export encoded its arguments"),
+                 |r| r.take::<()>()
+             ),
+             None
+@@ -279,9 +279,9 @@
+ }
+ 
+ /// A change to any value the transport uses (a reserved id, the group state's size or a word's
+-/// place) changes the core layout, so a mod built before it is refused at load.
+-#[test]
+-fn a_changed_transport_value_refuses_the_mod() {
++/// place) changes the core layout. An incompatible declared ABI is rejected before layout selection.
++#[test]
++fn transport_values_affect_layout_and_the_abi_gate_runs_first() {
+     crate::test_stack::on_guest_stack(|| {
+         let complete = |core: u64| mod_api::wire::layout_mix(core, mod_api::prepared_abi_layout());
+         assert_eq!(
+@@ -300,7 +300,7 @@
+         }
+         // A guest without `horizon_mod_abi` is a legacy ABI 1 mod, which NclRf
+         // accepts across layout changes. Mark this one as an incompatible ABI
+-        // so the strict layout refusal is still the behaviour under test.
++        // so the module is refused even with a different layout.
+         let older = guest_with_exports(
+             changed("HOST_RELEASE"),
+             "i64.const 0",
+@@ -308,7 +308,7 @@
+         );
+         assert!(matches!(
+             load(&[("test", &older)]).err().unwrap(),
+-            Refusal::Layout { .. }
++            Refusal::Runtime(s) if s.contains("mod ABI 0 differs from runtime ABI 1")
+         ));
+     })
+ }
+diff --git a/crates/horizon-mod-wasm/src/runtime_tests/payload_busy.rs b/crates/horizon-mod-wasm/src/runtime_tests/payload_busy.rs
+--- a/crates/horizon-mod-wasm/src/runtime_tests/payload_busy.rs
++++ b/crates/horizon-mod-wasm/src/runtime_tests/payload_busy.rs
+@@ -134,6 +134,19 @@
+                         )
+                         .is_err()
+                 );
++                // Ordinary callbacks absent from the loaded table must also
++                // finish before the holder releases the group.
++                let absent = crate::boundary::export_id("Hooks", "server_stopped").unwrap();
++                let answer = contender_module.call(
++                    CallClass::Hook,
++                    Frame::default(),
++                    absent,
++                    None,
++                    |_| panic!("serialized an absent hook"),
++                    |r| r.take::<()>(),
++                );
++                assert!(answer.is_none());
++                assert!(take_refusal().contains("built before export"));
+                 let handler = contender_handler;
+                 let mut original = Vec::with_capacity(8192);
+                 original.extend_from_slice(&[1, 3, 5, 7]);
+diff --git a/third_party/wgpu-hal/src/metal/command.rs b/third_party/wgpu-hal/src/metal/command.rs
+--- a/third_party/wgpu-hal/src/metal/command.rs
++++ b/third_party/wgpu-hal/src/metal/command.rs
+@@ -40,7 +40,7 @@
+             index: None,
+             stage_infos: Default::default(),
+             storage_buffer_length_map: Default::default(),
+-            vertex_buffer_size_map: Default::default(),
++            vertex_buffer_sizes: [0; MAX_BUFFERS as usize],
+             immediates: Vec::new(),
+             pending_timer_queries: Vec::new(),
+         }
+@@ -431,7 +431,7 @@
+ impl super::CommandState {
+     fn reset(&mut self) {
+         self.storage_buffer_length_map.clear();
+-        self.vertex_buffer_size_map.clear();
++        self.vertex_buffer_sizes.fill(0);
+         self.stage_infos.vs.clear();
+         self.stage_infos.fs.clear();
+         self.stage_infos.cs.clear();
+@@ -456,14 +456,14 @@
+                 .unwrap_or_default()
+         }));
+ 
+-        // Extend with the sizes of the mapped vertex buffers, in the order
+-        // they were added to the map.
+-        result_sizes.extend(stage_info.vertex_buffer_mappings.iter().map(|vbm| {
+-            self.vertex_buffer_size_map
+-                .get(&vbm.id)
+-                .map(|size| u32::try_from(size.get()).unwrap_or(u32::MAX))
+-                .unwrap_or_default()
+-        }));
++        // The compiled vertex slots retain Naga's mapping order, including
++        // gaps in the user-provided vertex buffer layout.
++        result_sizes.extend(
++            stage_info
++                .vertex_buffer_slots
++                .iter()
++                .map(|&slot| self.vertex_buffer_sizes[slot as usize]),
++        );
+ 
+         if !result_sizes.is_empty() {
+             Some((slot as _, result_sizes))
+@@ -1421,14 +1421,17 @@
+             )
+         };
+ 
+-        let buffer_size = binding.resolve_size();
+-        if buffer_size > 0 {
+-            self.state.vertex_buffer_size_map.insert(
+-                buffer_index,
+-                core::num::NonZeroU64::new(buffer_size).unwrap(),
+-            );
+-        } else {
+-            self.state.vertex_buffer_size_map.remove(&buffer_index);
++        // Always bind the resource and offset above. Only the lengths
++        // table is redundant for equal-sized slices. Pipeline changes
++        // upload the current table unconditionally, even across layouts.
++        let size = u32::try_from(binding.resolve_size()).unwrap_or(u32::MAX);
++        let previous = &mut self.state.vertex_buffer_sizes[buffer_index as usize];
++        if *previous == size {
++            return;
++        }
++        *previous = size;
++        if self.state.stage_infos.vs.vertex_buffer_slots.is_empty() {
++            return;
+         }
+ 
+         if let Some((index, sizes)) = self
+diff --git a/third_party/wgpu-hal/src/metal/device.rs b/third_party/wgpu-hal/src/metal/device.rs
+--- a/third_party/wgpu-hal/src/metal/device.rs
++++ b/third_party/wgpu-hal/src/metal/device.rs
+@@ -1544,7 +1544,10 @@
+                             immediates: desc.layout.immediates_infos.vs,
+                             sizes_slot: desc.layout.per_stage_map.vs.sizes_buffer,
+                             sized_bindings: vs.sized_bindings,
+-                            vertex_buffer_mappings,
++                            vertex_buffer_slots: vertex_buffer_mappings
++                                .iter()
++                                .map(|mapping| mapping.id)
++                                .collect(),
+                             library: Some(vs.library),
+                             raw_wg_size: MTLSize {
+                                 width: 0,
+@@ -1638,7 +1641,7 @@
+                             immediates: desc.layout.immediates_infos.ts,
+                             sizes_slot: desc.layout.per_stage_map.ts.sizes_buffer,
+                             sized_bindings: ts.sized_bindings,
+-                            vertex_buffer_mappings: vec![],
++                            vertex_buffer_slots: vec![],
+                             library: Some(ts.library),
+                             raw_wg_size: ts.wg_size,
+                             work_group_memory_sizes: ts.wg_memory_sizes,
+@@ -1667,7 +1670,7 @@
+                             immediates: desc.layout.immediates_infos.ms,
+                             sizes_slot: desc.layout.per_stage_map.ms.sizes_buffer,
+                             sized_bindings: ms.sized_bindings,
+-                            vertex_buffer_mappings: vec![],
++                            vertex_buffer_slots: vec![],
+                             library: Some(ms.library),
+                             raw_wg_size: ms.wg_size,
+                             work_group_memory_sizes: ms.wg_memory_sizes,
+@@ -1710,7 +1713,7 @@
+                         immediates: desc.layout.immediates_infos.fs,
+                         sizes_slot: desc.layout.per_stage_map.fs.sizes_buffer,
+                         sized_bindings: fs.sized_bindings,
+-                        vertex_buffer_mappings: vec![],
++                        vertex_buffer_slots: vec![],
+                         library: Some(fs.library),
+                         raw_wg_size: MTLSize {
+                             width: 0,
+@@ -1924,7 +1927,7 @@
+                 immediates: desc.layout.immediates_infos.cs,
+                 sizes_slot: desc.layout.per_stage_map.cs.sizes_buffer,
+                 sized_bindings: cs.sized_bindings,
+-                vertex_buffer_mappings: vec![],
++                vertex_buffer_slots: vec![],
+                 raw_wg_size: cs.wg_size,
+                 work_group_memory_sizes: cs.wg_memory_sizes,
+             };
+diff --git a/third_party/wgpu-hal/src/metal/mod.rs b/third_party/wgpu-hal/src/metal/mod.rs
+--- a/third_party/wgpu-hal/src/metal/mod.rs
++++ b/third_party/wgpu-hal/src/metal/mod.rs
+@@ -1146,8 +1146,9 @@
+     /// See `device::CompiledShader::sized_bindings` for more details.
+     sized_bindings: Vec<(naga::ResourceBinding, u32)>,
+ 
+-    /// Info on all bound vertex buffers.
+-    vertex_buffer_mappings: Vec<naga::back::msl::VertexBufferMapping>,
++    /// Shader compilation needs the full attribute lists. Encoding only
++    /// needs their Metal slots in mapping order for the sizes buffer.
++    vertex_buffer_slots: Vec<u32>,
+ 
+     /// The workgroup size for compute, task or mesh stages
+     raw_wg_size: MTLSize,
+@@ -1165,7 +1166,7 @@
+             immediates: Default::default(),
+             sizes_slot: Default::default(),
+             sized_bindings: Default::default(),
+-            vertex_buffer_mappings: Default::default(),
++            vertex_buffer_slots: Default::default(),
+             raw_wg_size: MTLSize {
+                 width: 0,
+                 height: 0,
+@@ -1181,7 +1182,7 @@
+         self.immediates = None;
+         self.sizes_slot = None;
+         self.sized_bindings.clear();
+-        self.vertex_buffer_mappings.clear();
++        self.vertex_buffer_slots.clear();
+         self.library = None;
+         self.work_group_memory_sizes.clear();
+         self.raw_wg_size = MTLSize {
+@@ -1196,9 +1197,9 @@
+         self.sizes_slot = other.sizes_slot;
+         self.sized_bindings.clear();
+         self.sized_bindings.extend_from_slice(&other.sized_bindings);
+-        self.vertex_buffer_mappings.clear();
+-        self.vertex_buffer_mappings
+-            .extend_from_slice(&other.vertex_buffer_mappings);
++        self.vertex_buffer_slots.clear();
++        self.vertex_buffer_slots
++            .extend_from_slice(&other.vertex_buffer_slots);
+         self.library = Some(other.library.as_ref().unwrap().clone());
+         self.raw_wg_size = other.raw_wg_size;
+         self.work_group_memory_sizes.clear();
+@@ -1349,7 +1350,9 @@
+     /// [`ResourceBinding`]: naga::ResourceBinding
+     storage_buffer_length_map: FastHashMap<(naga::ResourceBinding, u32), wgt::BufferSize>,
+ 
+-    vertex_buffer_size_map: FastHashMap<u32, wgt::BufferSize>,
++    /// Metal vertex slots count down from MAX_BUFFERS - 1. Keep the
++    /// lengths in the same saturated u32 representation as the shader.
++    vertex_buffer_sizes: [u32; adapter::MAX_BUFFERS as usize],
+ 
+     immediates: Vec<u32>,
+ 

@@ -7911,6 +7911,7 @@ static void NCLRPauseGameServices(void) {
     atomic_store(&NCLRGameRunning, false);
     NCLRFinishGameBackground(NO);
     NCLRHardwareGameActive = NO;
+    [NCLRLauncherPageContent setHomeRefreshPaused:NO];
     [NCLRHardwareInput.shared refreshPointerLock];
     [NCLRHardwareInput.shared stop];
     [NCLRGyro.shared stop];
@@ -7975,6 +7976,7 @@ static BOOL NCLRResumeTitle(UIWindow *launcher, NCLRGameLoading *loading) {
     horizon_ios_audio_output_changed();
     atomic_store(&NCLRGameRunning, true);
     NCLRSetPressureForeground(true);
+    [NCLRLauncherPageContent setHomeRefreshPaused:YES];
     launcher.userInteractionEnabled = NO;
     [game makeKeyAndVisible];
     launcher.hidden = YES;
@@ -8120,6 +8122,8 @@ static void NCLRPrepareShaderCaches(void) {
     cadence.loading = loading;
     cadence.launcher = launcherWindow;
     cadence.didReturn = loading.didReturn;
+    // Hiding a retained UIWindow does not end the app's foreground session.
+    [NCLRLauncherPageContent setHomeRefreshPaused:YES];
     launcherWindow.userInteractionEnabled = NO;
     [launcherWindow resignKeyWindow];
     launcherWindow.hidden = YES;

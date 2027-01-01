@@ -171,7 +171,7 @@ final class CommunityInbox: ObservableObject {
     }
 
     func refresh(force: Bool = false, next: Bool = false) async {
-        guard session.user != nil, !loading, marking.isEmpty else { return }
+        guard !Task.isCancelled, session.user != nil, !loading, marking.isEmpty else { return }
         if !next, !force, Date().timeIntervalSince(lastAttempt) < 30 { return }
         if page == 0 { restore() }
         guard !next || hasMore else { return }
@@ -181,6 +181,7 @@ final class CommunityInbox: ObservableObject {
         defer { if revision == request { loading = false } }
         do {
             let json = try await session.notifications(page: number, owner: owner)
+            try Task.checkCancellation()
             guard revision == request, owner == session.generation else { return }
             guard json["page"] as? Int == number, let rows = json["items"] as? [CommunityJSON],
                   let count = json["unread"] as? Int, count >= 0,

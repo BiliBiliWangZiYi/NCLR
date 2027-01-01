@@ -135,6 +135,36 @@ struct LauncherNoticeTests {
             let notices = try LauncherNotice.decode(feed([second]))
             precondition((notices[0].link != nil) == raw.hasPrefix("http://"))
         }
+        // The launcher window stays alive while the game is frontmost.
+        // Simulate overlapping home reads, a cold launch, a return and a restart.
+        let calls = NoticeProtocol.calls
+        var cancelled = 0, resumed = 0
+        let (started, signal) = AsyncStream<Void>.makeStream()
+        for _ in 0..<2 {
+            store.refreshHome {
+                signal.yield()
+                do { try await Task.sleep(nanoseconds: 10_000_000_000) }
+                catch { if Task.isCancelled { cancelled += 1 } }
+            }
+        }
+        var arrivals = started.makeAsyncIterator()
+        for _ in 0..<2 { _ = await arrivals.next() }
+        signal.finish()
+        store.setHomeRefreshPaused(true)
+        for expected in 1...2 {
+            let skipped = store.refreshHome { preconditionFailure("a hidden launcher refreshed the inbox") }
+            precondition(skipped == nil)
+            store.setHomeRefreshPaused(false)
+            let read = store.refreshHome {
+                precondition(cancelled == 2)
+                resumed += 1
+            }
+            await read?.value
+            precondition(resumed == expected)
+            store.setHomeRefreshPaused(true)
+        }
+        precondition(resumed == 2 && NoticeProtocol.calls == calls)
+        print("PASS launcher hides automatic notice and inbox reads across game restarts")
         print("PASS notices: API, ETag/304, offline, read history, edits, republication, order, expiry, links and removal")
     }
 }

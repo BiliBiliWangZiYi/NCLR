@@ -164,6 +164,7 @@ overlays=(
     nclr-p2p-rooms
     nclr-jank-stability
     nclr-p2p-lobby
+    nclr-frame-reaudit
 )
 
 exec python3 "$ROOT/scripts/prepare_horizon.py" "$@" --pin "$PIN" \
