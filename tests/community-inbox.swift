@@ -1,4 +1,4 @@
-// macOS: swiftc -swift-version 5 ios/NCLRCommunitySession.swift ios/NCLRCommunityInbox.swift tests/community-inbox.swift -o /tmp/inbox-tests
+// macOS: swiftc -swift-version 5 ios/NCLRLauncherCache.swift ios/NCLRCommunitySession.swift ios/NCLRCommunityInbox.swift tests/community-inbox.swift -o /tmp/inbox-tests
 import Foundation
 
 private final class TestVault: CommunityVault {

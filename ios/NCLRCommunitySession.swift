@@ -239,9 +239,11 @@ final class NCLRCommunitySession: NSObject, ObservableObject {
     private let vault: CommunityVault
     private let http: URLSession
     private let inboxDirectory: URL?
+    private let cache: NCLRLauncherCache
     private var credentials: CommunityCredentials?
     private var pending = [String: Task<CommunityCredentials, Error>]()
     private var profileTasks = [String: Task<CommunityResult, Error>]()
+    private var imageTasks = [URL: Task<Data, Error>]()
     private var interactionsTask: Task<Void, Never>?
     private var interactionError: Error?
     private var updated = Date.distantPast
@@ -250,11 +252,13 @@ final class NCLRCommunitySession: NSObject, ObservableObject {
     private let media = NSCache<NSURL, NSData>()
     private var pathMonitor: NWPathMonitor?
     private var unavailable = false
+    private var cacheObserver: NSObjectProtocol?
 
     init(vault: CommunityVault, configuration: URLSessionConfiguration, monitor: Bool = true,
-         inboxDirectory: URL? = nil) {
+         inboxDirectory: URL? = nil, cache: NCLRLauncherCache = .shared) {
         self.inboxDirectory = inboxDirectory
         self.vault = vault
+        self.cache = cache
         configuration.urlCache = nil
         configuration.httpCookieStorage = nil
         configuration.httpShouldSetCookies = false
@@ -269,6 +273,14 @@ final class NCLRCommunitySession: NSObject, ObservableObject {
         pages.countLimit = 140
         media.totalCostLimit = 8 * 1024 * 1024
         media.countLimit = 100
+        cacheObserver = NotificationCenter.default.addObserver(
+            forName: .nclrLauncherCacheCleared, object: cache, queue: .main
+        ) { [weak self] _ in
+            Task { @MainActor in
+                self?.media.removeAllObjects()
+                self?.pages.removeAllObjects()
+            }
+        }
         if monitor {
             let monitor = NWPathMonitor()
             pathMonitor = monitor
@@ -283,7 +295,11 @@ final class NCLRCommunitySession: NSObject, ObservableObject {
         restoreAccount()
     }
 
-    deinit { pathMonitor?.cancel(); http.invalidateAndCancel() }
+    deinit {
+        pathMonitor?.cancel()
+        if let cacheObserver { NotificationCenter.default.removeObserver(cacheObserver) }
+        http.invalidateAndCancel()
+    }
 
     private static func isLegacyKey(_ key: String) -> Bool {
         key == "guest" || (key.count == 64 && key.allSatisfy(\.isHexDigit))
@@ -639,14 +655,38 @@ final class NCLRCommunitySession: NSObject, ObservableObject {
     // Only public content-addressed images. Do not use website cookies or
     // carry an authenticated header to an image URL.
     func publicImage(_ url: URL) async throws -> Data {
-        guard url.pathExtension == "webp",
-              CommunityUser.image(url.deletingPathExtension().lastPathComponent) == url else { throw CommunityError.invalid }
+        guard NCLRLauncherCache.isCommunityImageURL(url) else { throw CommunityError.invalid }
         if let bytes = media.object(forKey: url as NSURL) { return bytes as Data }
-        let id = generation
-        let (bytes, response) = try await http.data(from: url)
-        try check(id)
-        guard (response as? HTTPURLResponse)?.statusCode == 200, !bytes.isEmpty,
-              bytes.count <= 5 * 1024 * 1024 else { throw CommunityError.invalid }
+        if let pending = imageTasks[url] {
+            let bytes = try await pending.value
+            media.setObject(bytes as NSData, forKey: url as NSURL, cost: bytes.count)
+            return bytes
+        }
+        let cache = self.cache
+        let http = self.http
+        let task = Task { () throws -> Data in
+            if let saved = await cache.communityImage(for: url) {
+                try Task.checkCancellation()
+                return saved
+            }
+            var request = URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 15)
+            request.setValue("image/webp", forHTTPHeaderField: "Accept")
+            let bytes: Data
+            let response: URLResponse
+            do {
+                (bytes, response) = try await http.data(for: request)
+            } catch is URLError {
+                throw CommunityError.offline
+            }
+            guard (response as? HTTPURLResponse)?.statusCode == 200, !bytes.isEmpty,
+                  bytes.count <= NCLRLauncherCache.maximumImageBytes else { throw CommunityError.invalid }
+            try Task.checkCancellation()
+            await cache.storeCommunityImage(bytes, for: url)
+            return bytes
+        }
+        imageTasks[url] = task
+        defer { imageTasks[url] = nil }
+        let bytes = try await task.value
         media.setObject(bytes as NSData, forKey: url as NSURL, cost: bytes.count)
         return bytes
     }

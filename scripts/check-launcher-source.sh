@@ -49,6 +49,7 @@ fi
 
 if grep -Eq '^[[:space:]]*#[[:space:]]*import[[:space:]]*[<"]NCLRDownloadCenter[.]h[>"]' "$MAIN_SOURCE"; then
     test -s "$ROOT/ios/NCLRDownloadCenter.swift"
+    test -s "$ROOT/ios/NCLRLauncherCache.swift"
     for unit in NCLRCommunitySession NCLRCommunityInbox NCLRCommunityViews NCLRProjectConversation; do
         test -s "$ROOT/ios/$unit.swift"
     done
@@ -58,6 +59,7 @@ if grep -Eq '^[[:space:]]*#[[:space:]]*import[[:space:]]*[<"]NCLRDownloadCenter[
     grep -Fq 'preferredScreenEdgesDeferringSystemGestures: UIRectEdge { .bottom }' "$ROOT/ios/NCLRDownloadCenter.swift"
     grep -Fq 'arrow.down.circle.fill' "$ROOT/ios/NCLRSidebar.swift"
     grep -Fq 'NCLRCommunityValidateResourceArchive' "$ROOT/ios/NCLRDownloadCenter.swift"
+    grep -Fq 'NCLRLauncherCache.shared.responseCache' "$ROOT/ios/NCLRDownloadCenter.swift"
 fi
 
 if grep -Eq '^[[:space:]]*#[[:space:]]*import[[:space:]]*[<"]NCLRModCommunity[.]h[>"]' "$MAIN_SOURCE"; then
@@ -91,10 +93,12 @@ if nclr_uses_swift_page_content "$MAIN_SOURCE"; then
     test -s "$ROOT/ios/NCLRLauncherPageContent.swift"
     test -s "$ROOT/ios/NCLRHomeAppearance.swift"
     test -s "$ROOT/ios/NCLRLauncherNotices.swift"
+    test -s "$ROOT/ios/NCLRLauncherCache.swift"
     for unit in NCLRSemanticCore NCLRModelSettings NCLRSemanticProgress NCLRConversionActivity NCLRSemanticReview; do
         test -s "$ROOT/ios/$unit.swift"
     done
     grep -Fq 'nclr.settings.model' "$ROOT/ios/NCLRLauncherPageContent.swift"
+    grep -Fq 'nclr.settings.clearCache' "$ROOT/ios/NCLRLauncherPageContent.swift"
     grep -Fq 'fabric.model.fetch' "$ROOT/ios/NCLRModelSettings.swift"
     grep -Fq 'model.action("semantic"' "$ROOT/ios/NCLRLauncherPageContent.swift"
     grep -Fq 'horizon_ios_fabric_semantic' "$ROOT/ios/NCLRResourceCenter-Bridging.h"

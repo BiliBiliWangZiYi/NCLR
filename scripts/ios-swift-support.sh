@@ -70,7 +70,7 @@ nclr_compile_ios_sources() {
 
     if nclr_uses_swift_sidebar "$source"; then
         # Library compilation supplies @objc symbols alongside Objective-C main.
-        local swift_sources=("$ROOT/ios/NCLRSidebar.swift")
+        local swift_sources=("$ROOT/ios/NCLRSidebar.swift" "$ROOT/ios/NCLRLauncherCache.swift")
         if nclr_uses_swift_page_content "$source"; then
             swift_sources+=("$ROOT/ios/NCLRLauncherPageContent.swift" "$ROOT/ios/NCLRGameMenu.swift" "$ROOT/ios/NCLRHomeAppearance.swift")
             swift_sources+=("$ROOT/ios/NCLRLauncherNotices.swift")

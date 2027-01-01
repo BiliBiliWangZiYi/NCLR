@@ -1,4 +1,4 @@
-// macOS: swiftc -swift-version 5 ios/NCLRCommunitySession.swift tests/community-session.swift -o /tmp/community-tests
+// macOS: swiftc -swift-version 5 ios/NCLRLauncherCache.swift ios/NCLRCommunitySession.swift tests/community-session.swift -o /tmp/community-tests
 import Foundation
 
 private final class MemoryVault: CommunityVault {

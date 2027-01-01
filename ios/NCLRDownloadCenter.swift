@@ -148,8 +148,7 @@ private enum NCLRAPIError: LocalizedError {
 private enum NCLRHTTPClient {
     static let session: URLSession = {
         let configuration = URLSessionConfiguration.default
-        configuration.urlCache = URLCache(memoryCapacity: 16 * 1024 * 1024,
-                                          diskCapacity: 96 * 1024 * 1024)
+        configuration.urlCache = NCLRLauncherCache.shared.responseCache
         configuration.requestCachePolicy = .useProtocolCachePolicy
         configuration.timeoutIntervalForRequest = 20
         configuration.timeoutIntervalForResource = 90
@@ -3608,12 +3607,12 @@ private struct NCLRMemberRow: View {
         .accessibilityHint("查看作者主页")
         // Project payloads identify the author but omit profile artwork. Resolve
         // the public profile so this row matches the author's own homepage.
-        .task(id: member.username) {
+        .task(id: member) {
             resolvedProfile = nil
             backdrop = nil
             guard showsProfileBackdrop else { return }
             let session = NCLRCommunitySession.shared
-            guard let result = try? await session.publicProfile(member.username, recent: true),
+            guard let result = try? await session.publicProfile(member.username),
                   let profile = try? NCLRCommunityProfile(result.json, username: member.username),
                   !profile.isPrivate, !Task.isCancelled else { return }
             resolvedProfile = profile
@@ -3681,13 +3680,9 @@ private struct NCLRProfileBanner: View {
                 .overlay {
                     if let cover = profile.background {
                         GeometryReader { geometry in
-                            AsyncImage(url: cover) { phase in
-                                if let image = phase.image {
-                                    image.resizable().scaledToFill()
-                                        .frame(width: geometry.size.width, height: geometry.size.height)
-                                        .overlay(Color.black.opacity(0.60))
-                                }
-                            }
+                            CommunityImage(url: cover) { Color.clear }
+                                .frame(width: geometry.size.width, height: geometry.size.height)
+                                .overlay(Color.black.opacity(0.60))
                         }
                     } else {
                         Image(systemName: "cube.transparent")
@@ -4005,11 +4000,12 @@ private struct NCLRProfileView: View {
         ForEach(profile.collections) { collection in
             Button { model.navigationPath.append(.directory(.collection(collection))) } label: {
                 HStack(spacing: 12) {
-                    AsyncImage(url: collection.cover) { phase in
-                        if let image = phase.image { image.resizable().scaledToFill() }
-                        else { Image(systemName: "square.stack").foregroundStyle(palette.accent) }
+                    CommunityImage(url: collection.cover) {
+                        Image(systemName: "square.stack").foregroundStyle(palette.accent)
+                            .frame(maxWidth: .infinity, maxHeight: .infinity)
                     }
                     .frame(width: 64, height: 52)
+                    .background(palette.accent.opacity(0.10))
                     .clipShape(RoundedRectangle(cornerRadius: 10)).accessibilityHidden(true)
                     VStack(alignment: .leading, spacing: 4) {
                         Text(collection.name).font(.headline)
@@ -4171,16 +4167,11 @@ private struct NCLRResourceDetailView: View {
         .task(id: session.generation) {
             let cached = model.detail(for: resource) != nil
             let revision = session.reactionRevision
-            await model.loadDetails(for: resource)
+            // Revalidate project metadata when detail opens so a changed
+            // content-addressed URL replaces the previous cached artwork.
+            await model.loadDetails(for: resource, retry: cached)
             guard resource.kind == .mods, !Task.isCancelled else { return }
-            if cached, CommunityUser.validID(resource.slug) {
-                // A previously opened detail retains its versions. Only revalidate the project totals.
-                if let data = try? await session.read("projects/" + resource.slug), !data.cached,
-                   let raw = data.json["project"] as? CommunityJSON, raw["id"] as? String == project.id,
-                   let count = raw["likes"] as? Int {
-                    session.refreshProjectCount(project.id, total: count, since: revision)
-                }
-            } else if let count = project.likes {
+            if let count = project.likes {
                 session.refreshProjectCount(project.id, total: count, since: revision)
             }
         }
@@ -4300,15 +4291,7 @@ private struct NCLRResourceDetailView: View {
                     ScrollView(.horizontal, showsIndicators: false) {
                         HStack(spacing: 10) {
                             ForEach(Array(details.gallery.enumerated()), id: \.offset) { _, url in
-                                AsyncImage(url: url) { phase in
-                                    if let image = phase.image {
-                                        image.resizable().scaledToFill()
-                                    } else {
-                                        RoundedRectangle(cornerRadius: 12)
-                                            .fill(Color(uiColor: .tertiarySystemBackground))
-                                            .overlay { ProgressView() }
-                                    }
-                                }
+                                galleryImage(url)
                                 .frame(width: 240, height: 140)
                                 .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
                             }
@@ -4371,6 +4354,26 @@ private struct NCLRResourceDetailView: View {
             }
             ForEach(details.versions) { version in
                 versionRow(version)
+            }
+        }
+    }
+
+    @ViewBuilder private func galleryImage(_ url: URL) -> some View {
+        if NCLRLauncherCache.isCommunityImageURL(url) {
+            CommunityImage(url: url) {
+                RoundedRectangle(cornerRadius: 12)
+                    .fill(Color(uiColor: .tertiarySystemBackground))
+                    .overlay { ProgressView() }
+            }
+        } else {
+            AsyncImage(url: url) { phase in
+                if let image = phase.image {
+                    image.resizable().scaledToFill()
+                } else {
+                    RoundedRectangle(cornerRadius: 12)
+                        .fill(Color(uiColor: .tertiarySystemBackground))
+                        .overlay { ProgressView() }
+                }
             }
         }
     }
