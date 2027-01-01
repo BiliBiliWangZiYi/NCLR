@@ -218,6 +218,7 @@ def check_preparation():
             paths.extend(p for p in (horizon / relative).rglob('*') if p.is_file())
         # Compare every patched integration point as well as the copied modules.
         reverse_patches = (
+            'fabric-server-runtime',
             'nclr-jank-stability',
             'nclr-p2p-rooms',
             'nclr-p2p-hmod',
@@ -225,7 +226,6 @@ def check_preparation():
             'nclr-wasm-client-fluids-worldgen',
             'nclr-fabric-datapack-compat',
             'nclr-wasm-declarative-grid-biome-mapper',
-            'fabric-server-runtime',
             'nclr-spear-swing',
             'nclr-block-entity-quad-batch',
             'nclr-high-load-stability',
