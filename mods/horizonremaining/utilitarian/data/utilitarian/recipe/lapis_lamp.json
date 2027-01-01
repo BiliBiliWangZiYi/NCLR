@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    " L ",
+    "LRL",
+    " L "
+  ],
+  "key": {
+    "L": "minecraft:lapis_lazuli",
+    "R": "minecraft:redstone_lamp"
+  },
+  "result": {
+    "id": "utilitarian:lapis_lamp",
+    "count": 1
+  }
+}

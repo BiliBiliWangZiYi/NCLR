@@ -744,6 +744,36 @@ fn rejects_archive_traversal_even_for_signed_bytes() {
 }
 
 #[test]
+fn installs_published_hmod_with_more_than_8192_entries() {
+    use std::io::{Cursor, Write};
+    let options = zip::write::SimpleFileOptions::default();
+    let mut archive = zip::ZipWriter::new(Cursor::new(Vec::new()));
+    archive.start_file(manifest::MANIFEST, options).unwrap();
+    archive.write_all(CONTENT.as_bytes()).unwrap();
+    for index in 0..9000 {
+        archive
+            .start_file(format!("assets/touch_controller/{index:05}.json"), options)
+            .unwrap();
+        archive.write_all(b"{}").unwrap();
+    }
+    let bytes = archive.finish().unwrap().into_inner();
+
+    let temp = tempfile::tempdir().unwrap();
+    let config = settings(&temp);
+    let stage = config.support.join("staging/example.part");
+    let dest = config.game_home.join("horizon-mods/touch_controller.hmod");
+    let mut client = Client::open(config).unwrap();
+    client
+        .accept(snapshot(1, vec![project(CONTENT, &bytes)], vec![]))
+        .unwrap();
+    fs::write(&stage, &bytes).unwrap();
+    client
+        .execute(install_command("install", &bytes, &stage, None))
+        .unwrap();
+    assert_eq!(fs::read(dest).unwrap(), bytes);
+}
+
+#[test]
 fn resource_archive_validation_accepts_safe_paths_and_rejects_traversal() {
     use std::io::{Cursor, Write};
 

@@ -1,0 +1,14 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "SSS"
+  ],
+  "key": {
+    "S": "realistic_survival:straw"
+  },
+  "result": {
+    "id": "realistic_survival:bedding",
+    "count": 3
+  }
+}

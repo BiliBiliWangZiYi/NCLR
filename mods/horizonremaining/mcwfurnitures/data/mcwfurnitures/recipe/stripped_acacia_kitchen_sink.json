@@ -1,0 +1,19 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "group": "kitchen_sink",
+  "pattern": [
+    "CDC",
+    "ABA",
+    "ABA"
+  ],
+  "key": {
+    "A": "minecraft:stripped_acacia_log",
+    "B": "minecraft:water_bucket",
+    "C": "minecraft:acacia_slab",
+    "D": "minecraft:cauldron"
+  },
+  "result": {
+    "count": 1,
+    "id": "mcwfurnitures:stripped_acacia_kitchen_sink"
+  }
+}

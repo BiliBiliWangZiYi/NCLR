@@ -1,0 +1,14 @@
+Hypixel Quality Life (HQL) is a mod of its own for Horizon. It uses:
+
+- The NotEnoughUpdates item repository, MIT, Copyright (c) 2020 Moulberry, and its contributors:
+  the SkyBlock items, recipes, essence and shard costs, sacks and NPC places in assets/hql.
+  The recipes of Minecraft itself were left out.
+- The SkyHanni repository (SkyHanni-REPO), MIT, Copyright (c) 2022 hannibal2:
+  the experience of minions, the ways through the islands and other figures of the game.
+Both licences are in LICENSE.
+
+Written after the ideas of the following, without their code or pictures:
+SBO (Apache-2.0, https://github.com/SkyblockOverhaul/SBO), SkyHanni, Skyblocker, NotEnoughUpdates, Firmament,
+Skyblock Profile Viewer, Custom Scoreboard and SkyOcean.
+
+Their authors did not make this mod and do not support it.

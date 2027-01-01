@@ -1,0 +1,6 @@
+{
+  "template": "minecraft:packed_ice",
+  "properties": {
+    "light": 4
+  }
+}

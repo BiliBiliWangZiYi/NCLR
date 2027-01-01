@@ -1,0 +1,23 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "CCC",
+    "CBC",
+    "CCC"
+  ],
+  "key": {
+    "C": "minecraft:coal_block",
+    "B": "minecraft:bell"
+  },
+  "result": {
+    "id": "minecraft:bell",
+    "count": 1,
+    "components": {
+      "minecraft:custom_name": {
+        "translate": "item.pere_fouettard.grelot",
+        "fallback": "Whip Father's Bell"
+      }
+    }
+  }
+}

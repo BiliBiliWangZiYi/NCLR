@@ -1,0 +1,13 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "ammo",
+  "ingredients": [
+    "scguns:gunpowder_dust",
+    "scguns:pebbles",
+    "minecraft:paper"
+  ],
+  "result": {
+    "id": "scguns:powder_and_ball",
+    "count": 2
+  }
+}

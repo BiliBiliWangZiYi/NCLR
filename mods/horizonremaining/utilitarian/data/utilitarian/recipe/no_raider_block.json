@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    " C ",
+    "WBW",
+    " W "
+  ],
+  "key": {
+    "C": "minecraft:crossbow",
+    "W": "minecraft:white_wool",
+    "B": "minecraft:white_banner"
+  },
+  "result": {
+    "id": "utilitarian:no_raider_block",
+    "count": 1
+  }
+}

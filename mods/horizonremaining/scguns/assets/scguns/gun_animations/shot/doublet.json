@@ -1,0 +1,8 @@
+{
+  "translation": [0, 0, 0.16],
+  "rotation": [12.6, 0, 0],
+  "rise": 1.0,
+  "fall": 5.0,
+  "camera_up": 9.0,
+  "camera_side": 1.05
+}

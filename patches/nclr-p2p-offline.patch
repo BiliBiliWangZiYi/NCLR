@@ -1,0 +1,183 @@
+diff --git a/crates/horizon-client/assets/horizon/lang/en_us.json b/crates/horizon-client/assets/horizon/lang/en_us.json
+--- a/crates/horizon-client/assets/horizon/lang/en_us.json
++++ b/crates/horizon-client/assets/horizon/lang/en_us.json
+@@ -495,0 +496,2 @@
++  "nclr.room.microsoft_required": "This room requires Microsoft sign-in. Ask the host to recreate it with offline accounts allowed, or sign in with Microsoft.",
++  "nclr.room.auth_unavailable": "Microsoft authentication is unavailable. Ask the host to sign in with Microsoft again and recreate the room.",
+diff --git a/crates/horizon-client/assets/horizon/lang/zh_cn.json b/crates/horizon-client/assets/horizon/lang/zh_cn.json
+--- a/crates/horizon-client/assets/horizon/lang/zh_cn.json
++++ b/crates/horizon-client/assets/horizon/lang/zh_cn.json
+@@ -517,0 +518,2 @@
++  "nclr.room.microsoft_required": "该房间要求微软正版验证。请让房主开启“允许离线游戏账号”并重新建房，或切换到微软游戏账号。",
++  "nclr.room.auth_unavailable": "房主暂时无法进行微软正版验证，请房主重新登录微软游戏账号后再开房。",
+diff --git a/crates/horizon-client/src/game/network/friends.rs b/crates/horizon-client/src/game/network/friends.rs
+--- a/crates/horizon-client/src/game/network/friends.rs
++++ b/crates/horizon-client/src/game/network/friends.rs
+@@ -117,0 +118,8 @@ impl Game<'_> {
++        let community = room_session::host();
++        if let Some(session) = &community
++            && session.world.as_deref() != self.integrated.as_ref().map(|game| game.save_folder.as_str())
++        {
++            // Never publish a different save using the original room's credentials or policy.
++            self.direct_notice = "请打开建房时选择的存档".into();
++            return Ok(());
++        }
+@@ -133 +140,0 @@ impl Game<'_> {
+-        let community = room_session::host();
+@@ -409 +416 @@ impl Game<'_> {
+-                        Action::Accept(id) => {
++                        Action::Accept(id) if s.access.is_none() => {
+diff --git a/crates/horizon-client/src/lan/conn.rs b/crates/horizon-client/src/lan/conn.rs
+--- a/crates/horizon-client/src/lan/conn.rs
++++ b/crates/horizon-client/src/lan/conn.rs
+@@ -1269 +1269 @@ pub(super) fn serve(
+-    counted: super::Counted,
++    mut counted: super::Counted,
+@@ -1295,0 +1296,6 @@ pub(super) fn serve(
++            // Registration precedes forwarding the first game byte. Never infer
++            // lobby membership from a loopback address or guest-supplied data.
++            if shared.config.singleplayer_profile.is_some() && hzr_p2p::claim_lobby_stream(&stream) {
++                let host = crate::room_session::host().ok_or("community room is no longer active")?;
++                counted.4 = host.allow_offline;
++            }
+@@ -1869 +1875,11 @@ fn serve_login(
+-    let login_online_mode = shared.online_mode();
++    let login_online_mode = match counted.as_ref().and_then(super::Counted::lobby_allows_offline) {
++        Some(true) => false,
++        Some(false) if shared.config.online.is_none() => {
++            // A host requiring Microsoft sign-in must never silently fall back
++            // to accepting offline profiles if the online key is unavailable.
++            login_disconnect(&mut c, &translatable("nclr.room.auth_unavailable", &[]));
++            return Ok(());
++        }
++        Some(false) => true,
++        None => shared.online_mode(),
++    };
+@@ -5406,0 +5423,66 @@ mod tests {
++    #[test]
++    fn lobby_offline_policy_is_per_tcp_login() {
++        let config = crate::lan::NetConfig {
++            online: Some(Arc::new(crate::lan::OnlineMode::generate(false).unwrap())),
++            singleplayer_profile: Some(("Owner".into(), 42)),
++            ..crate::lan::NetConfig::loopback(0, "Lobby".into(), 8)
++        };
++        let lan = crate::lan::Lan::start_with(
++            Arc::new(crate::lan::data::SyncData::empty()), config,
++        ).unwrap();
++        // Supply the post-claim policy on a real socket. The Direct tunnel
++        // tests separately exercise the one-shot claim and cancellation.
++        let connect = |server: &crate::lan::Lan, allow: Option<bool>, name: &str| {
++            let listener = std::net::TcpListener::bind(("127.0.0.1", 0)).unwrap();
++            let stream = std::net::TcpStream::connect(listener.local_addr().unwrap()).unwrap();
++            stream.set_read_timeout(Some(Duration::from_secs(5))).unwrap();
++            let (accepted, address) = listener.accept().unwrap();
++            let shared = server.shared.clone();
++            let mut counted = shared.count(address.ip()).unwrap();
++            counted.4 = allow;
++            std::thread::spawn(move || {
++                let c = Connection::from_stream(accepted).unwrap();
++                let _ = serve_connection(c, address, shared, Some(counted));
++            });
++            let mut c = Connection::from_stream(stream).unwrap();
++            c.send(&handshake::Serverbound::Intention(handshake::Intention {
++                protocol: horizon_protocol::PROTOCOL_VERSION,
++                host: "127.0.0.1".into(),
++                port: 0,
++                intent: handshake::LOGIN,
++            }).encode()).unwrap();
++            c.send(&login::Serverbound::Hello(login::ServerHello {
++                name: name.into(),
++                uuid: offline_uuid(name),
++            }).encode()).unwrap();
++            loop {
++                let (id, payload) = c.recv().unwrap();
++                match login::Clientbound::decode(id, &payload).unwrap() {
++                    login::Clientbound::Compression(p) => c.set_compression(p.threshold),
++                    packet => return (c, packet),
++                }
++            }
++        };
++        let (_guest, packet) = connect(&lan, Some(true), "Alex");
++        assert!(matches!(packet, login::Clientbound::LoginFinished(p)
++            if p.profile.uuid == offline_uuid("Alex")));
++        for name in ["aLeX", "OWNER"] {
++            assert!(matches!(connect(&lan, Some(true), name).1, login::Clientbound::Disconnect(_)));
++        }
++        assert!(lan.shared.online_mode());
++        assert!(matches!(connect(&lan, None, "Local").1, login::Clientbound::Hello(_)));
++        assert!(lan.shared.set_online_mode(false));
++        assert!(matches!(connect(&lan, Some(false), "Strict").1, login::Clientbound::Hello(_)));
++        assert!(!lan.shared.online_mode());
++        let no_key = crate::lan::Lan::start_with(
++            Arc::new(crate::lan::data::SyncData::empty()),
++            crate::lan::NetConfig {
++                singleplayer_profile: Some(("Owner".into(), 42)),
++                ..crate::lan::NetConfig::loopback(0, "No account".into(), 8)
++            },
++        ).unwrap();
++        assert!(matches!(connect(&no_key, Some(false), "Strict").1,
++            login::Clientbound::Disconnect(p) if p.reason_json.contains("nclr.room.auth_unavailable")));
++        assert!(matches!(connect(&no_key, Some(true), "Guest").1, login::Clientbound::LoginFinished(_)));
++    }
++
+diff --git a/crates/horizon-client/src/lan/mod.rs b/crates/horizon-client/src/lan/mod.rs
+--- a/crates/horizon-client/src/lan/mod.rs
++++ b/crates/horizon-client/src/lan/mod.rs
+@@ -685,0 +686,9 @@ impl Shared {
++                // An offline lobby player must never evict another player by choosing
++                // their name. Check under the same lock that reserves the name.
++                if counted.and_then(Counted::lobby_allows_offline) == Some(true)
++                    && (online.iter().any(|(u, n, _)| *u == uuid || n.eq_ignore_ascii_case(name))
++                        || self.config.singleplayer_profile.as_ref()
++                            .is_some_and(|(n, _)| n.eq_ignore_ascii_case(name)))
++                {
++                    return Some(translatable("multiplayer.disconnect.name_taken", &[]));
++                }
+@@ -1595 +1604,7 @@ impl Drop for Unrecorded {
+-struct Counted(Arc<Shared>, IpAddr, u64, Arc<Pending>);
++struct Counted(Arc<Shared>, IpAddr, u64, Arc<Pending>, Option<bool>);
++impl Counted {
++    /// Only a claimed community bridge carries the host's offline policy.
++    fn lobby_allows_offline(&self) -> Option<bool> {
++        self.4
++    }
++}
+@@ -1667 +1682 @@ impl Shared {
+-        Some(Counted(self.clone(), key, id, pending))
++        Some(Counted(self.clone(), key, id, pending, None))
+diff --git a/crates/horizon-client/src/net.rs b/crates/horizon-client/src/net.rs
+--- a/crates/horizon-client/src/net.rs
++++ b/crates/horizon-client/src/net.rs
+@@ -1622,2 +1622,7 @@ fn login_once(
+-                        // No account: nothing joins, LAN included.
+-                        return Err(Reason::keyed("horizon.multiplayer.not_signed_in", lang));
++                        let mut reason = Reason::keyed("horizon.multiplayer.not_signed_in", lang);
++                        if let Some(code) = address.strip_prefix(FRIEND)
++                            && crate::room_session::guest().is_some_and(|s| s.code.as_deref() == Some(code))
++                        {
++                            reason.text = tr(lang, "nclr.room.microsoft_required");
++                        }
++                        return Err(reason);
+diff --git a/crates/horizon-client/src/room_session.rs b/crates/horizon-client/src/room_session.rs
+--- a/crates/horizon-client/src/room_session.rs
++++ b/crates/horizon-client/src/room_session.rs
+@@ -63,0 +64,3 @@ pub struct Session {
++    /// Host-only. Missing in older launcher sessions, which inherit LAN policy.
++    #[serde(default, skip_serializing_if = "Option::is_none")]
++    pub allow_offline: Option<bool>,
+@@ -153 +156,3 @@ impl Session {
+-                if self.room_token.is_some() || self.world.is_some() || self.instance_id.is_some() {
++                if self.room_token.is_some() || self.world.is_some()
++                    || self.instance_id.is_some() || self.allow_offline.is_some()
++                {
+@@ -605,0 +611,6 @@ mod tests {
++        assert_eq!(host.allow_offline, None);
++        for allow in [true, false] {
++            let mut configured = host_json();
++            configured["allow_offline"] = allow.into();
++            assert_eq!(parse(&configured.to_string()).unwrap().allow_offline, Some(allow));
++        }
+@@ -618,0 +630,3 @@ mod tests {
++        let mut spoofed = secured.clone();
++        spoofed["allow_offline"] = true.into();
++        assert!(parse(&spoofed.to_string()).is_err());

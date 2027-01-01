@@ -1,0 +1,14 @@
+{
+  "placement": {
+    "type": "minecraft:random_spread",
+    "salt": 52219933,
+    "separation": 18,
+    "spacing": 40
+  },
+  "structures": [
+    {
+      "structure": "papillon_end:dawn_palace",
+      "weight": 1
+    }
+  ]
+}

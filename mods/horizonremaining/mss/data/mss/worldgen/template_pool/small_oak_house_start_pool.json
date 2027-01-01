@@ -1,0 +1,19 @@
+{
+  "elements": [
+    {
+      "element": {
+        "element_type": "minecraft:single_pool_element",
+        "location": "mss:1_21_4/small_oak_house",
+        "locations": {
+          "1.21-1.21.3": "mss:1_21_0/small_oak_house",
+          "1.21.4-26.3": "mss:1_21_4/small_oak_house"
+        },
+        "processors": "minecraft:empty",
+        "projection": "rigid"
+      },
+      "weight": 1
+    }
+  ],
+  "fallback": "minecraft:empty",
+  "name": "mss:small_oak_house_start_pool"
+}

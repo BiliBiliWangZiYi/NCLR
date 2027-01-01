@@ -1,0 +1,47 @@
+{
+  "values": [
+    "mekanism:block_refined_glowstone",
+    "mekanism:ingot_refined_glowstone",
+    "mekanism:dust_gold",
+    "mekanism:enriched_gold",
+    {
+      "id": "#mekanism:enriched/gold",
+      "required": false
+    },
+    "mekanism:shard_gold",
+    {
+      "id": "#mekanism:shards/gold",
+      "required": false
+    },
+    "mekanism:crystal_gold",
+    {
+      "id": "#mekanism:crystals/gold",
+      "required": false
+    },
+    "mekanism:dirty_dust_gold",
+    {
+      "id": "#mekanism:dirty_dusts/gold",
+      "required": false
+    },
+    "mekanism:clump_gold",
+    {
+      "id": "#mekanism:clumps/gold",
+      "required": false
+    },
+    "mekanismtools:gold_paxel",
+    "mekanismtools:refined_glowstone_helmet",
+    "mekanismtools:refined_glowstone_chestplate",
+    "mekanismtools:refined_glowstone_leggings",
+    "mekanismtools:refined_glowstone_boots",
+    "mekanismtools:refined_glowstone_horse_armor",
+    "mekanismtools:refined_glowstone_nautilus_armor",
+    "mekanismtools:refined_glowstone_axe",
+    "mekanismtools:refined_glowstone_hoe",
+    "mekanismtools:refined_glowstone_paxel",
+    "mekanismtools:refined_glowstone_pickaxe",
+    "mekanismtools:refined_glowstone_shield",
+    "mekanismtools:refined_glowstone_shovel",
+    "mekanismtools:refined_glowstone_sword",
+    "mekanismtools:refined_glowstone_spear"
+  ]
+}

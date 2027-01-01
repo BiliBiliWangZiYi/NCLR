@@ -1,0 +1,1 @@
+{"parent":"minecraft:recipes/root","criteria":{"tem":{"trigger":"minecraft:inventory_changed","conditions":{"items":[{"items":"minecraft:red_dye"}]}}},"requirements":[["tem"]],"rewards":{"recipes":["modern_house:red_wall_cabinet"]}}

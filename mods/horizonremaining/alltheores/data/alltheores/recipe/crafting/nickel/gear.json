@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    " a ",
+    "ana",
+    " a "
+  ],
+  "key": {
+    "a": "#c:ingots/nickel",
+    "n": "minecraft:iron_nugget"
+  },
+  "result": {
+    "id": "alltheores:nickel_gear",
+    "count": 1
+  }
+}

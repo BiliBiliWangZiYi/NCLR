@@ -1,0 +1,121 @@
+license = "MIT AND CC-BY-SA-4.0"
+# Theurgy for Horizon — one flat SDK package (mod API 0.2).
+#
+# Calcination, distillation, liquefaction, fermentation, digestion, incubation, reformation and accumulation: a pyromantic
+# brazier burns furnace fuel and publishes a `lit` state, and an oven on top of it turns
+# one item into its alchemical salt — 86 carried recipes — while a distiller on another
+# brazier turns sized stacks into mercury shards — 45 carried recipes — and a
+# liquefaction cauldron dissolves one item in sal ammoniac solvent into its alchemical
+# sulfur — 358 carried recipes. A heat sample every 20 ticks, a 100-tick craft, and an
+# empty hand that takes the result. The two vats need no heat: closed with a
+# sneak-click, the fermentation vat ferments two items in fluid (286 recipes) and the
+# digestion vat converts niters between tiers in sal ammoniac (31 recipes). The incubator
+# recombines mercury, salt and sulfur: on a lit brazier with one vessel of each kind
+# beside it, 100 heated ticks turn one of each into the jar's item (287 recipes). The
+# reformation array replicates a target sulfur from source pedestals: pedestals
+# linked to a sulfuric flux emitter by clicking each with the emitter in hand, the
+# emitter fed mercury flux by an adjacent mercury catalyst (631 recipes; one
+# gems-common niter and a quartz target become one extra quartz sulfur for 100
+# flux). The sal ammoniac accumulator stands on a sal ammoniac tank: it
+# evaporates its own 10-bucket tank with one solute slot (4 recipes: water
+# becomes sal ammoniac, a crystal makes it ten times faster, crystallized
+# water or lava become their fluids) and pushes the result whole into the
+# 2-bucket tank below — with no fluid handler below it never ticks at all.
+# Twenty-three blocks (sixteen with item slots, one container each; the tank
+# and the caloric emitter hold no items — fluid and flux respectively; the five
+# logistics blocks hold none either, their containers being the blocks beside
+# them; the tank the cauldron, the vats and the accumulator also fluid
+# tanks; the incubator's and the result pedestal's containers are take-only;
+# the emitter holds flux, not items), and the /theurgy readout and filter commands.
+#
+# Ported from Theurgy 1.78.0 (klikli-dev/theurgy): the code is MIT, the carried assets are
+# CC-BY-SA-4.0. The jar's `mods.toml` and upstream's `REUSE.toml` carry the label CC-BY-4.0,
+# but the licence text shipped at the tag (`LICENSES/CC-BY-4.0.txt`, the Attribution-ShareAlike
+# 4.0 International legal code) and upstream's own README at that tag both say CC-BY-SA-4.0 —
+# the text governs, and LICENSE-NOTICE.md records why (var/licence-theurgy.md has the evidence).
+# Local-only until the maintainer approves publishing (ARCHITECTURE.md §8).
+id = "theurgy"
+name = "Theurgy"
+# The port's own version, not the original mod's 1.78.0: a resubmission is always a new version.
+# 0.2.2 aligns the package with the asset licence the carried release actually ships.
+# 0.2.5 adds distillation: the mercury distiller and its 45 jar recipes.
+# 0.2.6 adds liquefaction: the cauldron, its 358 jar recipes and the sal ammoniac fluid.
+# 0.2.7 adds fermentation: the vat, its 286 jar recipes, the niters and starters.
+# 0.2.8 adds digestion: the digestion vat, its 31 jar recipes and purified gold.
+# 0.2.9 adds incubation: the incubator and its three vessels, its 287 jar recipes.
+# 0.2.10 adds reformation: the three pedestals, the sulfuric flux emitter and the
+# mercury catalyst (its 2 catalysation recipes), its 631 jar recipes.
+# 0.2.11 adds accumulation: the sal ammoniac accumulator and its 4 jar recipes.
+# 0.2.12 adds the sal ammoniac tank below the accumulator, and the tank-below
+# topology: no fluid handler below, no tick; the result pushes into it whole.
+# 0.2.13 adds the caloric flux emitter: a mercury-flux store fed by an adjacent
+# mercury catalyst that keeps one linked heat consumer hot within 8 blocks
+# (100 flux per 120 hot ticks, disabled by an active redstone signal).
+# 0.2.14 adds mercurial logistics: the connection node, the item and fluid
+# extractor/inserter leaf nodes and the copper wire item that joins them
+# into a network (fluids move 5,000 mB and items one stack every 20 ticks).
+# 0.2.15 adds the sal ammoniac ores: stone and deepslate blocks that drop
+# sal ammoniac crystals (2-5 XP, silk touch takes the ore block, fortune
+# multiplies the crystal) and generate in overworld stone and deepslate.
+# 0.2.16 adds the divination rods: four tiers that attune by shift-click,
+# an amethyst rod pre-attuned to budding amethyst, and four sulfur-attuned
+# rods pre-attuned at crafting; holding the use searches ±96 blocks for
+# the nearest linked block and reports it with its distance bucket.
+# 0.2.17 adds the mercurial filters: a list filter (configured in hand with
+# /theurgy filter, clicked onto a logistics leaf, sneak-clicked off) gates
+# item and fluid transfers on both ends of a wire, an attribute filter
+# ships unconfigured (items pass, fluids blocked, as upstream), and the
+# jar/ceramic helper icons ship as the inert render items they are.
+# 0.2.18 adds attribute-filter configuration by command: InTag tests
+# (inverted form included) with accept-or, accept-and and deny-list modes
+# ride the held filter stack onto a logistics leaf, so a tagged item
+# crosses and an untagged one stays while fluids stay blocked upstream.
+# 0.2.19 adds the mercurial wand: four modes (cycle direction, switch
+# logistics enabled, select frequency, set selected frequency) ride the
+# wand stack, configured in hand with /theurgy wand and clicked onto
+# logistics leaves — frequency is the sub-network channel (only equal
+# frequencies interact), disabled leaves transfer nothing.
+# 0.2.24 adds the heat capabilities: a heat provider beside a heat consumer
+# (the brazier, or a foreign block answering the same capability) heats it,
+# and the caloric emitter pushes heat through the receiver capability.
+# 0.2.25 carries the nine jar advancements: book_root on the first tick and
+# the eight item-discovery ones (rods, basic rods, liquefaction cauldron).
+# 0.2.26 carries the mercury crystal's shapeless compression recipe
+# (four mercury shards make one crystal).
+# 0.2.27 carries its reverse (one crystal splits into four shards).
+# 0.2.28 carries the remaining crafting-table conversions: a crystallized
+# solute plus a bucket becomes the vanilla bucket (lava, water).
+# 0.2.29 adds the filter's other attribute kinds beside InTag: the standard
+# traits, named enchantments and the effective item name (configured in hand
+# with /theurgy filter traitadd|enchantadd|nameadd and their inverted forms).
+# 0.2.30 adds the recipe-backed standard traits: smeltable, smokable and
+# blastable, matched through the engine's recipe matcher (the max-enchanted
+# trait is recorded blocked: the pin reads the enchantment registry only on
+# the client).
+# 0.2.31 adds the AddedBy attribute: an item matches when the namespace of its
+# id (vanilla's default creator mod id) is the configured mod, set in hand
+# with /theurgy filter addedby <mod> and its inverted/removal forms.
+# 0.2.32 adds the attribute filter's menu: a right click opens it (two ghost
+# slots, derived-attribute rows, Add / Add-inverted / Clear), a ghost
+# reference item derives its attributes and Add appends the selected one.
+# 0.2.33 opens that menu only for a real air click: the item release a ctl
+# click delivers together with its block press no longer leaves it open.
+# 0.2.34 adds the menu's three mode buttons (accept-or / accept-and /
+# deny-list): a click sets the held filter's mode, the active one marked.
+# 0.2.35 adds the list filter's menu: a right click opens its 18-slot ghost
+# inventory (shift-click fills, ghost slots keep a one-count copy) with
+# accept/deny and respect/ignore buttons; the saved entries and flags are the
+# filter's own configuration.
+version = "0.2.35"
+description = """Calcination, distillation, liquefaction, fermentation, digestion, incubation and reformation from Theurgy: a pyromantic brazier that burns furnace fuel and heats the calcination oven above it (86 carried ingredients into alchemical salts), the mercury distiller beside it (45 carried ingredients into mercury shards), and the liquefaction cauldron (358 carried ingredients dissolved in sal ammoniac solvent into alchemical sulfurs), each in 100 heated ticks while the brazier below is lit — and the fermentation vat, which needs no heat: closed with a sneak-click, it ferments a sulfur and a sugar in water (286 carried recipes) into alchemical niters over 200 ticks. The digestion vat is the same closed shape: in sal ammoniac it converts niters between tiers (31 carried recipes; four common metals niters and one purified gold become one rare), and in water a gold ingot and an alchemical salt become purified gold. The incubator recombines them: on a lit brazier with a mercury vessel, a salt vessel and a sulfur vessel beside it, 100 heated ticks turn a mercury shard, a typed salt and one sulfur into the jar's item (287 carried recipes; a mercury shard, a creature salt and a slime sulfur become one slime ball). Reformation replicates a sulfur: pedestals linked to a sulfuric flux emitter (click each pedestal with the emitter in hand), the emitter fed mercury flux by a neighbouring mercury catalyst that converts mercury shards (631 carried recipes; a gems-common niter source and a quartz sulfur target become one extra quartz sulfur for 100 flux, the source consumed and the target kept). Accumulation evaporates water in the sal ammoniac accumulator's own tank and pushes the result into the sal ammoniac tank below it (2 buckets, any fluid): plain water becomes 100 mB of sal ammoniac, water with a sal ammoniac crystal becomes 1000 mB (the crystal consumed), and crystallized water or lava become 1000 mB of their fluid (4 carried recipes) — and with no fluid tank below, the accumulator never ticks at all. The caloric flux emitter (fed mercury flux by a neighbouring mercury catalyst, 1000 flux stored) remotely heats one linked apparatus within 8 blocks — 100 flux keeps it hot for 120 ticks, and an active redstone signal beside the emitter disables it — so an oven, distiller, cauldron or incubator no longer needs a lit brazier directly below it (click the apparatus with the emitter in hand to link it). Mercurial logistics moves matter over copper wire: a fluid or item extractor beside a tank or inventory and an inserter beside another, joined directly or through connection nodes one copper wire at a time (click one block with the wire, then the other; wires reach 32 blocks), move up to 5,000 mB of fluid or one 64-stack of items every second through the same network, round-robin between inserters. A coal heats sixteen crafts; a stick heats one. A different fuel already in the brazier is never converted into the held one, and `/theurgy info` needs an operator or a player within 8 blocks. The sal ammoniac ores (stone and deepslate) drop sal ammoniac crystals when broken with a stone pickaxe or better — 2 to 5 experience, silk touch takes the ore block itself and fortune multiplies the crystals — and generate throughout overworld stone and deepslate. The divination rods (four tiers, an amethyst rod and four sulfur-attuned rods) dowse for their attuned block: shift-click a block to attune a generic rod, or craft a sulfur rod with the sulfur of the material you want, then hold the use — after 40 ticks the rod reports the nearest matching block within 96 blocks and how far it is, at the cost of one durability. Mercurial filters gate the logistics networks: configure a list filter held in hand (/theurgy filter add <item>, allow/deny, respect/ignore data) or from the menu a right click opens (18 ghost slots filled by shift-click, accept/deny and respect/ignore buttons), click it onto an extractor or inserter to apply it — transfers then move only what both ends' filters pass, items and fluids alike — and sneak-click the node with an empty hand to take it back (the connector blocks' `has_filter` state follows the applied filter); an attribute filter fresh from the table is unconfigured (items pass, fluids are blocked, as upstream leaves it) and opens its own menu on a right click (a reference ghost slot whose item derives its attributes, a row per attribute, Add/Add-inverted/Clear and the three mode buttons), or can be configured in hand (/theurgy filter tagadd <tag>, traitadd <trait>, enchantadd <enchantment>, nameadd <name>, addedby <mod>, each with an inverted form, attror/attrand/attrdeny for the mode): its tests (item tags, standard traits, named enchantments, the effective item name, the creator mod) then gate item transfers on both ends of a wire while fluids stay blocked, and the ten jar helper icons (empty, labeled, iron-band and ceramic jars and label frames) ship as the inert render items they are upstream. The mercurial wand configures logistics leaves: in hand (/theurgy wand mode, freq) it selects a frequency and a mode, then a click on an extractor or inserter sets its frequency (only equal frequencies interact — the sub-network channel), toggles it enabled, or cycles its target direction, each read back in /theurgy info. The rest of the flux and fluid apparatus and the GeckoLib renderers are not ported yet."""
+authors = ["klikli-dev (upstream)", "Horizon native mod contributors"]
+# A native mod: Rust in src/, compiled by the launcher against the game build [native] pins,
+# beside data/ and assets/. The id is the resource namespace and the only identity.
+api = "0.2"
+# The installation side, not the hook's: an integrated server belongs to the client
+# installation, so a LAN host or a single-player world needs both.
+side = "both"
+# The schema's one value ("May add blocks, items, mob effects and entity types"). This
+# package does declare twenty-three blocks, 348 items and twenty-three block entity
+# types; the field is required by the schema either way.
+capabilities = ["registries"]

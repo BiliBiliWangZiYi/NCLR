@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    " L ",
+    "LSL",
+    " L "
+  ],
+  "key": {
+    "L": "#minecraft:logs",
+    "S": "sophisticatedbackpacks:smelting_upgrade"
+  },
+  "result": {
+    "id": "sophisticatedbackpacks:smoking_upgrade",
+    "count": 1
+  }
+}

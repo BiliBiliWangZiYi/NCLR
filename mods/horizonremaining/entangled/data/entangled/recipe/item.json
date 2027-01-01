@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    " AB",
+    " CA",
+    "C  "
+  ],
+  "key": {
+    "A": "minecraft:ender_pearl",
+    "B": "minecraft:diamond",
+    "C": "minecraft:obsidian"
+  },
+  "result": {
+    "id": "entangled:item"
+  }
+}

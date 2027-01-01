@@ -1,0 +1,12 @@
+{
+  "replace": false,
+  "values": [
+    "mocreatures_horizon:ancient_silver_axe",
+    "mocreatures_horizon:dark_scorpion_axe",
+    "mocreatures_horizon:earth_scorpion_axe",
+    "mocreatures_horizon:fire_scorpion_axe",
+    "mocreatures_horizon:frost_scorpion_axe",
+    "mocreatures_horizon:undead_scorpion_axe",
+    "mocreatures_horizon:shark_axe"
+  ]
+}

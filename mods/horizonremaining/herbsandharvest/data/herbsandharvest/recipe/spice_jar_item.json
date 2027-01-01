@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    " B ",
+    "GG ",
+    "GG "
+  ],
+  "key": {
+    "B": "minecraft:oak_button",
+    "G": "minecraft:glass_pane"
+  },
+  "result": {
+    "id": "herbsandharvest:spice_jar_item",
+    "count": 1
+  }
+}

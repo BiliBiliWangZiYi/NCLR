@@ -1,0 +1,19 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "key": {
+    "a": "#c:storage_blocks/diamond",
+    "b": "extrastorage:gold_crafter",
+    "c": "extrastorage:neural_processor",
+    "d": "#c:chests/wooden"
+  },
+  "pattern": [
+    "ada",
+    "cbc",
+    "a a"
+  ],
+  "result": {
+    "count": 1,
+    "id": "extrastorage:diamond_crafter"
+  }
+}

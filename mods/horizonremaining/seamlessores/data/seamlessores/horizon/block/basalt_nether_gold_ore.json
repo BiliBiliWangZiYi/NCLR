@@ -1,0 +1,7 @@
+{
+  "template": "minecraft:nether_gold_ore",
+  "properties": {
+    "sounds": "minecraft:basalt",
+    "map_color": 29
+  }
+}

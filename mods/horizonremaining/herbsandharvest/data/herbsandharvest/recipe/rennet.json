@@ -1,0 +1,13 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    "minecraft:water_bucket",
+    "minecraft:glass_bottle",
+    "herbsandharvest:thistle"
+  ],
+  "result": {
+    "id": "herbsandharvest:rennet",
+    "count": 1
+  }
+}

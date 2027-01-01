@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    " P ",
+    "G G",
+    "GGG"
+  ],
+  "key": {
+    "P": "minecraft:oak_planks",
+    "G": "minecraft:glass"
+  },
+  "result": {
+    "id": "supplementaries:jar",
+    "count": 1
+  }
+}

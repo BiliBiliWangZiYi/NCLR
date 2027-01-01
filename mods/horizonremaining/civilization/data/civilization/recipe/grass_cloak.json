@@ -1,0 +1,13 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "equipment",
+  "ingredients": [
+    "civilization:tinder_nest",
+    "civilization:fiber_cord",
+    "civilization:plant_fiber"
+  ],
+  "result": {
+    "id": "civilization:grass_cloak",
+    "count": 1
+  }
+}

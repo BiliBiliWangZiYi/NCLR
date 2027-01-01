@@ -1,0 +1,10 @@
+{
+  "variants": {
+    "open=false": {
+      "model": "minecraft:block/furnace_on"
+    },
+    "open=true": {
+      "model": "minecraft:block/furnace"
+    }
+  }
+}

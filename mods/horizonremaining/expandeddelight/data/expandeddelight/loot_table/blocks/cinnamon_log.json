@@ -1,0 +1,45 @@
+{
+  "pools": [
+    {
+      "entries": [
+        {
+          "children": [
+            {
+              "condition": "minecraft:tool/can_silk_touch",
+              "name": "expandeddelight:cinnamon_log",
+              "type": "minecraft:item"
+            }
+          ],
+          "type": "minecraft:alternatives"
+        },
+        {
+          "condition": {
+            "type": "minecraft:survives_explosion"
+          },
+          "name": "minecraft:oak_log",
+          "type": "minecraft:item"
+        }
+      ],
+      "rolls": 1
+    },
+    {
+      "entries": [
+        {
+          "modifier": [
+            {
+              "enchantment": "minecraft:fortune",
+              "formula": "minecraft:ore_drops",
+              "type": "minecraft:apply_bonus"
+            },
+            {
+              "type": "minecraft:explosion_decay"
+            }
+          ],
+          "name": "expandeddelight:raw_cinnamon",
+          "type": "minecraft:item"
+        }
+      ],
+      "rolls": 1
+    }
+  ]
+}

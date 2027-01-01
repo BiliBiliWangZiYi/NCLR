@@ -1,0 +1,14 @@
+{
+  "replace": false,
+  "values": [
+    "#papillon_end:end_ground",
+    "papillon_end:dawn_grass",
+    "papillon_end:dawn_soil",
+    "papillon_end:dawnstone",
+    "papillon_end:sunstone",
+    "papillon_end:moonstone",
+    "minecraft:gravel",
+    "minecraft:sand",
+    "minecraft:clay"
+  ]
+}

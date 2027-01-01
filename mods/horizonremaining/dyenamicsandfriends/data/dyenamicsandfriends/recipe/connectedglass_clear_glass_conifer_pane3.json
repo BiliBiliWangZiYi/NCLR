@@ -1,0 +1,14 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "AAA",
+    "AAA"
+  ],
+  "key": {
+    "A": "dyenamicsandfriends:connectedglass_clear_glass_conifer"
+  },
+  "result": {
+    "id": "dyenamicsandfriends:connectedglass_clear_glass_conifer_pane",
+    "count": 16
+  }
+}

@@ -1,0 +1,13 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    "merrymaking:hot_cocoa",
+    "merrymaking:peppermint_extract",
+    "merrymaking:candy_cane"
+  ],
+  "result": {
+    "count": 1,
+    "id": "merrymaking:peppermint_cocoa"
+  }
+}

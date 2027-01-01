@@ -1,0 +1,10 @@
+id = "info_lines"
+name = "Info Lines"
+version = "1.0.0"
+description = "The clock, coordinates and facing in the top left corner, as MiniHUD shows them. H turns them on and off."
+authors = ["foxena"]
+homepage = "https://github.com/foxena/info-lines-horizon"
+license = "MIT"
+api = "0.2"
+side = "client"
+capabilities = ["registries"]

@@ -1,0 +1,18 @@
+{
+  "category": "misc",
+  "key": {
+    "c": "#c:ingots/copper",
+    "m": "theurgy:mercury_shard",
+    "s": "#c:rods/wooden"
+  },
+  "pattern": [
+    " sm",
+    " cs",
+    "s  "
+  ],
+  "result": {
+    "count": 1,
+    "id": "theurgy:mercurial_wand"
+  },
+  "type": "minecraft:crafting_shaped"
+}

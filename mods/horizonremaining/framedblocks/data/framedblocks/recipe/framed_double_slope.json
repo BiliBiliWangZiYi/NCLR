@@ -1,0 +1,14 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "building",
+  "key": {
+    "F": "framedblocks:framed_slope"
+  },
+  "pattern": [
+    "FF"
+  ],
+  "result": {
+    "count": 1,
+    "id": "framedblocks:framed_double_slope"
+  }
+}

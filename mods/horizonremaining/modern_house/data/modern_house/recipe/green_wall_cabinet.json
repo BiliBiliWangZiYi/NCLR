@@ -1,0 +1,1 @@
+{"type":"minecraft:crafting_shaped","category":"misc","pattern":["PPP","DCP","PPP"],"key":{"P":"#minecraft:planks","D":"minecraft:green_dye","C":"minecraft:chest"},"result":{"id":"modern_house:green_wall_cabinet"},"group":"modern_house:wall_cabinet"}

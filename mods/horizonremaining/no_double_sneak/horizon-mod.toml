@@ -1,0 +1,12 @@
+id = "no_double_sneak"
+name = "No Double Sneak"
+version = "1.1.0-h1"
+authors = ["Blackilykat (original)", "ItsTheLemon (Horizon port)"]
+license = "MIT"
+# A native mod: Rust in src/, compiled by the launcher against the game build [native] pins.
+api = "0.2"
+side = "client"
+capabilities = ["registries"]
+description = "Fixes the sneak animation playing twice on laggy servers (MC-159163). Unofficial Horizon port of No Double Sneak by Blackilykat, https://github.com/Blackilykat/no_double_sneak."
+credits = "Original mod: No Double Sneak by Blackilykat, https://modrinth.com/mod/no-double-sneak"
+homepage = "https://github.com/ItsTheLemon/horizon-no-double-sneak"

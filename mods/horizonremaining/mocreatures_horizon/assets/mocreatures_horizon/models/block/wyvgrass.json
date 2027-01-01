@@ -1,0 +1,8 @@
+{
+  "parent": "minecraft:block/cube_bottom_top",
+  "textures": {
+    "bottom": "mocreatures_horizon:block/dirt_wyvern",
+    "top": "mocreatures_horizon:block/grass_top_wyvern",
+    "side": "mocreatures_horizon:block/grass_side_wyvern"
+  }
+}

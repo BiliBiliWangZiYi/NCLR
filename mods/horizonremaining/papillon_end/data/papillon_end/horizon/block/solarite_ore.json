@@ -1,0 +1,8 @@
+{
+  "template": "minecraft:emerald_ore",
+  "properties": {
+    "hardness": 4.5,
+    "explosion_resistance": 9.0,
+    "light": 6
+  }
+}

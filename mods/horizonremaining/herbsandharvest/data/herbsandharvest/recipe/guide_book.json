@@ -1,0 +1,12 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    "minecraft:writable_book",
+    "minecraft:blue_dye"
+  ],
+  "result": {
+    "id": "herbsandharvest:guide_book",
+    "count": 1
+  }
+}

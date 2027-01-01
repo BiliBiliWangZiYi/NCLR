@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:block",
+  "pools": [
+    {
+      "rolls": 1,
+      "condition": {
+        "type": "minecraft:survives_explosion"
+      },
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "dyenamics:fluorescent_wool"
+        }
+      ]
+    }
+  ],
+  "random_sequence": "dyenamics:blocks/fluorescent_wool"
+}

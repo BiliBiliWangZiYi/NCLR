@@ -1,0 +1,24 @@
+{
+  "type": "neoforge:add_spawns",
+  "biomes": "#mocreatures_horizon:ostrich_habitats",
+  "spawners": [
+    {
+      "type": "mocreatures_horizon:ostrich_female",
+      "weight": 39,
+      "minCount": 1,
+      "maxCount": 1
+    },
+    {
+      "type": "mocreatures_horizon:ostrich_male",
+      "weight": 28,
+      "minCount": 1,
+      "maxCount": 1
+    },
+    {
+      "type": "mocreatures_horizon:ostrich_albino",
+      "weight": 3,
+      "minCount": 1,
+      "maxCount": 1
+    }
+  ]
+}

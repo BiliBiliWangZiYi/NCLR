@@ -1,0 +1,12 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    "#alltheores:ore_hammers",
+    "#minecraft:diamond_ores"
+  ],
+  "result": {
+    "id": "alltheores:diamond_dust",
+    "count": 2
+  }
+}

@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "group": "stool_chair",
+  "pattern": [
+    "A",
+    "A",
+    "B"
+  ],
+  "key": {
+    "A": "minecraft:crimson_stem",
+    "B": "minecraft:crimson_fence"
+  },
+  "result": {
+    "count": 1,
+    "id": "mcwfurnitures:crimson_stool_chair"
+  }
+}

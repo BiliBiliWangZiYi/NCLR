@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "building",
+  "pattern": [
+    "GGG",
+    "IFI",
+    "III"
+  ],
+  "key": {
+    "G": "minecraft:black_stained_glass",
+    "I": "minecraft:iron_ingot",
+    "F": "minecraft:furnace"
+  },
+  "result": {
+    "id": "cookingforblockheads:white_oven"
+  }
+}

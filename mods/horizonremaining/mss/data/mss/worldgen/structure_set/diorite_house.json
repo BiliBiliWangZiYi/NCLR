@@ -1,0 +1,15 @@
+{
+  "placement": {
+    "horizon:min_distance_from_world_origin": 250,
+    "salt": 555222325,
+    "separation": 160,
+    "spacing": 257,
+    "type": "minecraft:random_spread"
+  },
+  "structures": [
+    {
+      "structure": "mss:diorite_house",
+      "weight": 1
+    }
+  ]
+}

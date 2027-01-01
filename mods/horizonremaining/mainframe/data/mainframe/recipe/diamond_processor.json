@@ -1,0 +1,7 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "redstone",
+  "key": { "R": "minecraft:redstone", "G": "minecraft:gold_ingot", "D": "minecraft:diamond" },
+  "pattern": ["RGR", "GDG", "RGR"],
+  "result": { "count": 1, "id": "mainframe:diamond_processor" }
+}

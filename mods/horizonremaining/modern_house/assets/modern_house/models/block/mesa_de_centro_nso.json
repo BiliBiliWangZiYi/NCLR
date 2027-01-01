@@ -1,0 +1,1 @@
+{"parent":"minecraft:block/block","textures":{"particle":"modern_house:block/mesa_de_centro","opaco":"modern_house:block/mesa_de_centro"},"elements":[{"from":[0.0,6.0,0.0],"to":[16.0,8.0,16.0],"faces":{"east":{"uv":[2.0,4.0,4.0,4.25],"texture":"#opaco","cullface":"east"},"up":{"uv":[6.0,2.0,8.0,4.0],"texture":"#opaco"},"down":{"uv":[6.0,2.0,8.0,4.0],"texture":"#opaco"}}}]}

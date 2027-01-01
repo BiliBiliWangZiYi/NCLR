@@ -1,0 +1,16 @@
+license = "MIT AND CC-BY-3.0"
+id = "occultism_horizon"
+name = "Occultism"
+version = "0.12.2-alpha.1"
+description = "An unofficial alpha port to Horizon of Occultism by KliKli (https://github.com/klikli-dev), with their permission: ritual circles, spirits and their jobs, possessed creatures, the guide book, dimensional storage and the mineshaft."
+authors = ["KliKli (https://github.com/klikli-dev), Occultism's creator", "Dawnforger (Horizon port)"]
+api = "0.2"
+side = "both"
+capabilities = ["registries"]
+# Its files and in-game ids keep Occultism's own namespace, so saved worlds carry over.
+namespaces = ["occultism"]
+
+# The Horizon build this is made for (Nightly 2026-11-18, whose signed SDK it compiles against)
+# and the horizon-mixins commit its launcher pins. Move both forward deliberately, to a Nightly.
+[incompatible]
+occultism = "*"

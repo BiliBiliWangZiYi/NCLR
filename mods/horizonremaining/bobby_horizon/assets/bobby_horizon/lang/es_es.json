@@ -1,0 +1,8 @@
+{
+  "bobby_horizon.settings.enabled": "Conservar chunks",
+  "bobby_horizon.settings.enabled.tooltip": "Guarda los chunks que te envía el servidor y los muestra más allá de su distancia de visión, como chunks reales. Desactivado por defecto: algunos servidores no lo permiten, así que revisa sus normas antes.",
+  "bobby_horizon.settings.distance": "Distancia (chunks)",
+  "bobby_horizon.settings.distance.tooltip": "Hasta dónde se conservan los chunks vistos y se rellenan desde la caché. Tu distancia de renderizado sigue siendo el límite. Más distancia gasta más memoria y tiempo por fotograma.",
+  "bobby_horizon.settings.delete_after_days": "Borrar chunks sin usar tras (días)",
+  "bobby_horizon.settings.delete_after_days.tooltip": "Los chunks en caché que no hayas visto en estos días se borran al entrar al servidor. 0 los guarda para siempre."
+}

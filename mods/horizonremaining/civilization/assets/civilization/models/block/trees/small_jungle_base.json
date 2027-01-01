@@ -1,0 +1,7 @@
+{
+  "parent": "civilization:block/trees/small_base",
+  "textures": {
+    "bark": "minecraft:block/jungle_log",
+    "particle": "#bark"
+  }
+}

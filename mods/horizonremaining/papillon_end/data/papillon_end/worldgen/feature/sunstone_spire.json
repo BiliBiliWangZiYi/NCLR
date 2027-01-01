@@ -1,0 +1,9 @@
+{
+  "type": "papillon_end:spire",
+  "body": "papillon_end:sunstone",
+  "alt": "papillon_end:dawnstone",
+  "tip": "papillon_end:solarite_block",
+  "min_height": 6,
+  "max_height": 16,
+  "radius": 2.4
+}

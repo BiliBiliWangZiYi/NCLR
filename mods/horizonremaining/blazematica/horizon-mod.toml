@@ -1,0 +1,16 @@
+id = "blazematica"
+name = "Blazematica"
+version = "1.1.5"
+description = "Schematics for Horizon: load .litematic, .schem, .schematic and .nbt files as ghost blocks, check your build against them, see the materials list, save areas, and build with Easy Place or the printer (in single player)."
+authors = ["selfmonoraque5", "TheApple05", "keksi2k"]
+license = "MIT"
+license_url = "https://github.com/selfmonoraque5/blazematica/blob/main/LICENSE"
+credits = "Ported by TheApple05 from Horizonmatica by keksi2k; inspired by Litematica (masa, Sakura-Ryoko) and Litematica Printer (aleksilassila), none of their code."
+homepage = "https://github.com/selfmonoraque5/blazematica"
+issues = "https://github.com/selfmonoraque5/blazematica/issues"
+api = "0.2"
+side = "client"
+capabilities = ["registries"]
+
+# The mod uses the game's own renderer and block placement where the API has no counterpart
+# ([[native.mixin]] rows), so it is pinned to one Horizon build: Nightly 2026-12-06 (11cd443).

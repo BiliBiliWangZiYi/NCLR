@@ -1,0 +1,13 @@
+id = "armorposer"
+name = "Armor Poser"
+version = "16.0.2-horizon.2"
+authors = ["Mrbysco (original)", "ItsTheLemon (Horizon port)"]
+license = "MIT"
+api = "0.2"
+side = "client"
+capabilities = ["registries"]
+namespaces = ["armorposer_config", "armorposer_cloth"]
+ported_from = { id = "armorposer", version = "16.0.2", license = "MIT", url = "https://github.com/Mrbysco/armor-poser" }
+description = "Pose armor stands from a screen: arms, legs, rotation, size, presets and more. Unofficial Horizon port of Armor Poser by Mrbysco, https://github.com/Mrbysco/Armor-Poser."
+credits = "Original mod: Armor Poser by Mrbysco, https://modrinth.com/mod/armor-poser"
+homepage = "https://github.com/ItsTheLemon/horizon-armor-poser"

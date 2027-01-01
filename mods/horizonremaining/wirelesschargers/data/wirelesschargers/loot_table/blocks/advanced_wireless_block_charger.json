@@ -1,0 +1,25 @@
+{
+  "type": "minecraft:block",
+  "pools": [
+    {
+      "rolls": 1,
+      "condition": {
+        "type": "minecraft:survives_explosion"
+      },
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "modifier": {
+            "type": "minecraft:copy_components",
+            "include": [
+              "minecraft:custom_data"
+            ],
+            "source": "block_entity"
+          },
+          "name": "wirelesschargers:advanced_wireless_block_charger"
+        }
+      ]
+    }
+  ],
+  "random_sequence": "wirelesschargers:blocks/advanced_wireless_block_charger"
+}

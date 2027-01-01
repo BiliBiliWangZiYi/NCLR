@@ -1,0 +1,9 @@
+id = "flair"
+name = "Flair"
+version = "2.0.1"
+description = "A cosmetics catalog: HD capes that move like cloth, animated bandanas, hats, wings, shoulder pets and auras, with a live preview. Only you see them."
+authors = ["_idom_"]
+license = "MIT"
+api = "0.2"
+side = "client"
+capabilities = ["registries"]

@@ -1,0 +1,13 @@
+id = "eg_particle_interactions"
+name = "Particle Interactions"
+version = "0.10.5-h1"
+authors = ["enchanted_games (original)", "ItsTheLemon (Horizon port)"]
+license = "CC-BY-NC-4.0"
+api = "0.2"
+side = "client"
+capabilities = ["registries"]
+# YACL's textures and font (LGPL-3.0, src/yacl).
+namespaces = ["eg_particle_interactions_yacl"]
+description = "New particles when you place, break and use blocks and items, from falling petals to sparks. Unofficial Horizon port of Particle Interactions by Enchanted_Games, https://github.com/Enchanted-Games/block-place-particles."
+credits = "Original mod: Particle Interactions by Enchanted_Games, https://modrinth.com/mod/particle-interactions"
+homepage = "https://github.com/ItsTheLemon/horizon-particle-interactions"

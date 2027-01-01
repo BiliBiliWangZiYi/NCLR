@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:block",
+  "pools": [
+    {
+      "rolls": 1,
+      "condition": {
+        "type": "minecraft:survives_explosion"
+      },
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "dyenamics:conifer_terracotta"
+        }
+      ]
+    }
+  ],
+  "random_sequence": "dyenamics:blocks/conifer_terracotta"
+}

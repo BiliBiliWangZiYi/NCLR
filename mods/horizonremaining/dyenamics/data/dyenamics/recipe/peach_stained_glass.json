@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "building",
+  "group": "stained_glass",
+  "pattern": [
+    "###",
+    "#D#",
+    "###"
+  ],
+  "key": {
+    "#": "minecraft:glass",
+    "D": "dyenamics:peach_dye"
+  },
+  "result": {
+    "id": "dyenamics:peach_stained_glass",
+    "count": 8
+  }
+}

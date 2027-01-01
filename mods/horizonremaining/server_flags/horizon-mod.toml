@@ -1,0 +1,13 @@
+id = "server_flags"
+name = "Server Flags"
+version = "2.1.0"
+description = "A flag beside each server in the Multiplayer list for the country it's hosted in. Looks servers up at api.country.is."
+authors = ["selfmonoraque5"]
+license = "MIT"
+license_url = "https://github.com/selfmonoraque5/server-flags/blob/main/LICENSE"
+credits = "Inspired by Khajiitos' Server Country Flags; flags from api.country.is."
+homepage = "https://github.com/selfmonoraque5/server-flags"
+issues = "https://github.com/selfmonoraque5/server-flags/issues"
+api = "0.2"
+side = "client"
+capabilities = ["registries"]

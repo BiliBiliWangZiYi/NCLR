@@ -1,0 +1,32 @@
+{
+  "parent": "minecraft:recipes/root",
+  "criteria": {
+    "a_l_ingredient": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": {
+        "items": [
+          {
+            "items": "#realistic_survival:cereales_rustiques"
+          }
+        ]
+      }
+    },
+    "a_la_recette": {
+      "trigger": "minecraft:recipe_unlocked",
+      "conditions": {
+        "recipes": "realistic_survival:straw_from_rustic_grain"
+      }
+    }
+  },
+  "requirements": [
+    [
+      "a_l_ingredient",
+      "a_la_recette"
+    ]
+  ],
+  "rewards": {
+    "recipes": [
+      "realistic_survival:straw_from_rustic_grain"
+    ]
+  }
+}

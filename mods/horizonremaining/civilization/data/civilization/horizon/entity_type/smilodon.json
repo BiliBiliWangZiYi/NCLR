@@ -1,0 +1,15 @@
+{
+  "template": "minecraft:wolf",
+  "width": 1.1,
+  "height": 1.25,
+  "attributes": {
+    "minecraft:max_health": 44,
+    "minecraft:movement_speed": 0.34,
+    "minecraft:attack_damage": 9
+  },
+  "sounds": {
+    "ambient": "minecraft:entity.ocelot.ambient",
+    "hurt": "minecraft:entity.ocelot.hurt",
+    "death": "minecraft:entity.ocelot.death"
+  }
+}

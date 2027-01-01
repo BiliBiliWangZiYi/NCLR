@@ -1,0 +1,15 @@
+id = "litematica_printer"
+name = "Litematica Printer"
+version = "7.2.3-h2"
+authors = ["aria1th (original)", "EatMyVenom (original)", "ItsTheLemon (Horizon port)"]
+license = "CC0-1.0"
+api = "0.2"
+side = "client"
+capabilities = ["registries"]
+description = "Places the blocks of your Litematica schematic for you as you walk past. Needs Litematica. Unofficial Horizon port of Litematica Printer by aria1th and EatMyVenom, https://github.com/aria1th/litematica-printer."
+credits = "Original mod: Litematica Printer by aria1th and EatMyVenom, https://github.com/aria1th/litematica-printer"
+homepage = "https://github.com/ItsTheLemon/horizon-litematica-printer"
+
+[dependencies.litematica]
+version = ">=0.29.2-h4"
+reason = "Reads Litematica's loaded schematics and placement state."

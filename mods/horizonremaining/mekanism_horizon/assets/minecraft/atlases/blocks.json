@@ -1,0 +1,22 @@
+{
+  "sources": [
+    {
+      "prefix": "mek_liquid/",
+      "source": "mek_liquid",
+      "type": "minecraft:directory"
+    },
+    {
+      "prefix": "mek_chemical/",
+      "source": "mek_chemical",
+      "type": "minecraft:directory"
+    },
+    {
+      "resource": "mekanismadditions:entity/balloon",
+      "type": "minecraft:single"
+    },
+    {
+      "resource": "mekanismadditions:entity/balloon_string",
+      "type": "minecraft:single"
+    }
+  ]
+}

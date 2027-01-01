@@ -1,0 +1,9 @@
+GothenMusicPlayer 0.3.0
+Upstream authors: Gothen
+Upstream source: https://github.com/GothenX/GothenMusicPlayer-rust
+Upstream native package: https://github.com/horizon-rust/horizon-mods/releases/download/gmp-0.3.0/gothenmusicplayer-0.3.0.hmod
+Declared license in horizon-mod.toml: MIT
+
+The SPDX license text is in LICENSE. The upstream native package did not include a
+separate license file, so the SPDX text and this attribution record are added for the
+WASM port distribution without changing the declared license.

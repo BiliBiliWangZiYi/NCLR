@@ -1,0 +1,17 @@
+{
+  "variants": {
+    "axis=x": {
+      "model": "createconnected:block/parallel_gearbox",
+      "x": 90,
+      "y": 90
+    },
+    "axis=y": {
+      "model": "createconnected:block/parallel_gearbox"
+    },
+    "axis=z": {
+      "model": "createconnected:block/parallel_gearbox",
+      "x": 90,
+      "y": 180
+    }
+  }
+}

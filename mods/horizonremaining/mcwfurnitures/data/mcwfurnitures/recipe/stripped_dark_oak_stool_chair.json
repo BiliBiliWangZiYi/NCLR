@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "group": "stool_chair",
+  "pattern": [
+    "A",
+    "A",
+    "B"
+  ],
+  "key": {
+    "A": "minecraft:stripped_dark_oak_log",
+    "B": "minecraft:dark_oak_fence"
+  },
+  "result": {
+    "count": 1,
+    "id": "mcwfurnitures:stripped_dark_oak_stool_chair"
+  }
+}

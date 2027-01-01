@@ -1,0 +1,25 @@
+{
+  "type": "minecraft:block",
+  "pools": [
+    {
+      "rolls": 1,
+      "condition": {
+        "type": "minecraft:survives_explosion"
+      },
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "dyenamics:mint_bed",
+          "condition": {
+            "type": "minecraft:match_block",
+            "blocks": "dyenamics:mint_bed",
+            "state": {
+              "part": "head"
+            }
+          }
+        }
+      ]
+    }
+  ],
+  "random_sequence": "dyenamics:blocks/mint_bed"
+}

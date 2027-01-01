@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "CXC",
+    "XTX",
+    "CXC"
+  ],
+  "key": {
+    "C": "minecraft:blaze_powder",
+    "X": "minecraft:gold_nugget",
+    "T": "minecraft:diamond"
+  },
+  "result": {
+    "id": "mocreatures_horizon:sky_amulet"
+  }
+}

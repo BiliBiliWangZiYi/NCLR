@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "www",
+    " g ",
+    "GpG"
+  ],
+  "key": {
+    "w": "minecraft:iron_ingot",
+    "g": "minecraft:glass",
+    "G": "buildrust:iron_gear",
+    "p": "minecraft:piston"
+  },
+  "result": {
+    "id": "buildrust:engine_iron",
+    "count": 1
+  }
+}

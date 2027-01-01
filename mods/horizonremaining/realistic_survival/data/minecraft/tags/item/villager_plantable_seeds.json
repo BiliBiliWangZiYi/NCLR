@@ -1,0 +1,17 @@
+{
+  "replace": false,
+  "values": [
+    {
+      "id": "realistic_survival:flax_seeds",
+      "required": false
+    },
+    {
+      "id": "realistic_survival:barley_seeds",
+      "required": false
+    },
+    {
+      "id": "realistic_survival:rye_seeds",
+      "required": false
+    }
+  ]
+}

@@ -1,0 +1,12 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "equipment",
+  "ingredients": [
+    "#civilization:animal_glues",
+    "civilization:animal_fat"
+  ],
+  "result": {
+    "id": "civilization:waterproof_glue",
+    "count": 1
+  }
+}

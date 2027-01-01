@@ -1,18 +1,16 @@
 #import "NCLRModCommunity.h"
-#include <stdbool.h>
+#import "NCLRCommunityTransfer.h"
 
 typedef struct NCLRCommunityCore NCLRCommunityCore;
 extern NCLRCommunityCore *nclr_community_open(const char *settings, char **error);
 extern char *nclr_community_call(NCLRCommunityCore *core, const char *request);
 extern char *nclr_community_link(const char *url);
-extern bool nclr_community_asset_redirect(const char *start, const char *target);
 extern char *nclr_community_validate_archive(const char *path);
 extern void nclr_community_free(char *result);
 extern char *horizon_ios_local_mod_info(const char *path);
 extern char *horizon_ios_mod_target_versions(void);
 
 typedef void (^NCLRCommunityResult)(NSDictionary *, NSString *);
-typedef void (^NCLRCommunityTransferResult)(NSData *, NSString *);
 
 static NSString *CommunityString(id value) {
     return [value isKindOfClass:NSString.class] ? value : nil;
@@ -33,114 +31,6 @@ static NSDictionary *CommunityResult(char *value) {
 NSDictionary *NCLRCommunityLink(NSURL *url) {
     return CommunityResult(nclr_community_link(url.absoluteString.UTF8String));
 }
-
-@interface NCLRCommunityTransfer : NSObject <NSURLSessionDataDelegate>
-@property (nonatomic, strong) NSURLSession *session;
-@property (nonatomic, copy) NSString *original;
-@property (nonatomic, strong) NSFileHandle *sink;
-@property (nonatomic, strong) NSMutableData *body;
-@property (nonatomic, assign) NSUInteger cap;
-@property (nonatomic, assign) NSUInteger count;
-@property (nonatomic, assign) NSUInteger redirects;
-@property (nonatomic, assign) BOOL exact;
-@property (nonatomic, copy) NSString *failure;
-@property (nonatomic, copy) NCLRCommunityTransferResult completion;
-+ (void)load:(NSString *)address limit:(NSUInteger)size exact:(BOOL)exact
-        into:(NSURL *)file timeout:(NSTimeInterval)timeout completion:(NCLRCommunityTransferResult)completion;
-@end
-
-@implementation NCLRCommunityTransfer
-+ (void)load:(NSString *)address limit:(NSUInteger)size exact:(BOOL)exact
-        into:(NSURL *)file timeout:(NSTimeInterval)timeout completion:(NCLRCommunityTransferResult)completion {
-    NSURL *url = [NSURL URLWithString:address ?: @""];
-    if (![url.scheme isEqualToString:@"https"] || !url.host.length || !size) {
-        completion(nil, @"下载地址或文件大小无效。");
-        return;
-    }
-    NCLRCommunityTransfer *transfer = [self new];
-    transfer.original = address;
-    transfer.cap = size;
-    transfer.exact = exact;
-    transfer.completion = completion;
-    if (file) {
-        NSError *error = nil;
-        NSFileManager *files = NSFileManager.defaultManager;
-        if (![files createFileAtPath:file.path contents:nil attributes:@{NSFilePosixPermissions: @0600}] ||
-            !(transfer.sink = [NSFileHandle fileHandleForWritingToURL:file error:&error])) {
-            completion(nil, error.localizedDescription ?: @"无法建立私有下载文件。");
-            return;
-        }
-    } else {
-        transfer.body = [NSMutableData data];
-    }
-    NSURLSessionConfiguration *config = NSURLSessionConfiguration.ephemeralSessionConfiguration;
-    config.requestCachePolicy = NSURLRequestReloadIgnoringLocalCacheData;
-    config.HTTPShouldSetCookies = NO;
-    config.HTTPCookieStorage = nil;
-    config.URLCredentialStorage = nil;
-    config.URLCache = nil;
-    config.timeoutIntervalForRequest = MIN(15, timeout);
-    config.timeoutIntervalForResource = timeout;
-    NSMutableURLRequest *request = [NSMutableURLRequest
-        requestWithURL:url cachePolicy:config.requestCachePolicy timeoutInterval:MIN(15, timeout)];
-    if (!exact && !file) [request setValue:@"no-cache" forHTTPHeaderField:@"Cache-Control"];
-    [request setValue:@"identity" forHTTPHeaderField:@"Accept-Encoding"];
-    NSString *version = NSBundle.mainBundle.infoDictionary[@"CFBundleShortVersionString"] ?: @"1.0";
-    [request setValue:[NSString stringWithFormat:@"NCLR/%@ (https://nclauncher.top; iOS native)", version]
-       forHTTPHeaderField:@"User-Agent"];
-    NSOperationQueue *delegateQueue = [NSOperationQueue new];
-    delegateQueue.maxConcurrentOperationCount = 1;
-    transfer.session = [NSURLSession sessionWithConfiguration:config delegate:transfer delegateQueue:delegateQueue];
-    [[transfer.session dataTaskWithRequest:request] resume];
-}
-
-- (void)URLSession:(NSURLSession *)session task:(NSURLSessionTask *)task
-    willPerformHTTPRedirection:(NSHTTPURLResponse *)response newRequest:(NSURLRequest *)request
-    completionHandler:(void (^)(NSURLRequest *))completionHandler {
-    BOOL allowed = self.sink && ++self.redirects <= 10 &&
-        nclr_community_asset_redirect(self.original.UTF8String, request.URL.absoluteString.UTF8String);
-    if (!allowed) self.failure = @"服务器重定向超出了允许的下载范围。";
-    completionHandler(allowed ? request : nil);
-}
-
-- (void)URLSession:(NSURLSession *)session dataTask:(NSURLSessionDataTask *)task
-    didReceiveResponse:(NSURLResponse *)response
-    completionHandler:(void (^)(NSURLSessionResponseDisposition))completionHandler {
-    NSHTTPURLResponse *http = [response isKindOfClass:NSHTTPURLResponse.class] ? (id)response : nil;
-    if (http.statusCode != 200) {
-        if (!self.failure) self.failure = [NSString stringWithFormat:@"服务器响应 HTTP %ld。", (long)http.statusCode];
-    } else if (response.expectedContentLength >= 0 &&
-        (uint64_t)response.expectedContentLength > self.cap) {
-        self.failure = @"下载内容超过允许的大小。";
-    }
-    completionHandler(self.failure ? NSURLSessionResponseCancel : NSURLSessionResponseAllow);
-}
-
-- (void)URLSession:(NSURLSession *)session dataTask:(NSURLSessionDataTask *)task didReceiveData:(NSData *)data {
-    if (self.failure) return;
-    if (data.length > self.cap - self.count) {
-        self.failure = @"下载内容超过允许的大小。";
-    } else {
-        self.count += data.length;
-        if (self.sink) {
-            NSError *error = nil;
-            if (![self.sink writeData:data error:&error]) self.failure = error.localizedDescription ?: @"无法写入下载文件。";
-        } else {
-            [self.body appendData:data];
-        }
-    }
-    if (self.failure) [task cancel];
-}
-
-- (void)URLSession:(NSURLSession *)session task:(NSURLSessionTask *)task didCompleteWithError:(NSError *)error {
-    NSError *closeError = nil;
-    [self.sink closeAndReturnError:&closeError];
-    NSString *failure = self.failure ?: error.localizedDescription ?: closeError.localizedDescription;
-    if (!failure && self.exact && self.count != self.cap) failure = @"下载未达到记录的文件大小。";
-    self.completion(failure ? nil : self.body, failure);
-    [session finishTasksAndInvalidate];
-}
-@end
 
 @interface NCLRCommunityService : NSObject
 @property (nonatomic, strong) dispatch_queue_t worker;
@@ -240,14 +130,16 @@ NSDictionary *NCLRCommunityLink(NSURL *url) {
 
 - (void)get:(NSString *)url size:(NSUInteger)size exact:(BOOL)exact into:(NSURL *)file
     timeout:(NSTimeInterval)timeout completion:(NCLRCommunityTransferResult)completion {
-    [NCLRCommunityTransfer load:url limit:size exact:exact into:file timeout:timeout completion:^(NSData *body, NSString *error) {
+    [NCLRCommunityTransfer transferURL:url limit:size exact:exact intoFile:file timeout:timeout
+                           completion:^(NSData *body, NSString *error) {
         dispatch_async(self.worker, ^{ completion(body, error); });
     }];
 }
 
 - (void)getText:(NSString *)url size:(NSUInteger)size exact:(BOOL)exact
      completion:(void (^)(NSString *, NSString *))completion {
-    [self get:url size:size exact:exact into:nil timeout:25 completion:^(NSData *data, NSString *error) {
+    [self get:url size:size exact:exact into:nil timeout:NCLRCommunityRegistryTransferTimeout
+    completion:^(NSData *data, NSString *error) {
         NSString *body = data ? [[NSString alloc] initWithData:data encoding:NSUTF8StringEncoding] : nil;
         completion(body, error ?: (body ? nil : @"注册中心响应不是有效的 UTF-8 文本。"));
     }];
@@ -338,7 +230,8 @@ NSDictionary *NCLRCommunityLink(NSURL *url) {
     }
     NSURL *staging = [self.support URLByAppendingPathComponent:@"staging" isDirectory:YES];
     NSURL *file = [staging URLByAppendingPathComponent:[NSUUID.UUID.UUIDString stringByAppendingPathExtension:@"part"]];
-    [self get:urls[index] size:size exact:YES into:file timeout:MIN(300, remaining) completion:^(NSData *unused, NSString *transportError) {
+    [self get:urls[index] size:size exact:YES into:file timeout:MIN(NCLRCommunityArtifactTransferTimeout, remaining)
+    completion:^(NSData *unused, NSString *transportError) {
         NSString *failure = transportError;
         if (!failure) failure = [self invoke:[self request:@"verifyDownload" selection:selection staging:file]][@"error"];
         if (failure) {
@@ -374,7 +267,7 @@ NSDictionary *NCLRCommunityLink(NSURL *url) {
             NSDictionary *plan = [self invoke:[self request:@"plan" selection:selection staging:nil]];
             if (plan[@"error"]) { finish(nil, plan[@"error"]); return; }
             [self downloadFrom:plan[@"value"][@"urls"] index:0 size:[plan[@"value"][@"size"] unsignedIntegerValue]
-                     selection:selection deadline:NSProcessInfo.processInfo.systemUptime + 600
+                     selection:selection deadline:NSProcessInfo.processInfo.systemUptime + NCLRCommunityArtifactTransferTimeout
                      lastError:nil completion:finish];
         }];
     });

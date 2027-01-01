@@ -1,0 +1,294 @@
+license = "LGPL-3.0-only"
+# Slices 1-20 of the Powah port, as one flat SDK package: the carried blocks, items, models,
+# textures, recipes, loot, tags and lang are the `assets/` and `data/` beside `src/`, and the
+# behaviour is the one `impl Hooks` there. Licence: LGPL-3.0-only (Technici4n/Powah); the full
+# text and its provenance are in LICENSE and LICENSE-NOTICE.md inside this package. Local-only
+# until the maintainer approves publishing (ARCHITECTURE.md §8).
+id = "powah"
+name = "Powah"
+version = "0.2.76"
+description = """A port of Powah! (Rearchitected) for Horizon, slice 1: the starter tier of the energy
+chain. The Furnator burns a furnace fuel into carbon and makes 20 FE/t into a 20,000 FE buffer
+(one coal is 48,000 FE); the Energy Cell is a 1,000,000 FE capacitor that takes and gives 1,000
+FE a side; the Energy Cable moves up to 500 FE/t between the block entities beside it and stores
+nothing. All three declare a real block energy capability, so other machines can fill and drain
+them. `/powah info|set` are the operator-only (level 2) harness controls (slice 1 has no GUI).
+Slice 2 carries the dielectric/capacitor crafting family — dielectric paste, rods, casing and the
+basic capacitor (six items, eight recipes) — so the three machine recipes craft.
+Slice 3 makes a run of cables one network: every cable connected through cables forwards the same
+charge (up to 500 FE/t for the network), so a cell three cables away from another is charged.
+Slice 4 completes the energy cell ladder: the basic, hardened, blazing, niotic, spirited and nitro
+cells carry their own capacity (4M/10M/40M/100M/400M/2G FE) and per-side transfer (4,000 up to
+2,000,000 FE/t); `/powah set` clamps a cell at its tier's capacity.
+Slice 5 carries the Energizing Orb: seven slots whose inputs match one of seven energizing recipes,
+a buffer filled by the energizing rods (seven tiers, 10,000 up to 20,000,000 FE, within four
+blocks), and the materials it makes — energized steel, the blazing, niotic, spirited and nitro
+crystals and the ender core — so the five higher cell tiers, the large capacitor, the higher
+capacitor and rod tiers and the ender cells and gates craft.
+Slice 6 completes the furnator and cable ladders: six more furnators (80/200/800/2,000/8,000/40,000
+FE/t into their own 80k…40M buffers, each giving at its own per-side rate) and six more cables
+(2,000 up to 1,000,000 FE/t), a network joining only its own tier's cables.
+Slice 7 adds the item-energy family: a machine's own item carries its buffer when the machine is
+broken (every furnator, cell and rod keeps its FE, and placing the item puts it back clamped to the
+tier), and a furnator charges the item in its charge slot while a cell charges two, each step
+exactly min(transfer, stored, room) out of the machine's own buffer.
+Slice 8 adds the energy discharger, the cell's mirror: seven tiers (1M/1,000 up to 2G/2,000,000 FE),
+a buffer that takes nothing through any face, and seven slots whose energy items it drains into that
+buffer at min(the item's charge, the tier's transfer, the buffer's room) a tick — read through each
+item's own energy capability, so a cell item placed there gives up its charge.
+Slice 9 adds the energy hopper: seven tiers of a 1M…2G FE storage block with no slots of its own that
+charges the container on the face its `facing` names, at 500…1,000,000 FE a tick a slot out of its own
+buffer, giving and taking its tier's transfer on every face.
+Slice 10 adds the solar panel: seven tiers (20…2,000 FE/t into the furnator's 20k…40M buffer), each
+generating only while it sees the sky above it (the level's `can_see_sky` and `get_sky_darken`, so a
+stone overhead or midnight stops it), charging one item in its slot, keeping its buffer on its item
+and giving FE on its bottom face only; the photoelectric pane that the starter panel is built from
+comes with it.
+Slice 11 adds the ender cell and the ender gate, seven tiers each: one shared energy channel per
+owner (upstream's `EnderNetwork`), so two blocks on a channel hold and give the same FE from
+anywhere in the level. The cell answers all six faces and can be extended by inserting an energy
+cell item or a battery into it, which adds that item's capacity and charge to the channel; the gate answers and
+pushes only on the face its `facing` names, moves at the cable's rate and cannot extend the network.
+The channels survive breaking the blocks and relaunching the world, because they are the world's
+data and not the block's.
+Slice 12 adds the player transmitter, seven tiers: a 1M…2G FE buffer that charges the inventory of
+the player a binding card is bound to, at 500…1,000,000 FE a tick, out of its own buffer — every
+item through its own energy handler, so an energy cell carried by that player takes the charge. The
+binding card is the item that names the player (`powah:bound_player`, bound by using it), with the
+blank card, the aerial pearl and the player aerial pearl its recipes are built from.
+Slice 13 adds the redstone mode upstream's GUI button sets: every machine that offers the button
+reads it in its own tick (IGNORE always runs, ON only while a neighbour powers the block, OFF only
+while none does), saved as `redstone_mode` in the block entity's own data, and
+`/powah redstone <ignore|on|off> <pos>` is the button's replacement.
+Slice 14 adds the comparator reading: a vanilla comparator beside a buffered machine reads the
+fraction of its buffer upstream's `Energy.toComparatorPower()` computes (the number `/powah info`
+already printed), and the reading follows the buffer — a changed strength tells the comparators
+beside the machine to read it again. It is declared for the machines whose readout prints a
+comparator (every furnator, cell, discharger, hopper, solar panel, ender cell, ender gate and
+player transmitter); a cable stores nothing and the orb and the rods print no comparator, so they
+answer none rather than a wrong number.
+Slice 15 finishes the family: the energizing orb answers the number of its non-empty inventory
+stacks (capped at 15), and an energizing rod answers the fraction of its own buffer (upstream's
+`AbstractEnergyStorage`: `(int)(stored / capacity * 15)`, so half full reads 7). A cable stores
+nothing and still answers no signal.
+Slice 16 closes the side config: every machine whose tile owns a `SideConfig` saves six per-face
+transfer types (`all`, `extract`/give-only, `receive`/take-only, `none`) under `side_transfer_type`,
+and the port's own per-face movers honour them. The defaults are upstream's own — a storage
+defaults to `all` on six faces, while a furnator, a solar panel and a discharger default to
+`extract` — and the pin's `ModEnergyBuffer` can only declare face booleans, so the four-type
+config is carried as six saved ordinals. `/powah side <pos>` reads all six faces and
+`/powah side <face> <type> <pos>` replaces the wrench button, with no change to `/powah info`.
+Slice 17 adds the creative energy cell: upstream's `EnergyCellTile.isCreative()` makes it a source
+whose transfer type is `EXTRACT`, whose first tick fills it, and whose simulated `extractEnergy`
+means giving FE never drops its buffer. Upstream's `Energy.MAX` (9e18) is clamped to the SDK's
+`i32` — 2,147,483,647 FE — for both its capacity and its per-side transfer. Its `/powah info` line
+keeps the cell's exact formatting with a trailing `creative` field, and a cable carries 500 FE/t
+out of it into an empty cell without the source ever losing FE.
+Slice 18 adds the seven energy battery items (starter 1M/1,000 up to nitro 2G/2,000,000 FE): each is
+an ITEM_ENERGY buffer over the same `devices.batteries` config row as the cells, chargeable by a
+machine's slot and drained by a discharger through the item capability. The seven jar recipes craft.
+All seven rows fit the SDK's i32 energy type — upstream's 2,000,000,000 FE nitro capacity is below
+i32::MAX, so no clamp is needed (the creative cell's 9e18 was the case that needed one).
+Slice 19 adds the wrench as a plain item: a right click with it held on a machine's face advances
+that face's transfer type by the jar's own cycle (all -> extract -> receive -> none -> all for a
+cell), the in-world equivalent of slice 16's GUI-button replacement. The pin's `use_item_on_block`
+hook carries the clicked face and the held stack; stone keeps its item and no side config. No
+earlier `/powah info` line changes.
+Slice 20 adds the wrench's ROTATE mode: with `/powah wrench mode rotate` selected (the
+operator-only replacement for upstream's shift-right-click mode cycle, which this pin's hook
+cannot see), a right click steps the machine's own `facing` state to the next
+`Direction.values()` entry, skipping values the block cannot hold and giving up after a full
+turn; a hopper's `facing=north` becomes `south`, a CONFIG-mode wrench leaves it alone, a machine
+with no `facing` refuses cleanly, and stone keeps its item. The mode is a harness/command choice
+rather than a per-stack component, and the pin has no `canSurvive` *query* — but every machine the
+artefact rotates survives in all six facings, so the property's own acceptance check is the
+operative half. No earlier `/powah info` line changes.
+Slice 21 adds the wrench's LINK mode, the two-click rod↔orb link of `EnergizingRodBlock.onWrench`
+and `EnergizingOrbBlock.onWrench`: the first click on a rod or an orb stores its position
+(upstream's `LINK_ROD_POS`/`LINK_ORB_POS` stack components), and the second click on the other
+kind writes the clicked orb onto the rod's saved `orb` key when the stored block is still that
+kind and within `general.energizing_range` (default 4, checked with the artefact's truncated
+Euclidean `V3d.distance`, not the placement search's Chebyshev box). An out-of-range click
+consumes the stored position and leaves the rod unlinked. The two positions and the mode are
+process-global harness state (the pin cannot write a stack component), shown by the opt-in
+`/powah wrench` readout only in LINK mode; CONFIG and ROTATE are unchanged, and no `/powah info`
+line changes.
+Slice 22 adds the magmator ladder: seven lava-tank generators (starter 20 FE/t into a 20,000 FE
+buffer up to nitro 40,000 FE/t into 40,000,000 FE) on the furnators' generator row. Each carries
+a 4,000 mB tank (`Capabilities.Fluid.BLOCK`) that a lava bucket fills and an empty bucket drains
+through the same fluid-handler interaction upstream's block uses, and a pipe can fill through any
+face. Every tick whose lava buffer is empty the magmator drains 100 mB of lava into it (10,000 FE
+at the jar's fuel-map rate, so a bucket is 100,000 FE) and produces its tier's generation a tick
+while the buffer lasts, charging its one item slot and giving FE on every face. A broken
+magmator's item carries its buffer and its tank.
+Slice 24 carries the uraninite ores as worldgen data: the poor, regular and dense
+grades in stone and deepslate hosts (six blocks), their loot (1/2/4 raw uraninite),
+their configured and placed features and their biome modifiers, so raw uraninite
+generates in fresh overworld terrain; smelting or energizing raw uraninite (or an
+ore block in the orb) makes uraninite itself.
+Slice 25 adds the reactor ladder: seven tiers of the 3x4x3 multiblock reactor
+(starter 250,000 FE buffer and 1,000 FE/t a side up to nitro 500,000,000 FE and
+2,000,000 FE/t a side). Placing a reactor builds its volume around the core; the
+core burns powah:uraninite from its fuel slot and makes FE at the jar's
+temperature-driven rate, shaped by its carbon, redstone and solid-coolant slots
+and one-bucket water tank, giving FE through the extractor faces two blocks out.
+Breaking a part demolishes the reactor and refunds its blocks.
+Slice 26 scopes the wrench LINK pending selection to the acting player and the
+click dimension, and re-checks the server permission (mayUseItemAt) at both the
+clicked and the stored endpoint immediately before the rod write; CONFIG and
+ROTATE ask the same permission at their clicked endpoint. A denied click stores
+nothing, writes nothing and consumes nothing.
+Slice 28 adds the uraninite storage block: `powah:uraninite_block` on the jar's
+metal row (hardness 2.0, resistance 20.0, mineable with a pickaxe and dropping
+itself), with its two shapeless recipes — nine uraninite craft one block and
+one block crafts back to nine uraninite — so the reactor fuel chain gains its
+9-to-1 storage form.
+Slice 30 adds the charged snowball: a throwable item (stacks to 16) the orb
+energizes from one snowball at 500,000 FE, whose thrown projectile summons
+lightning where it lands and damages a blaze it strikes for 3.
+Slice 31 completes the crystal storage blocks: `powah:energized_steel_block`,
+`powah:niotic_crystal_block`, `powah:spirited_crystal_block` and
+`powah:nitro_crystal_block` on the jar's metal row (hardness 2.0, resistance
+20.0, mineable with a pickaxe and dropping themselves), each with its two
+shapeless recipes — nine of its material craft one block and one block crafts
+back to nine. The energizing recipe from a uranium ingot stays
+blocked(c:ingots/uranium): that tag has no member at 26.3.
+Slice 32 adds the Lens of Ender: the plain item fits into a solar panel's saved
+has_lens_of_ender flag on use — spending one unless creative — so the panel generates
+without seeing the sky, and breaking a fitted panel drops the lens back out. Its recipe
+stays absent exactly as in the jar (it has none).
+Slice 33 adds the lens's survival source: a photoelectric pane used on an enderman or
+endermite (upstream's general.lens_of_ender, default on) gives one Lens of Ender,
+spends the pane unless the player is creative, and removes the target; any other mob
+keeps both its pane and its life.
+Slice 34 adds the dimensional binding card: a plain binding card used on an enderman or
+endermite (upstream's general.dimensional_binding_card, default on) is replaced in hand by
+powah:binding_card_dim with its bound player copied over, and the target is removed; a player
+transmitter holding the dim card charges the bound player in any dimension, where the plain
+card only charges in its own.
+Slice 35 adds the bound look: a binding card carrying powah:bound_player draws its bound
+variant (powah:bound condition on both card item definitions, answered from the component
+the card's use writes), where a blank card draws the plain variant.
+Slice 36 adds the no-binding line: using a card bound to another player answers FAIL with
+the dark-red chat.powah.no.binding action-bar line naming the bound player (the component
+is kept), where a card bound to the clicking player answers PASS and an unbound card binds.
+Slice 37 adds the binding-card hover tooltip: an unbound card shows the dark-gray
+Right click to bind. line, and a bound card (plain or dimensional alike) shows the gray
+Owner line naming the bound player in yellow.
+Slice 41 carries the remaining jar c: compatibility tags — the c:ices, c:ores, c:storage_blocks and c:raw_materials parents, their vanilla-member children (ice, packed ice, blue ice, quartz block), c:ingots (energized steel) and c:gems (the four crystals), in item and block forms as the jar ships them — so other mods find Powah material under the common tags. Recut at pin 7ec3f5b.
+Slice 42 opens the Energy Cell's screen: using a cell opens its own content menu (two charge slots, 176x166, the jar's slot positions), the one-screen subset of the GUI family, where a cable or a discharger opens nothing.
+Slice 43 opens the Furnator's screen: using a furnator opens its own content menu (the charge slot and the fuel slot, 176x166, the jar's slot positions), where the cell keeps its own screen.
+Slice 44 gives the cell screen its buttons: a press on the jar's redstone widget cycles the saved mode and a press on each of the six side widgets sets that face's transfer type (and the all-sides widget cycles every face), through the pin's screen-click/menu-button pair, where a press over no button changes nothing.
+Slice 45 opens the Energy Discharger's screen: using a discharger opens its own content menu (seven discharge slots, 176x166, the jar's slot positions), where a cable still opens nothing.
+Slice 46 gives the discharger's screen its buttons: a press on its redstone widget cycles the saved mode and a press on each of the six side widgets toggles that face's transfer type (a discharger is give-only, so its faces default to extract) - the same screen-click/menu-button pair the cell's screen uses - read back from /powah info and /powah side.
+Slice 47 gives the furnator's screen its buttons: a press on its redstone widget cycles the saved mode and a press on each of the six side widgets toggles that face's transfer type (a furnator is give-only, so its faces default to extract), with an all-sides widget that moves every agreeing face - the same screen-click/menu-button pair the cell's and the discharger's screens use - read back from /powah info and /powah side.
+Slice 48 opens the creative cell's screen: using a creative energy cell opens the same Energy Cell menu the seven tiers declare (two charge slots, 176x166, the jar's slot positions), where it previously opened nothing - the last cell-family block without its open route.
+Slice 49 gives the creative cell's screen its buttons: a press on the redstone widget
+cycles the saved mode and a press on each of the six side widgets toggles that face's
+transfer type (the creative cell gives energy only, so its faces default to extract), with
+an all-sides widget that moves every agreeing face - the same screen-click/menu-button pair
+the cell's, the discharger's and the furnator's screens use - read back from /powah info and
+/powah side.
+Slice 50 opens the energy hopper's screen: an empty-handed use of a hopper shows the WIDE_ENERGY
+panel with the player's 36 inventory slots and none of its own, titled by the block - upstream's
+EnergyHopperScreen over EnergyHopperContainer.
+Slice 51 makes that screen's buttons work: the redstone widget cycles the saved mode, each side
+widget walks its face's transfer type, and the all widget moves every face - the press pair
+AbstractEnergyScreen sends, read back by /powah info and /powah side.
+Slice 52 opens the solar panel's screen and makes its buttons work: an empty-handed use shows the
+WIDE_ENERGY panel with the player's 36 slots and none of its own, the redstone widget cycles the
+saved mode, and the side widgets honour SolarTile.isEnergyPresent (its bottom face only) - read
+back by /powah info and /powah side.
+Slice 53 opens the thermo generator's screen and makes its buttons work: an empty-handed use shows
+the THERMO panel with the charge slot at the jar's bounds, the redstone widget cycles the saved
+mode, and each side widget toggles its face (every face is present for a thermo) - read back by
+/powah info and /powah side.
+Slice 54 opens the magmator's screen and makes its buttons work: an empty-handed use shows the
+MAGMATOR panel with the charge slot at the jar's bounds, the redstone widget cycles the saved
+mode, and each side widget toggles its face (every face is present for a magmator) - read back by
+/powah info and /powah side.
+Slice 55 opens the player transmitter's screen and makes its buttons work: an empty-handed use
+shows the 176x141 PLAYER_TRANSMITTER panel with the card slot at the jar's (4,29) and the
+inventory at (8,59), the redstone widget cycles the saved mode, each side widget walks its
+face's four transfer types (a transmitter is a storage, Transfer.ALL), and the all widget moves
+every face - read back by /powah info and /powah side.
+Slice 56 opens the ender cell's screen and makes its buttons work: an empty-handed use shows the
+176x164 ENDER_CELL panel with the extender slot at the jar's off-panel (0,1000), the two charge
+slots at (4,4) and (4,29) and the inventory at (8,82), the redstone widget cycles the saved mode,
+each side widget walks its face's four transfer types (an ender cell is a storage, Transfer.ALL),
+and the all widget moves every face - read back by /powah info and /powah side.
+Slice 57 opens the reactor's screen and makes its buttons work: an empty-handed use of the core (or
+of a part, which forwards) shows the 176x166 REACTOR panel with the five machine slots at the jar's
+(4,54), (73,29), (31,6), (31,52) and (120,52) and the inventory at (8,84), the redstone widget
+cycles the saved mode, each side widget toggles its face between extract and none (a reactor is an
+AbstractEnergyProvider, Transfer.EXTRACT), and the all widget moves every face - read back by
+/powah info and /powah side.
+Slice 58 opens the ender gate's screen: an empty-handed use shows the ender cell's 176x164
+ENDER_CELL panel (the gate opens the same EnderCellContainer, and the jar registers no
+EnderGateScreen), titled by the gate, with the extender at the jar's off-panel (0,1000), the charge
+slots at (4,4) and (4,29) and the inventory at (8,82); its redstone widget cycles the saved mode,
+and its side widget answers only the gate's facing face, as EnderGateTile.isEnergyPresent does.
+Slice 59 adds the reactor's gen-mode widget: the 8x8 button ReactorScreen puts at (leftPos - 11,
+topPos + 10) toggles the saved gen_mode (the jar's SwitchGenModePacket), and gen mode arms the
+checkGenMode hysteresis - a full buffer stops generation (the fuel window freezes) and 70% or less
+resumes it - read back by /powah info. Turning it off at a full buffer clears the stop it armed
+(an upstream stuck state this port fixes).
+Slice 60 makes the ender cell's channel buttons work: EnderCellScreen draws one 12x12 button per
+tier channel at (5 + i * 14, 55), and a press sets the saved channel (the jar's
+SetChannelPacket), read back by /powah info - from the last channel the first button wraps back
+to 0, and the tier's count gates the row.
+Slice 61 makes the battery items ender extenders: BatteryItem implements IEnderExtender like
+EnergyCellItem, so a battery in an ender cell's extender slot adds its tier's capacity and its
+own charge to the channel and is consumed.
+Slice 62 proves the extender's energy half in game (a battery charged to 5,000 leaves the channel
+at 105000/8000000 after two extends) and fixes `/powah item` to act on a machine's first charge
+slot, which is slot 1 for an ender cell whose slot 0 is the extender.
+Slice 63 draws the energy cell screen's FE gauge and its two text lines
+(`EnergyCellScreen`): the jar's 139 x 37 gauge region cropped to the buffer's fraction at the
+panel's (31, 6), `stored/capacity FE` at (38, 13) and `transfer FE/t` at (38, 27), fed by the
+menu data slots the cell publishes each tick (wide FE values as short low/high pairs).
+Slice 64 draws the furnator screen's gauges: its 14 x 39 FE gauge and 4 x 16 carbon gauge,
+bottom-aligned to each buffer's fraction, the burning buffer, and their hover tooltips, fed by
+the menu data slots the furnator publishes each tick.
+Slice 65 draws the discharger screen's 164 x 37 FE gauge (cropped from the left to its buffer's
+fraction) and its two text lines, fed by the menu data slots the discharger publishes each tick.
+Slice 66 draws the hopper screen's 164 x 37 FE gauge (cropped from the left to its buffer's
+fraction) and its two text lines, fed by the menu data slots the hopper publishes each tick.
+Slice 67 draws the solar panel screen's 164 x 37 FE gauge (cropped from the left to its buffer's
+fraction) and its two text lines, fed by the menu data slots the solar panel publishes each tick.
+Slice 68 draws the thermo generator screen's 14 x 39 FE gauge (bottom-aligned to its buffer's
+fraction), its coolant tank area and its percent line, fed by the menu data slots the thermo
+generator publishes each tick.
+Slice 69 draws the magmator screen's 14 x 39 FE gauge (the furnator sheet's region, bottom-aligned
+to its buffer's fraction), its lava tank area and its burning buffer, fed by the menu data slots
+the magmator publishes each tick.
+Slice 70 draws the player transmitter screen's 139 x 37 FE gauge (cropped from the left to its
+buffer's fraction), its card-present icon and its two text lines, fed by the menu data slots the
+transmitter publishes each tick.
+Slice 71 draws the ender cell screen's 139 x 37 FE gauge (cropped from the left to its channel's
+fraction) and its two text lines, fed by the menu data slots the ender cell publishes each tick.
+Slice 72 draws the reactor screen's six gauges from reactor.png - the FE gauge, the fuel window,
+carbon, redstone, solid coolant and the temperature, each bottom-aligned to its fraction - fed by
+the menu data slots the reactor publishes each tick.
+Slice 73 draws the reactor's coolant tank - the 14 x 65 area at (157, 5), filled from the bottom to
+the tank's fraction - and adds the tank's and the six gauges' hover tooltips from the same
+published data slots.
+Slice 74 draws the reactor's gen-mode widget: the 15 x 16 background beside the panel and the
+8 x 8 off/on icon the saved mode selects, from the same data.
+Slice 76 carries the reactor's tank-area click: a left click moves the cursor's fluid container
+into the tank (or fills it from the tank), a right click only fills it, as upstream's
+`menu.interactWithTank`.
+Slice 77 extends that tank-area click to the magmator's and the thermo generator's screens: the
+same left/right click moves a fluid container between the cursor and their own 4,000 mB tanks.
+Not yet ported: the guide book."""
+authors = ["owmii", "Technici4n", "AdLf0208"]
+# A native mod: Rust in src/, compiled by the launcher against the game build [native] pins,
+# beside the carried assets/ and data/. The id is the resource namespace and the only identity.
+api = "0.2"
+# "both" is the installation side, not a hook's: the machines run on the server, and a LAN host
+# or single-player world runs it inside the client installation.
+side = "both"
+# The one shared value every manifest carries ("May add blocks, items, mob effects and entity
+# types"); this package's content declares its blocks, their items and one block entity type per
+# machine kind.
+capabilities = ["registries"]

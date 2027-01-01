@@ -1,0 +1,220 @@
+{
+  "type": "minecraft:multi_action",
+  "title": {
+    "translate": "codex.papillon_end.biomes.title"
+  },
+  "body": [
+    {
+      "type": "minecraft:item",
+      "item": {
+        "id": "papillon_end:chorus_bloom"
+      },
+      "description": {
+        "contents": {
+          "text": "",
+          "extra": [
+            {
+              "translate": "codex.papillon_end.biomes.chorus_forest.title",
+              "color": "light_purple",
+              "bold": true
+            },
+            {
+              "text": "\n"
+            },
+            {
+              "translate": "codex.papillon_end.biomes.chorus_forest"
+            }
+          ]
+        },
+        "width": 280
+      },
+      "show_tooltip": true
+    },
+    {
+      "type": "minecraft:item",
+      "item": {
+        "id": "papillon_end:aurorite_cluster"
+      },
+      "description": {
+        "contents": {
+          "text": "",
+          "extra": [
+            {
+              "translate": "codex.papillon_end.biomes.crystal_fields.title",
+              "color": "light_purple",
+              "bold": true
+            },
+            {
+              "text": "\n"
+            },
+            {
+              "translate": "codex.papillon_end.biomes.crystal_fields"
+            }
+          ]
+        },
+        "width": 280
+      },
+      "show_tooltip": true
+    },
+    {
+      "type": "minecraft:item",
+      "item": {
+        "id": "papillon_end:void_mushroom"
+      },
+      "description": {
+        "contents": {
+          "text": "",
+          "extra": [
+            {
+              "translate": "codex.papillon_end.biomes.void_marsh.title",
+              "color": "light_purple",
+              "bold": true
+            },
+            {
+              "text": "\n"
+            },
+            {
+              "translate": "codex.papillon_end.biomes.void_marsh"
+            }
+          ]
+        },
+        "width": 280
+      },
+      "show_tooltip": true
+    },
+    {
+      "type": "minecraft:item",
+      "item": {
+        "id": "papillon_end:veiled_obsidian"
+      },
+      "description": {
+        "contents": {
+          "text": "",
+          "extra": [
+            {
+              "translate": "codex.papillon_end.biomes.obsidian_desert.title",
+              "color": "light_purple",
+              "bold": true
+            },
+            {
+              "text": "\n"
+            },
+            {
+              "translate": "codex.papillon_end.biomes.obsidian_desert"
+            }
+          ]
+        },
+        "width": 280
+      },
+      "show_tooltip": true
+    },
+    {
+      "type": "minecraft:item",
+      "item": {
+        "id": "papillon_end:frozen_star"
+      },
+      "description": {
+        "contents": {
+          "text": "",
+          "extra": [
+            {
+              "translate": "codex.papillon_end.biomes.star_glacier.title",
+              "color": "light_purple",
+              "bold": true
+            },
+            {
+              "text": "\n"
+            },
+            {
+              "translate": "codex.papillon_end.biomes.star_glacier"
+            }
+          ]
+        },
+        "width": 280
+      },
+      "show_tooltip": true
+    },
+    {
+      "type": "minecraft:item",
+      "item": {
+        "id": "papillon_end:amber_block"
+      },
+      "description": {
+        "contents": {
+          "text": "",
+          "extra": [
+            {
+              "translate": "codex.papillon_end.biomes.amber_grove.title",
+              "color": "light_purple",
+              "bold": true
+            },
+            {
+              "text": "\n"
+            },
+            {
+              "translate": "codex.papillon_end.biomes.amber_grove"
+            }
+          ]
+        },
+        "width": 280
+      },
+      "show_tooltip": true
+    },
+    {
+      "type": "minecraft:item",
+      "item": {
+        "id": "papillon_end:ember_shard"
+      },
+      "description": {
+        "contents": {
+          "text": "",
+          "extra": [
+            {
+              "translate": "codex.papillon_end.biomes.ember_wastes.title",
+              "color": "light_purple",
+              "bold": true
+            },
+            {
+              "text": "\n"
+            },
+            {
+              "translate": "codex.papillon_end.biomes.ember_wastes"
+            }
+          ]
+        },
+        "width": 280
+      },
+      "show_tooltip": true
+    }
+  ],
+  "pause": false,
+  "actions": [
+    {
+      "label": {
+        "translate": "codex.papillon_end.back"
+      },
+      "width": 100,
+      "action": {
+        "type": "minecraft:show_dialog",
+        "dialog": "papillon_end:codex"
+      }
+    },
+    {
+      "label": {
+        "translate": "codex.papillon_end.next"
+      },
+      "width": 100,
+      "action": {
+        "type": "minecraft:show_dialog",
+        "dialog": "papillon_end:codex/relics"
+      }
+    }
+  ],
+  "columns": 2,
+  "exit_action": {
+    "label": {
+      "translate": "codex.papillon_end.close"
+    },
+    "width": 100
+  }
+}

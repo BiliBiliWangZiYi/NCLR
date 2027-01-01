@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    " G ",
+    "RBR",
+    "G G"
+  ],
+  "key": {
+    "G": "minecraft:gold_ingot",
+    "R": "minecraft:redstone",
+    "B": "sophisticatedbackpacks:magnet_upgrade"
+  },
+  "result": {
+    "id": "sophisticatedbackpacks:advanced_magnet_upgrade",
+    "count": 1
+  }
+}

@@ -1,0 +1,10 @@
+{
+  "replace": false,
+  "values": [
+    "wasmcraft:computer",
+    "wasmcraft:disk_drive",
+    "wasmcraft:monitor",
+    "wasmcraft:turtle",
+    "wasmcraft:wireless_modem"
+  ]
+}

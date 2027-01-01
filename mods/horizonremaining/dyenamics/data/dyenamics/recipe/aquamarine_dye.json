@@ -1,0 +1,12 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "group": "aquamarine_dye",
+  "ingredients": [
+    "minecraft:cyan_dye",
+    "minecraft:blue_dye"
+  ],
+  "result": {
+    "id": "dyenamics:aquamarine_dye",
+    "count": 2
+  }
+}

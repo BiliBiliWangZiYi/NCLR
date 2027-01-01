@@ -1,0 +1,9 @@
+license = "MIT"
+id = "show_me_your_skin"
+name = "show_me_your_skin"
+version = "1.0.0"
+description = "show-me-your-skin (Horizon Rust port): exact 1:1 port of enjarai's Show Me Your Skin (MIT, https://codeberg.org/enjarai/show-me-your-skin @ dd4f63e, port by sparticle). Per-player armor visibility: the full mod core, ported 1:1 - the ArmorConfig model (hideable equipment pieces, combat-aware restore with the auto-revert timer), the ModConfig with synced server-side ModConfigServer (the SettingsUpdatePacket sync protocol), the armor-check logic (isArmorVisible, condition stack), the GUI framework and widgets (checkboxes, sliders, player-preview tabs), the mixin seams for hat/shield/armor model wrapping, and the keybind + client state model.\n\nHonest status: nothing of this is visible in game yet. The client mod API has no client tick hook, no render/model-wrap hook, no packet registration and no settings surface, so no armor visibility changes in game: the mixin, render and packet hooks of the original have nothing to register on. The logic runs its tests; the seams stay recorded in the source README and get wired the day those surfaces land.\n\nThe package ships the full modular source (src/** with the real mod API entry), matching source revision on main.\n\nPinned to Horizon f00125f and horizon-mixins e59da909; exact 1:1 Rust port tested against those revisions.\n\nLicence: MIT. Source: https://github.com/Sparticle62ops/horizon-show-me-your-skin\n"
+authors = ["enjarai", "sparticle"]
+api = "0.2"
+side = "both"
+capabilities = ["registries"]

@@ -1,0 +1,21 @@
+{
+  "variants": {
+    "": [
+      {
+        "model": "mocreatures_horizon:block/silver_sand"
+      },
+      {
+        "model": "mocreatures_horizon:block/silver_sand",
+        "y": 90
+      },
+      {
+        "model": "mocreatures_horizon:block/silver_sand",
+        "y": 180
+      },
+      {
+        "model": "mocreatures_horizon:block/silver_sand",
+        "y": 270
+      }
+    ]
+  }
+}

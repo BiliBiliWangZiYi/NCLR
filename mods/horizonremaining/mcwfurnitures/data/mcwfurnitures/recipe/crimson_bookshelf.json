@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "group": "bookshelf",
+  "pattern": [
+    "AAA",
+    "BBB",
+    "AAA"
+  ],
+  "key": {
+    "A": "minecraft:crimson_stem",
+    "B": "minecraft:book"
+  },
+  "result": {
+    "count": 4,
+    "id": "mcwfurnitures:crimson_bookshelf"
+  }
+}

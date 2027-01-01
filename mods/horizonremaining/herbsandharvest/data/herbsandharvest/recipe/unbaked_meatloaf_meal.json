@@ -1,0 +1,23 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    "herbsandharvest:pan",
+    "minecraft:beef",
+    "herbsandharvest:onion",
+    "herbsandharvest:green_pepper",
+    [
+      "herbsandharvest:barley",
+      "herbsandharvest:oats_item",
+      "herbsandharvest:rice_item",
+      "herbsandharvest:rye"
+    ],
+    "minecraft:egg",
+    "herbsandharvest:minced_garlic",
+    "herbsandharvest:ketchup"
+  ],
+  "result": {
+    "id": "herbsandharvest:unbaked_meatloaf_meal",
+    "count": 1
+  }
+}

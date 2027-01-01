@@ -1,0 +1,34 @@
+{
+  "type": "minecraft:block",
+  "pools": [
+    {
+      "rolls": 1,
+      "condition": {
+        "type": "minecraft:survives_explosion"
+      },
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "realistic_survival:kettle"
+        }
+      ]
+    },
+    {
+      "rolls": 1,
+      "condition": {
+        "type": "minecraft:block_state_property",
+        "block": "realistic_survival:kettle",
+        "properties": {
+          "contenu": "sel"
+        }
+      },
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "realistic_survival:salt"
+        }
+      ]
+    }
+  ],
+  "random_sequence": "realistic_survival:blocks/kettle"
+}

@@ -1,0 +1,8 @@
+{
+  "parent": "minecraft:block/cube_bottom_top",
+  "textures": {
+    "top": "draconicevolution:block/crafting_core_top",
+    "bottom": "draconicevolution:block/crafting_core_bottom",
+    "side": "draconicevolution:block/crafting_core"
+  }
+}

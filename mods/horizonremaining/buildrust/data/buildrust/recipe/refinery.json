@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "RTR",
+    "TGT"
+  ],
+  "key": {
+    "T": "buildrust:tank",
+    "G": "buildrust:diamond_gear",
+    "R": "minecraft:redstone_torch"
+  },
+  "result": {
+    "id": "buildrust:refinery",
+    "count": 1
+  }
+}

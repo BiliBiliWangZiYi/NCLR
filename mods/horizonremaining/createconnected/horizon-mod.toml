@@ -1,0 +1,39 @@
+license = "AGPL-3.0-or-later"
+id = "createconnected"
+name = "Create: Connected"
+version = "0.1.15"
+description = """Create: Connected for Horizon — a clean-room rewrite. The shear pin, a
+single-use coaxial connector bound to Create Reborn's whole landed kinetic set
+(parent id create_reborn), plus the crank family: crank_wheel and
+large_crank_wheel are player-driven kinetic sources that drive a coaxial
+neighbour for a 100-tick turn window, with the handle side (facing) and the
+rotation axis derived from the clicked face at placement - or from a
+neighbouring cogwheel's rotation axis when it differs from the side it sits
+on (upstream getPreferredFacing, bypassed while sneaking). Both wheels are
+waterloggable (upstream SimpleWaterloggedBlock): placed into water they keep
+it, an empty bucket drains one into a water bucket and a water bucket fills a
+dry one, and removing a waterlogged wheel leaves its water. The pin carries the
+speed class of a coaxial neighbour, read from axial blocks by their `axis` and
+from dispenser-template blocks by their `facing`; belt and chain runs bind
+along their run axis, and the parent's machine kinetics bind the same way
+(saw, press, basin, deployer, fan by `facing`, the crushing wheel by `axis`,
+the millstone around y). The gearbox derivatives are kinetic junctions the
+pin's connection walks through: the cross connector passes a connection
+perpendicular to its axis (and isolates the axis), the parallel and six-way
+gearboxes relay it between their shaft faces (the six-way on any two of its
+six faces, each inverted by upstream's axis-direction rule), and the kinetic
+bridge pair carries it along its facing axis, the source owning the
+destination it points at; a source whose destination position is blocked is
+destroyed with its own drops (upstream destroyBlock(pos, true)). The cross connector can be encased with the parent's
+andesite or brass casing (upstream EncasableBlock): it forwards identically in
+either form, the casing click consumes one casing, the encased loot drops the
+plain cross, and a sneak wrench click strips the casing. A non-sneak wrench click turns either cross form's axis around the clicked face (upstream IWrenchable), and turns the pillar gearbox derivatives the same way. A sneak wrench click on a junction destroys it, giving its drop to a survival player (upstream IWrenchable.onSneakWrenched); a creative player gets none, and a bridge destination retargets its still-valid source. A horizontal parallel or six-way gearbox drops its vertical item variant (upstream getDrops), while the vertical axis drops the block itself; the variant item places its gearbox. The pin's upstream recipe (cut from a shaft on a
+mechanical saw) and its overstress snap remain blocked on absent parent
+surfaces, recorded in notes.md. All textures, models and lang are regenerated
+procedurally (tools/gen_assets.py); zero bytes come from the upstream jar.
+Upstream is AGPL-3.0-or-later; this port ships under the same licence with its
+source."""
+authors = ["AdLf0208"]
+api = "0.2"
+side = "both"
+capabilities = ["registries"]

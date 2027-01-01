@@ -1,0 +1,13 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "xxx"
+  ],
+  "key": {
+    "x": "dyenamicsandfriends:regions_unexplored_aquamarine_painted_planks"
+  },
+  "result": {
+    "id": "dyenamicsandfriends:regions_unexplored_aquamarine_painted_slab",
+    "count": 6
+  }
+}

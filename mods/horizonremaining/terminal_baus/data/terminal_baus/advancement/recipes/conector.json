@@ -1,0 +1,36 @@
+{
+  "parent": "minecraft:recipes/root",
+  "criteria": {
+    "has_redstone": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": {
+        "items": [
+          {
+            "items": "minecraft:redstone"
+          }
+        ]
+      }
+    },
+    "has_terminal": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": {
+        "items": [
+          {
+            "items": "terminal_baus:terminal"
+          }
+        ]
+      }
+    }
+  },
+  "requirements": [
+    [
+      "has_redstone",
+      "has_terminal"
+    ]
+  ],
+  "rewards": {
+    "recipes": [
+      "terminal_baus:conector"
+    ]
+  }
+}

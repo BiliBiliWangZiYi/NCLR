@@ -1,0 +1,10 @@
+{
+  "type": "neoforge:add_spawns",
+  "biomes": "#mocreatures_horizon:wyvern_lair",
+  "spawners": {
+    "type": "mocreatures_horizon:mother_wyvern",
+    "weight": 29,
+    "minCount": 1,
+    "maxCount": 3
+  }
+}

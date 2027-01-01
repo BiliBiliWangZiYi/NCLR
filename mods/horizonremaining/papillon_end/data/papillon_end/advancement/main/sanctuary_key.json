@@ -1,0 +1,32 @@
+{
+  "criteria": {
+    "key": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": {
+        "items": [
+          {
+            "items": "papillon_end:sanctuary_key"
+          }
+        ]
+      }
+    }
+  },
+  "display": {
+    "icon": {
+      "id": "papillon_end:sanctuary_key"
+    },
+    "title": {
+      "translate": "advancements.papillon_end.sanctuary_key.title"
+    },
+    "description": {
+      "translate": "advancements.papillon_end.sanctuary_key.description"
+    },
+    "frame": "task"
+  },
+  "requirements": [
+    [
+      "key"
+    ]
+  ],
+  "parent": "papillon_end:main/kill_queen"
+}

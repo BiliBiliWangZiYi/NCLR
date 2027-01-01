@@ -1,0 +1,42 @@
+{
+  "parent": "minecraft:item/generated",
+  "textures": {
+    "layer0": "civilization:item/pyrite"
+  },
+  "display": {
+    "firstperson_righthand": {
+      "rotation": [
+        0,
+        -70,
+        25
+      ],
+      "translation": [
+        -0.6,
+        3.8,
+        0
+      ],
+      "scale": [
+        0.49,
+        0.49,
+        0.49
+      ]
+    },
+    "firstperson_lefthand": {
+      "rotation": [
+        0,
+        -70,
+        25
+      ],
+      "translation": [
+        -0.6,
+        3.8,
+        0
+      ],
+      "scale": [
+        0.49,
+        0.49,
+        0.49
+      ]
+    }
+  }
+}

@@ -1,0 +1,7 @@
+{
+  "template": "minecraft:white_bed",
+  "item": true,
+  "properties": {
+    "light": 15
+  }
+}

@@ -1,0 +1,6 @@
+{
+  "parent": "minecraft:item/generated",
+  "textures": {
+    "layer0": "kotost_skilltree:item/toxic_quiver"
+  }
+}

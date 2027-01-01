@@ -1,0 +1,12 @@
+id = "elytra_chestplate_swapper"
+name = "Elytra Chestplate Swapper"
+version = "2.1.0-h1"
+authors = ["Saphjyr (original)", "ItsTheLemon (Horizon port)"]
+license = "CC0-1.0"
+api = "0.2"
+side = "client"
+capabilities = ["registries"]
+namespaces = ["ecs"]
+description = "Swap between your elytra and chestplate with one key. Unofficial Horizon port of Elytra Chestplate Swapper by Saphjyr, https://github.com/Saphjyr/ElytraChestplateSwapper2."
+credits = "Original mod: Elytra Chestplate Swapper by Saphjyr, https://modrinth.com/mod/elytra-chestplate-swapper"
+homepage = "https://github.com/ItsTheLemon/horizon-elytra-chestplate-swapper"

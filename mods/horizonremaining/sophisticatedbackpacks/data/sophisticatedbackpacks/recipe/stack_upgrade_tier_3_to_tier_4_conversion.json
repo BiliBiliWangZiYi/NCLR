@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "NNN",
+    "NLN",
+    "NNN"
+  ],
+  "key": {
+    "N": "minecraft:netherite_block",
+    "L": "minecraft:leather"
+  },
+  "result": {
+    "id": "sophisticatedbackpacks:stack_upgrade_tier_3_to_tier_4_conversion",
+    "count": 1
+  }
+}

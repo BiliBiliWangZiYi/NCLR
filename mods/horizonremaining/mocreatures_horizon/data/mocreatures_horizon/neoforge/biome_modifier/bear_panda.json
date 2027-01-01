@@ -1,0 +1,10 @@
+{
+  "type": "neoforge:add_spawns",
+  "biomes": "#mocreatures_horizon:bear_panda_habitat",
+  "spawners": {
+    "type": "mocreatures_horizon:bear_panda",
+    "weight": 7,
+    "minCount": 1,
+    "maxCount": 3
+  }
+}

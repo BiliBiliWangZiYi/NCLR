@@ -1,0 +1,21 @@
+{
+  "type": "minecraft:block",
+  "pools": [
+    {
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "civilization:cattail_head",
+          "condition": {
+            "type": "minecraft:match_block",
+            "blocks": "civilization:cattail",
+            "state": {
+              "stage": "ripe"
+            }
+          }
+        }
+      ],
+      "rolls": 1
+    }
+  ]
+}

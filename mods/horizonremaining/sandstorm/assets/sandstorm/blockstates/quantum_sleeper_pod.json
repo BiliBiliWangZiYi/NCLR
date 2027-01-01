@@ -1,0 +1,20 @@
+{
+  "multipart": [
+    {
+      "when": { "facing": "north" },
+      "apply": { "model": "sandstorm:block/quantum_sleeper_pod" }
+    },
+    {
+      "when": { "facing": "south" },
+      "apply": { "model": "sandstorm:block/quantum_sleeper_pod", "y": 180 }
+    },
+    {
+      "when": { "facing": "west" },
+      "apply": { "model": "sandstorm:block/quantum_sleeper_pod", "y": 270 }
+    },
+    {
+      "when": { "facing": "east" },
+      "apply": { "model": "sandstorm:block/quantum_sleeper_pod", "y": 90 }
+    }
+  ]
+}

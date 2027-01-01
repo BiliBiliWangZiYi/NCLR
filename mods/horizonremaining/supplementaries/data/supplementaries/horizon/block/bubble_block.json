@@ -1,0 +1,11 @@
+{
+  "template": "minecraft:glass",
+  "item": true,
+  "properties": {
+    "hardness": 0.05,
+    "explosion_resistance": 0.05,
+    "sounds": "minecraft:slime_block",
+    "requires_tool": false,
+    "occludes": false
+  }
+}

@@ -1,0 +1,12 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    "herbsandharvest:cooked_sausage",
+    "herbsandharvest:cooked_sausage"
+  ],
+  "result": {
+    "id": "herbsandharvest:cooked_sausages",
+    "count": 1
+  }
+}

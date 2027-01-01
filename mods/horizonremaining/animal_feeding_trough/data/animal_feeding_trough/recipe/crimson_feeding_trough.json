@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "group": "feeding_trough",
+  "pattern": [
+    "# #",
+    "###"
+  ],
+  "key": {
+    "#": "minecraft:crimson_slab"
+  },
+  "result": {
+    "count": 1,
+    "id": "animal_feeding_trough:crimson_feeding_trough"
+  }
+}

@@ -1,0 +1,6 @@
+{
+  "parent": "minecraft:block/leaves",
+  "textures": {
+    "all": "papillon_end:block/amber_leaves"
+  }
+}

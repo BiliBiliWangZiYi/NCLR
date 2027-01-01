@@ -1,0 +1,10 @@
+{
+  "title": "itemGroup.terminal_baus.aba",
+  "icon": "terminal_baus:terminal",
+  "items": [
+    "terminal_baus:terminal",
+    "terminal_baus:torre_de_sinal",
+    "terminal_baus:conector",
+    "terminal_baus:terminal_de_mao"
+  ]
+}

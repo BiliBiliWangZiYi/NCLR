@@ -1,0 +1,20 @@
+{
+  "template": "minecraft:iron_block",
+  "state_properties": {
+    "axis": { "type": "enum", "values": ["x", "y", "z"] },
+    "speed": { "type": "enum", "values": ["rev", "stop", "fwd"] }
+  },
+  "default_state": { "axis": "y", "speed": "stop" },
+  "properties": {
+    "hardness": 3.0,
+    "explosion_resistance": 6.0,
+    "requires_tool": true,
+    "sounds": "minecraft:iron_block"
+  },
+  "item": true,
+  "shapes": { "properties": ["axis"], "values": {
+    "x": [[0, 0.375, 0.375, 1, 0.625, 0.625]],
+    "y": [[0.375, 0, 0.375, 0.625, 1, 0.625]],
+    "z": [[0.375, 0.375, 0, 0.625, 0.625, 1]]
+  } }
+}

@@ -1,0 +1,25 @@
+{
+  "type": "minecraft:block",
+  "pools": [
+    {
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "interdimensionalwirelesstransmitter:purple_interdimensional_wireless_transmitter",
+          "modifier": {
+            "include": [
+              "minecraft:custom_name"
+            ],
+            "source": "block_entity",
+            "type": "minecraft:copy_components"
+          }
+        }
+      ],
+      "rolls": 1,
+      "condition": {
+        "type": "minecraft:survives_explosion"
+      }
+    }
+  ],
+  "random_sequence": "interdimensionalwirelesstransmitter:blocks/purple_interdimensional_wireless_transmitter"
+}

@@ -1,0 +1,19 @@
+id = "authme"
+name = "authme"
+version = "1.0.0"
+description = """Exact 1:1 Rust translation of [Auth Me](https://modrinth.com/mod/authme) (axieum, MIT) for the Horizon client: Microsoft account sign-in that re-authenticates the session at startup, a draggable auth button on the multiplayer screen and the five auth screens, with the stored account and settings in config/authme.
+
+## What 1.0.0 runs
+
+The startup registration runs on the current SDK: the config is migrated and loaded, the authme settings register, and the stored account's token chain (Microsoft -> Xbox -> XSTS -> Minecraft, MD5 device check included) is carried 1:1 with tests.
+
+## Honest status
+
+The five auth screens and the draggable auth button on the multiplayer screen are host seams: the mod API has no hook to draw widgets on vanilla or title screens, so nothing of the login UI opens in game yet (the port carries them 1:1 in screens/widget/mixins, ready for the seam). The Microsoft token chain's HTTP calls also wait on the outbound-IO carrier hook the mod API does not have, so the in-game sign-in flow cannot complete its network calls yet. Per standing policy the seams are filed on horizon-rust/horizon and tracked until patched.
+"""
+authors = ["axieum", "sparticle"]
+license = "MIT"
+homepage = "https://github.com/Sparticle62ops/horizon-auth-me"
+api = "0.2"
+side = "client"
+capabilities = ["registries"]

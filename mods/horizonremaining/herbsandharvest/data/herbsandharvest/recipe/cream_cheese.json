@@ -1,0 +1,14 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    "minecraft:bowl",
+    "herbsandharvest:cream_bucket",
+    "herbsandharvest:lemon",
+    "herbsandharvest:salt"
+  ],
+  "result": {
+    "id": "herbsandharvest:cream_cheese",
+    "count": 1
+  }
+}

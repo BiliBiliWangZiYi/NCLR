@@ -1,0 +1,12 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    "#alltheores:ore_hammers",
+    "#c:ingots/enderium"
+  ],
+  "result": {
+    "id": "alltheores:enderium_dust",
+    "count": 1
+  }
+}

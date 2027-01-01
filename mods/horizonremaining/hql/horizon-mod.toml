@@ -1,0 +1,10 @@
+id = "hql"
+name = "Hypixel Quality Life - (HQL)"
+version = "1.1.0"
+description = "An all-in-one companion for Hypixel SkyBlock: every item and its recipes beside your inventory, your whole storage on one screen, prices, a HUD you can move, event timers, and help for slayers, mining, farming, foraging, fishing, Diana, the Rift and more. Open its menu with /hql."
+authors = ["Kriby45"]
+credits = "Features inspired by NotEnoughUpdates, SkyHanni, Skyblocker and SkyblockOverhaul. Developed with Claude: Opus 5.6."
+license = "MIT"
+api = "0.2"
+side = "client"
+capabilities = ["registries"]

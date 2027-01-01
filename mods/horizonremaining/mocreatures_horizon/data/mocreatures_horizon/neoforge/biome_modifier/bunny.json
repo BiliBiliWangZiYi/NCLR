@@ -1,0 +1,36 @@
+{
+  "type": "neoforge:add_spawns",
+  "biomes": "#mocreatures_horizon:bunny_habitat",
+  "spawners": [
+    {
+      "type": "mocreatures_horizon:bunny_beige",
+      "weight": 2,
+      "minCount": 2,
+      "maxCount": 3
+    },
+    {
+      "type": "mocreatures_horizon:bunny_golden",
+      "weight": 2,
+      "minCount": 2,
+      "maxCount": 3
+    },
+    {
+      "type": "mocreatures_horizon:bunny_white",
+      "weight": 3,
+      "minCount": 2,
+      "maxCount": 3
+    },
+    {
+      "type": "mocreatures_horizon:bunny_spotted",
+      "weight": 2,
+      "minCount": 2,
+      "maxCount": 3
+    },
+    {
+      "type": "mocreatures_horizon:bunny_black",
+      "weight": 3,
+      "minCount": 2,
+      "maxCount": 3
+    }
+  ]
+}

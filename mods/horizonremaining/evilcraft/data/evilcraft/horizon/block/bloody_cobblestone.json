@@ -1,0 +1,11 @@
+{
+  "item": true,
+  "template": "minecraft:cobblestone",
+  "properties": {
+    "hardness": 2.0,
+    "explosion_resistance": 6.0,
+    "sounds": "minecraft:stone",
+    "requires_tool": true,
+    "render_shape": "INVISIBLE"
+  }
+}

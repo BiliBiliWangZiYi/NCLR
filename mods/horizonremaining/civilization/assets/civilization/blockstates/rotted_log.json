@@ -1,0 +1,16 @@
+{
+  "variants": {
+    "axis=y": {
+      "model": "civilization:block/rotted_log"
+    },
+    "axis=x": {
+      "model": "civilization:block/rotted_log",
+      "x": 90,
+      "y": 90
+    },
+    "axis=z": {
+      "model": "civilization:block/rotted_log",
+      "x": 90
+    }
+  }
+}

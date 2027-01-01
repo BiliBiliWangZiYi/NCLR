@@ -1,0 +1,10 @@
+{
+  "type": "papillon_end:builder_structure",
+  "layout": "greenhouse",
+  "biomes": [
+    "papillon_end:chorus_forest"
+  ],
+  "spawn_overrides": {},
+  "step": "surface_structures",
+  "terrain_adaptation": "none"
+}

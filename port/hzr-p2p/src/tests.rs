@@ -93,6 +93,39 @@ fn hmod_diagnostics_are_typed_bounded_and_unique() {
 }
 
 #[test]
+fn lobby_timeout_explains_host_verification_only_for_community_guests() {
+    runtime().block_on(async {
+        let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let server = Server {
+            url: Box::leak(format!("ws://{}/direct/v1", listener.local_addr().unwrap()).into_boxed_str()),
+            max_wire: 1,
+            ..SERVER
+        };
+        for lobby in [true, false] {
+            let service = async {
+                let (socket, _) = listener.accept().await.unwrap();
+                let mut ws = tokio_tungstenite::accept_async(socket).await.unwrap();
+                ws.next().await.unwrap().unwrap();
+                for event in [Event::Waiting {}, Event::End { reason: Failure::Timeout }] {
+                    ws.send(Message::Text(serde_json::to_string(&event).unwrap().into()))
+                        .await
+                        .unwrap();
+                }
+            };
+            let (status, rx) = watch::channel("");
+            let ticket = lobby.then(|| "T".repeat(43));
+            let join = guest_with_ticket("123456", "Guest", version(), server, &status, ticket.as_deref());
+            let (_, result) = timeout(SEC * 5, async { tokio::join!(service, join) })
+                .await
+                .unwrap();
+            let expected = if lobby { LOBBY_TIMEOUT } else { reason(Failure::Timeout) };
+            assert_eq!(result.err(), Some(JoinError::Message(expected)));
+            assert_eq!(rx.borrow().contains("社区"), lobby);
+        }
+    });
+}
+
+#[test]
 fn hmod_legacy_server_and_invalid_details_use_the_safe_fallback() {
     runtime().block_on(async {
         let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
@@ -211,7 +244,7 @@ fn hmod_admission() {
 #[ignore = "needs the companion service, started by scripts/test-direct.sh"]
 fn tunnel() {
     if std::env::var_os("DIRECT_PUBLIC").is_some() {
-        exercise(SERVER, SERVER, true);
+        exercise(SERVER, SERVER, true, false);
         return;
     }
     let new = Server {
@@ -264,14 +297,44 @@ fn tunnel() {
             host.force,
             host.secondary.is_some()
         );
-        exercise(host, guest, index == 0);
+        exercise(host, guest, index == 0, false);
     }
 }
-fn exercise(server: Server, guest_server: Server, check_denial: bool) {
+#[test]
+#[ignore = "uses the loopback companion service from scripts/test-direct.sh"]
+fn lobby_tunnel() {
+    let server = Server {
+        url: "ws://127.0.0.1:18674/direct/v1",
+        stun: "stun:127.0.0.1:3478",
+        ..SERVER
+    };
+    exercise(server, server, true, true);
+}
+#[test]
+fn lobby_marker_is_bound_to_one_live_connection() {
+    runtime().block_on(async {
+        let game = TcpListener::bind(("127.0.0.1", 0)).await.unwrap();
+        let port = game.local_addr().unwrap().port();
+        let (_tcp, guard) = connect_game(port, true).await.unwrap();
+        let approved = game.accept().await.unwrap().0.into_std().unwrap();
+        let (_other, _) = connect_game(port, false).await.unwrap();
+        let ordinary = game.accept().await.unwrap().0.into_std().unwrap();
+        assert!(!claim_lobby_stream(&ordinary));
+        assert!(claim_lobby_stream(&approved));
+        assert!(!claim_lobby_stream(&approved));
+        drop(guard);
+        let (_cancelled, guard) = connect_game(port, true).await.unwrap();
+        let cancelled = game.accept().await.unwrap().0.into_std().unwrap();
+        drop(guard);
+        assert!(!claim_lobby_stream(&cancelled));
+    });
+}
+
+fn exercise(server: Server, guest_server: Server, check_denial: bool, lobby: bool) {
     runtime().block_on(async {
         timeout(SEC * 65, async {
             let game = TcpListener::bind("127.0.0.1:0").await.unwrap();
-            let room = Room::start(game.local_addr().unwrap().port(), version(), server);
+            let room = Room::start(game.local_addr().unwrap().port(), version(), server, lobby);
             let code = loop {
                 let s = room.status();
                 assert!(!s.closed, "{}", s.notice);
@@ -287,7 +350,16 @@ fn exercise(server: Server, guest_server: Server, check_denial: bool) {
                 let start = Instant::now();
                 let c = code.clone();
                 let joining = tokio::spawn(async move {
-                    guest(&c, "Guest", version(), guest_server, &watch::channel("").0).await
+                    let ticket = lobby.then(|| "T".repeat(43));
+                    guest_with_ticket(
+                        &c,
+                        "Guest",
+                        version(),
+                        guest_server,
+                        &watch::channel("").0,
+                        ticket.as_deref(),
+                    )
+                    .await
                 });
                 let id = loop {
                     if let Some(id) = room.status().members.keys().next() {
@@ -301,6 +373,11 @@ fn exercise(server: Server, guest_server: Server, check_denial: bool) {
                         .await
                         .is_err()
                 );
+                if lobby {
+                    let player = room.status().members[&id].clone();
+                    assert_eq!(player.ticket_hash, Some(ticket_hash(&"T".repeat(43))));
+                    assert_eq!(player.state, "验证成员");
+                }
                 if !approve {
                     assert!(room.remove(id));
                     assert_eq!(
@@ -352,6 +429,10 @@ fn exercise(server: Server, guest_server: Server, check_denial: bool) {
                 client.write_all(b"ping").await.unwrap();
                 let mut word = [0; 4];
                 host.read_exact(&mut word).await.unwrap();
+                let socket = host.into_std().unwrap();
+                assert_eq!(claim_lobby_stream(&socket), lobby);
+                assert!(!claim_lobby_stream(&socket));
+                let mut host = TcpStream::from_std(socket).unwrap();
                 host.write_all(&word).await.unwrap();
                 client.read_exact(&mut word).await.unwrap();
                 assert_eq!(&word, b"ping");

@@ -1,0 +1,17 @@
+{
+  "replace": false,
+  "values": [
+    {
+      "id": "realistic_survival:cask",
+      "required": false
+    },
+    {
+      "id": "realistic_survival:drying_rack",
+      "required": false
+    },
+    {
+      "id": "realistic_survival:hay_rack",
+      "required": false
+    }
+  ]
+}

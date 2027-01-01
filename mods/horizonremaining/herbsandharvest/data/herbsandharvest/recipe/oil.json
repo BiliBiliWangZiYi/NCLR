@@ -1,0 +1,12 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    "minecraft:glass_bottle",
+    "herbsandharvest:corn"
+  ],
+  "result": {
+    "id": "herbsandharvest:oil",
+    "count": 1
+  }
+}

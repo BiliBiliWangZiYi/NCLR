@@ -1,0 +1,15 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "redstone",
+  "key": {
+    "n": "everythingcopper:copper_nugget"
+  },
+  "pattern": [
+    "nnn",
+    "nnn"
+  ],
+  "result": {
+    "id": "everythingcopper:copper_button",
+    "count": 1
+  }
+}

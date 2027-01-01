@@ -1,0 +1,9 @@
+{
+  "values": [
+    "minecraft:fishing_bobber",
+    {
+      "id": "#forge:reflecting/preserve_owner",
+      "required": false
+    }
+  ]
+}

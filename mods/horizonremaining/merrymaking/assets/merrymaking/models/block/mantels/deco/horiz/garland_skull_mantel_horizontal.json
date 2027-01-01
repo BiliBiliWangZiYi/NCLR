@@ -1,0 +1,139 @@
+{
+  "parent": "minecraft:block/block",
+  "render_type": "cutout",
+  "textures": {
+    "string": "merrymaking:block/compat/cobweb_string",
+    "particle": "merrymaking:block/compat/cobweb_half",
+    "charm": "merrymaking:block/compat/skele_head"
+  },
+  "elements": [
+    {
+      "from": [
+        0,
+        12.0,
+        14.2
+      ],
+      "to": [
+        16,
+        13.0,
+        14.2
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ],
+          "texture": "#string"
+        },
+        "south": {
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ],
+          "texture": "#string"
+        }
+      }
+    },
+    {
+      "from": [
+        2.0,
+        8.8,
+        14.28
+      ],
+      "to": [
+        5.0,
+        11.8,
+        14.28
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ],
+          "texture": "#charm"
+        },
+        "south": {
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ],
+          "texture": "#charm"
+        }
+      }
+    },
+    {
+      "from": [
+        6.5,
+        8.8,
+        14.28
+      ],
+      "to": [
+        9.5,
+        11.8,
+        14.28
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ],
+          "texture": "#charm"
+        },
+        "south": {
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ],
+          "texture": "#charm"
+        }
+      }
+    },
+    {
+      "from": [
+        11.0,
+        8.8,
+        14.28
+      ],
+      "to": [
+        14.0,
+        11.8,
+        14.28
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ],
+          "texture": "#charm"
+        },
+        "south": {
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ],
+          "texture": "#charm"
+        }
+      }
+    }
+  ]
+}

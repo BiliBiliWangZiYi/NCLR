@@ -1,0 +1,30 @@
+{
+    "type": "palette",
+    "priority": 60,
+    "displayName": "text.itemswapper.palette.copper.honeycomb",
+    "icon": "minecraft:honeycomb_block",
+    "disableAutoLink": true,
+    "items": [
+        "minecraft:honeycomb",
+        "minecraft:honeycomb_block",
+        "minecraft:honey_block"
+    ],
+    "shortcuts": [
+        {
+            "type": "link",
+            "target": "itemswapper:v2/copper/copper_bulbs"
+        },
+        {
+            "type": "link",
+            "target": "itemswapper:v2/copper/copper_chest"
+        },
+        {
+            "type": "link",
+            "target": "itemswapper:v2/copper/copper_golem"
+        },
+        {
+            "type": "link",
+            "target": "itemswapper:v2/copper/honeycomb_type"
+        }
+    ]
+}

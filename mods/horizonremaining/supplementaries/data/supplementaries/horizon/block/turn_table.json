@@ -1,0 +1,43 @@
+{
+  "template": "minecraft:stone",
+  "item": true,
+  "properties": {
+    "hardness": 2.0,
+    "explosion_resistance": 3.0,
+    "sounds": "minecraft:stone",
+    "requires_tool": true,
+    "occludes": true
+  },
+  "state_properties": {
+    "facing": {
+      "type": "enum",
+      "values": [
+        "north",
+        "east",
+        "south",
+        "west",
+        "up",
+        "down"
+      ]
+    },
+    "inverted": {
+      "type": "enum",
+      "values": [
+        "false",
+        "true"
+      ]
+    },
+    "rotating": {
+      "type": "enum",
+      "values": [
+        "false",
+        "true"
+      ]
+    }
+  },
+  "default_state": {
+    "facing": "up",
+    "inverted": "false",
+    "rotating": "false"
+  }
+}

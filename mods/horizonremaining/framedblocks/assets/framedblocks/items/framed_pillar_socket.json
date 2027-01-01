@@ -1,0 +1,10 @@
+{
+  "model": {
+    "type": "minecraft:special",
+    "base": "framedblocks:item/framed_pillar_socket",
+    "model": {
+      "type": "framedblocks:camo",
+      "frame": "framedblocks:framed_pillar_socket"
+    }
+  }
+}

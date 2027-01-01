@@ -1,0 +1,9 @@
+license = "MIT"
+id = "show_me_what_you_got"
+name = "show_me_what_you_got"
+version = "1.0.0"
+description = "show-me-what-you-got (Horizon Rust port): 1:1 port of apace100's show-me-what-you-got (MIT, https://github.com/apace100/show-me-what-you-got at commit 0ee8852, port by sparticle). The full mod core, ported 1:1: the SmwygItemMatch model, the per-sender MessageItemList (take-on-read, cleared on server start), the [[smwyg:...]] tag regex + SNBT extraction and chat decoration, the share-item packet (varint start/end + compound NBT) with the server receiver's deferred add, the shared chat text-field insertion state machine (cursor/selection/erase/write clamping, suggestion offsets, stale-link placeholder), the chat screen send flow, and the client tick share gate (left-ctrl + chat key, latch semantics 1:1).\n\nHonest status: nothing of this is visible in game yet. The client mod API has no client tick hook, no chat hook and no packet registration surface, so no item is shared in game: the packet, chat and key hooks of the original have nothing to register on. The logic runs its tests; the three seams stay recorded in the README and get wired the day those surfaces land.\n\nThe package ships the full module tree (src/runtime.rs + the mod API entry), matching source revision on main.\n\nPinned to Horizon f00125f and horizon-mixins e59da909; exact 1:1 Rust port tested against those revisions.\n\nLicence: MIT. Source: https://github.com/Sparticle62ops/horizon-show-me-what-you-got\n"
+authors = ["apace100", "sparticle"]
+api = "0.2"
+side = "both"
+capabilities = ["registries"]

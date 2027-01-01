@@ -1,0 +1,15 @@
+{
+  "replace": false,
+  "values": [
+    "mocreatures_horizon:wyvwood_log",
+    "mocreatures_horizon:wyvwood_planks",
+    "mocreatures_horizon:wyvwood_button",
+    "mocreatures_horizon:wyvwood_door",
+    "mocreatures_horizon:wyvwood_fence",
+    "mocreatures_horizon:wyvwood_fence_gate",
+    "mocreatures_horizon:wyvwood_pressure_plate",
+    "mocreatures_horizon:wyvwood_slab",
+    "mocreatures_horizon:wyvwood_stairs",
+    "mocreatures_horizon:wyvwood_trapdoor"
+  ]
+}

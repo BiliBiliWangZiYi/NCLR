@@ -1,0 +1,9 @@
+id = "wanderingtraveler"
+name = "Wandering Traveler"
+version = "0.1.0"
+description = "RPG-style biome titles, with hand-made 3D artwork instead of plain text."
+authors = ["chillpavz"]
+license = "All Rights Reserved"
+api = "0.2"
+side = "client"
+capabilities = ["registries"]

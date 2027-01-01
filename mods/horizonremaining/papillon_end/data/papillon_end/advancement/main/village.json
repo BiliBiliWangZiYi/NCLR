@@ -1,0 +1,36 @@
+{
+  "criteria": {
+    "village": {
+      "trigger": "minecraft:location",
+      "conditions": {
+        "player": {
+          "type": "minecraft:entity_properties",
+          "entity": "this",
+          "predicate": {
+            "minecraft:location": {
+              "structures": "papillon_end:errant_village"
+            }
+          }
+        }
+      }
+    }
+  },
+  "display": {
+    "icon": {
+      "id": "papillon_end:errant_spawn_egg"
+    },
+    "title": {
+      "translate": "advancements.papillon_end.village.title"
+    },
+    "description": {
+      "translate": "advancements.papillon_end.village.description"
+    },
+    "frame": "task"
+  },
+  "requirements": [
+    [
+      "village"
+    ]
+  ],
+  "parent": "papillon_end:main/hamlet"
+}

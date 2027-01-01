@@ -1,0 +1,10 @@
+{
+  "type": "neoforge:add_spawns",
+  "biomes": "#mocreatures_horizon:filch_lizard_wyvern",
+  "spawners": {
+    "type": "mocreatures_horizon:filch_lizard_wyvern",
+    "weight": 6,
+    "minCount": 2,
+    "maxCount": 4
+  }
+}

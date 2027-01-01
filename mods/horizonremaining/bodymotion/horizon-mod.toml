@@ -1,0 +1,10 @@
+license = "MIT"
+id = "bodymotion"
+name = "Body Motion"
+version = "0.3.5"
+description = "Smoother and more expressive third-person animations: eating, drinking, climbing, riding, maps, lanterns and more."
+authors = ["romaeboj"]
+# A native mod: Rust in src/, compiled by the launcher against the game build [native] pins, beside data/ and assets/.
+api = "0.2"
+side = "client"
+capabilities = ["registries"]

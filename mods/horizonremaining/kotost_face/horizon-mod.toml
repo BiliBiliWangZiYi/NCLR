@@ -1,0 +1,9 @@
+id = "kotost_face"
+name = "Kotost Face"
+version = "0.1.1"
+description = "Paladin facial expressions and original articulated hair."
+authors = ["Kotost Games"]
+license = "GPL-3.0-or-later"
+api = "0.2"
+side = "both"
+capabilities = ["registries"]

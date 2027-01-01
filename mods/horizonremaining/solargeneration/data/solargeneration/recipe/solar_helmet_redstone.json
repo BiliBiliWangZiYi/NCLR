@@ -1,0 +1,12 @@
+{
+  "category": "misc",
+  "ingredients": [
+    "solargeneration:solar_panel_redstone",
+    "minecraft:diamond_helmet"
+  ],
+  "result": {
+    "count": 1,
+    "id": "solargeneration:solar_helmet_redstone"
+  },
+  "type": "minecraft:crafting_shapeless"
+}

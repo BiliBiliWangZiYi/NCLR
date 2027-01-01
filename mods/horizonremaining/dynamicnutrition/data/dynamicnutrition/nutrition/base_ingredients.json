@@ -1,0 +1,1329 @@
+{
+  "alexscaves:cooked_dinosaur_chop": {
+    "fat": 7,
+    "minerals": 4,
+    "protein": 10,
+    "vitamins": 2
+  },
+  "alexscaves:dinosaur_chop": {
+    "fat": 7,
+    "minerals": 4,
+    "protein": 10,
+    "vitamins": 2
+  },
+  "braziliandelight:butter": {
+    "fat": 12,
+    "vitamins": 1
+  },
+  "braziliandelight:salt": {
+    "minerals": 15
+  },
+  "breadcraft:parmesan": {
+    "carbohydrates": 1,
+    "fat": 12,
+    "minerals": 10,
+    "protein": 14,
+    "vitamins": 2
+  },
+  "candlelight:mozzarella": {
+    "carbohydrates": 1,
+    "fat": 13,
+    "minerals": 8,
+    "protein": 11,
+    "vitamins": 2
+  },
+  "coffee_delight:cap_arabic_coffee": {
+    "minerals": 5,
+    "vitamins": 1
+  },
+  "coffee_delight:cap_black_coffee": {
+    "minerals": 5,
+    "vitamins": 1
+  },
+  "coffee_delight:cap_cappuccino": {
+    "carbohydrates": 4,
+    "fat": 5,
+    "minerals": 9,
+    "protein": 4,
+    "vitamins": 1
+  },
+  "coffee_delight:cap_coco": {
+    "carbohydrates": 12,
+    "fat": 8,
+    "minerals": 12,
+    "protein": 6,
+    "vitamins": 1
+  },
+  "coffee_delight:cap_double_espresso_coffee": {
+    "carbohydrates": 1,
+    "minerals": 11,
+    "protein": 1,
+    "vitamins": 1
+  },
+  "coffee_delight:cap_iced_cappuccino": {
+    "carbohydrates": 5,
+    "fat": 6,
+    "minerals": 10,
+    "protein": 4,
+    "vitamins": 1
+  },
+  "coffee_delight:cap_iced_coco": {
+    "carbohydrates": 14,
+    "fat": 9,
+    "minerals": 14,
+    "protein": 6,
+    "vitamins": 1
+  },
+  "coffee_delight:cap_iced_latte_coffee": {
+    "carbohydrates": 4,
+    "fat": 5,
+    "minerals": 9,
+    "protein": 4,
+    "vitamins": 1
+  },
+  "coffee_delight:cap_iced_macchiato": {
+    "carbohydrates": 16,
+    "fat": 12,
+    "minerals": 15,
+    "protein": 6,
+    "vitamins": 2
+  },
+  "coffee_delight:cap_iced_moka": {
+    "carbohydrates": 13,
+    "fat": 10,
+    "minerals": 12,
+    "protein": 5,
+    "vitamins": 2
+  },
+  "coffee_delight:cap_iced_usa_coffee": {
+    "minerals": 8,
+    "vitamins": 1
+  },
+  "coffee_delight:cap_latte_coffee": {
+    "carbohydrates": 3,
+    "fat": 4,
+    "minerals": 8,
+    "protein": 3,
+    "vitamins": 1
+  },
+  "coffee_delight:cap_macchiato": {
+    "carbohydrates": 15,
+    "fat": 11,
+    "minerals": 14,
+    "protein": 5,
+    "vitamins": 2
+  },
+  "coffee_delight:cap_milk_coffee": {
+    "carbohydrates": 4,
+    "fat": 5,
+    "minerals": 9,
+    "protein": 4,
+    "vitamins": 1
+  },
+  "coffee_delight:cap_moka_coffee": {
+    "carbohydrates": 12,
+    "fat": 8,
+    "minerals": 10,
+    "protein": 4,
+    "vitamins": 1
+  },
+  "coffee_delight:cap_turkey_coffee": {
+    "minerals": 5,
+    "vitamins": 1
+  },
+  "coffee_delight:cap_usa_coffee": {
+    "minerals": 6,
+    "vitamins": 1
+  },
+  "coffee_delight:mag_arabic_coffee": {
+    "minerals": 5,
+    "vitamins": 1
+  },
+  "coffee_delight:mag_black_coffee": {
+    "minerals": 5,
+    "vitamins": 1
+  },
+  "coffee_delight:mag_cappuccino": {
+    "carbohydrates": 4,
+    "fat": 5,
+    "minerals": 9,
+    "protein": 4,
+    "vitamins": 1
+  },
+  "coffee_delight:mag_coco": {
+    "carbohydrates": 12,
+    "fat": 8,
+    "minerals": 12,
+    "protein": 6,
+    "vitamins": 1
+  },
+  "coffee_delight:mag_double_espresso_coffee": {
+    "carbohydrates": 1,
+    "minerals": 11,
+    "protein": 1,
+    "vitamins": 1
+  },
+  "coffee_delight:mag_iced_cappuccino": {
+    "carbohydrates": 5,
+    "fat": 6,
+    "minerals": 10,
+    "protein": 4,
+    "vitamins": 1
+  },
+  "coffee_delight:mag_iced_coco": {
+    "carbohydrates": 14,
+    "fat": 9,
+    "minerals": 14,
+    "protein": 6,
+    "vitamins": 1
+  },
+  "coffee_delight:mag_iced_latte_coffee": {
+    "carbohydrates": 4,
+    "fat": 5,
+    "minerals": 9,
+    "protein": 4,
+    "vitamins": 1
+  },
+  "coffee_delight:mag_iced_macchiato": {
+    "carbohydrates": 16,
+    "fat": 12,
+    "minerals": 15,
+    "protein": 6,
+    "vitamins": 2
+  },
+  "coffee_delight:mag_iced_moka": {
+    "carbohydrates": 13,
+    "fat": 10,
+    "minerals": 12,
+    "protein": 5,
+    "vitamins": 2
+  },
+  "coffee_delight:mag_iced_usa_coffee": {
+    "minerals": 8,
+    "vitamins": 1
+  },
+  "coffee_delight:mag_latte_coffee": {
+    "carbohydrates": 3,
+    "fat": 4,
+    "minerals": 8,
+    "protein": 3,
+    "vitamins": 1
+  },
+  "coffee_delight:mag_macchiato": {
+    "carbohydrates": 15,
+    "fat": 11,
+    "minerals": 14,
+    "protein": 5,
+    "vitamins": 2
+  },
+  "coffee_delight:mag_milk_coffee": {
+    "carbohydrates": 4,
+    "fat": 5,
+    "minerals": 9,
+    "protein": 4,
+    "vitamins": 1
+  },
+  "coffee_delight:mag_moka_coffee": {
+    "carbohydrates": 12,
+    "fat": 8,
+    "minerals": 10,
+    "protein": 4,
+    "vitamins": 1
+  },
+  "coffee_delight:mag_turkey_coffee": {
+    "minerals": 5,
+    "vitamins": 1
+  },
+  "coffee_delight:mag_usa_coffee": {
+    "minerals": 6,
+    "vitamins": 1
+  },
+  "collectorsreap:portobello": {
+    "carbohydrates": 1,
+    "minerals": 4,
+    "protein": 1,
+    "vitamins": 5
+  },
+  "cornexpansion:corn_flour": {
+    "carbohydrates": 21,
+    "fat": 2,
+    "minerals": 2,
+    "protein": 3,
+    "vitamins": 1
+  },
+  "create:dough": {
+    "carbohydrates": 14,
+    "fat": 1,
+    "minerals": 2,
+    "protein": 4,
+    "vitamins": 1
+  },
+  "create_cheese:soft_curd_cheese": {
+    "carbohydrates": 1,
+    "fat": 1,
+    "minerals": 3,
+    "protein": 3,
+    "vitamins": 1
+  },
+  "createcafe:cassava_root": {
+    "carbohydrates": 19,
+    "minerals": 4,
+    "protein": 1,
+    "vitamins": 7
+  },
+  "createcafe:coffee_beans": {
+    "carbohydrates": 8,
+    "fat": 6,
+    "minerals": 9,
+    "protein": 5,
+    "vitamins": 1
+  },
+  "createcafe:coffee_fruit": {
+    "carbohydrates": 2,
+    "minerals": 2,
+    "vitamins": 4
+  },
+  "createcafe:tapioca_flour": {
+    "carbohydrates": 24,
+    "minerals": 1
+  },
+  "createfood:apple_cream_frosting_bottle": {
+    "carbohydrates": 13,
+    "fat": 8,
+    "vitamins": 1
+  },
+  "createfood:berry_cream_frosting_bottle": {
+    "carbohydrates": 13,
+    "fat": 8,
+    "vitamins": 1
+  },
+  "createfood:bread_slice": {
+    "carbohydrates": 8,
+    "fat": 1,
+    "minerals": 2,
+    "protein": 2,
+    "vitamins": 1
+  },
+  "createfood:bun": {
+    "carbohydrates": 16,
+    "fat": 2,
+    "minerals": 3,
+    "protein": 4,
+    "vitamins": 2
+  },
+  "createfood:cheese_slice": {
+    "fat": 9,
+    "minerals": 4,
+    "protein": 6,
+    "vitamins": 1
+  },
+  "createfood:chocolate_cream_frosting_bottle": {
+    "carbohydrates": 13,
+    "fat": 8,
+    "vitamins": 1
+  },
+  "createfood:chorus_fruit_cream_frosting_bottle": {
+    "carbohydrates": 13,
+    "fat": 8,
+    "vitamins": 1
+  },
+  "createfood:condensed_milk_bottle": {
+    "carbohydrates": 15,
+    "fat": 4,
+    "minerals": 4,
+    "protein": 3,
+    "vitamins": 1
+  },
+  "createfood:cream_frosting_bottle": {
+    "carbohydrates": 13,
+    "fat": 8,
+    "vitamins": 1
+  },
+  "createfood:glow_berry_cream_frosting_bottle": {
+    "carbohydrates": 13,
+    "fat": 8,
+    "vitamins": 1
+  },
+  "createfood:heavy_cream_bottle": {
+    "carbohydrates": 1,
+    "fat": 17,
+    "minerals": 1,
+    "protein": 1,
+    "vitamins": 2
+  },
+  "createfood:marshmallow": {
+    "carbohydrates": 22,
+    "protein": 1
+  },
+  "createfood:melon_cream_frosting_bottle": {
+    "carbohydrates": 13,
+    "fat": 8,
+    "vitamins": 1
+  },
+  "createfood:pasta": {
+    "carbohydrates": 21,
+    "fat": 1,
+    "minerals": 2,
+    "protein": 5,
+    "vitamins": 1
+  },
+  "createfood:sliced_onion": {
+    "carbohydrates": 5,
+    "minerals": 3,
+    "protein": 1,
+    "vitamins": 4
+  },
+  "createfood:sliced_tomato": {
+    "carbohydrates": 1,
+    "minerals": 2,
+    "vitamins": 5
+  },
+  "createfood:ube_cream_frosting_bottle": {
+    "carbohydrates": 13,
+    "fat": 8,
+    "vitamins": 1
+  },
+  "crockpot:avaj": {
+    "minerals": 4,
+    "vitamins": 1
+  },
+  "crockpot:breakfast_skillet": {
+    "carbohydrates": 11,
+    "fat": 13,
+    "minerals": 8,
+    "protein": 13,
+    "vitamins": 4
+  },
+  "crockpot:jammy_preserves": {
+    "carbohydrates": 20,
+    "minerals": 2,
+    "vitamins": 2
+  },
+  "crockpot:surf_n_turf": {
+    "carbohydrates": 1,
+    "fat": 11,
+    "minerals": 10,
+    "protein": 23,
+    "vitamins": 2
+  },
+  "crockpot:veg_stinger": {
+    "carbohydrates": 5,
+    "minerals": 6,
+    "protein": 1,
+    "vitamins": 14
+  },
+  "croptopia:almond": {
+    "carbohydrates": 2,
+    "fat": 7,
+    "minerals": 2,
+    "protein": 3,
+    "vitamins": 1
+  },
+  "croptopia:apricot": {
+    "carbohydrates": 3,
+    "minerals": 1,
+    "protein": 1,
+    "vitamins": 4
+  },
+  "croptopia:artichoke": {
+    "carbohydrates": 3,
+    "minerals": 3,
+    "protein": 1,
+    "vitamins": 3
+  },
+  "croptopia:asparagus": {
+    "carbohydrates": 1,
+    "minerals": 2,
+    "protein": 1,
+    "vitamins": 5
+  },
+  "croptopia:avocado": {
+    "carbohydrates": 2,
+    "fat": 6,
+    "minerals": 2,
+    "protein": 1,
+    "vitamins": 4
+  },
+  "croptopia:banana": {
+    "carbohydrates": 6,
+    "minerals": 2,
+    "vitamins": 2
+  },
+  "croptopia:barley": {
+    "carbohydrates": 12,
+    "fat": 1,
+    "minerals": 3,
+    "protein": 3,
+    "vitamins": 1
+  },
+  "croptopia:bellpepper": {
+    "carbohydrates": 1,
+    "minerals": 1,
+    "vitamins": 9
+  },
+  "croptopia:blackberry": {
+    "carbohydrates": 2,
+    "minerals": 1,
+    "protein": 1,
+    "vitamins": 4
+  },
+  "croptopia:blueberry": {
+    "carbohydrates": 4,
+    "minerals": 1,
+    "vitamins": 4
+  },
+  "croptopia:broccoli": {
+    "carbohydrates": 2,
+    "minerals": 2,
+    "protein": 1,
+    "vitamins": 10
+  },
+  "croptopia:butter": {
+    "fat": 12,
+    "vitamins": 1
+  },
+  "croptopia:cabbage": {
+    "carbohydrates": 1,
+    "minerals": 2,
+    "vitamins": 6
+  },
+  "croptopia:cantaloupe": {
+    "carbohydrates": 2,
+    "minerals": 1,
+    "vitamins": 5
+  },
+  "croptopia:cauliflower": {
+    "carbohydrates": 1,
+    "minerals": 1,
+    "protein": 1,
+    "vitamins": 6
+  },
+  "croptopia:celery": {
+    "carbohydrates": 1,
+    "minerals": 1,
+    "vitamins": 2
+  },
+  "croptopia:cheese": {
+    "fat": 19,
+    "minerals": 9,
+    "protein": 12,
+    "vitamins": 2
+  },
+  "croptopia:cherry": {
+    "carbohydrates": 4,
+    "minerals": 1,
+    "vitamins": 2
+  },
+  "croptopia:chile_pepper": {
+    "carbohydrates": 1,
+    "minerals": 1,
+    "vitamins": 6
+  },
+  "croptopia:coconut": {
+    "carbohydrates": 2,
+    "fat": 10,
+    "minerals": 2,
+    "protein": 1
+  },
+  "croptopia:corn": {
+    "carbohydrates": 5,
+    "fat": 1,
+    "minerals": 1,
+    "protein": 1,
+    "vitamins": 2
+  },
+  "croptopia:cranberry": {
+    "carbohydrates": 3,
+    "minerals": 1,
+    "vitamins": 2
+  },
+  "croptopia:cucumber": {
+    "carbohydrates": 1,
+    "minerals": 1,
+    "vitamins": 1
+  },
+  "croptopia:currant": {
+    "carbohydrates": 4,
+    "minerals": 1,
+    "protein": 1,
+    "vitamins": 7
+  },
+  "croptopia:date": {
+    "carbohydrates": 12,
+    "minerals": 1,
+    "protein": 1,
+    "vitamins": 1
+  },
+  "croptopia:dragonfruit": {
+    "carbohydrates": 3,
+    "minerals": 1,
+    "vitamins": 2
+  },
+  "croptopia:eggplant": {
+    "carbohydrates": 1,
+    "minerals": 1,
+    "vitamins": 1
+  },
+  "croptopia:elderberry": {
+    "carbohydrates": 4,
+    "minerals": 1,
+    "vitamins": 5
+  },
+  "croptopia:fig": {
+    "carbohydrates": 5,
+    "minerals": 1,
+    "vitamins": 1
+  },
+  "croptopia:flour": {
+    "carbohydrates": 21,
+    "minerals": 2,
+    "protein": 4,
+    "vitamins": 1
+  },
+  "croptopia:garlic": {
+    "carbohydrates": 5,
+    "minerals": 2,
+    "protein": 2,
+    "vitamins": 2
+  },
+  "croptopia:grape": {
+    "carbohydrates": 4,
+    "minerals": 1,
+    "vitamins": 2
+  },
+  "croptopia:grapefruit": {
+    "carbohydrates": 2,
+    "minerals": 1,
+    "vitamins": 5
+  },
+  "croptopia:greenbean": {
+    "carbohydrates": 2,
+    "minerals": 1,
+    "protein": 1,
+    "vitamins": 4
+  },
+  "croptopia:greenonion": {
+    "carbohydrates": 2,
+    "minerals": 1,
+    "protein": 1,
+    "vitamins": 6
+  },
+  "croptopia:honeydew": {
+    "carbohydrates": 2,
+    "minerals": 1,
+    "vitamins": 3
+  },
+  "croptopia:kale": {
+    "carbohydrates": 2,
+    "minerals": 3,
+    "protein": 2,
+    "vitamins": 12
+  },
+  "croptopia:kiwi": {
+    "carbohydrates": 4,
+    "minerals": 1,
+    "vitamins": 9
+  },
+  "croptopia:kumquat": {
+    "carbohydrates": 4,
+    "minerals": 1,
+    "protein": 1,
+    "vitamins": 5
+  },
+  "croptopia:leek": {
+    "carbohydrates": 3,
+    "minerals": 2,
+    "protein": 1,
+    "vitamins": 4
+  },
+  "croptopia:lemon": {
+    "carbohydrates": 2,
+    "minerals": 1,
+    "vitamins": 6
+  },
+  "croptopia:lettuce": {
+    "carbohydrates": 1,
+    "minerals": 1,
+    "protein": 1,
+    "vitamins": 6
+  },
+  "croptopia:lime": {
+    "carbohydrates": 3,
+    "minerals": 1,
+    "vitamins": 4
+  },
+  "croptopia:mango": {
+    "carbohydrates": 4,
+    "minerals": 1,
+    "vitamins": 5
+  },
+  "croptopia:nectarine": {
+    "carbohydrates": 3,
+    "minerals": 1,
+    "vitamins": 2
+  },
+  "croptopia:oat": {
+    "carbohydrates": 11,
+    "fat": 2,
+    "minerals": 4,
+    "protein": 4,
+    "vitamins": 1
+  },
+  "croptopia:olive": {
+    "carbohydrates": 1,
+    "fat": 3,
+    "minerals": 1,
+    "vitamins": 1
+  },
+  "croptopia:olive_oil": {
+    "fat": 14
+  },
+  "croptopia:onion": {
+    "carbohydrates": 2,
+    "minerals": 1,
+    "vitamins": 2
+  },
+  "croptopia:orange": {
+    "carbohydrates": 3,
+    "minerals": 1,
+    "vitamins": 6
+  },
+  "croptopia:peach": {
+    "carbohydrates": 2,
+    "minerals": 1,
+    "vitamins": 2
+  },
+  "croptopia:pear": {
+    "carbohydrates": 4,
+    "minerals": 1,
+    "vitamins": 1
+  },
+  "croptopia:pecan": {
+    "carbohydrates": 1,
+    "fat": 10,
+    "minerals": 1,
+    "protein": 1,
+    "vitamins": 1
+  },
+  "croptopia:pepper": {
+    "carbohydrates": 18,
+    "fat": 2,
+    "minerals": 9,
+    "protein": 4,
+    "vitamins": 1
+  },
+  "croptopia:persimmon": {
+    "carbohydrates": 5,
+    "minerals": 1,
+    "vitamins": 4
+  },
+  "croptopia:pineapple": {
+    "carbohydrates": 3,
+    "minerals": 1,
+    "vitamins": 5
+  },
+  "croptopia:plum": {
+    "carbohydrates": 3,
+    "minerals": 1,
+    "vitamins": 2
+  },
+  "croptopia:radish": {
+    "carbohydrates": 1,
+    "minerals": 1,
+    "vitamins": 2
+  },
+  "croptopia:raspberry": {
+    "carbohydrates": 3,
+    "minerals": 1,
+    "vitamins": 4
+  },
+  "croptopia:rhubarb": {
+    "carbohydrates": 1,
+    "minerals": 2,
+    "vitamins": 2
+  },
+  "croptopia:rice": {
+    "carbohydrates": 13,
+    "minerals": 2,
+    "protein": 2,
+    "vitamins": 1
+  },
+  "croptopia:rutabaga": {
+    "carbohydrates": 2,
+    "minerals": 1,
+    "vitamins": 4
+  },
+  "croptopia:saguaro": {
+    "carbohydrates": 2,
+    "minerals": 1,
+    "vitamins": 2
+  },
+  "croptopia:salt": {
+    "minerals": 15
+  },
+  "croptopia:soybean": {
+    "carbohydrates": 5,
+    "fat": 6,
+    "minerals": 4,
+    "protein": 9,
+    "vitamins": 2
+  },
+  "croptopia:spinach": {
+    "carbohydrates": 1,
+    "minerals": 5,
+    "protein": 1,
+    "vitamins": 12
+  },
+  "croptopia:squash": {
+    "carbohydrates": 3,
+    "minerals": 2,
+    "vitamins": 7
+  },
+  "croptopia:starfruit": {
+    "carbohydrates": 2,
+    "minerals": 1,
+    "vitamins": 4
+  },
+  "croptopia:strawberry": {
+    "carbohydrates": 2,
+    "minerals": 1,
+    "vitamins": 7
+  },
+  "croptopia:sweetpotato": {
+    "carbohydrates": 5,
+    "minerals": 2,
+    "protein": 1,
+    "vitamins": 8
+  },
+  "croptopia:tomatillo": {
+    "carbohydrates": 1,
+    "minerals": 1,
+    "vitamins": 2
+  },
+  "croptopia:tomato": {
+    "carbohydrates": 1,
+    "minerals": 2,
+    "vitamins": 5
+  },
+  "croptopia:turnip": {
+    "carbohydrates": 2,
+    "minerals": 1,
+    "vitamins": 3
+  },
+  "croptopia:walnut": {
+    "carbohydrates": 1,
+    "fat": 9,
+    "minerals": 2,
+    "protein": 2,
+    "vitamins": 1
+  },
+  "croptopia:yam": {
+    "carbohydrates": 7,
+    "minerals": 3,
+    "protein": 1,
+    "vitamins": 3
+  },
+  "croptopia:zucchini": {
+    "carbohydrates": 1,
+    "minerals": 1,
+    "vitamins": 4
+  },
+  "dffeasts:oregano": {
+    "carbohydrates": 2,
+    "minerals": 8,
+    "protein": 1,
+    "vitamins": 8
+  },
+  "dragncrops:cilantro": {
+    "carbohydrates": 1,
+    "minerals": 5,
+    "protein": 1,
+    "vitamins": 9
+  },
+  "dragncrops:flour": {
+    "carbohydrates": 21,
+    "minerals": 2,
+    "protein": 4,
+    "vitamins": 1
+  },
+  "expandeddelight:cheese_wheel": {
+    "fat": 19,
+    "minerals": 9,
+    "protein": 12,
+    "vitamins": 2
+  },
+  "extradelight:butter": {
+    "fat": 12,
+    "vitamins": 1
+  },
+  "farmersdelight:bacon": {
+    "fat": 17,
+    "minerals": 2,
+    "protein": 5,
+    "vitamins": 1
+  },
+  "farmersdelight:beef_patty": {
+    "fat": 11,
+    "minerals": 8,
+    "protein": 15,
+    "vitamins": 3
+  },
+  "farmersdelight:cabbage": {
+    "carbohydrates": 3,
+    "minerals": 4,
+    "protein": 1,
+    "vitamins": 13
+  },
+  "farmersdelight:cabbage_leaf": {
+    "carbohydrates": 1,
+    "minerals": 2,
+    "vitamins": 6
+  },
+  "farmersdelight:chicken_cuts": {
+    "fat": 3,
+    "minerals": 3,
+    "protein": 8,
+    "vitamins": 1
+  },
+  "farmersdelight:cod_slice": {
+    "minerals": 4,
+    "protein": 6,
+    "vitamins": 2
+  },
+  "farmersdelight:cooked_bacon": {
+    "fat": 14,
+    "minerals": 2,
+    "protein": 10,
+    "vitamins": 1
+  },
+  "farmersdelight:cooked_chicken_cuts": {
+    "fat": 3,
+    "minerals": 3,
+    "protein": 11,
+    "vitamins": 2
+  },
+  "farmersdelight:cooked_cod_slice": {
+    "minerals": 4,
+    "protein": 7,
+    "vitamins": 2
+  },
+  "farmersdelight:cooked_mutton_chops": {
+    "fat": 9,
+    "minerals": 5,
+    "protein": 9,
+    "vitamins": 2
+  },
+  "farmersdelight:cooked_rice": {
+    "carbohydrates": 21,
+    "minerals": 4,
+    "protein": 3,
+    "vitamins": 2
+  },
+  "farmersdelight:cooked_salmon_slice": {
+    "fat": 5,
+    "minerals": 5,
+    "protein": 8,
+    "vitamins": 5
+  },
+  "farmersdelight:fried_egg": {
+    "fat": 7,
+    "minerals": 4,
+    "protein": 5,
+    "vitamins": 6
+  },
+  "farmersdelight:ham": {
+    "carbohydrates": 1,
+    "fat": 11,
+    "minerals": 11,
+    "protein": 17,
+    "vitamins": 8
+  },
+  "farmersdelight:milk_bottle": {
+    "carbohydrates": 1,
+    "fat": 2,
+    "minerals": 4,
+    "protein": 1,
+    "vitamins": 3
+  },
+  "farmersdelight:minced_beef": {
+    "fat": 7,
+    "minerals": 4,
+    "protein": 8,
+    "vitamins": 2
+  },
+  "farmersdelight:mutton_chops": {
+    "fat": 7,
+    "minerals": 4,
+    "protein": 7,
+    "vitamins": 1
+  },
+  "farmersdelight:onion": {
+    "carbohydrates": 5,
+    "minerals": 3,
+    "protein": 1,
+    "vitamins": 4
+  },
+  "farmersdelight:pumpkin_slice": {
+    "carbohydrates": 5,
+    "minerals": 5,
+    "protein": 1,
+    "vitamins": 21
+  },
+  "farmersdelight:raw_pasta": {
+    "carbohydrates": 15,
+    "fat": 1,
+    "minerals": 2,
+    "protein": 4,
+    "vitamins": 1
+  },
+  "farmersdelight:rice": {
+    "carbohydrates": 22,
+    "minerals": 3,
+    "protein": 3,
+    "vitamins": 1
+  },
+  "farmersdelight:salmon_slice": {
+    "fat": 5,
+    "minerals": 4,
+    "protein": 6,
+    "vitamins": 5
+  },
+  "farmersdelight:smoked_ham": {
+    "carbohydrates": 1,
+    "fat": 13,
+    "minerals": 14,
+    "protein": 25,
+    "vitamins": 10
+  },
+  "farmersdelight:tomato": {
+    "carbohydrates": 1,
+    "minerals": 2,
+    "vitamins": 5
+  },
+  "farmersdelight:tomato_sauce": {
+    "carbohydrates": 3,
+    "minerals": 4,
+    "protein": 1,
+    "vitamins": 8
+  },
+  "farmersdelight:wheat_dough": {
+    "carbohydrates": 14,
+    "fat": 1,
+    "minerals": 2,
+    "protein": 4,
+    "vitamins": 1
+  },
+  "farmersrespite:coffee_beans": {
+    "carbohydrates": 8,
+    "fat": 6,
+    "minerals": 9,
+    "protein": 5,
+    "vitamins": 1
+  },
+  "fruitsdelight:lemon_slice": {
+    "carbohydrates": 5,
+    "minerals": 2,
+    "protein": 1,
+    "vitamins": 19
+  },
+  "herbsandharvest:cabbage": {
+    "carbohydrates": 3,
+    "minerals": 4,
+    "protein": 1,
+    "vitamins": 13
+  },
+  "herbsandharvest:corn": {
+    "carbohydrates": 5,
+    "fat": 1,
+    "minerals": 1,
+    "protein": 1,
+    "vitamins": 2
+  },
+  "herbsandharvest:onion": {
+    "carbohydrates": 5,
+    "minerals": 3,
+    "protein": 1,
+    "vitamins": 4
+  },
+  "herbsandharvest:rice_item": {
+    "carbohydrates": 22,
+    "minerals": 3,
+    "protein": 3,
+    "vitamins": 1
+  },
+  "herbsandharvest:tomato": {
+    "carbohydrates": 1,
+    "minerals": 2,
+    "vitamins": 5
+  },
+  "kaleidoscope_cookery:sweet_and_sour_ender_pearls": {
+    "carbohydrates": 21,
+    "fat": 2,
+    "minerals": 8,
+    "protein": 4,
+    "vitamins": 3
+  },
+  "kaleidoscope_nether:soul_pepper": {
+    "carbohydrates": 2,
+    "minerals": 2,
+    "protein": 1,
+    "vitamins": 11
+  },
+  "meadow:cheese_slice": {
+    "fat": 9,
+    "minerals": 4,
+    "protein": 6,
+    "vitamins": 1
+  },
+  "meadow:piece_of_cheese": {
+    "fat": 19,
+    "minerals": 9,
+    "protein": 12,
+    "vitamins": 2
+  },
+  "minecraft:brown_mushroom": {
+    "carbohydrates": 1,
+    "minerals": 4,
+    "protein": 1,
+    "vitamins": 5
+  },
+  "minecraft:cocoa_beans": {
+    "carbohydrates": 16,
+    "fat": 7,
+    "minerals": 10,
+    "protein": 8,
+    "vitamins": 1
+  },
+  "minecraft:egg": {
+    "fat": 5,
+    "minerals": 4,
+    "protein": 5,
+    "vitamins": 6
+  },
+  "minecraft:kelp": {
+    "carbohydrates": 3,
+    "minerals": 12,
+    "protein": 1,
+    "vitamins": 4
+  },
+  "minecraft:milk_bucket": {
+    "carbohydrates": 1,
+    "fat": 2,
+    "minerals": 4,
+    "protein": 1,
+    "vitamins": 3
+  },
+  "minecraft:potato_peels": {
+    "carbohydrates": 5,
+    "minerals": 6,
+    "protein": 1,
+    "vitamins": 3
+  },
+  "minecraft:pumpkin": {
+    "carbohydrates": 2,
+    "minerals": 2,
+    "vitamins": 8
+  },
+  "minecraft:red_mushroom": {
+    "carbohydrates": 1,
+    "minerals": 4,
+    "protein": 1,
+    "vitamins": 5
+  },
+  "minecraft:sugar": {
+    "carbohydrates": 28
+  },
+  "minecraft:wheat": {
+    "carbohydrates": 20,
+    "fat": 1,
+    "minerals": 4,
+    "protein": 5,
+    "vitamins": 2
+  },
+  "mynethersdelight:bread_loaf": {
+    "carbohydrates": 13,
+    "fat": 2,
+    "minerals": 2,
+    "protein": 4,
+    "vitamins": 1
+  },
+  "mystias_izakaya:dou_fu": {
+    "carbohydrates": 1,
+    "fat": 2,
+    "minerals": 7,
+    "protein": 3,
+    "vitamins": 1
+  },
+  "mystias_izakaya:mian_fen": {
+    "carbohydrates": 21,
+    "minerals": 2,
+    "protein": 4,
+    "vitamins": 1
+  },
+  "netherdepthsupgrade:soulsucker": {
+    "fat": 3,
+    "minerals": 4,
+    "protein": 8,
+    "vitamins": 1
+  },
+  "pamhc2crops:onionitem": {
+    "carbohydrates": 5,
+    "minerals": 3,
+    "protein": 1,
+    "vitamins": 4
+  },
+  "pamhc2crops:spiceleafitem": {
+    "carbohydrates": 2,
+    "minerals": 8,
+    "protein": 1,
+    "vitamins": 8
+  },
+  "pamhc2foodcore:batteritem": {
+    "carbohydrates": 7,
+    "fat": 1,
+    "minerals": 2,
+    "protein": 2,
+    "vitamins": 2
+  },
+  "pamhc2foodcore:caramelitem": {
+    "carbohydrates": 21,
+    "fat": 3,
+    "minerals": 1
+  },
+  "pamhc2foodcore:chocolatebaritem": {
+    "carbohydrates": 17,
+    "fat": 14,
+    "minerals": 4,
+    "protein": 2
+  },
+  "pamhc2foodcore:flouritem": {
+    "carbohydrates": 21,
+    "minerals": 2,
+    "protein": 4,
+    "vitamins": 1
+  },
+  "pamhc2foodcore:pastaitem": {
+    "carbohydrates": 21,
+    "fat": 1,
+    "minerals": 2,
+    "protein": 5,
+    "vitamins": 1
+  },
+  "pamhc2foodcore:saltitem": {
+    "minerals": 15
+  },
+  "pamhc2foodcore:stockitem": {
+    "minerals": 2,
+    "protein": 1,
+    "vitamins": 1
+  },
+  "pamhc2foodcore:sunflowerseedsitem": {
+    "carbohydrates": 2,
+    "fat": 7,
+    "minerals": 2,
+    "protein": 3,
+    "vitamins": 2
+  },
+  "pamhc2foodcore:toastitem": {
+    "carbohydrates": 16,
+    "fat": 2,
+    "minerals": 4,
+    "protein": 4,
+    "vitamins": 2
+  },
+  "pamhc2foodcore:yogurtitem": {
+    "carbohydrates": 1,
+    "fat": 2,
+    "minerals": 4,
+    "protein": 1,
+    "vitamins": 2
+  },
+  "pamhc2foodextended:almondbutteritem": {
+    "carbohydrates": 5,
+    "fat": 27,
+    "minerals": 7,
+    "protein": 8,
+    "vitamins": 4
+  },
+  "pamhc2foodextended:groundcinnamonitem": {
+    "carbohydrates": 22,
+    "fat": 1,
+    "minerals": 6,
+    "protein": 2,
+    "vitamins": 1
+  },
+  "pamhc2foodextended:sesameoilitem": {
+    "fat": 14
+  },
+  "pamhc2foodextended:silkentofuitem": {
+    "carbohydrates": 1,
+    "fat": 1,
+    "minerals": 3,
+    "protein": 2,
+    "vitamins": 1
+  },
+  "pamhc2trees:lemonitem": {
+    "carbohydrates": 5,
+    "minerals": 1,
+    "protein": 1,
+    "vitamins": 13
+  },
+  "pokefood:lettuce": {
+    "carbohydrates": 1,
+    "minerals": 2,
+    "protein": 1,
+    "vitamins": 7
+  },
+  "productivefarming:garlic": {
+    "carbohydrates": 5,
+    "minerals": 2,
+    "protein": 2,
+    "vitamins": 2
+  },
+  "simplefarming:lettuce": {
+    "carbohydrates": 1,
+    "minerals": 4,
+    "protein": 1,
+    "vitamins": 13
+  },
+  "twilightforest:firefly": {
+    "fat": 3,
+    "minerals": 4,
+    "protein": 8,
+    "vitamins": 1
+  },
+  "vanilladelight:butter": {
+    "fat": 12,
+    "vitamins": 1
+  },
+  "veggiesdelight:bellpepper": {
+    "carbohydrates": 1,
+    "minerals": 1,
+    "vitamins": 9
+  },
+  "veggiesdelight:garlic": {
+    "carbohydrates": 5,
+    "minerals": 2,
+    "protein": 2,
+    "vitamins": 2
+  },
+  "veggiesdelight:garlic_clove": {
+    "carbohydrates": 2,
+    "minerals": 1,
+    "protein": 1,
+    "vitamins": 1
+  },
+  "vintagedelight:cheese_slice": {
+    "fat": 9,
+    "minerals": 4,
+    "protein": 6,
+    "vitamins": 1
+  },
+  "vintagedelight:salt_dust": {
+    "minerals": 15
+  },
+  "youkaishomecoming:butter": {
+    "fat": 12,
+    "vitamins": 1
+  }
+}

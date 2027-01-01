@@ -1,0 +1,13 @@
+id = "helditemtooltips"
+name = "Held Item Tooltips"
+version = "26.3.0-horizon.2"
+authors = ["Fuzss (original)", "ItsTheLemon (Horizon port)"]
+license = "MPL-2.0"
+api = "0.2"
+side = "client"
+capabilities = ["registries"]
+namespaces = ["helditemtooltips_config"]
+ported_from = { id = "helditemtooltips", version = "v26.3.0-mc26.3.x", license = "MPL-2.0", url = "https://github.com/Fuzss/held-item-tooltips" }
+description = "Shows enchantments, potion effects and other tooltip lines above the hotbar when you switch items. Unofficial Horizon port of Held Item Tooltips by Fuzss, https://github.com/Fuzss/held-item-tooltips."
+credits = "Original mod: Held Item Tooltips by Fuzss, https://modrinth.com/mod/held-item-tooltips"
+homepage = "https://github.com/ItsTheLemon/horizon-held-item-tooltips"

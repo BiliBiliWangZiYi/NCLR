@@ -1,0 +1,37 @@
+{
+  "values": [
+    "minecraft:dark_forest",
+    "minecraft:swamp",
+    "minecraft:mangrove_swamp",
+    "minecraft:pale_garden",
+    "minecraft:deep_dark",
+    {
+      "id": "regions_unexplored:bayou",
+      "required": false
+    },
+    {
+      "id": "regions_unexplored:fen",
+      "required": false
+    },
+    {
+      "id": "regions_unexplored:fungal_fen",
+      "required": false
+    },
+    {
+      "id": "regions_unexplored:marsh",
+      "required": false
+    },
+    {
+      "id": "regions_unexplored:old_growth_bayou",
+      "required": false
+    },
+    {
+      "id": "sanrio:keroppi_ponds",
+      "required": false
+    },
+    {
+      "id": "sanrio:kuromi_moonwood",
+      "required": false
+    }
+  ]
+}

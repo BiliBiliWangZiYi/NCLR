@@ -1,0 +1,14 @@
+license = "MPL-2.0"
+# universalbonemeal: Universal Bone Meal 8.0.1 (Fuzs, MPL-2.0) with Homestead's config (all on):
+# bone meal grows cactus, sugar cane, vines, nether wart, fruit stems, lily pads, dead bushes,
+# small flowers, corals, chorus, mycelium, dirt, podzol and spore blossoms (runtime.rs). The old
+# bundle's targets were the `native_*_bonemeal` dispatchers, which aren't replaceable now; the
+# mixins sit one level up, on GameLevel's LevelAccess methods that call them.
+id = "universalbonemeal"
+name = "universalbonemeal"
+version = "0.4.1"
+description = ""
+authors = []
+api = "0.2"
+side = "both"
+capabilities = ["registries"]

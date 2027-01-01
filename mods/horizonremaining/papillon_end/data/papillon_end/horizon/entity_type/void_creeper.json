@@ -1,0 +1,18 @@
+{
+  "template": "minecraft:endermite",
+  "width": 1.04,
+  "height": 0.78,
+  "attributes": {
+    "minecraft:max_health": 28.0,
+    "minecraft:attack_damage": 5.0,
+    "minecraft:movement_speed": 0.27,
+    "minecraft:armor": 2.0
+  },
+  "allowed_in_peaceful": false,
+  "sounds": {
+    "ambient": "minecraft:entity.silverfish.ambient",
+    "hurt": "minecraft:entity.endermite.hurt",
+    "death": "minecraft:entity.endermite.death",
+    "step": "minecraft:entity.silverfish.step"
+  }
+}

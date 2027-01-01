@@ -1,0 +1,13 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    "minecraft:green_dye",
+    "merrymaking:icing",
+    "merrymaking:cookie_dough"
+  ],
+  "result": {
+    "count": 8,
+    "id": "merrymaking:tree_christmas_cookie"
+  }
+}

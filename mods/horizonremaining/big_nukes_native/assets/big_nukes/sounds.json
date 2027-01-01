@@ -1,0 +1,81 @@
+{
+  "ear.ringing": {
+    "subtitle": "subtitles.big_nukes.ear_ringing",
+    "sounds": [
+      {
+        "name": "big_nukes:ear_ringing",
+        "stream": false
+      }
+    ]
+  },
+  "blast.near": {
+    "subtitle": "subtitles.big_nukes.blast",
+    "sounds": [
+      {
+        "name": "big_nukes:blast_near",
+        "attenuation_distance": 64,
+        "stream": false
+      }
+    ]
+  },
+  "blast.far": {
+    "subtitle": "subtitles.big_nukes.blast",
+    "sounds": [
+      {
+        "name": "big_nukes:blast_far",
+        "attenuation_distance": 512,
+        "stream": false
+      }
+    ]
+  },
+  "wave.roar": {
+    "subtitle": "subtitles.big_nukes.wave",
+    "sounds": [
+      {
+        "name": "big_nukes:wave_roar",
+        "attenuation_distance": 32,
+        "stream": false
+      }
+    ]
+  },
+  "geiger.click": {
+    "subtitle": "subtitles.big_nukes.geiger_click",
+    "sounds": [
+      {
+        "name": "big_nukes:geiger_click",
+        "attenuation_distance": 8,
+        "stream": false
+      }
+    ]
+  },
+  "missile_launch": {
+    "subtitle": "subtitles.big_nukes.missile_launch",
+    "sounds": [
+      {
+        "name": "big_nukes:missile_launch",
+        "attenuation_distance": 16,
+        "stream": false
+      }
+    ]
+  },
+  "bomber_flyby": {
+    "subtitle": "subtitles.big_nukes.bomber_flyby",
+    "sounds": [
+      {
+        "name": "big_nukes:bomber_flyby",
+        "attenuation_distance": 16,
+        "stream": false
+      }
+    ]
+  },
+  "siren.wail": {
+    "subtitle": "subtitles.big_nukes.siren",
+    "sounds": [
+      {
+        "name": "big_nukes:siren_wail",
+        "attenuation_distance": 96,
+        "stream": false
+      }
+    ]
+  }
+}

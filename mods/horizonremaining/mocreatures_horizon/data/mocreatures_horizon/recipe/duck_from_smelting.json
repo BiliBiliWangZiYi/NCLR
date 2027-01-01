@@ -1,0 +1,10 @@
+{
+  "type": "minecraft:smelting",
+  "category": "food",
+  "cookingtime": 200,
+  "experience": 0.35,
+  "ingredient": "mocreatures_horizon:raw_duck",
+  "result": {
+    "id": "mocreatures_horizon:cooked_duck"
+  }
+}

@@ -1,0 +1,6 @@
+{
+  "parent": "papillon_end:item/frost_bow",
+  "textures": {
+    "layer0": "papillon_end:item/frost_bow_pulling_2"
+  }
+}

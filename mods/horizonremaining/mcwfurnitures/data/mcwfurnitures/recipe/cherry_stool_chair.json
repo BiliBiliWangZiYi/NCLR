@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "group": "stool_chair",
+  "pattern": [
+    "A",
+    "A",
+    "B"
+  ],
+  "key": {
+    "A": "minecraft:cherry_log",
+    "B": "minecraft:cherry_fence"
+  },
+  "result": {
+    "count": 1,
+    "id": "mcwfurnitures:cherry_stool_chair"
+  }
+}

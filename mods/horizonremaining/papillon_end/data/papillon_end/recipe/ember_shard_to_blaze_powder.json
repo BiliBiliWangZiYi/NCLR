@@ -1,0 +1,12 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    "papillon_end:ember_shard",
+    "papillon_end:ember_shard"
+  ],
+  "result": {
+    "id": "minecraft:blaze_powder",
+    "count": 1
+  }
+}

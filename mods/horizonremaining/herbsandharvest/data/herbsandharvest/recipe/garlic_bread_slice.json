@@ -1,0 +1,11 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    "herbsandharvest:garlic_bread"
+  ],
+  "result": {
+    "id": "herbsandharvest:garlic_bread_slice",
+    "count": 8
+  }
+}

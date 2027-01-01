@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    "scguns:gunpowder_dust",
+    "scguns:gunpowder_dust",
+    "scguns:gunpowder_dust",
+    "scguns:gunpowder_dust",
+    "scguns:gunpowder_dust",
+    "scguns:gunpowder_dust"
+  ],
+  "result": {
+    "id": "minecraft:gunpowder",
+    "count": 1
+  }
+}

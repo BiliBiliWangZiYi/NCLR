@@ -1,0 +1,10 @@
+{
+  "type": "neoforge:add_spawns",
+  "biomes": "#mocreatures_horizon:big_cat_lion",
+  "spawners": {
+    "type": "mocreatures_horizon:lion_white",
+    "weight": 1,
+    "minCount": 1,
+    "maxCount": 1
+  }
+}

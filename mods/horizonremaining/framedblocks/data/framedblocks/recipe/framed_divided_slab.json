@@ -1,0 +1,14 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "building",
+  "key": {
+    "E": "framedblocks:framed_slab_edge"
+  },
+  "pattern": [
+    "EE"
+  ],
+  "result": {
+    "count": 1,
+    "id": "framedblocks:framed_divided_slab"
+  }
+}

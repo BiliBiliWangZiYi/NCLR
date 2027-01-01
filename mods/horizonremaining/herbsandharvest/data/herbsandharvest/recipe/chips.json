@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    "herbsandharvest:corn",
+    [
+      "herbsandharvest:barley",
+      "herbsandharvest:oats_item",
+      "herbsandharvest:rice_item",
+      "herbsandharvest:rye"
+    ],
+    "herbsandharvest:oil"
+  ],
+  "result": {
+    "id": "herbsandharvest:chips",
+    "count": 3
+  }
+}

@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "key": {
+    "A": "mekanism:ingot_osmium",
+    "I": "minecraft:iron_ingot",
+    "S": "minecraft:redstone"
+  },
+  "pattern": [
+    "II",
+    " A",
+    " S"
+  ],
+  "result": {
+    "count": 1,
+    "id": "mekanism:configurator"
+  }
+}

@@ -1,0 +1,386 @@
+{
+  "music.titre": {
+    "sounds": [
+      {
+        "name": "realistic_survival:music/titre",
+        "stream": true
+      }
+    ]
+  },
+  "music.mort": {
+    "sounds": [
+      {
+        "name": "realistic_survival:music/mort-a",
+        "stream": true
+      },
+      {
+        "name": "realistic_survival:music/mort-b",
+        "stream": true
+      }
+    ]
+  },
+  "music.hypothermie": {
+    "sounds": [
+      {
+        "name": "realistic_survival:music/hypothermie",
+        "stream": true
+      }
+    ]
+  },
+  "music.hyperthermie": {
+    "sounds": [
+      {
+        "name": "realistic_survival:music/hyperthermie",
+        "stream": true
+      }
+    ]
+  },
+  "music.combat": {
+    "sounds": [
+      {
+        "name": "realistic_survival:music/combat-a",
+        "stream": true
+      },
+      {
+        "name": "realistic_survival:music/combat-b",
+        "stream": true
+      }
+    ]
+  },
+  "music.apres_combat": {
+    "sounds": [
+      {
+        "name": "realistic_survival:music/apres-combat",
+        "stream": true
+      }
+    ]
+  },
+  "music.blizzard": {
+    "sounds": [
+      {
+        "name": "realistic_survival:music/blizzard",
+        "stream": true
+      }
+    ]
+  },
+  "music.grand_froid": {
+    "sounds": [
+      {
+        "name": "realistic_survival:music/grand-froid-a",
+        "stream": true
+      },
+      {
+        "name": "realistic_survival:music/grand-froid-b",
+        "stream": true
+      }
+    ]
+  },
+  "music.pays_chauds": {
+    "sounds": [
+      {
+        "name": "realistic_survival:music/pays-chauds-a",
+        "stream": true
+      },
+      {
+        "name": "realistic_survival:music/pays-chauds-b",
+        "stream": true
+      }
+    ]
+  },
+  "music.jardinage": {
+    "sounds": [
+      {
+        "name": "realistic_survival:music/jardinage-flow-1-houe-lente",
+        "stream": true
+      },
+      {
+        "name": "realistic_survival:music/jardinage-flow-2-bourdon",
+        "stream": true
+      },
+      {
+        "name": "realistic_survival:music/jardinage-flow-3-voix-seule",
+        "stream": true
+      },
+      {
+        "name": "realistic_survival:music/jardinage-flow-4-equipe",
+        "stream": true
+      }
+    ]
+  },
+  "music.bucheronnage": {
+    "sounds": [
+      {
+        "name": "realistic_survival:music/bucheronnage",
+        "stream": true
+      }
+    ]
+  },
+  "music.veillee_au_feu": {
+    "sounds": [
+      {
+        "name": "realistic_survival:music/veillee-au-feu",
+        "stream": true
+      }
+    ]
+  },
+  "music.grotte": {
+    "sounds": [
+      {
+        "name": "realistic_survival:music/grotte",
+        "stream": true
+      },
+      {
+        "name": "realistic_survival:music/grotte-longue-a",
+        "stream": true
+      },
+      {
+        "name": "realistic_survival:music/grotte-longue-b",
+        "stream": true
+      }
+    ]
+  },
+  "music.aube": {
+    "sounds": [
+      {
+        "name": "realistic_survival:music/aube",
+        "stream": true
+      }
+    ]
+  },
+  "music.crepuscule": {
+    "sounds": [
+      {
+        "name": "realistic_survival:music/crepuscule",
+        "stream": true
+      }
+    ]
+  },
+  "music.nuit_dehors": {
+    "sounds": [
+      {
+        "name": "realistic_survival:music/nuit-dehors",
+        "stream": true
+      }
+    ]
+  },
+  "music.balade": {
+    "sounds": [
+      {
+        "name": "realistic_survival:music/balade-a",
+        "stream": true
+      },
+      {
+        "name": "realistic_survival:music/balade-b",
+        "stream": true
+      }
+    ]
+  },
+  "music.piste.mort_a": {
+    "sounds": [
+      {
+        "name": "realistic_survival:music/mort-a",
+        "stream": true
+      }
+    ]
+  },
+  "music.piste.mort_b": {
+    "sounds": [
+      {
+        "name": "realistic_survival:music/mort-b",
+        "stream": true
+      }
+    ]
+  },
+  "music.piste.hypothermie": {
+    "sounds": [
+      {
+        "name": "realistic_survival:music/hypothermie",
+        "stream": true
+      }
+    ]
+  },
+  "music.piste.hyperthermie": {
+    "sounds": [
+      {
+        "name": "realistic_survival:music/hyperthermie",
+        "stream": true
+      }
+    ]
+  },
+  "music.piste.combat_a": {
+    "sounds": [
+      {
+        "name": "realistic_survival:music/combat-a",
+        "stream": true
+      }
+    ]
+  },
+  "music.piste.combat_b": {
+    "sounds": [
+      {
+        "name": "realistic_survival:music/combat-b",
+        "stream": true
+      }
+    ]
+  },
+  "music.piste.apres_combat": {
+    "sounds": [
+      {
+        "name": "realistic_survival:music/apres-combat",
+        "stream": true
+      }
+    ]
+  },
+  "music.piste.blizzard": {
+    "sounds": [
+      {
+        "name": "realistic_survival:music/blizzard",
+        "stream": true
+      }
+    ]
+  },
+  "music.piste.grand_froid_a": {
+    "sounds": [
+      {
+        "name": "realistic_survival:music/grand-froid-a",
+        "stream": true
+      }
+    ]
+  },
+  "music.piste.grand_froid_b": {
+    "sounds": [
+      {
+        "name": "realistic_survival:music/grand-froid-b",
+        "stream": true
+      }
+    ]
+  },
+  "music.piste.pays_chauds_a": {
+    "sounds": [
+      {
+        "name": "realistic_survival:music/pays-chauds-a",
+        "stream": true
+      }
+    ]
+  },
+  "music.piste.pays_chauds_b": {
+    "sounds": [
+      {
+        "name": "realistic_survival:music/pays-chauds-b",
+        "stream": true
+      }
+    ]
+  },
+  "music.piste.jardinage_flow_1_houe_lente": {
+    "sounds": [
+      {
+        "name": "realistic_survival:music/jardinage-flow-1-houe-lente",
+        "stream": true
+      }
+    ]
+  },
+  "music.piste.jardinage_flow_2_bourdon": {
+    "sounds": [
+      {
+        "name": "realistic_survival:music/jardinage-flow-2-bourdon",
+        "stream": true
+      }
+    ]
+  },
+  "music.piste.jardinage_flow_3_voix_seule": {
+    "sounds": [
+      {
+        "name": "realistic_survival:music/jardinage-flow-3-voix-seule",
+        "stream": true
+      }
+    ]
+  },
+  "music.piste.jardinage_flow_4_equipe": {
+    "sounds": [
+      {
+        "name": "realistic_survival:music/jardinage-flow-4-equipe",
+        "stream": true
+      }
+    ]
+  },
+  "music.piste.bucheronnage": {
+    "sounds": [
+      {
+        "name": "realistic_survival:music/bucheronnage",
+        "stream": true
+      }
+    ]
+  },
+  "music.piste.veillee_au_feu": {
+    "sounds": [
+      {
+        "name": "realistic_survival:music/veillee-au-feu",
+        "stream": true
+      }
+    ]
+  },
+  "music.piste.grotte": {
+    "sounds": [
+      {
+        "name": "realistic_survival:music/grotte",
+        "stream": true
+      }
+    ]
+  },
+  "music.piste.grotte_longue_a": {
+    "sounds": [
+      {
+        "name": "realistic_survival:music/grotte-longue-a",
+        "stream": true
+      }
+    ]
+  },
+  "music.piste.grotte_longue_b": {
+    "sounds": [
+      {
+        "name": "realistic_survival:music/grotte-longue-b",
+        "stream": true
+      }
+    ]
+  },
+  "music.piste.aube": {
+    "sounds": [
+      {
+        "name": "realistic_survival:music/aube",
+        "stream": true
+      }
+    ]
+  },
+  "music.piste.crepuscule": {
+    "sounds": [
+      {
+        "name": "realistic_survival:music/crepuscule",
+        "stream": true
+      }
+    ]
+  },
+  "music.piste.nuit_dehors": {
+    "sounds": [
+      {
+        "name": "realistic_survival:music/nuit-dehors",
+        "stream": true
+      }
+    ]
+  },
+  "music.piste.balade_a": {
+    "sounds": [
+      {
+        "name": "realistic_survival:music/balade-a",
+        "stream": true
+      }
+    ]
+  },
+  "music.piste.balade_b": {
+    "sounds": [
+      {
+        "name": "realistic_survival:music/balade-b",
+        "stream": true
+      }
+    ]
+  }
+}

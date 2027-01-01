@@ -1,0 +1,8 @@
+{
+  "variants": {
+    "": {
+      "model": "civilization:block/hide_mat",
+      "y": 0
+    }
+  }
+}

@@ -1,0 +1,13 @@
+{
+  "flowing_capes.name": "Flowing Capes",
+  "flowing_capes.setting.enabled": "Cloth capes",
+  "flowing_capes.setting.style": "Look",
+  "flowing_capes.setting.style.smooth": "Smooth",
+  "flowing_capes.setting.style.blocky": "Blocky",
+  "flowing_capes.setting.wind": "Wind",
+  "flowing_capes.setting.wind.off": "Off",
+  "flowing_capes.setting.wind.breeze": "Breeze",
+  "flowing_capes.setting.wind.storm": "Storm",
+  "flowing_capes.setting.gravity": "Weight (%)",
+  "flowing_capes.setting.movement": "Swing from movement (%)"
+}

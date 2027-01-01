@@ -1,0 +1,15 @@
+{
+  "template": "minecraft:white_candle",
+  "item": true,
+  "state_light": {
+    "properties": [
+      "candles",
+      "lit"
+    ],
+    "values": {
+      "3,true": 9,
+      "4,true": 12
+    },
+    "default": 8
+  }
+}

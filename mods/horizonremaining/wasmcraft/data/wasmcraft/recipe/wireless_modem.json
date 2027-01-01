@@ -1,0 +1,7 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "redstone",
+  "key": { "S": "minecraft:stone", "E": "minecraft:ender_pearl" },
+  "pattern": ["SSS", "SES", "SSS"],
+  "result": { "count": 1, "id": "wasmcraft:wireless_modem" }
+}

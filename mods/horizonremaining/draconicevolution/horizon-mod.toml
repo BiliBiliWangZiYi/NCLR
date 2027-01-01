@@ -1,0 +1,9 @@
+license = "MIT"
+id = "draconicevolution"
+name = "Draconic Evolution"
+version = "0.1.0-alpha.1"
+description = "Unofficial Horizon port of Draconic Evolution. Clean-room Rust rewrite with 100% original standalone clean-room assets matching ATM10 Aeronautics behavior."
+authors = ["brandon3055", "Dawnforger (Horizon port)"]
+api = "0.2"
+side = "both"
+capabilities = ["registries"]

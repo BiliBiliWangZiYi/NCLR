@@ -1,0 +1,36 @@
+{
+  "template": "minecraft:glass",
+  "properties": {
+    "hardness": 0.5,
+    "explosion_resistance": 0.5,
+    "sounds": "minecraft:iron_block",
+    "requires_tool": true
+  },
+  "item": true,
+  "state_properties": {
+    "facing": {
+      "type": "enum",
+      "values": [
+        "down",
+        "east",
+        "north",
+        "south",
+        "up",
+        "west"
+      ]
+    },
+    "stage": {
+      "type": "enum",
+      "values": [
+        "blue",
+        "green",
+        "yellow",
+        "red"
+      ]
+    }
+  },
+  "default_state": {
+    "facing": "up",
+    "stage": "blue"
+  }
+}

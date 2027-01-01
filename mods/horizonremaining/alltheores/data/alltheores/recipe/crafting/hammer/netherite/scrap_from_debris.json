@@ -1,0 +1,12 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    "#alltheores:ore_hammers",
+    "minecraft:ancient_debris"
+  ],
+  "result": {
+    "id": "minecraft:netherite_scrap",
+    "count": 2
+  }
+}

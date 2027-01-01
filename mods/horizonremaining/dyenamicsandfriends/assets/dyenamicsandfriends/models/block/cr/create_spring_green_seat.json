@@ -1,0 +1,42 @@
+{
+  "textures": {
+    "top": "dyenamicsandfriends:block/cr_wool_spring_green",
+    "side": "dyenamicsandfriends:block/cr_wood_spring_green",
+    "particle": "dyenamicsandfriends:block/cr_wool_spring_green"
+  },
+  "elements": [
+    {
+      "from": [
+        0,
+        0,
+        0
+      ],
+      "to": [
+        16,
+        8,
+        16
+      ],
+      "faces": {
+        "down": {
+          "texture": "#side",
+          "cullface": "down"
+        },
+        "up": {
+          "texture": "#top"
+        },
+        "north": {
+          "texture": "#side"
+        },
+        "south": {
+          "texture": "#side"
+        },
+        "west": {
+          "texture": "#side"
+        },
+        "east": {
+          "texture": "#side"
+        }
+      }
+    }
+  ]
+}

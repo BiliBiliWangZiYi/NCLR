@@ -1,0 +1,16 @@
+{
+  "result": {
+    "id": "mocreatures_horizon:elephant_chest"
+  },
+  "key": {
+    "#": "minecraft:chest",
+    "X": "#minecraft:wool",
+    "R": "mocreatures_horizon:hide"
+  },
+  "pattern": [
+    " X ",
+    "#R#",
+    " X "
+  ],
+  "type": "minecraft:crafting_shaped"
+}

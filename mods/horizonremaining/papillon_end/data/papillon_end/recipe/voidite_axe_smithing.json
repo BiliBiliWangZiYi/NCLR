@@ -1,0 +1,9 @@
+{
+  "type": "minecraft:smithing_transform",
+  "addition": "#papillon_end:voidite_tool_materials",
+  "base": "minecraft:netherite_axe",
+  "result": {
+    "id": "papillon_end:voidite_axe"
+  },
+  "template": "papillon_end:voidite_upgrade_smithing_template"
+}

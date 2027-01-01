@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "group": "chair",
+  "pattern": [
+    " A",
+    "BA",
+    "CC"
+  ],
+  "key": {
+    "A": "minecraft:mangrove_log",
+    "B": "minecraft:mangrove_slab",
+    "C": "minecraft:mangrove_fence"
+  },
+  "result": {
+    "count": 1,
+    "id": "mcwfurnitures:mangrove_chair"
+  }
+}

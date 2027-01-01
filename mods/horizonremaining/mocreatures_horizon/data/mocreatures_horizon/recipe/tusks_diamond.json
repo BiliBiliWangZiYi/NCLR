@@ -1,0 +1,15 @@
+{
+  "result": {
+    "id": "mocreatures_horizon:tusks_diamond"
+  },
+  "key": {
+    "#": "minecraft:lead",
+    "X": "minecraft:diamond"
+  },
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "X  ",
+    "X# ",
+    "XXX"
+  ]
+}

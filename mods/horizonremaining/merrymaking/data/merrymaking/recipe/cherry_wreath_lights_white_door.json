@@ -1,0 +1,12 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    "minecraft:cherry_door",
+    "merrymaking:christmas_wreath_white_lights"
+  ],
+  "result": {
+    "count": 1,
+    "id": "merrymaking:cherry_wreath_lights_white_door"
+  }
+}

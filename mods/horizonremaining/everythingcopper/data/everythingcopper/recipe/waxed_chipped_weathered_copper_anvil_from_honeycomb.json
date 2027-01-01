@@ -1,0 +1,12 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    "everythingcopper:chipped_weathered_copper_anvil",
+    "minecraft:honeycomb"
+  ],
+  "result": {
+    "id": "everythingcopper:waxed_chipped_weathered_copper_anvil",
+    "count": 1
+  }
+}

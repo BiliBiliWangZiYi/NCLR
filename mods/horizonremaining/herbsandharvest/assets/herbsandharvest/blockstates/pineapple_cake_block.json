@@ -1,0 +1,25 @@
+{
+  "variants": {
+    "bites=0": {
+      "model": "herbsandharvest:block/dessert/cake/pineapple/pineapple_8"
+    },
+    "bites=1": {
+      "model": "herbsandharvest:block/dessert/cake/pineapple/pineapple_7"
+    },
+    "bites=2": {
+      "model": "herbsandharvest:block/dessert/cake/pineapple/pineapple_6"
+    },
+    "bites=3": {
+      "model": "herbsandharvest:block/dessert/cake/pineapple/pineapple_5"
+    },
+    "bites=4": {
+      "model": "herbsandharvest:block/dessert/cake/pineapple/pineapple_4"
+    },
+    "bites=5": {
+      "model": "herbsandharvest:block/dessert/cake/pineapple/pineapple_3"
+    },
+    "bites=6": {
+      "model": "herbsandharvest:block/dessert/cake/pineapple/pineapple_2"
+    }
+  }
+}

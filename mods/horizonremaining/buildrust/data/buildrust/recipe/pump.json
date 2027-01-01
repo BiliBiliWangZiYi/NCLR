@@ -1,0 +1,15 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "T",
+    "W"
+  ],
+  "key": {
+    "T": "buildrust:tank",
+    "W": "buildrust:mining_well"
+  },
+  "result": {
+    "id": "buildrust:pump",
+    "count": 1
+  }
+}

@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "group": "coffee_table",
+  "pattern": [
+    "A",
+    "B"
+  ],
+  "key": {
+    "A": "minecraft:stripped_jungle_log",
+    "B": "minecraft:jungle_fence"
+  },
+  "result": {
+    "count": 1,
+    "id": "mcwfurnitures:stripped_jungle_coffee_table"
+  }
+}

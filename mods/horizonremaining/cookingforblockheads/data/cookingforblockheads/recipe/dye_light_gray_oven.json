@@ -1,0 +1,11 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "building",
+  "ingredients": [
+    "#cookingforblockheads:ovens",
+    "minecraft:light_gray_dye"
+  ],
+  "result": {
+    "id": "cookingforblockheads:light_gray_oven"
+  }
+}

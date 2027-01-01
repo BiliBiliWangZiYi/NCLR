@@ -1,0 +1,11 @@
+{
+  "type": "minecraft:smelting",
+  "category": "misc",
+  "cookingtime": 200,
+  "experience": 1.25,
+  "ingredient": "extrastorage:raw_neural_processor",
+  "result": {
+    "count": 1,
+    "id": "extrastorage:neural_processor"
+  }
+}

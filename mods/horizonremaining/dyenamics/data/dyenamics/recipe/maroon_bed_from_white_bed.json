@@ -1,0 +1,12 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "group": "dyed_bed",
+  "ingredients": [
+    "#minecraft:beds",
+    "dyenamics:maroon_dye"
+  ],
+  "result": {
+    "id": "dyenamics:maroon_bed",
+    "count": 1
+  }
+}

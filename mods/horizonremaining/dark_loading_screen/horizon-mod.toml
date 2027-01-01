@@ -1,0 +1,15 @@
+id = "dark_loading_screen"
+name = "Dark Loading Screen"
+version = "1.6.20-h4"
+authors = ["A5b84 (original)", "ItsTheLemon (Horizon port)"]
+license = "LGPL-3.0-or-later"
+# A native mod: Rust in src/, compiled by the launcher against the game build [native] pins, beside data/ and assets/.
+# Cloth Config's textures and language files (LGPL-3.0, src/cloth).
+namespaces = ["dark_loading_screen_cloth"]
+api = "0.2"
+side = "client"
+# registries: "May add blocks, items, mob effects and entity types to your worlds".
+capabilities = ["registries"]
+description = "Turns the loading screen dark and lets you pick its colors and fade times. Unofficial Horizon port of Dark Loading Screen by A5b84, https://github.com/A5b84/dark-loading-screen."
+credits = "Original mod: Dark Loading Screen by A5b84, https://modrinth.com/mod/dark-loading-screen"
+homepage = "https://github.com/ItsTheLemon/horizon-dark-loading-screen"

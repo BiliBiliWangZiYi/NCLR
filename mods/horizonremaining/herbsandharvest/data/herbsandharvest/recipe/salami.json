@@ -1,0 +1,14 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    "minecraft:beef",
+    "herbsandharvest:salt",
+    "herbsandharvest:ground_peppercorn",
+    "herbsandharvest:mustard_seeds"
+  ],
+  "result": {
+    "id": "herbsandharvest:salami",
+    "count": 1
+  }
+}

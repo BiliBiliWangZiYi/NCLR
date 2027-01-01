@@ -1,0 +1,15 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    "minecraft:warped_stairs",
+    "minecraft:warped_stairs",
+    "minecraft:warped_stairs",
+    "minecraft:warped_stairs",
+    "merrymaking:roof_tiles"
+  ],
+  "result": {
+    "count": 4,
+    "id": "merrymaking:roof_warped_stairs"
+  }
+}

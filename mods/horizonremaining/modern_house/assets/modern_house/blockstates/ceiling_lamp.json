@@ -1,0 +1,1 @@
+{"variants":{"linking=false,lit=false":{"model":"modern_house:block/lampada_teto"},"linking=false,lit=true":{"model":"modern_house:block/lampada_teto_acesa"},"linking=true,lit=false":{"model":"modern_house:block/lampada_teto_escolhida"},"linking=true,lit=true":{"model":"modern_house:block/lampada_teto_acesa_escolhida"}}}

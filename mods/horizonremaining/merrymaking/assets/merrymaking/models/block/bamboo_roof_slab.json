@@ -1,0 +1,8 @@
+{
+  "parent": "minecraft:block/slab",
+  "textures": {
+    "bottom": "merrymaking:block/mat_bamboo",
+    "top": "merrymaking:block/mat_bamboo",
+    "side": "merrymaking:block/mat_bamboo"
+  }
+}

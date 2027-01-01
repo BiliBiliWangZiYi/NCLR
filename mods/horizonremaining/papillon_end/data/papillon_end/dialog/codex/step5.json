@@ -1,0 +1,124 @@
+{
+  "type": "minecraft:multi_action",
+  "title": {
+    "translate": "codex.papillon_end.step5.title"
+  },
+  "body": [
+    {
+      "type": "minecraft:item",
+      "item": {
+        "id": "minecraft:filled_map"
+      },
+      "description": {
+        "contents": {
+          "text": "",
+          "extra": [
+            {
+              "translate": "codex.papillon_end.step5.0.title",
+              "color": "light_purple",
+              "bold": true
+            },
+            {
+              "text": "\n"
+            },
+            {
+              "translate": "codex.papillon_end.step5.0"
+            }
+          ]
+        },
+        "width": 280
+      },
+      "show_tooltip": true
+    },
+    {
+      "type": "minecraft:plain_message",
+      "contents": {
+        "text": "",
+        "extra": [
+          {
+            "translate": "codex.papillon_end.step5.1.title",
+            "color": "light_purple",
+            "bold": true
+          },
+          {
+            "text": "\n"
+          },
+          {
+            "translate": "codex.papillon_end.step5.1"
+          }
+        ]
+      },
+      "width": 280
+    },
+    {
+      "type": "minecraft:plain_message",
+      "contents": {
+        "text": "",
+        "extra": [
+          {
+            "translate": "codex.papillon_end.step5.2.title",
+            "color": "light_purple",
+            "bold": true
+          },
+          {
+            "text": "\n"
+          },
+          {
+            "translate": "codex.papillon_end.step5.2"
+          }
+        ]
+      },
+      "width": 280
+    },
+    {
+      "type": "minecraft:plain_message",
+      "contents": {
+        "text": "",
+        "extra": [
+          {
+            "translate": "codex.papillon_end.step5.3.title",
+            "color": "light_purple",
+            "bold": true
+          },
+          {
+            "text": "\n"
+          },
+          {
+            "translate": "codex.papillon_end.step5.3"
+          }
+        ]
+      },
+      "width": 280
+    }
+  ],
+  "pause": false,
+  "actions": [
+    {
+      "label": {
+        "translate": "codex.papillon_end.back"
+      },
+      "width": 100,
+      "action": {
+        "type": "minecraft:show_dialog",
+        "dialog": "papillon_end:codex"
+      }
+    },
+    {
+      "label": {
+        "translate": "codex.papillon_end.next"
+      },
+      "width": 100,
+      "action": {
+        "type": "minecraft:show_dialog",
+        "dialog": "papillon_end:codex/step6"
+      }
+    }
+  ],
+  "columns": 2,
+  "exit_action": {
+    "label": {
+      "translate": "codex.papillon_end.close"
+    },
+    "width": 100
+  }
+}

@@ -1,0 +1,36 @@
+{
+  "template": "minecraft:amethyst_shard",
+  "rarity": "uncommon",
+  "max_stack_size": 16,
+  "components": {
+    "minecraft:food": {
+      "nutrition": 8,
+      "saturation": 12.8,
+      "can_always_eat": true
+    },
+    "minecraft:consumable": {
+      "on_consume_effects": [
+        {
+          "type": "minecraft:apply_effects",
+          "effects": [
+            {
+              "id": "minecraft:absorption",
+              "duration": 2400,
+              "amplifier": 1,
+              "show_icon": true
+            },
+            {
+              "id": "minecraft:haste",
+              "duration": 2400,
+              "amplifier": 1,
+              "show_icon": true
+            }
+          ]
+        }
+      ],
+      "animation": "drink",
+      "sound": "minecraft:entity.generic.drink",
+      "has_consume_particles": false
+    }
+  }
+}

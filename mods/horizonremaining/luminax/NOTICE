@@ -1,0 +1,9 @@
+Luminax 0.1.0-alpha.1
+Upstream authors: Satherov, Dawnforger
+Upstream source: https://github.com/Dawnforger/atm10-aeronautics-horizon
+Upstream native package: https://github.com/horizon-rust/horizon-mods/releases/download/luminax-0.1.0-alpha.1/luminax-0.1.0-alpha.1.hmod
+Declared license in horizon-mod.toml: LGPL-3.0-only
+
+The SPDX license text is in LICENSE. The upstream native package did not include a
+separate license file, so the SPDX text and this attribution record are added for the
+WASM port distribution without changing the declared license.

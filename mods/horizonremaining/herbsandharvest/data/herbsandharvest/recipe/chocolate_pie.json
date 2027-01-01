@@ -1,0 +1,21 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    [
+      "herbsandharvest:barley",
+      "herbsandharvest:oats_item",
+      "herbsandharvest:rice_item",
+      "herbsandharvest:rye"
+    ],
+    "herbsandharvest:butter",
+    "herbsandharvest:cream_bucket",
+    "minecraft:cocoa_beans",
+    "minecraft:sugar",
+    "herbsandharvest:ground_cinnamon"
+  ],
+  "result": {
+    "id": "herbsandharvest:chocolate_pie",
+    "count": 1
+  }
+}

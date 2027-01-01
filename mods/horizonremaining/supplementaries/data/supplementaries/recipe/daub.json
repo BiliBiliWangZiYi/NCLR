@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    " C ",
+    "CWC",
+    " C "
+  ],
+  "key": {
+    "C": "minecraft:clay_ball",
+    "W": "minecraft:wheat"
+  },
+  "result": {
+    "id": "supplementaries:daub",
+    "count": 4
+  }
+}

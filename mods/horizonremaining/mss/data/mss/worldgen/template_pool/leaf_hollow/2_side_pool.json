@@ -1,0 +1,20 @@
+{
+  "elements": [
+    {
+      "element": {
+        "element_type": "minecraft:single_pool_element",
+        "location": "mss:1_21_5/leaf_hollow_side_2",
+        "locations": {
+          "1.21-1.21.3": "mss:1_21_0/leaf_hollow_side_2",
+          "1.21.4": "mss:1_21_4/leaf_hollow_side_2",
+          "1.21.5-26.3": "mss:1_21_5/leaf_hollow_side_2"
+        },
+        "processors": "mss:spawners/leaf_hollow",
+        "projection": "rigid"
+      },
+      "weight": 1
+    }
+  ],
+  "fallback": "minecraft:empty",
+  "name": "2_side_pool"
+}

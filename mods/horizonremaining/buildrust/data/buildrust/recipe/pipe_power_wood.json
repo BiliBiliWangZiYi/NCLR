@@ -1,0 +1,11 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "ingredients": [
+    "minecraft:redstone",
+    "buildrust:pipe_items_wood"
+  ],
+  "result": {
+    "id": "buildrust:pipe_power_wood",
+    "count": 1
+  }
+}

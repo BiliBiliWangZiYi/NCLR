@@ -1,0 +1,11 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "ingredients": [
+    "supplementaries:globe",
+    "supplementaries:antique_ink"
+  ],
+  "result": {
+    "id": "supplementaries:globe_sepia",
+    "count": 1
+  }
+}

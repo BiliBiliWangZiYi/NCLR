@@ -1,0 +1,13 @@
+{
+  "template": "minecraft:enderman",
+  "width": 0.6,
+  "height": 2.9,
+  "attributes": {
+    "minecraft:max_health": 40.0,
+    "minecraft:attack_damage": 7.0,
+    "minecraft:armor": 4.0,
+    "minecraft:movement_speed": 0.26,
+    "minecraft:knockback_resistance": 0.5
+  },
+  "allowed_in_peaceful": false
+}

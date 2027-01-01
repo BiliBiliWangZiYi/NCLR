@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "building",
+  "pattern": [
+    "FFF",
+    "FDF",
+    "FFF"
+  ],
+  "key": {
+    "D": "minecraft:pink_dye",
+    "F": "cookingforblockheads:white_kitchen_floor"
+  },
+  "result": {
+    "id": "cookingforblockheads:pink_kitchen_floor",
+    "count": 8
+  }
+}

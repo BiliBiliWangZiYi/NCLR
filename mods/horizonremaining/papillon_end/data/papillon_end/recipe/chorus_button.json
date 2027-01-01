@@ -1,0 +1,11 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "redstone",
+  "group": "wooden_button",
+  "ingredients": [
+    "papillon_end:chorus_planks"
+  ],
+  "result": {
+    "id": "papillon_end:chorus_button"
+  }
+}

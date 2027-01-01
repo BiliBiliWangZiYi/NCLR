@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "redstone",
+  "key": {
+    "P": "oxidized_pressure_plates:obsidian_pressure_plate",
+    "W": "#minecraft:wool"
+  },
+  "pattern": [
+    "P",
+    "W"
+  ],
+  "result": {
+    "count": 1,
+    "id": "oxidized_pressure_plates:silent_obsidian_pressure_plate"
+  }
+}

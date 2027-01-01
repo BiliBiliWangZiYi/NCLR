@@ -1,0 +1,24 @@
+[package]
+name = "port-chatnotify"
+version = "0.1.0"
+edition = "2024"
+
+[dependencies]
+cloth = { package = "chatnotify_cloth", path = "src/cloth" }
+serde = { version = "1", features = ["derive"] }
+serde_json = { version = "1", features = ["preserve_order"] }
+# Java's triggers use lookarounds and user-written patterns.
+fancy-regex = "0.14"
+horizon-mod-api = { path = "../../../crates/horizon-mod-api" }
+
+[package.metadata.horizon]
+sdk = "0342a42bd8279d6d5ba4b06ef6f3271b797f5667"
+id = "chatnotify"
+name = "ChatNotify"
+version = "3.104.2-horizon.1"
+description = "Sounds, highlighting and actions when chat mentions your name or a custom trigger. Port of TerminalMC's ChatNotify."
+authors = ["TerminalMC (original)", "Horizon port"]
+license = "Apache-2.0"
+api = "0.2"
+side = "client"
+ported_from = { id = "chatnotify", version = "3.104.2", license = "Apache-2.0", url = "https://github.com/TerminalMC/ChatNotify" }

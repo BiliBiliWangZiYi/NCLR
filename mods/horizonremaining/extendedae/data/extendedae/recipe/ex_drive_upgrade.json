@@ -1,0 +1,12 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    "extendedae:ex_drive",
+    "#c:ingots"
+  ],
+  "result": {
+    "count": 1,
+    "id": "extendedae:drive_upgrade"
+  }
+}

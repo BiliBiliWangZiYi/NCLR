@@ -1,0 +1,19 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    "herbsandharvest:empty_pot",
+    "herbsandharvest:corn",
+    "minecraft:potato",
+    "herbsandharvest:onion",
+    "herbsandharvest:celery",
+    "herbsandharvest:cream_bucket",
+    "herbsandharvest:butter",
+    "herbsandharvest:chopped_thyme",
+    "herbsandharvest:ground_peppercorn"
+  ],
+  "result": {
+    "id": "herbsandharvest:corn_chowder_pot",
+    "count": 1
+  }
+}

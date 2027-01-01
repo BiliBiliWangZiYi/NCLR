@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "key": {
+    "R": "minecraft:red_carpet",
+    "W": "minecraft:white_carpet"
+  },
+  "pattern": [
+    " WW",
+    " RR",
+    "RRR"
+  ],
+  "result": {
+    "count": 1,
+    "id": "merrymaking:stocking"
+  }
+}

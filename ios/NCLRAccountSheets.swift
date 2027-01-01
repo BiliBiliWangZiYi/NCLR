@@ -517,7 +517,7 @@ private struct AccountSheetContent: View {
                     }
             case .offline:
                 appearanceForm
-                    .alert("离线账户仅供玩家游玩单人游戏。", isPresented: $confirmingOfflineCreation) {
+                    .alert("离线账户可用于单人游戏和允许离线账号的联机房间。联机仍需登录 NCLR 社区。", isPresented: $confirmingOfflineCreation) {
                         Button("取消", role: .cancel) {}
                         Button("确认") { send("create", ["player": model.player]) }
                     }

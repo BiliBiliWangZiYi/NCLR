@@ -1,0 +1,7 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "ingredients": [ "create_reborn:gearbox", "create_reborn:large_cogwheel" ],
+  "result": { "id": "createconnected:parallel_gearbox", "count": 1 },
+  "category": "misc",
+  "group": ""
+}

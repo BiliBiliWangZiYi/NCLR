@@ -1,0 +1,41 @@
+{
+  "template": "minecraft:stone",
+  "state_properties": {
+    "facing": {
+      "type": "enum",
+      "values": [
+        "north",
+        "south",
+        "west",
+        "east"
+      ]
+    },
+    "stairs_type": {
+      "type": "enum",
+      "values": [
+        "vertical",
+        "top_fwd",
+        "top_ccw",
+        "top_both",
+        "bottom_fwd",
+        "bottom_ccw",
+        "bottom_both"
+      ]
+    }
+  },
+  "default_state": {
+    "facing": "north",
+    "stairs_type": "vertical"
+  },
+  "properties": {
+    "hardness": 2.0,
+    "explosion_resistance": 3.0,
+    "sounds": "minecraft:oak_planks",
+    "requires_tool": false,
+    "occludes": false
+  },
+  "shapes": {
+    "default": [[0, 0, 0, 1, 1, 1]]
+  },
+  "item": true
+}

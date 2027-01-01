@@ -1,0 +1,10 @@
+{
+  "parent": "minecraft:block/template_bed_foot",
+  "textures": {
+    "particle": "dyenamics:block/navy_wool",
+    "south": "dyenamics:block/navy_wool",
+    "east": "dyenamics:block/navy_wool",
+    "west": "dyenamics:block/navy_wool",
+    "up": "dyenamics:block/navy_wool"
+  }
+}

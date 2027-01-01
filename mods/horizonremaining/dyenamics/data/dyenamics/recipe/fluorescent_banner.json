@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "group": "banner",
+  "pattern": [
+    "###",
+    "###",
+    " | "
+  ],
+  "key": {
+    "#": "dyenamics:fluorescent_wool",
+    "|": "minecraft:stick"
+  },
+  "result": {
+    "id": "dyenamics:fluorescent_banner",
+    "count": 1
+  }
+}

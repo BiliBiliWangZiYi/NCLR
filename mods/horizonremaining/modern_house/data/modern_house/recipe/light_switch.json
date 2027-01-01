@@ -1,0 +1,1 @@
+{"type":"minecraft:crafting_shaped","category":"misc","pattern":["Q","R","Q"],"key":{"Q":"minecraft:quartz","R":"minecraft:lever"},"result":{"id":"modern_house:light_switch","count":2}}

@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "equipment",
+  "key": {
+    "B": "sandstorm:tool_base",
+    "R": "sandstorm:raw_silicon"
+  },
+  "pattern": [
+    "R",
+    "B",
+    "B"
+  ],
+  "result": {
+    "count": 1,
+    "id": "sandstorm:silicon_shovel"
+  }
+}

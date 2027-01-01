@@ -1,0 +1,472 @@
+{
+  "variants": {
+    "axis=x,facing=down,speed=rev,waterlogged=false": {
+      "model": "createconnected:block/large_crank_wheel",
+      "x": 180
+    },
+    "axis=x,facing=down,speed=rev,waterlogged=true": {
+      "model": "createconnected:block/large_crank_wheel",
+      "x": 180
+    },
+    "axis=x,facing=down,speed=stop,waterlogged=false": {
+      "model": "createconnected:block/large_crank_wheel",
+      "x": 180
+    },
+    "axis=x,facing=down,speed=stop,waterlogged=true": {
+      "model": "createconnected:block/large_crank_wheel",
+      "x": 180
+    },
+    "axis=x,facing=down,speed=fwd,waterlogged=false": {
+      "model": "createconnected:block/large_crank_wheel",
+      "x": 180
+    },
+    "axis=x,facing=down,speed=fwd,waterlogged=true": {
+      "model": "createconnected:block/large_crank_wheel",
+      "x": 180
+    },
+    "axis=x,facing=up,speed=rev,waterlogged=false": {
+      "model": "createconnected:block/large_crank_wheel"
+    },
+    "axis=x,facing=up,speed=rev,waterlogged=true": {
+      "model": "createconnected:block/large_crank_wheel"
+    },
+    "axis=x,facing=up,speed=stop,waterlogged=false": {
+      "model": "createconnected:block/large_crank_wheel"
+    },
+    "axis=x,facing=up,speed=stop,waterlogged=true": {
+      "model": "createconnected:block/large_crank_wheel"
+    },
+    "axis=x,facing=up,speed=fwd,waterlogged=false": {
+      "model": "createconnected:block/large_crank_wheel"
+    },
+    "axis=x,facing=up,speed=fwd,waterlogged=true": {
+      "model": "createconnected:block/large_crank_wheel"
+    },
+    "axis=x,facing=north,speed=rev,waterlogged=false": {
+      "model": "createconnected:block/large_crank_wheel",
+      "x": 90
+    },
+    "axis=x,facing=north,speed=rev,waterlogged=true": {
+      "model": "createconnected:block/large_crank_wheel",
+      "x": 90
+    },
+    "axis=x,facing=north,speed=stop,waterlogged=false": {
+      "model": "createconnected:block/large_crank_wheel",
+      "x": 90
+    },
+    "axis=x,facing=north,speed=stop,waterlogged=true": {
+      "model": "createconnected:block/large_crank_wheel",
+      "x": 90
+    },
+    "axis=x,facing=north,speed=fwd,waterlogged=false": {
+      "model": "createconnected:block/large_crank_wheel",
+      "x": 90
+    },
+    "axis=x,facing=north,speed=fwd,waterlogged=true": {
+      "model": "createconnected:block/large_crank_wheel",
+      "x": 90
+    },
+    "axis=x,facing=south,speed=rev,waterlogged=false": {
+      "model": "createconnected:block/large_crank_wheel",
+      "x": 90,
+      "y": 180
+    },
+    "axis=x,facing=south,speed=rev,waterlogged=true": {
+      "model": "createconnected:block/large_crank_wheel",
+      "x": 90,
+      "y": 180
+    },
+    "axis=x,facing=south,speed=stop,waterlogged=false": {
+      "model": "createconnected:block/large_crank_wheel",
+      "x": 90,
+      "y": 180
+    },
+    "axis=x,facing=south,speed=stop,waterlogged=true": {
+      "model": "createconnected:block/large_crank_wheel",
+      "x": 90,
+      "y": 180
+    },
+    "axis=x,facing=south,speed=fwd,waterlogged=false": {
+      "model": "createconnected:block/large_crank_wheel",
+      "x": 90,
+      "y": 180
+    },
+    "axis=x,facing=south,speed=fwd,waterlogged=true": {
+      "model": "createconnected:block/large_crank_wheel",
+      "x": 90,
+      "y": 180
+    },
+    "axis=x,facing=west,speed=rev,waterlogged=false": {
+      "model": "createconnected:block/large_crank_wheel",
+      "x": 90,
+      "y": 270
+    },
+    "axis=x,facing=west,speed=rev,waterlogged=true": {
+      "model": "createconnected:block/large_crank_wheel",
+      "x": 90,
+      "y": 270
+    },
+    "axis=x,facing=west,speed=stop,waterlogged=false": {
+      "model": "createconnected:block/large_crank_wheel",
+      "x": 90,
+      "y": 270
+    },
+    "axis=x,facing=west,speed=stop,waterlogged=true": {
+      "model": "createconnected:block/large_crank_wheel",
+      "x": 90,
+      "y": 270
+    },
+    "axis=x,facing=west,speed=fwd,waterlogged=false": {
+      "model": "createconnected:block/large_crank_wheel",
+      "x": 90,
+      "y": 270
+    },
+    "axis=x,facing=west,speed=fwd,waterlogged=true": {
+      "model": "createconnected:block/large_crank_wheel",
+      "x": 90,
+      "y": 270
+    },
+    "axis=x,facing=east,speed=rev,waterlogged=false": {
+      "model": "createconnected:block/large_crank_wheel",
+      "x": 90,
+      "y": 90
+    },
+    "axis=x,facing=east,speed=rev,waterlogged=true": {
+      "model": "createconnected:block/large_crank_wheel",
+      "x": 90,
+      "y": 90
+    },
+    "axis=x,facing=east,speed=stop,waterlogged=false": {
+      "model": "createconnected:block/large_crank_wheel",
+      "x": 90,
+      "y": 90
+    },
+    "axis=x,facing=east,speed=stop,waterlogged=true": {
+      "model": "createconnected:block/large_crank_wheel",
+      "x": 90,
+      "y": 90
+    },
+    "axis=x,facing=east,speed=fwd,waterlogged=false": {
+      "model": "createconnected:block/large_crank_wheel",
+      "x": 90,
+      "y": 90
+    },
+    "axis=x,facing=east,speed=fwd,waterlogged=true": {
+      "model": "createconnected:block/large_crank_wheel",
+      "x": 90,
+      "y": 90
+    },
+    "axis=y,facing=down,speed=rev,waterlogged=false": {
+      "model": "createconnected:block/large_crank_wheel",
+      "x": 180
+    },
+    "axis=y,facing=down,speed=rev,waterlogged=true": {
+      "model": "createconnected:block/large_crank_wheel",
+      "x": 180
+    },
+    "axis=y,facing=down,speed=stop,waterlogged=false": {
+      "model": "createconnected:block/large_crank_wheel",
+      "x": 180
+    },
+    "axis=y,facing=down,speed=stop,waterlogged=true": {
+      "model": "createconnected:block/large_crank_wheel",
+      "x": 180
+    },
+    "axis=y,facing=down,speed=fwd,waterlogged=false": {
+      "model": "createconnected:block/large_crank_wheel",
+      "x": 180
+    },
+    "axis=y,facing=down,speed=fwd,waterlogged=true": {
+      "model": "createconnected:block/large_crank_wheel",
+      "x": 180
+    },
+    "axis=y,facing=up,speed=rev,waterlogged=false": {
+      "model": "createconnected:block/large_crank_wheel"
+    },
+    "axis=y,facing=up,speed=rev,waterlogged=true": {
+      "model": "createconnected:block/large_crank_wheel"
+    },
+    "axis=y,facing=up,speed=stop,waterlogged=false": {
+      "model": "createconnected:block/large_crank_wheel"
+    },
+    "axis=y,facing=up,speed=stop,waterlogged=true": {
+      "model": "createconnected:block/large_crank_wheel"
+    },
+    "axis=y,facing=up,speed=fwd,waterlogged=false": {
+      "model": "createconnected:block/large_crank_wheel"
+    },
+    "axis=y,facing=up,speed=fwd,waterlogged=true": {
+      "model": "createconnected:block/large_crank_wheel"
+    },
+    "axis=y,facing=north,speed=rev,waterlogged=false": {
+      "model": "createconnected:block/large_crank_wheel",
+      "x": 90
+    },
+    "axis=y,facing=north,speed=rev,waterlogged=true": {
+      "model": "createconnected:block/large_crank_wheel",
+      "x": 90
+    },
+    "axis=y,facing=north,speed=stop,waterlogged=false": {
+      "model": "createconnected:block/large_crank_wheel",
+      "x": 90
+    },
+    "axis=y,facing=north,speed=stop,waterlogged=true": {
+      "model": "createconnected:block/large_crank_wheel",
+      "x": 90
+    },
+    "axis=y,facing=north,speed=fwd,waterlogged=false": {
+      "model": "createconnected:block/large_crank_wheel",
+      "x": 90
+    },
+    "axis=y,facing=north,speed=fwd,waterlogged=true": {
+      "model": "createconnected:block/large_crank_wheel",
+      "x": 90
+    },
+    "axis=y,facing=south,speed=rev,waterlogged=false": {
+      "model": "createconnected:block/large_crank_wheel",
+      "x": 90,
+      "y": 180
+    },
+    "axis=y,facing=south,speed=rev,waterlogged=true": {
+      "model": "createconnected:block/large_crank_wheel",
+      "x": 90,
+      "y": 180
+    },
+    "axis=y,facing=south,speed=stop,waterlogged=false": {
+      "model": "createconnected:block/large_crank_wheel",
+      "x": 90,
+      "y": 180
+    },
+    "axis=y,facing=south,speed=stop,waterlogged=true": {
+      "model": "createconnected:block/large_crank_wheel",
+      "x": 90,
+      "y": 180
+    },
+    "axis=y,facing=south,speed=fwd,waterlogged=false": {
+      "model": "createconnected:block/large_crank_wheel",
+      "x": 90,
+      "y": 180
+    },
+    "axis=y,facing=south,speed=fwd,waterlogged=true": {
+      "model": "createconnected:block/large_crank_wheel",
+      "x": 90,
+      "y": 180
+    },
+    "axis=y,facing=west,speed=rev,waterlogged=false": {
+      "model": "createconnected:block/large_crank_wheel",
+      "x": 90,
+      "y": 270
+    },
+    "axis=y,facing=west,speed=rev,waterlogged=true": {
+      "model": "createconnected:block/large_crank_wheel",
+      "x": 90,
+      "y": 270
+    },
+    "axis=y,facing=west,speed=stop,waterlogged=false": {
+      "model": "createconnected:block/large_crank_wheel",
+      "x": 90,
+      "y": 270
+    },
+    "axis=y,facing=west,speed=stop,waterlogged=true": {
+      "model": "createconnected:block/large_crank_wheel",
+      "x": 90,
+      "y": 270
+    },
+    "axis=y,facing=west,speed=fwd,waterlogged=false": {
+      "model": "createconnected:block/large_crank_wheel",
+      "x": 90,
+      "y": 270
+    },
+    "axis=y,facing=west,speed=fwd,waterlogged=true": {
+      "model": "createconnected:block/large_crank_wheel",
+      "x": 90,
+      "y": 270
+    },
+    "axis=y,facing=east,speed=rev,waterlogged=false": {
+      "model": "createconnected:block/large_crank_wheel",
+      "x": 90,
+      "y": 90
+    },
+    "axis=y,facing=east,speed=rev,waterlogged=true": {
+      "model": "createconnected:block/large_crank_wheel",
+      "x": 90,
+      "y": 90
+    },
+    "axis=y,facing=east,speed=stop,waterlogged=false": {
+      "model": "createconnected:block/large_crank_wheel",
+      "x": 90,
+      "y": 90
+    },
+    "axis=y,facing=east,speed=stop,waterlogged=true": {
+      "model": "createconnected:block/large_crank_wheel",
+      "x": 90,
+      "y": 90
+    },
+    "axis=y,facing=east,speed=fwd,waterlogged=false": {
+      "model": "createconnected:block/large_crank_wheel",
+      "x": 90,
+      "y": 90
+    },
+    "axis=y,facing=east,speed=fwd,waterlogged=true": {
+      "model": "createconnected:block/large_crank_wheel",
+      "x": 90,
+      "y": 90
+    },
+    "axis=z,facing=down,speed=rev,waterlogged=false": {
+      "model": "createconnected:block/large_crank_wheel",
+      "x": 180
+    },
+    "axis=z,facing=down,speed=rev,waterlogged=true": {
+      "model": "createconnected:block/large_crank_wheel",
+      "x": 180
+    },
+    "axis=z,facing=down,speed=stop,waterlogged=false": {
+      "model": "createconnected:block/large_crank_wheel",
+      "x": 180
+    },
+    "axis=z,facing=down,speed=stop,waterlogged=true": {
+      "model": "createconnected:block/large_crank_wheel",
+      "x": 180
+    },
+    "axis=z,facing=down,speed=fwd,waterlogged=false": {
+      "model": "createconnected:block/large_crank_wheel",
+      "x": 180
+    },
+    "axis=z,facing=down,speed=fwd,waterlogged=true": {
+      "model": "createconnected:block/large_crank_wheel",
+      "x": 180
+    },
+    "axis=z,facing=up,speed=rev,waterlogged=false": {
+      "model": "createconnected:block/large_crank_wheel"
+    },
+    "axis=z,facing=up,speed=rev,waterlogged=true": {
+      "model": "createconnected:block/large_crank_wheel"
+    },
+    "axis=z,facing=up,speed=stop,waterlogged=false": {
+      "model": "createconnected:block/large_crank_wheel"
+    },
+    "axis=z,facing=up,speed=stop,waterlogged=true": {
+      "model": "createconnected:block/large_crank_wheel"
+    },
+    "axis=z,facing=up,speed=fwd,waterlogged=false": {
+      "model": "createconnected:block/large_crank_wheel"
+    },
+    "axis=z,facing=up,speed=fwd,waterlogged=true": {
+      "model": "createconnected:block/large_crank_wheel"
+    },
+    "axis=z,facing=north,speed=rev,waterlogged=false": {
+      "model": "createconnected:block/large_crank_wheel",
+      "x": 90
+    },
+    "axis=z,facing=north,speed=rev,waterlogged=true": {
+      "model": "createconnected:block/large_crank_wheel",
+      "x": 90
+    },
+    "axis=z,facing=north,speed=stop,waterlogged=false": {
+      "model": "createconnected:block/large_crank_wheel",
+      "x": 90
+    },
+    "axis=z,facing=north,speed=stop,waterlogged=true": {
+      "model": "createconnected:block/large_crank_wheel",
+      "x": 90
+    },
+    "axis=z,facing=north,speed=fwd,waterlogged=false": {
+      "model": "createconnected:block/large_crank_wheel",
+      "x": 90
+    },
+    "axis=z,facing=north,speed=fwd,waterlogged=true": {
+      "model": "createconnected:block/large_crank_wheel",
+      "x": 90
+    },
+    "axis=z,facing=south,speed=rev,waterlogged=false": {
+      "model": "createconnected:block/large_crank_wheel",
+      "x": 90,
+      "y": 180
+    },
+    "axis=z,facing=south,speed=rev,waterlogged=true": {
+      "model": "createconnected:block/large_crank_wheel",
+      "x": 90,
+      "y": 180
+    },
+    "axis=z,facing=south,speed=stop,waterlogged=false": {
+      "model": "createconnected:block/large_crank_wheel",
+      "x": 90,
+      "y": 180
+    },
+    "axis=z,facing=south,speed=stop,waterlogged=true": {
+      "model": "createconnected:block/large_crank_wheel",
+      "x": 90,
+      "y": 180
+    },
+    "axis=z,facing=south,speed=fwd,waterlogged=false": {
+      "model": "createconnected:block/large_crank_wheel",
+      "x": 90,
+      "y": 180
+    },
+    "axis=z,facing=south,speed=fwd,waterlogged=true": {
+      "model": "createconnected:block/large_crank_wheel",
+      "x": 90,
+      "y": 180
+    },
+    "axis=z,facing=west,speed=rev,waterlogged=false": {
+      "model": "createconnected:block/large_crank_wheel",
+      "x": 90,
+      "y": 270
+    },
+    "axis=z,facing=west,speed=rev,waterlogged=true": {
+      "model": "createconnected:block/large_crank_wheel",
+      "x": 90,
+      "y": 270
+    },
+    "axis=z,facing=west,speed=stop,waterlogged=false": {
+      "model": "createconnected:block/large_crank_wheel",
+      "x": 90,
+      "y": 270
+    },
+    "axis=z,facing=west,speed=stop,waterlogged=true": {
+      "model": "createconnected:block/large_crank_wheel",
+      "x": 90,
+      "y": 270
+    },
+    "axis=z,facing=west,speed=fwd,waterlogged=false": {
+      "model": "createconnected:block/large_crank_wheel",
+      "x": 90,
+      "y": 270
+    },
+    "axis=z,facing=west,speed=fwd,waterlogged=true": {
+      "model": "createconnected:block/large_crank_wheel",
+      "x": 90,
+      "y": 270
+    },
+    "axis=z,facing=east,speed=rev,waterlogged=false": {
+      "model": "createconnected:block/large_crank_wheel",
+      "x": 90,
+      "y": 90
+    },
+    "axis=z,facing=east,speed=rev,waterlogged=true": {
+      "model": "createconnected:block/large_crank_wheel",
+      "x": 90,
+      "y": 90
+    },
+    "axis=z,facing=east,speed=stop,waterlogged=false": {
+      "model": "createconnected:block/large_crank_wheel",
+      "x": 90,
+      "y": 90
+    },
+    "axis=z,facing=east,speed=stop,waterlogged=true": {
+      "model": "createconnected:block/large_crank_wheel",
+      "x": 90,
+      "y": 90
+    },
+    "axis=z,facing=east,speed=fwd,waterlogged=false": {
+      "model": "createconnected:block/large_crank_wheel",
+      "x": 90,
+      "y": 90
+    },
+    "axis=z,facing=east,speed=fwd,waterlogged=true": {
+      "model": "createconnected:block/large_crank_wheel",
+      "x": 90,
+      "y": 90
+    }
+  }
+}

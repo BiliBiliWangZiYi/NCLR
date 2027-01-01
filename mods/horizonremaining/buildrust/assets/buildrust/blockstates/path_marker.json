@@ -1,0 +1,56 @@
+{
+  "variants": {
+    "facing=up,linking=false": {
+      "model": "buildrust:block/path_marker"
+    },
+    "facing=up,linking=true": {
+      "model": "buildrust:block/path_marker_linking"
+    },
+    "facing=down,linking=false": {
+      "model": "buildrust:block/path_marker",
+      "x": 180
+    },
+    "facing=down,linking=true": {
+      "model": "buildrust:block/path_marker_linking",
+      "x": 180
+    },
+    "facing=north,linking=false": {
+      "model": "buildrust:block/path_marker",
+      "x": 90
+    },
+    "facing=north,linking=true": {
+      "model": "buildrust:block/path_marker_linking",
+      "x": 90
+    },
+    "facing=south,linking=false": {
+      "model": "buildrust:block/path_marker",
+      "x": 90,
+      "y": 180
+    },
+    "facing=south,linking=true": {
+      "model": "buildrust:block/path_marker_linking",
+      "x": 90,
+      "y": 180
+    },
+    "facing=east,linking=false": {
+      "model": "buildrust:block/path_marker",
+      "x": 90,
+      "y": 90
+    },
+    "facing=east,linking=true": {
+      "model": "buildrust:block/path_marker_linking",
+      "x": 90,
+      "y": 90
+    },
+    "facing=west,linking=false": {
+      "model": "buildrust:block/path_marker",
+      "x": 90,
+      "y": 270
+    },
+    "facing=west,linking=true": {
+      "model": "buildrust:block/path_marker_linking",
+      "x": 90,
+      "y": 270
+    }
+  }
+}

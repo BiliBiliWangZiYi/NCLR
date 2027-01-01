@@ -1,0 +1,8 @@
+{
+  "variants": {
+    "": {
+      "model": "civilization:block/snare",
+      "y": 0
+    }
+  }
+}

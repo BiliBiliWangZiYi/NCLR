@@ -1,0 +1,13 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    "minecraft:leather",
+    "minecraft:leather",
+    "minecraft:string"
+  ],
+  "result": {
+    "id": "realistic_survival:leather_canteen",
+    "count": 1
+  }
+}

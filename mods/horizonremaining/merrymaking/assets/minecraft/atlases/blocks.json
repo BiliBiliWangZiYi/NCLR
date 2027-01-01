@@ -1,0 +1,560 @@
+{
+  "sources": [
+    {
+      "type": "minecraft:single",
+      "resource": "merrymaking:block/compat/bat"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "merrymaking:block/compat/cobweb_half"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "merrymaking:block/compat/cobweb_string"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "merrymaking:block/compat/pumpkin_head"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "merrymaking:block/compat/skele_head"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "merrymaking:block/compat/stripped_aged_pine_log"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "merrymaking:block/compat/stripped_exposed_pine_log"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "merrymaking:block/compat/stripped_pine_log"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "merrymaking:block/compat/stripped_weathered_pine_log"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "merrymaking:block/festive_gold"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "merrymaking:block/festive_mug"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "merrymaking:block/festive_pie"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "merrymaking:block/festive_present"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "merrymaking:block/festive_snowy"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "merrymaking:block/festive_tray"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "merrymaking:block/festive_tree"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "merrymaking:block/garland"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "merrymaking:block/garland_multi"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "merrymaking:block/garland_white"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "merrymaking:block/lights_multi"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "merrymaking:block/lights_white"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "merrymaking:block/mat_acacia"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "merrymaking:block/mat_aged_pine"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "merrymaking:block/mat_andesite"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "merrymaking:block/mat_bamboo"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "merrymaking:block/mat_birch"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "merrymaking:block/mat_blackstone"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "merrymaking:block/mat_brick"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "merrymaking:block/mat_cherry"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "merrymaking:block/mat_cobblestone"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "merrymaking:block/mat_crimson"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "merrymaking:block/mat_dark_oak"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "merrymaking:block/mat_deepslate"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "merrymaking:block/mat_diorite"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "merrymaking:block/mat_exposed_pine"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "merrymaking:block/mat_granite"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "merrymaking:block/mat_iron"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "merrymaking:block/mat_jungle"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "merrymaking:block/mat_mangrove"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "merrymaking:block/mat_oak"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "merrymaking:block/mat_pine"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "merrymaking:block/mat_prismarine"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "merrymaking:block/mat_quartz"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "merrymaking:block/mat_red_sandstone"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "merrymaking:block/mat_sandstone"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "merrymaking:block/mat_spruce"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "merrymaking:block/mat_stone"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "merrymaking:block/mat_warped"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "merrymaking:block/mat_weathered_pine"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "merrymaking:block/pine_wreath"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "merrymaking:block/pine_wreath_multi"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "merrymaking:block/pine_wreath_white"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "merrymaking:item/bottle_of_mint"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "merrymaking:item/bow"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "merrymaking:item/candy_cane"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "merrymaking:item/christmas_creeper_spawn_egg"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "merrymaking:item/christmas_music_disc_1"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "merrymaking:item/christmas_music_disc_2"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "merrymaking:item/christmas_tree"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "merrymaking:item/classic_lights_multi"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "merrymaking:item/classic_lights_white"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "merrymaking:item/cooked_ham"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "merrymaking:item/cookie_dough"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "merrymaking:item/diamond_upgrade_smithing_template"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "merrymaking:item/dried_sweet_berries"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "merrymaking:item/egg_nog"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "merrymaking:item/fudge"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "merrymaking:item/gingerbread_cookie"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "merrymaking:item/gingerbread_dough"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "merrymaking:item/green_ugly_christmas_sweater"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "merrymaking:item/green_ugly_christmas_sweater_iron"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "merrymaking:item/green_ugly_christmas_sweater_leather"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "merrymaking:item/green_wires"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "merrymaking:item/ham"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "merrymaking:item/hot_cocoa"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "merrymaking:item/icicle_lights_multi"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "merrymaking:item/icicle_lights_white"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "merrymaking:item/icing"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "merrymaking:item/iron_upgrade_smithing_template"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "merrymaking:item/latke"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "merrymaking:item/left_corner_template"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "merrymaking:item/left_diag_template"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "merrymaking:item/left_vert_template"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "merrymaking:item/merrymanual"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "merrymaking:item/mitten_christmas_cookie"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "merrymaking:item/mob_in_hat_item"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "merrymaking:item/mob_santa_hat"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "merrymaking:item/mug_cocoa"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "merrymaking:item/multi_bulbs"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "merrymaking:item/ornaments"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "merrymaking:item/ornaments_white"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "merrymaking:item/peppermint_cocoa"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "merrymaking:item/peppermint_extract"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "merrymaking:item/plaid_pajama_pants"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "merrymaking:item/plaid_pajama_pants_iron"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "merrymaking:item/plaid_pajama_pants_leather"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "merrymaking:item/red_santa_hat"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "merrymaking:item/red_santa_hat_iron"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "merrymaking:item/red_santa_hat_leather"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "merrymaking:item/red_ugly_christmas_sweater"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "merrymaking:item/red_ugly_christmas_sweater_iron"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "merrymaking:item/red_ugly_christmas_sweater_leather"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "merrymaking:item/reindeer_ears"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "merrymaking:item/reindeer_ears_iron"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "merrymaking:item/reindeer_ears_leather"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "merrymaking:item/reindeer_slippers"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "merrymaking:item/reindeer_slippers_iron"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "merrymaking:item/reindeer_slippers_leather"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "merrymaking:item/reinforced_green_ugly_christmas_sweater"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "merrymaking:item/reinforced_plaid_pajama_pants"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "merrymaking:item/reinforced_red_santa_hat"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "merrymaking:item/reinforced_red_ugly_christmas_sweater"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "merrymaking:item/reinforced_reindeer_ears"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "merrymaking:item/reinforced_reindeer_slippers"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "merrymaking:item/reinforced_santa_slippers"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "merrymaking:item/reinforced_striped_pajama_pants"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "merrymaking:item/right_corner_template"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "merrymaking:item/right_diag_template"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "merrymaking:item/right_vert_template"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "merrymaking:item/roof_tiles"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "merrymaking:item/rugelach"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "merrymaking:item/santa_slippers"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "merrymaking:item/santa_slippers_iron"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "merrymaking:item/santa_slippers_leather"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "merrymaking:item/snowy_christmas_tree"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "merrymaking:item/star"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "merrymaking:item/stocking"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "merrymaking:item/stocking_christmas_cookie"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "merrymaking:item/striped_pajama_pants"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "merrymaking:item/striped_pajama_pants_iron"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "merrymaking:item/striped_pajama_pants_leather"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "merrymaking:item/tree_christmas_cookie"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "merrymaking:item/tree_garland"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "merrymaking:item/tree_lights_multi"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "merrymaking:item/tree_lights_white"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "merrymaking:item/twinkling_lights_multi"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "merrymaking:item/twinkling_lights_white"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "merrymaking:item/white_bulbs"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "merrymaking:item/white_wires"
+    }
+  ]
+}

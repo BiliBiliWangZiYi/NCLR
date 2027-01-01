@@ -1,0 +1,9 @@
+{
+  "multipart": [
+    {
+      "apply": {
+        "model": "herbsandharvest:block/dinner/meatloaf/loaf_8"
+      }
+    }
+  ]
+}

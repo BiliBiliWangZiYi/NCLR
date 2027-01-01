@@ -1,0 +1,12 @@
+id = "replay_cinema"
+name = "Replay Cinema"
+version = "1.0.0"
+description = "Record replays, edit camera, speed and time-of-day keyframes, and render them to MP4 video."
+authors = ["foxena"]
+license = "MIT"
+homepage = "https://github.com/foxena/replay-cinema-horizon"
+credits = "Built on Replay Studio by Joansitoh and the Horizon contributors (MIT)."
+api = "0.2"
+side = "client"
+# registries: the one capability the manifest takes today; the official wasm template and Zoom carry it too.
+capabilities = ["registries"]

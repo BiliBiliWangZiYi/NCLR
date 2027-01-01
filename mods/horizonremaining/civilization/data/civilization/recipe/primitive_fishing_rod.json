@@ -1,0 +1,13 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "equipment",
+  "ingredients": [
+    "#civilization:fishing_hooks",
+    "#civilization:fishing_lines",
+    "minecraft:stick"
+  ],
+  "result": {
+    "id": "civilization:primitive_fishing_rod",
+    "count": 1
+  }
+}

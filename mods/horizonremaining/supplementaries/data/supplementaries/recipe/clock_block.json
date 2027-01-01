@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "III",
+    "ICI",
+    "PPP"
+  ],
+  "key": {
+    "I": "minecraft:iron_ingot",
+    "C": "minecraft:clock",
+    "P": "minecraft:oak_planks"
+  },
+  "result": {
+    "id": "supplementaries:clock_block",
+    "count": 1
+  }
+}

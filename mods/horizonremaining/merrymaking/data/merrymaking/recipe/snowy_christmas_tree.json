@@ -1,0 +1,12 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    "merrymaking:christmas_tree",
+    "minecraft:white_dye"
+  ],
+  "result": {
+    "count": 1,
+    "id": "merrymaking:snowy_christmas_tree"
+  }
+}

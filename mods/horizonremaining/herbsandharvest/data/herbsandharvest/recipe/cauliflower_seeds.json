@@ -1,0 +1,12 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "group": "seeds",
+  "ingredients": [
+    "herbsandharvest:cauliflower"
+  ],
+  "result": {
+    "id": "herbsandharvest:cauliflower_seeds",
+    "count": 1
+  }
+}

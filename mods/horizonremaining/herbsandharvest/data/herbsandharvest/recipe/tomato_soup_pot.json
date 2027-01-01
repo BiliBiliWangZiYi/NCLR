@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    "herbsandharvest:empty_pot",
+    "herbsandharvest:tomato",
+    "herbsandharvest:onion",
+    "herbsandharvest:minced_garlic",
+    "herbsandharvest:cream_bucket",
+    "herbsandharvest:salt",
+    "herbsandharvest:chopped_thyme",
+    "herbsandharvest:ground_peppercorn"
+  ],
+  "result": {
+    "id": "herbsandharvest:tomato_soup_pot",
+    "count": 1
+  }
+}

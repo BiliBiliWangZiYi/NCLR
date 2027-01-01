@@ -1,0 +1,13 @@
+license = "MIT"
+# Kotost Roulette («Рулетка»): stake a stack of game items, spin a wheel, win a dearer item or lose the stake.
+# The roll is the server's (it takes the stake as it rolls); the client draws the screen and the wheel.
+# Prices: config/kotost_roulette.txt on the server (written with 2,878 prices when missing).
+# SDK port of 0.1.1 (horizon-mixins, fdc87ae): all mod API, no mixins.
+id = "kotost_roulette"
+name = "Kotost Roulette"
+version = "0.2.1"
+description = "Stake a stack of game items, spin a wheel, win a dearer item or lose the stake"
+authors = ["Kotost Games"]
+api = "0.2"
+side = "both"
+capabilities = ["registries"]

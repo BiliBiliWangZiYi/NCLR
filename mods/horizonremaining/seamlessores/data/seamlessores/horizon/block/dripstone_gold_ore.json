@@ -1,0 +1,7 @@
+{
+  "template": "minecraft:gold_ore",
+  "properties": {
+    "sounds": "minecraft:dripstone_block",
+    "map_color": 48
+  }
+}

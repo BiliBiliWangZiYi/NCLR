@@ -1,0 +1,10 @@
+{
+  "type": "neoforge:add_spawns",
+  "biomes": "#mocreatures_horizon:snake_dark_habitats",
+  "spawners": {
+    "type": "mocreatures_horizon:snake_dark",
+    "weight": 3,
+    "minCount": 1,
+    "maxCount": 2
+  }
+}

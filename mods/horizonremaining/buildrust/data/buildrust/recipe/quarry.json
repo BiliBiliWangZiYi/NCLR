@@ -1,0 +1,19 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "ipi",
+    "gig",
+    "dDd"
+  ],
+  "key": {
+    "i": "buildrust:iron_gear",
+    "p": "minecraft:redstone",
+    "g": "buildrust:gold_gear",
+    "d": "buildrust:diamond_gear",
+    "D": "minecraft:diamond_pickaxe"
+  },
+  "result": {
+    "id": "buildrust:quarry",
+    "count": 1
+  }
+}

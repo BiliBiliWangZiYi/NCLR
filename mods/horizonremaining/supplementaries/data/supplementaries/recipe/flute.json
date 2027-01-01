@@ -1,0 +1,15 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "  B",
+    " B ",
+    "B  "
+  ],
+  "key": {
+    "B": "minecraft:bamboo"
+  },
+  "result": {
+    "id": "supplementaries:flute",
+    "count": 1
+  }
+}

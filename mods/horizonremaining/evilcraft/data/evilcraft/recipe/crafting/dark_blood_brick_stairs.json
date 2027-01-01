@@ -1,0 +1,15 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "B  ",
+    "BB ",
+    "BBB"
+  ],
+  "key": {
+    "B": "evilcraft:dark_blood_brick"
+  },
+  "result": {
+    "id": "evilcraft:dark_blood_brick_stairs",
+    "count": 4
+  }
+}

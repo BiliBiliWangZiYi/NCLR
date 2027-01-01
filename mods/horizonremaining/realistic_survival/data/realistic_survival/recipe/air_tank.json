@@ -1,0 +1,20 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "C",
+    "B",
+    "C"
+  ],
+  "key": {
+    "C": "minecraft:copper_ingot",
+    "B": "minecraft:glass_bottle"
+  },
+  "result": {
+    "id": "realistic_survival:air_tank",
+    "count": 1,
+    "components": {
+      "minecraft:damage": 240
+    }
+  }
+}

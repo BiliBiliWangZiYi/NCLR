@@ -1,0 +1,11 @@
+license = "Apache-2.0"
+id = "wasmcraft"
+name = "wasmCraft"
+version = "0.3.1"
+description = "Programmable computers and turtles. Every computer is a sandboxed WebAssembly machine with Lua built in."
+authors = ["botbehavior"]
+# A native mod: Rust in src/, compiled by the launcher against the game build [native] pins, beside data/ and assets/.
+api = "0.2"
+side = "both"
+# registries: "May add blocks, items, mob effects and entity types to your worlds".
+capabilities = ["registries"]

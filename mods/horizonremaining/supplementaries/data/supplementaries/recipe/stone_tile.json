@@ -1,0 +1,14 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "SS",
+    "SS"
+  ],
+  "key": {
+    "S": "minecraft:stone_bricks"
+  },
+  "result": {
+    "id": "supplementaries:stone_tile",
+    "count": 4
+  }
+}

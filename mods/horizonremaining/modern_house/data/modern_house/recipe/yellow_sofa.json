@@ -1,0 +1,1 @@
+{"type":"minecraft:crafting_shaped","category":"misc","pattern":["W  ","WWW","PPP"],"key":{"W":"minecraft:yellow_wool","P":"#minecraft:planks"},"result":{"id":"modern_house:yellow_sofa","count":2},"group":"modern_house:sofa"}

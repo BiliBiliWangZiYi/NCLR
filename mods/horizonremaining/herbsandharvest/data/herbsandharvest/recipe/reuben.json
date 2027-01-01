@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    "minecraft:cooked_beef",
+    "herbsandharvest:pumpernickel_slice",
+    "herbsandharvest:pumpernickel_slice",
+    "herbsandharvest:swiss_wedge",
+    "herbsandharvest:cabbage",
+    "herbsandharvest:mayo",
+    "herbsandharvest:ketchup",
+    "herbsandharvest:minced_onion"
+  ],
+  "result": {
+    "id": "herbsandharvest:reuben",
+    "count": 1
+  }
+}

@@ -1,0 +1,12 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    "everythingcopper:exposed_copper_rail",
+    "minecraft:honeycomb"
+  ],
+  "result": {
+    "id": "everythingcopper:waxed_exposed_copper_rail",
+    "count": 1
+  }
+}

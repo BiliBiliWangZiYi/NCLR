@@ -1,0 +1,12 @@
+id = "civilization"
+name = "Civilization"
+version = "0.2.0"
+description = "Paleolithic survival. Knap stone tools, hunt wild game and keep a fire burning through the night. 旧石器生存，打制石器、狩猎、装柄与守火。打开生存背包按 J 翻阅《文明手记》。"
+authors = ["lunaticabs"]
+license = "AGPL-3.0-only"
+license_url = "https://www.gnu.org/licenses/agpl-3.0.txt"
+# A native mod: Rust in src/, compiled by the launcher against the game build [native] pins, beside data/ and assets/.
+api = "0.2"
+side = "both"
+# registries: "May add blocks, items, mob effects and entity types to your worlds".
+capabilities = ["registries"]

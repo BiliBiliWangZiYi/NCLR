@@ -1,0 +1,10 @@
+id = "terminal_baus"
+name = "Terminal de Baús"
+version = "1.0.0"
+description = "Um terminal que junta seus baús sem fio: ligue cada um com o Conector (até 5 blocos, e mais longe com a Torre de Sinal), veja, busque, guarde, retire e crafte num painel que você monta do seu jeito. Tem Terminal de Mão."
+authors = ["Victor Allbertho"]
+license = "MIT"
+credits = "Baseado no port de Tom's Simple Storage (tom5454) para Horizon feito por lavoide, licença MIT."
+api = "0.2"
+side = "both"
+capabilities = ["registries"]

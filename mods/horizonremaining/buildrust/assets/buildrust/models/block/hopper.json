@@ -1,0 +1,251 @@
+{
+  "textures": {
+    "hopper": "buildrust:block/hopper",
+    "middle": "buildrust:block/hopper_middle",
+    "particle": "#hopper"
+  },
+  "display": {
+    "gui": {
+      "rotation": [
+        30,
+        225,
+        0
+      ],
+      "translation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        0.625,
+        0.625,
+        0.625
+      ]
+    },
+    "ground": {
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "translation": [
+        0,
+        3,
+        0
+      ],
+      "scale": [
+        0.25,
+        0.25,
+        0.25
+      ]
+    },
+    "fixed": {
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "translation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        0.5,
+        0.5,
+        0.5
+      ]
+    },
+    "thirdperson_righthand": {
+      "rotation": [
+        75,
+        45,
+        0
+      ],
+      "translation": [
+        0,
+        2.5,
+        0
+      ],
+      "scale": [
+        0.375,
+        0.375,
+        0.375
+      ]
+    },
+    "firstperson_righthand": {
+      "rotation": [
+        0,
+        45,
+        0
+      ],
+      "translation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        0.4,
+        0.4,
+        0.4
+      ]
+    },
+    "firstperson_lefthand": {
+      "rotation": [
+        0,
+        225,
+        0
+      ],
+      "translation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        0.4,
+        0.4,
+        0.4
+      ]
+    }
+  },
+  "elements": [
+    {
+      "from": [
+        0,
+        9,
+        0
+      ],
+      "to": [
+        16,
+        16,
+        16
+      ],
+      "shade": false,
+      "faces": {
+        "down": {
+          "texture": "#hopper",
+          "uv": [
+            4.0,
+            0.0,
+            8.0,
+            8.0
+          ]
+        },
+        "up": {
+          "texture": "#hopper",
+          "uv": [
+            8.0,
+            8.0,
+            12.0,
+            0.0
+          ]
+        },
+        "north": {
+          "texture": "#hopper",
+          "uv": [
+            8.0,
+            11.5,
+            4.0,
+            8.0
+          ]
+        },
+        "south": {
+          "texture": "#hopper",
+          "uv": [
+            16.0,
+            11.5,
+            12.0,
+            8.0
+          ]
+        },
+        "west": {
+          "texture": "#hopper",
+          "uv": [
+            4.0,
+            11.5,
+            0.0,
+            8.0
+          ]
+        },
+        "east": {
+          "texture": "#hopper",
+          "uv": [
+            12.0,
+            11.5,
+            8.0,
+            8.0
+          ]
+        }
+      }
+    },
+    {
+      "from": [
+        5,
+        0,
+        5
+      ],
+      "to": [
+        11,
+        3,
+        11
+      ],
+      "shade": false,
+      "faces": {
+        "down": {
+          "texture": "#hopper",
+          "uv": [
+            1.5,
+            11.5,
+            3.0,
+            14.5
+          ]
+        },
+        "up": {
+          "texture": "#hopper",
+          "uv": [
+            3.0,
+            14.5,
+            4.5,
+            11.5
+          ]
+        },
+        "north": {
+          "texture": "#hopper",
+          "uv": [
+            3.0,
+            16.0,
+            1.5,
+            14.5
+          ]
+        },
+        "south": {
+          "texture": "#hopper",
+          "uv": [
+            6.0,
+            16.0,
+            4.5,
+            14.5
+          ]
+        },
+        "west": {
+          "texture": "#hopper",
+          "uv": [
+            1.5,
+            16.0,
+            0.0,
+            14.5
+          ]
+        },
+        "east": {
+          "texture": "#hopper",
+          "uv": [
+            4.5,
+            16.0,
+            3.0,
+            14.5
+          ]
+        }
+      }
+    }
+  ]
+}

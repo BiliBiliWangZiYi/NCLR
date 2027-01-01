@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "group": "bookshelf",
+  "pattern": [
+    "AAA",
+    "BBB",
+    "AAA"
+  ],
+  "key": {
+    "A": "minecraft:stripped_spruce_log",
+    "B": "minecraft:book"
+  },
+  "result": {
+    "count": 4,
+    "id": "mcwfurnitures:stripped_spruce_bookshelf"
+  }
+}

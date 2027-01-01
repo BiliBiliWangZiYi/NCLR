@@ -1,0 +1,7 @@
+{
+  "parent": "mcwfurnitures:block/tpl_chair",
+  "textures": {
+    "mat": "mcwfurnitures:block/mat_acacia",
+    "particle": "mcwfurnitures:block/mat_acacia"
+  }
+}

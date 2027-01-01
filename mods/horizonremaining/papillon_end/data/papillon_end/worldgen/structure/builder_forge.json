@@ -1,0 +1,11 @@
+{
+  "type": "papillon_end:builder_structure",
+  "layout": "forge",
+  "biomes": [
+    "papillon_end:obsidian_desert",
+    "papillon_end:ember_wastes"
+  ],
+  "spawn_overrides": {},
+  "step": "surface_structures",
+  "terrain_adaptation": "none"
+}

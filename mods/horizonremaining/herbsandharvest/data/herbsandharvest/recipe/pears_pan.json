@@ -1,0 +1,10 @@
+{
+  "type": "minecraft:smelting",
+  "category": "blocks",
+  "ingredient": "herbsandharvest:unbaked_pears_dish",
+  "result": {
+    "id": "herbsandharvest:pears_pan"
+  },
+  "experience": 0.6,
+  "cookingtime": 300
+}

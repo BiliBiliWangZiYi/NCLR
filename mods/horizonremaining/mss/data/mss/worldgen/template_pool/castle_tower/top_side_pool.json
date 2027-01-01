@@ -1,0 +1,18 @@
+{
+  "elements": [
+    {
+      "element": {
+        "element_type": "minecraft:single_pool_element",
+        "location": "mss:1_21_0/castle_tower_top",
+        "locations": {
+          "1.21-26.3": "mss:1_21_0/castle_tower_top"
+        },
+        "processors": "mss:spawners/castle_tower",
+        "projection": "rigid"
+      },
+      "weight": 1
+    }
+  ],
+  "fallback": "minecraft:empty",
+  "name": "castle_tower_side_pool"
+}

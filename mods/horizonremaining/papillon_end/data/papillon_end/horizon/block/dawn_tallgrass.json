@@ -1,0 +1,6 @@
+{
+  "template": "minecraft:short_grass",
+  "properties": {
+    "sounds": "minecraft:short_grass"
+  }
+}

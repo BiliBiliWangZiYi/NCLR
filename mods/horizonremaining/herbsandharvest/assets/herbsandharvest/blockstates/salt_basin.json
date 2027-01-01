@@ -1,0 +1,33 @@
+{
+  "multipart": [
+    {
+      "apply": {
+        "model": "herbsandharvest:block/salt_basin/salt_basin_cutout_layer"
+      }
+    },
+    {
+      "when": {
+        "stage": "0"
+      },
+      "apply": {
+        "model": "herbsandharvest:block/salt_basin/salt_basin_translucent_layer_0"
+      }
+    },
+    {
+      "when": {
+        "stage": "1"
+      },
+      "apply": {
+        "model": "herbsandharvest:block/salt_basin/salt_basin_translucent_layer_1"
+      }
+    },
+    {
+      "when": {
+        "stage": "2"
+      },
+      "apply": {
+        "model": "herbsandharvest:block/salt_basin/salt_basin_translucent_layer_2"
+      }
+    }
+  ]
+}

@@ -1,0 +1,8 @@
+{
+  "variants": {
+    "facing=north": { "model": "wasmcraft:block/computer" },
+    "facing=east": { "model": "wasmcraft:block/computer", "y": 90 },
+    "facing=south": { "model": "wasmcraft:block/computer", "y": 180 },
+    "facing=west": { "model": "wasmcraft:block/computer", "y": 270 }
+  }
+}

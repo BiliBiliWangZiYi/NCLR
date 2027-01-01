@@ -1,0 +1,103 @@
+{
+  "textures": {
+    "particle": "minecraft:block/cake_side",
+    "bottom": "minecraft:block/cake_bottom",
+    "top": "minecraft:block/cake_top",
+    "side": "minecraft:block/cake_side",
+    "candle": "dyenamics:block/mint_candle",
+    "flame": "minecraft:block/glowstone"
+  },
+  "elements": [
+    {
+      "from": [
+        1,
+        0,
+        1
+      ],
+      "to": [
+        15,
+        8,
+        15
+      ],
+      "faces": {
+        "down": {
+          "texture": "#bottom",
+          "cullface": "down"
+        },
+        "up": {
+          "texture": "#top"
+        },
+        "north": {
+          "texture": "#side"
+        },
+        "south": {
+          "texture": "#side"
+        },
+        "west": {
+          "texture": "#side"
+        },
+        "east": {
+          "texture": "#side"
+        }
+      }
+    },
+    {
+      "from": [
+        7.0,
+        8.0,
+        7.0
+      ],
+      "to": [
+        9.0,
+        14.0,
+        9.0
+      ],
+      "faces": {
+        "up": {
+          "texture": "#candle"
+        },
+        "north": {
+          "texture": "#candle"
+        },
+        "south": {
+          "texture": "#candle"
+        },
+        "west": {
+          "texture": "#candle"
+        },
+        "east": {
+          "texture": "#candle"
+        }
+      }
+    },
+    {
+      "from": [
+        7.75,
+        14.0,
+        7.75
+      ],
+      "to": [
+        8.25,
+        15.0,
+        8.25
+      ],
+      "faces": {
+        "up": {
+          "texture": "#candle"
+        },
+        "north": {
+          "texture": "#candle"
+        },
+        "south": {
+          "texture": "#candle"
+        },
+        "west": {
+          "texture": "#candle"
+        },
+        "east": {
+          "texture": "#candle"
+        }
+      }
+    }
+  ]
+}

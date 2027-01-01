@@ -1,0 +1,14 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    "minecraft:sugar",
+    "merrymaking:peppermint_extract",
+    "minecraft:white_dye",
+    "minecraft:red_dye"
+  ],
+  "result": {
+    "count": 8,
+    "id": "merrymaking:candy_cane"
+  }
+}

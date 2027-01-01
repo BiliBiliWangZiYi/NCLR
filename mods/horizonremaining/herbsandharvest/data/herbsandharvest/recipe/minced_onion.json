@@ -1,0 +1,12 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "group": "grounds",
+  "ingredients": [
+    "herbsandharvest:onion"
+  ],
+  "result": {
+    "id": "herbsandharvest:minced_onion",
+    "count": 4
+  }
+}

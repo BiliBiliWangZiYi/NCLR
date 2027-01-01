@@ -1,0 +1,30 @@
+{
+  "variants": {
+    "facing=down": {
+      "model": "papillon_end:block/aurorite_cluster",
+      "x": 180
+    },
+    "facing=east": {
+      "model": "papillon_end:block/aurorite_cluster",
+      "x": 90,
+      "y": 90
+    },
+    "facing=north": {
+      "model": "papillon_end:block/aurorite_cluster",
+      "x": 90
+    },
+    "facing=south": {
+      "model": "papillon_end:block/aurorite_cluster",
+      "x": 90,
+      "y": 180
+    },
+    "facing=up": {
+      "model": "papillon_end:block/aurorite_cluster"
+    },
+    "facing=west": {
+      "model": "papillon_end:block/aurorite_cluster",
+      "x": 90,
+      "y": 270
+    }
+  }
+}

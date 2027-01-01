@@ -1,0 +1,9 @@
+OverloadedArmorBar 0.1.4
+Upstream authors: Tfarcenim, AdLf0208
+Upstream source: https://github.com/AdLf0208/overloadedarmorbar
+Upstream native package: https://github.com/horizon-rust/horizon-mods/releases/download/overloadedarmorbar-0.1.4/overloadedarmorbar.hmod
+Declared license in horizon-mod.toml: CC0-1.0
+
+The SPDX license text is in LICENSE. The upstream native package did not include a
+separate license file, so the SPDX text and this attribution record are added for the
+WASM port distribution without changing the declared license.

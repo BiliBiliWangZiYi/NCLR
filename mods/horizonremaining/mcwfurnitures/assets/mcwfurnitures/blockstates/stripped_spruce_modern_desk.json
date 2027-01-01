@@ -1,0 +1,11 @@
+{
+  "variants": {
+    "facing=east": {
+      "model": "mcwfurnitures:block/stripped_spruce_modern_desk",
+      "y": 90
+    },
+    "facing=north": {
+      "model": "mcwfurnitures:block/stripped_spruce_modern_desk"
+    }
+  }
+}

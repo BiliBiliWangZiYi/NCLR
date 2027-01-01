@@ -1,0 +1,10 @@
+{
+  "type": "papillon_end:builder_structure",
+  "layout": "sanctuary",
+  "biomes": [
+    "papillon_end:crystal_fields"
+  ],
+  "spawn_overrides": {},
+  "step": "top_layer_modification",
+  "terrain_adaptation": "none"
+}

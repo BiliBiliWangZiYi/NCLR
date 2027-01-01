@@ -1,0 +1,16 @@
+{
+  "template": "minecraft:wolf",
+  "shadow_radius": 0.43,
+  "attributes": {
+    "minecraft:max_health": 10.0,
+    "minecraft:attack_damage": 2.0,
+    "minecraft:follow_range": 12.0,
+    "minecraft:movement_speed": 0.27,
+    "minecraft:scale": 1.0588235
+  },
+  "sounds": {
+    "death": "minecraft:entity.pig.death",
+    "hurt": "minecraft:entity.pig.hurt",
+    "ambient": "minecraft:entity.pig.ambient"
+  }
+}

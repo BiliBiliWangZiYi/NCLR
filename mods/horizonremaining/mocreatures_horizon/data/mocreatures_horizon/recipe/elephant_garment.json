@@ -1,0 +1,17 @@
+{
+  "pattern": [
+    "***",
+    "FMF",
+    "###"
+  ],
+  "key": {
+    "F": "mocreatures_horizon:fur",
+    "*": "minecraft:gold_nugget",
+    "M": "mocreatures_horizon:medallion",
+    "#": "#minecraft:wool"
+  },
+  "type": "minecraft:crafting_shaped",
+  "result": {
+    "id": "mocreatures_horizon:elephant_garment"
+  }
+}

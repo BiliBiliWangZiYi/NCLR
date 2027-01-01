@@ -1,0 +1,19 @@
+{
+  "template": "minecraft:zombie",
+  "shadow_radius": 0.8,
+  "attributes": {
+    "minecraft:max_health": 60,
+    "minecraft:armor": 7,
+    "minecraft:attack_damage": 7.5,
+    "minecraft:movement_speed": 0.25,
+    "minecraft:knockback_resistance": 1,
+    "minecraft:scale": 3.58974358974359,
+    "minecraft:step_height": 2,
+    "minecraft:spawn_reinforcements": 0
+  },
+  "sounds": {
+    "ambient": "minecraft:intentionally_empty",
+    "hurt": "minecraft:block.wood.hit",
+    "death": "minecraft:block.wood.break"
+  }
+}

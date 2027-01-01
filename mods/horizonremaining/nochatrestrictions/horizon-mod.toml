@@ -1,0 +1,13 @@
+id = "nochatrestrictions"
+name = "No Chat Restrictions"
+version = "1.4.0-horizon.2"
+authors = ["Aizistral (original)", "ItsTheLemon (Horizon port)"]
+license = "WTFPL"
+# A native mod: Rust in src/, compiled by the launcher against the game build [native] pins, beside data/ and assets/.
+api = "0.2"
+side = "client"
+capabilities = ["registries"]
+ported_from = { id = "nochatrestrictions", version = "Fabric-MC26.3-v1.4.0", license = "WTFPL", url = "https://github.com/Aizistral-Studios/No-Chat-Restrictions" }
+description = "Lets you use chat and multiplayer even if your Microsoft account settings switch them off. Unofficial Horizon port of No Chat Restrictions by Aizistral, https://github.com/Aizistral-Studios/No-Chat-Restrictions."
+credits = "Original mod: No Chat Restrictions by Aizistral, https://modrinth.com/mod/no-chat-restrictions"
+homepage = "https://github.com/ItsTheLemon/horizon-no-chat-restrictions"

@@ -1,0 +1,12 @@
+{
+  "group": "mekanism:carbon",
+  "input": {
+    "count": 1,
+    "ingredient": "#c:dusts/charcoal"
+  },
+  "output": {
+    "amount": 20,
+    "id": "mekanism:carbon"
+  },
+  "type": "mekanism:chemical_conversion"
+}

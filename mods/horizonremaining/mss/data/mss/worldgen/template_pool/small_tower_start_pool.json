@@ -1,0 +1,18 @@
+{
+  "elements": [
+    {
+      "element": {
+        "element_type": "minecraft:single_pool_element",
+        "location": "mss:1_21_0/small_tower",
+        "locations": {
+          "1.21-26.3": "mss:1_21_0/small_tower"
+        },
+        "processors": "mss:spawners/small_tower",
+        "projection": "rigid"
+      },
+      "weight": 1
+    }
+  ],
+  "fallback": "minecraft:empty",
+  "name": "mss:small_tower_start_pool"
+}

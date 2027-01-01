@@ -1,0 +1,24 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    "herbsandharvest:empty_pot",
+    "minecraft:beef",
+    "herbsandharvest:onion",
+    [
+      "herbsandharvest:barley",
+      "herbsandharvest:oats_item",
+      "herbsandharvest:rice_item",
+      "herbsandharvest:rye"
+    ],
+    "minecraft:potato",
+    "minecraft:carrot",
+    "herbsandharvest:minced_garlic",
+    "herbsandharvest:ground_peppercorn",
+    "herbsandharvest:chopped_thyme"
+  ],
+  "result": {
+    "id": "herbsandharvest:beef_stew_pot",
+    "count": 1
+  }
+}

@@ -1,0 +1,21 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    [
+      "herbsandharvest:barley",
+      "herbsandharvest:oats_item",
+      "herbsandharvest:rice_item",
+      "herbsandharvest:rye"
+    ],
+    "minecraft:egg",
+    "minecraft:sugar",
+    "herbsandharvest:butter",
+    "herbsandharvest:salt",
+    "herbsandharvest:ground_cinnamon"
+  ],
+  "result": {
+    "id": "herbsandharvest:snickerdoodle_cookie",
+    "count": 8
+  }
+}

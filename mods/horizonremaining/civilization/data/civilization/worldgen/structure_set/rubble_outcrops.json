@@ -1,0 +1,30 @@
+{
+  "placement": {
+    "type": "minecraft:random_spread",
+    "salt": 19482731,
+    "separation": 6,
+    "spacing": 14
+  },
+  "structures": [
+    {
+      "structure": "civilization:obsidian_outcrop",
+      "weight": 1
+    },
+    {
+      "structure": "civilization:flint_outcrop",
+      "weight": 1
+    },
+    {
+      "structure": "civilization:limestone_outcrop",
+      "weight": 1
+    },
+    {
+      "structure": "civilization:sandstone_outcrop",
+      "weight": 1
+    },
+    {
+      "structure": "civilization:basalt_outcrop",
+      "weight": 1
+    }
+  ]
+}

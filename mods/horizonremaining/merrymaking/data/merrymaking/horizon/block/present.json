@@ -1,0 +1,9 @@
+{
+  "template": "minecraft:white_wool",
+  "item": true,
+  "properties": {
+    "hardness": 0.4,
+    "sounds": "minecraft:white_wool",
+    "occludes": false
+  }
+}

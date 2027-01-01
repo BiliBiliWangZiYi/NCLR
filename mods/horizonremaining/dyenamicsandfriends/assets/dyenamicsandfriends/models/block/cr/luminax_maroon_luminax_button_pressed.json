@@ -1,0 +1,6 @@
+{
+  "parent": "minecraft:block/button_pressed",
+  "textures": {
+    "texture": "dyenamicsandfriends:block/cr_glow_maroon"
+  }
+}

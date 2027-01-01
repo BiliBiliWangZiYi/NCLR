@@ -1,0 +1,12 @@
+{
+  "replace": false,
+  "values": [
+    "mocreatures_horizon:wyvstone_slab",
+    "mocreatures_horizon:deep_wyvstone_slab",
+    "mocreatures_horizon:cobbled_wyvstone_slab",
+    "mocreatures_horizon:cobbled_deep_wyvstone_slab",
+    "mocreatures_horizon:mossy_cobbled_wyvstone_slab",
+    "mocreatures_horizon:mossy_cobbled_deep_wyvstone_slab",
+    "mocreatures_horizon:silver_sandstone_slab"
+  ]
+}

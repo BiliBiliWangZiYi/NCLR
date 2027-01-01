@@ -1,0 +1,14 @@
+{
+  "replace": false,
+  "values": [
+    "minecraft:end_stone",
+    "papillon_end:plum_stone",
+    "papillon_end:moonstone",
+    "papillon_end:void_slate",
+    "papillon_end:end_sandstone",
+    "papillon_end:weathered_end_stone",
+    "papillon_end:amber_stone",
+    "papillon_end:ember_stone",
+    "papillon_end:star_ice"
+  ]
+}

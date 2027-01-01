@@ -1,0 +1,16 @@
+{
+  "pattern": [
+    "RRR",
+    "X#X",
+    "XRX"
+  ],
+  "key": {
+    "X": "#minecraft:planks",
+    "R": "#minecraft:wool",
+    "#": "minecraft:gold_ingot"
+  },
+  "type": "minecraft:crafting_shaped",
+  "result": {
+    "id": "mocreatures_horizon:elephant_howdah"
+  }
+}

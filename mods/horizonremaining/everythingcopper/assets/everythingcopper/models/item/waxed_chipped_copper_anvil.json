@@ -1,0 +1,7 @@
+{
+  "parent": "minecraft:block/cube_top",
+  "textures": {
+    "side": "everythingcopper:block/copper_anvil",
+    "top": "everythingcopper:block/chipped_copper_anvil_top"
+  }
+}

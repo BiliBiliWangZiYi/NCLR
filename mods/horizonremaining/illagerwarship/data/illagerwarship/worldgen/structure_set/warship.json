@@ -1,0 +1,14 @@
+{
+  "structures": [
+    {
+      "structure": "illagerwarship:warship",
+      "weight": 1
+    }
+  ],
+  "placement": {
+    "type": "minecraft:random_spread",
+    "spacing": 45,
+    "separation": 35,
+    "salt": 1421089960
+  }
+}

@@ -1,0 +1,9 @@
+{
+  "model": {
+    "type": "minecraft:special",
+    "base": "framedblocks:item/framed_blueprint",
+    "model": {
+      "type": "framedblocks:blueprint"
+    }
+  }
+}

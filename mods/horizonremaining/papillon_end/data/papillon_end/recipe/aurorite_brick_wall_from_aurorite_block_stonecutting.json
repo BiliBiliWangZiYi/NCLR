@@ -1,0 +1,8 @@
+{
+  "type": "minecraft:stonecutting",
+  "ingredient": "papillon_end:aurorite_block",
+  "result": {
+    "id": "papillon_end:aurorite_brick_wall",
+    "count": 1
+  }
+}

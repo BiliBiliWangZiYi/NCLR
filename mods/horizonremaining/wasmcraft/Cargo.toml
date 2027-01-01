@@ -1,0 +1,19 @@
+[package]
+name = "port-wasmcraft"
+version = "0.3.1"
+edition = "2024"
+license = "Apache-2.0"
+authors = ["botbehavior"]
+description = "Programmable WebAssembly computers and turtles for Horizon"
+publish = false
+
+[dependencies]
+# The pinned SDK's API crate, fetched into .horizon/sdk/ by any `cargo horizon-mod` command (the
+# launcher builds against its own copy of the same build). Any other registry dependency must be
+# pinned with `horizon-launcher native-lock .` before building.
+horizon-mod-api = { path = "../../../crates/horizon-mod-api" }
+
+# Nested Wasmtime cannot run inside Horizon's sandboxed WASM guest. Native builds keep the
+# original runtime; WASM uses machine_wasm.rs as an explicit fail-closed facade.
+[target.'cfg(not(target_arch = "wasm32"))'.dependencies]
+wasmtime = { version = "50.0.4", default-features = false, features = ["runtime", "cranelift", "std"] }

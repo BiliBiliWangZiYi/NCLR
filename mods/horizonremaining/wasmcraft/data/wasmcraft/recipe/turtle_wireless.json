@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "redstone",
+  "ingredients": [
+    "wasmcraft:turtle",
+    "wasmcraft:wireless_modem"
+  ],
+  "result": {
+    "id": "wasmcraft:turtle",
+    "count": 1,
+    "components": {
+      "minecraft:custom_data": {
+        "Left": "wasmcraft:wireless_modem"
+      },
+      "minecraft:item_name": "Wireless Turtle"
+    }
+  }
+}

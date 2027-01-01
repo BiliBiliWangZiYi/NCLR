@@ -1,0 +1,18 @@
+{
+  "category": "misc",
+  "key": {
+    "C": "#c:storage_blocks/copper",
+    "I": "#c:ingots/iron",
+    "S": "#c:stones"
+  },
+  "pattern": [
+    " I ",
+    "ICI",
+    "SSS"
+  ],
+  "result": {
+    "count": 1,
+    "id": "theurgy:distiller"
+  },
+  "type": "minecraft:crafting_shaped"
+}

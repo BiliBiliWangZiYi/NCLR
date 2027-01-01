@@ -1,0 +1,31 @@
+{
+  "criteria": {
+    "dawn": {
+      "trigger": "minecraft:changed_dimension",
+      "conditions": {
+        "to": "papillon_end:dawn"
+      }
+    }
+  },
+  "display": {
+    "icon": {
+      "id": "papillon_end:dawn_grass"
+    },
+    "title": {
+      "translate": "advancements.papillon_end.dawn.title"
+    },
+    "description": {
+      "translate": "advancements.papillon_end.dawn.description"
+    },
+    "frame": "goal"
+  },
+  "requirements": [
+    [
+      "dawn"
+    ]
+  ],
+  "parent": "papillon_end:main/root",
+  "rewards": {
+    "experience": 100
+  }
+}

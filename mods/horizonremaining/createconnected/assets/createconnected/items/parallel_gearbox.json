@@ -1,0 +1,6 @@
+{
+  "model": {
+    "type": "minecraft:model",
+    "model": "createconnected:block/parallel_gearbox"
+  }
+}

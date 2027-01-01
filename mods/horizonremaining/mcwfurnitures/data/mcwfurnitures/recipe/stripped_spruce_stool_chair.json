@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "group": "stool_chair",
+  "pattern": [
+    "A",
+    "A",
+    "B"
+  ],
+  "key": {
+    "A": "minecraft:stripped_spruce_log",
+    "B": "minecraft:spruce_fence"
+  },
+  "result": {
+    "count": 1,
+    "id": "mcwfurnitures:stripped_spruce_stool_chair"
+  }
+}

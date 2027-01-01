@@ -1,0 +1,10 @@
+{
+  "type": "minecraft:smelting",
+  "category": "food",
+  "ingredient": "herbsandharvest:sausage",
+  "result": {
+    "id": "herbsandharvest:cooked_sausage"
+  },
+  "experience": 0.6,
+  "cookingtime": 300
+}

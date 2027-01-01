@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "ORR",
+    "DDR",
+    "ORR"
+  ],
+  "key": {
+    "O": "minecraft:obsidian",
+    "R": "minecraft:redstone",
+    "D": "minecraft:diamond"
+  },
+  "result": {
+    "id": "buildrust:laser",
+    "count": 1
+  }
+}

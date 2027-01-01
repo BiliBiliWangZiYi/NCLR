@@ -1,0 +1,9 @@
+{
+  "template": "minecraft:soul_sand",
+  "properties": {
+    "hardness": 0.5,
+    "explosion_resistance": 0.5,
+    "sounds": "minecraft:soul_sand",
+    "random_ticks": true
+  }
+}

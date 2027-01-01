@@ -1,0 +1,12 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "group": "carpet",
+  "ingredients": [
+    "#minecraft:wool_carpets",
+    "dyenamics:peach_dye"
+  ],
+  "result": {
+    "id": "dyenamics:peach_carpet",
+    "count": 1
+  }
+}

@@ -1,0 +1,12 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "equipment",
+  "ingredients": [
+    "minecraft:stick",
+    "civilization:fiber_cord"
+  ],
+  "result": {
+    "id": "civilization:snare",
+    "count": 1
+  }
+}

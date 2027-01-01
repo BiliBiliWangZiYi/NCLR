@@ -1,0 +1,9 @@
+license = "MIT"
+id = "flowing_capes"
+name = "Flowing Capes"
+version = "1.2.4"
+description = "Capes hang, swing and flutter as one smooth piece of cloth instead of a stiff board. Own cloth simulation, with styles, wind and strength in the settings. Inspired by Wavey Capes by tr7zw; written from scratch, no code or assets taken from it."
+authors = ["GePanda"]
+api = "0.2"
+side = "client"
+capabilities = ["registries"]

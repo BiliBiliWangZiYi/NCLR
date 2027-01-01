@@ -1,0 +1,15 @@
+{
+  "template": "minecraft:cat",
+  "shadow_radius": 0.1,
+  "attributes": {
+    "minecraft:max_health": 4.0,
+    "minecraft:movement_speed": 0.1,
+    "minecraft:armor": 0.0,
+    "minecraft:scale": 0.28571428571428575,
+    "minecraft:safe_fall_distance": 1024.0
+  },
+  "sounds": {
+    "hurt": "minecraft:entity.silverfish.step",
+    "death": "minecraft:entity.silverfish.step"
+  }
+}

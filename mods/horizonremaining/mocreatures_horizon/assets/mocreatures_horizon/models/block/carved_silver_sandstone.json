@@ -1,0 +1,7 @@
+{
+  "parent": "minecraft:block/cube_column",
+  "textures": {
+    "end": "mocreatures_horizon:block/sandstone_silver_top",
+    "side": "mocreatures_horizon:block/sandstone_silver_carved"
+  }
+}

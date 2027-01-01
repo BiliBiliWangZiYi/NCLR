@@ -1,0 +1,19 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "group": "kitchen_sink",
+  "pattern": [
+    "CDC",
+    "ABA",
+    "ABA"
+  ],
+  "key": {
+    "A": "minecraft:stripped_mangrove_log",
+    "B": "minecraft:water_bucket",
+    "C": "minecraft:mangrove_slab",
+    "D": "minecraft:cauldron"
+  },
+  "result": {
+    "count": 1,
+    "id": "mcwfurnitures:stripped_mangrove_kitchen_sink"
+  }
+}

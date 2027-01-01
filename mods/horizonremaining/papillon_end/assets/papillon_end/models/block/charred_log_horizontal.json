@@ -1,0 +1,7 @@
+{
+  "parent": "minecraft:block/cube_column_horizontal",
+  "textures": {
+    "end": "papillon_end:block/charred_log_top",
+    "side": "papillon_end:block/charred_log"
+  }
+}

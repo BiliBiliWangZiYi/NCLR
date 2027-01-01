@@ -1,0 +1,14 @@
+{
+  "replace": false,
+  "values": [
+    "utilitarian:angel_block",
+    "utilitarian:lapis_lamp",
+    "utilitarian:inverted_lapis_lamp",
+    "utilitarian:inverted_redstone_lamp",
+    "utilitarian:fluid_hopper",
+    "utilitarian:redstone_clock",
+    "utilitarian:well_behaved_dropper",
+    "utilitarian:magnet",
+    "utilitarian:tps_meter"
+  ]
+}

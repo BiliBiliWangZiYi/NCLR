@@ -1,0 +1,124 @@
+{
+  "variants": {
+    "pancakes=1,topping=chocolate": {
+      "model": "supplementaries:block/pancake_1"
+    },
+    "pancakes=1,topping=honey": {
+      "model": "supplementaries:block/pancake_1"
+    },
+    "pancakes=1,topping=jam": {
+      "model": "supplementaries:block/pancake_1"
+    },
+    "pancakes=1,topping=none": {
+      "model": "supplementaries:block/pancake_1"
+    },
+    "pancakes=1,topping=syrup": {
+      "model": "supplementaries:block/pancake_1"
+    },
+    "pancakes=2,topping=chocolate": {
+      "model": "supplementaries:block/pancake_2"
+    },
+    "pancakes=2,topping=honey": {
+      "model": "supplementaries:block/pancake_2"
+    },
+    "pancakes=2,topping=jam": {
+      "model": "supplementaries:block/pancake_2"
+    },
+    "pancakes=2,topping=none": {
+      "model": "supplementaries:block/pancake_2"
+    },
+    "pancakes=2,topping=syrup": {
+      "model": "supplementaries:block/pancake_2"
+    },
+    "pancakes=3,topping=chocolate": {
+      "model": "supplementaries:block/pancake_3"
+    },
+    "pancakes=3,topping=honey": {
+      "model": "supplementaries:block/pancake_3"
+    },
+    "pancakes=3,topping=jam": {
+      "model": "supplementaries:block/pancake_3"
+    },
+    "pancakes=3,topping=none": {
+      "model": "supplementaries:block/pancake_3"
+    },
+    "pancakes=3,topping=syrup": {
+      "model": "supplementaries:block/pancake_3"
+    },
+    "pancakes=4,topping=chocolate": {
+      "model": "supplementaries:block/pancake_4"
+    },
+    "pancakes=4,topping=honey": {
+      "model": "supplementaries:block/pancake_4"
+    },
+    "pancakes=4,topping=jam": {
+      "model": "supplementaries:block/pancake_4"
+    },
+    "pancakes=4,topping=none": {
+      "model": "supplementaries:block/pancake_4"
+    },
+    "pancakes=4,topping=syrup": {
+      "model": "supplementaries:block/pancake_4"
+    },
+    "pancakes=5,topping=chocolate": {
+      "model": "supplementaries:block/pancake_5"
+    },
+    "pancakes=5,topping=honey": {
+      "model": "supplementaries:block/pancake_5"
+    },
+    "pancakes=5,topping=jam": {
+      "model": "supplementaries:block/pancake_5"
+    },
+    "pancakes=5,topping=none": {
+      "model": "supplementaries:block/pancake_5"
+    },
+    "pancakes=5,topping=syrup": {
+      "model": "supplementaries:block/pancake_5"
+    },
+    "pancakes=6,topping=chocolate": {
+      "model": "supplementaries:block/pancake_6"
+    },
+    "pancakes=6,topping=honey": {
+      "model": "supplementaries:block/pancake_6"
+    },
+    "pancakes=6,topping=jam": {
+      "model": "supplementaries:block/pancake_6"
+    },
+    "pancakes=6,topping=none": {
+      "model": "supplementaries:block/pancake_6"
+    },
+    "pancakes=6,topping=syrup": {
+      "model": "supplementaries:block/pancake_6"
+    },
+    "pancakes=7,topping=chocolate": {
+      "model": "supplementaries:block/pancake_7"
+    },
+    "pancakes=7,topping=honey": {
+      "model": "supplementaries:block/pancake_7"
+    },
+    "pancakes=7,topping=jam": {
+      "model": "supplementaries:block/pancake_7"
+    },
+    "pancakes=7,topping=none": {
+      "model": "supplementaries:block/pancake_7"
+    },
+    "pancakes=7,topping=syrup": {
+      "model": "supplementaries:block/pancake_7"
+    },
+    "pancakes=8,topping=chocolate": {
+      "model": "supplementaries:block/pancake_8"
+    },
+    "pancakes=8,topping=honey": {
+      "model": "supplementaries:block/pancake_8"
+    },
+    "pancakes=8,topping=jam": {
+      "model": "supplementaries:block/pancake_8"
+    },
+    "pancakes=8,topping=none": {
+      "model": "supplementaries:block/pancake_8"
+    },
+    "pancakes=8,topping=syrup": {
+      "model": "supplementaries:block/pancake_8"
+    }
+  }
+}

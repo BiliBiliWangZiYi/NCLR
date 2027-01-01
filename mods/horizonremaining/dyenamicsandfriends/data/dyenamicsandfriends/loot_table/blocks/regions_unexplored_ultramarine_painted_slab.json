@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:block",
+  "pools": [
+    {
+      "rolls": 1,
+      "condition": {
+        "type": "minecraft:survives_explosion"
+      },
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "dyenamicsandfriends:regions_unexplored_ultramarine_painted_slab"
+        }
+      ]
+    }
+  ],
+  "random_sequence": "dyenamicsandfriends:blocks/regions_unexplored_ultramarine_painted_slab"
+}

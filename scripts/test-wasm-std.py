@@ -219,6 +219,11 @@ def check_preparation():
         # Compare every patched integration point as well as the copied modules.
         reverse_patches = (
             'fabric-server-runtime',
+            'nclr-p2p-admission',
+            'nclr-p2p-offline',
+            'nclr-keypad-outlines',
+            'nclr-frame-reaudit',
+            'nclr-p2p-lobby',
             'nclr-jank-stability',
             'nclr-p2p-rooms',
             'nclr-p2p-hmod',

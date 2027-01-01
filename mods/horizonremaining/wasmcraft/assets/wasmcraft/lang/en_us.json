@@ -1,0 +1,8 @@
+{
+  "block.wasmcraft.computer": "Computer",
+  "block.wasmcraft.wireless_modem": "Wireless Modem",
+  "block.wasmcraft.turtle": "Turtle",
+  "block.wasmcraft.monitor": "Monitor",
+  "block.wasmcraft.disk_drive": "Disk Drive",
+  "item.wasmcraft.floppy_disk": "Floppy Disk"
+}

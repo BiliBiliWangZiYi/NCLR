@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    " as",
+    " sa",
+    "s  "
+  ],
+  "key": {
+    "a": "#c:storage_blocks/platinum",
+    "s": "minecraft:stick"
+  },
+  "result": {
+    "id": "alltheores:platinum_ore_hammer",
+    "count": 1
+  }
+}

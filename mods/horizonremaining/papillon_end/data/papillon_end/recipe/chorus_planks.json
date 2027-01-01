@@ -1,0 +1,12 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "building",
+  "group": "planks",
+  "ingredients": [
+    "#papillon_end:chorus_logs"
+  ],
+  "result": {
+    "count": 4,
+    "id": "papillon_end:chorus_planks"
+  }
+}

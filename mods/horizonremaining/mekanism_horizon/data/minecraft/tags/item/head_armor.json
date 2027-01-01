@@ -1,0 +1,12 @@
+{
+  "values": [
+    "mekanism:hazmat_mask",
+    "mekanism:mekasuit_helmet",
+    "mekanismtools:bronze_helmet",
+    "mekanismtools:lapis_lazuli_helmet",
+    "mekanismtools:osmium_helmet",
+    "mekanismtools:refined_glowstone_helmet",
+    "mekanismtools:refined_obsidian_helmet",
+    "mekanismtools:steel_helmet"
+  ]
+}

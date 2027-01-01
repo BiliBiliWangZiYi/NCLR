@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "group": "lower_triple_drawer",
+  "pattern": [
+    "AAA",
+    "BAB",
+    "ABA"
+  ],
+  "key": {
+    "A": "minecraft:acacia_log",
+    "B": "mcwfurnitures:cabinet_drawer"
+  },
+  "result": {
+    "count": 4,
+    "id": "mcwfurnitures:acacia_lower_triple_drawer"
+  }
+}

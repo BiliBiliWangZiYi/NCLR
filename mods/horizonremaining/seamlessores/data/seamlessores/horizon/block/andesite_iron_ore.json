@@ -1,0 +1,7 @@
+{
+  "template": "minecraft:iron_ore",
+  "properties": {
+    "sounds": "minecraft:andesite",
+    "map_color": 11
+  }
+}

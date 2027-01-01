@@ -1,0 +1,9 @@
+{
+  "template": "minecraft:redstone_lamp",
+  "properties": {
+    "hardness": 0.3,
+    "explosion_resistance": 0.3,
+    "light": 15,
+    "sounds": "minecraft:glass"
+  }
+}

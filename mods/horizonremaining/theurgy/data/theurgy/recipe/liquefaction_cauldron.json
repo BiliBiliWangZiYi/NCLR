@@ -1,0 +1,18 @@
+{
+  "category": "misc",
+  "key": {
+    "B": "minecraft:cauldron",
+    "C": "#c:ingots/copper",
+    "S": "#c:stones"
+  },
+  "pattern": [
+    "CCC",
+    "CBC",
+    "SSS"
+  ],
+  "result": {
+    "count": 1,
+    "id": "theurgy:liquefaction_cauldron"
+  },
+  "type": "minecraft:crafting_shaped"
+}

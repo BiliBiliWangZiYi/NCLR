@@ -1,0 +1,9 @@
+license = "MIT"
+id = "wayfinder"
+name = "Wayfinder"
+version = "0.1.0"
+description = "Fast native minimap, radar and fullscreen world map with waypoints, cave layers and PNG export."
+authors = ["K1zzle"]
+api = "0.2"
+side = "client"
+capabilities = ["registries"]

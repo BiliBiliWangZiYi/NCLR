@@ -1,0 +1,11 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "building",
+  "ingredients": [
+    "#cookingforblockheads:cooking_tables",
+    "minecraft:brown_dye"
+  ],
+  "result": {
+    "id": "cookingforblockheads:brown_cooking_table"
+  }
+}

@@ -1,0 +1,11 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    "#c:ingots/invar"
+  ],
+  "result": {
+    "id": "alltheores:invar_nugget",
+    "count": 9
+  }
+}

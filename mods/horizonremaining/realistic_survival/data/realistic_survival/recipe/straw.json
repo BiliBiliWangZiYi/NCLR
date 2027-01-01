@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "#",
+    "#",
+    "#"
+  ],
+  "key": {
+    "#": "minecraft:wheat"
+  },
+  "result": {
+    "id": "realistic_survival:straw",
+    "count": 1
+  }
+}

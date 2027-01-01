@@ -1,0 +1,13 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "XXX"
+  ],
+  "key": {
+    "X": "mocreatures_horizon:deep_wyvstone"
+  },
+  "result": {
+    "id": "mocreatures_horizon:deep_wyvstone_slab",
+    "count": 6
+  }
+}

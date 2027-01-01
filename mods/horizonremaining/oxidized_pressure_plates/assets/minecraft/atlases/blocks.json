@@ -1,0 +1,10 @@
+{
+  "sources": [
+    {"type": "oxidized_pressure_plates:faded", "texture": "minecraft:block/obsidian", "sprite": "oxidized_pressure_plates:block/shrouded_obsidian", "alpha": 28},
+    {"type": "oxidized_pressure_plates:faded", "texture": "minecraft:block/obsidian", "sprite": "oxidized_pressure_plates:block/shrouded_obsidian_item", "alpha": 128},
+    {"type": "oxidized_pressure_plates:faded", "texture": "minecraft:block/mossy_cobblestone", "sprite": "oxidized_pressure_plates:block/shrouded_mossy_cobblestone", "alpha": 28},
+    {"type": "oxidized_pressure_plates:faded", "texture": "minecraft:block/mossy_cobblestone", "sprite": "oxidized_pressure_plates:block/shrouded_mossy_cobblestone_item", "alpha": 128},
+    {"type": "oxidized_pressure_plates:faded", "texture": "minecraft:block/white_wool", "sprite": "oxidized_pressure_plates:block/shrouded_white_wool", "alpha": 28},
+    {"type": "oxidized_pressure_plates:faded", "texture": "minecraft:block/white_wool", "sprite": "oxidized_pressure_plates:block/shrouded_white_wool_item", "alpha": 128}
+  ]
+}

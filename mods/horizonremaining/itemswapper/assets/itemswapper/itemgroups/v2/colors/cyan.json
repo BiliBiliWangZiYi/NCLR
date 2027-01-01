@@ -1,0 +1,43 @@
+{
+    "type": "palette",
+    "priority": 50,
+    "displayName": "text.itemswapper.palette.color.cyan",
+    "items": [
+        "minecraft:cyan_dye",
+        "minecraft:cyan_concrete_powder",
+        "minecraft:cyan_concrete",
+        "minecraft:cyan_concrete_slab",
+        "minecraft:cyan_concrete_stairs",
+        "minecraft:cyan_terracotta",
+        "minecraft:cyan_glazed_terracotta",
+        "minecraft:cyan_wool",
+        "minecraft:cyan_wool_slab",
+        "minecraft:cyan_wool_stairs",
+        "minecraft:cyan_carpet",
+        "minecraft:cyan_stained_glass",
+        "minecraft:cyan_stained_glass_pane",
+        "minecraft:cyan_candle",
+        "minecraft:cyan_banner",
+        "minecraft:cyan_bed",
+        "minecraft:cyan_harness",
+        "minecraft:cyan_cushion"
+    ],
+    "shortcuts": [
+        {
+            "type": "link",
+            "target": "itemswapper:v2/colors/light_blue"
+        },
+        {
+            "type": "link",
+            "target": "itemswapper:v2/colors/cyan"
+        },
+        {
+            "type": "link",
+            "target": "itemswapper:v2/colors/green"
+        },
+        {
+            "type": "link",
+            "target": "itemswapper:v2/colors/lime"
+        }
+    ]
+}

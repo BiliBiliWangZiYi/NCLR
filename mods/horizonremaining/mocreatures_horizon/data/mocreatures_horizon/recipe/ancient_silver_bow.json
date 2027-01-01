@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "equipment",
+  "pattern": [
+    " S*",
+    "I *",
+    " S*"
+  ],
+  "key": {
+    "S": "mocreatures_horizon:ancient_silver_ingot",
+    "I": "minecraft:iron_ingot",
+    "*": "minecraft:string"
+  },
+  "result": {
+    "id": "mocreatures_horizon:ancient_silver_bow",
+    "count": 1
+  }
+}

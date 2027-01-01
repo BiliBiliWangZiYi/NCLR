@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    "minecraft:cooked_beef",
+    "herbsandharvest:corn",
+    "herbsandharvest:cheddar_wedge",
+    "herbsandharvest:lettuce",
+    "herbsandharvest:onion",
+    "herbsandharvest:tomato",
+    "herbsandharvest:sour_cream"
+  ],
+  "result": {
+    "id": "herbsandharvest:taco",
+    "count": 3
+  }
+}

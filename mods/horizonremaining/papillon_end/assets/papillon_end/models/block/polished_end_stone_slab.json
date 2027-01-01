@@ -1,0 +1,8 @@
+{
+  "parent": "minecraft:block/slab",
+  "textures": {
+    "bottom": "papillon_end:block/polished_end_stone",
+    "side": "papillon_end:block/polished_end_stone",
+    "top": "papillon_end:block/polished_end_stone"
+  }
+}

@@ -1,0 +1,16 @@
+{
+  "itemGroup.wirelesschargers": "Wireless Chargers",
+  "wirelesschargers.advancement.wireless_charging.title": "Wireless Charging",
+  "wirelesschargers.advancement.wireless_charging.description": "Craft a Basic Wireless Block Charger or Basic Wireless Player Charger.",
+  "wirelesschargers.advancement.no_more_batteries.title": "No More Batteries",
+  "wirelesschargers.advancement.no_more_batteries.description": "Upgrade to an Advanced Wireless Player Charger.",
+  "wirelesschargers.advancement.no_more_cables.title": "No More Cables",
+  "wirelesschargers.advancement.no_more_cables.description": "Upgrade to an Advanced Wireless Block Charger.",
+  "wirelesschargers.charger.redstone_mode.high": "High",
+  "wirelesschargers.charger.redstone_mode.low": "Low",
+  "wirelesschargers.charger.redstone_mode.disabled": "Disabled",
+  "block.wirelesschargers.basic_wireless_block_charger": "Basic Wireless Block Charger",
+  "block.wirelesschargers.advanced_wireless_block_charger": "Advanced Wireless Block Charger",
+  "block.wirelesschargers.basic_wireless_player_charger": "Basic Wireless Player Charger",
+  "block.wirelesschargers.advanced_wireless_player_charger": "Advanced Wireless Player Charger"
+}

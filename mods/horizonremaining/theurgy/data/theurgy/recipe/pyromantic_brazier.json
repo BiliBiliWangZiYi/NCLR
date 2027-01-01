@@ -1,0 +1,17 @@
+{
+  "category": "misc",
+  "key": {
+    "C": "#c:ingots/copper",
+    "S": "#c:stones"
+  },
+  "pattern": [
+    "CCC",
+    "CSC",
+    "SSS"
+  ],
+  "result": {
+    "count": 1,
+    "id": "theurgy:pyromantic_brazier"
+  },
+  "type": "minecraft:crafting_shaped"
+}

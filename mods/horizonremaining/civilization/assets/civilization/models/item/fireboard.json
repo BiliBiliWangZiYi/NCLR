@@ -1,0 +1,10 @@
+{
+  "parent": "minecraft:block/block",
+  "textures": {
+    "oak_planks": "minecraft:block/oak_planks",
+    "particle": "minecraft:block/oak_planks"
+  },
+  "elements": [
+    {"from": [1, 2, 5], "to": [15, 5, 11], "faces": {"up": {"texture": "#oak_planks"}, "down": {"texture": "#oak_planks"}, "north": {"texture": "#oak_planks"}, "south": {"texture": "#oak_planks"}, "east": {"texture": "#oak_planks"}, "west": {"texture": "#oak_planks"}}}
+  ]
+}

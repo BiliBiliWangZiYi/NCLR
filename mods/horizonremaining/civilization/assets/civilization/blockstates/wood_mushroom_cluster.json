@@ -1,0 +1,8 @@
+{
+  "variants": {
+    "": {
+      "model": "civilization:block/wood_mushroom_cluster",
+      "y": 0
+    }
+  }
+}

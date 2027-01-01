@@ -1,0 +1,8 @@
+{
+  "type": "minecraft:brewing",
+  "input": "cobblemon:pp_up",
+  "reagent": "cobblemon:kelpsy_berry",
+  "output": {
+    "id": "cobblemon:protein"
+  }
+}

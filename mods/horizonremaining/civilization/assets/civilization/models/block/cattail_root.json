@@ -1,0 +1,37 @@
+{
+  "parent": "minecraft:block/block",
+  "textures": {
+    "bamboo_block": "minecraft:block/bamboo_block",
+    "green_concrete": "minecraft:block/green_concrete",
+    "moss_block": "minecraft:block/moss_block",
+    "stripped_oak_log": "minecraft:block/stripped_oak_log",
+    "particle": "minecraft:block/bamboo_block"
+  },
+  "display": {
+    "gui": {
+      "rotation": [
+        25,
+        330,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "translation": [
+        0,
+        0,
+        0
+      ]
+    }
+  },
+  "elements": [
+    {"from":[5.4,0,8.4],"to":[6.6,16,9.6],"faces":{"north":{"texture":"#bamboo_block"},"east":{"texture":"#bamboo_block"},"south":{"texture":"#bamboo_block"},"west":{"texture":"#bamboo_block"},"up":{"texture":"#bamboo_block"},"down":{"texture":"#bamboo_block"}}},
+    {"from":[9.4,0,5.4],"to":[10.6,16,6.6],"faces":{"north":{"texture":"#bamboo_block"},"east":{"texture":"#bamboo_block"},"south":{"texture":"#bamboo_block"},"west":{"texture":"#bamboo_block"},"up":{"texture":"#bamboo_block"},"down":{"texture":"#bamboo_block"}}},
+    {"from":[7.4,0,6.6],"to":[8.6,16,7.4],"faces":{"north":{"texture":"#green_concrete"},"east":{"texture":"#green_concrete"},"south":{"texture":"#green_concrete"},"west":{"texture":"#green_concrete"},"up":{"texture":"#green_concrete"},"down":{"texture":"#green_concrete"}}},
+    {"from":[4,0,7],"to":[8,3,11],"faces":{"north":{"texture":"#moss_block"},"east":{"texture":"#moss_block"},"south":{"texture":"#moss_block"},"west":{"texture":"#moss_block"},"up":{"texture":"#moss_block"},"down":{"texture":"#moss_block"}}},
+    {"from":[8,0,4],"to":[12,2,8],"faces":{"north":{"texture":"#moss_block"},"east":{"texture":"#moss_block"},"south":{"texture":"#moss_block"},"west":{"texture":"#moss_block"},"up":{"texture":"#moss_block"},"down":{"texture":"#moss_block"}}},
+    {"from":[5,0,6],"to":[11,1.5,8],"faces":{"north":{"texture":"#stripped_oak_log"},"east":{"texture":"#stripped_oak_log"},"south":{"texture":"#stripped_oak_log"},"west":{"texture":"#stripped_oak_log"},"up":{"texture":"#stripped_oak_log"},"down":{"texture":"#stripped_oak_log"}},"rotation":{"axis":"y","angle":22.5,"origin":[8,0,7]}}
+  ]
+}

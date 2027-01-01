@@ -1,0 +1,32 @@
+{
+  "criteria": {
+    "copy": {
+      "trigger": "minecraft:impossible"
+    },
+    "paste": {
+      "trigger": "minecraft:impossible"
+    }
+  },
+  "display": {
+    "announce_to_chat": false,
+    "description": {
+      "translate": "advancements.mekanism.configuration_copying.description"
+    },
+    "icon": {
+      "id": "mekanism:configuration_card"
+    },
+    "title": {
+      "translate": "advancements.mekanism.configuration_copying.title"
+    }
+  },
+  "parent": "mekanism:basic_control_circuit",
+  "requirements": [
+    [
+      "copy"
+    ],
+    [
+      "paste"
+    ]
+  ],
+  "sends_telemetry_event": true
+}

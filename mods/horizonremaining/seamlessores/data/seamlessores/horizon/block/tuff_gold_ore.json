@@ -1,0 +1,7 @@
+{
+  "template": "minecraft:deepslate_gold_ore",
+  "properties": {
+    "sounds": "minecraft:tuff",
+    "map_color": 43
+  }
+}

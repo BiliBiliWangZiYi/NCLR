@@ -1,0 +1,12 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    "minecraft:cobbled_deepslate_wall",
+    "merrymaking:garland_horizontal"
+  ],
+  "result": {
+    "count": 1,
+    "id": "merrymaking:cobbled_deepslate_garland_wall"
+  }
+}

@@ -1,0 +1,132 @@
+{
+  "type": "minecraft:multi_action",
+  "title": {
+    "translate": "codex.papillon_end.building.title"
+  },
+  "body": [
+    {
+      "type": "minecraft:item",
+      "item": {
+        "id": "papillon_end:builder_bricks"
+      },
+      "description": {
+        "contents": {
+          "text": "",
+          "extra": [
+            {
+              "translate": "codex.papillon_end.building.builders.title",
+              "color": "light_purple",
+              "bold": true
+            },
+            {
+              "text": "\n"
+            },
+            {
+              "translate": "codex.papillon_end.building.builders"
+            }
+          ]
+        },
+        "width": 280
+      },
+      "show_tooltip": true
+    },
+    {
+      "type": "minecraft:item",
+      "item": {
+        "id": "papillon_end:chorus_log"
+      },
+      "description": {
+        "contents": {
+          "text": "",
+          "extra": [
+            {
+              "translate": "codex.papillon_end.building.1.title",
+              "color": "light_purple",
+              "bold": true
+            },
+            {
+              "text": "\n"
+            },
+            {
+              "translate": "codex.papillon_end.building.1"
+            }
+          ]
+        },
+        "width": 280
+      },
+      "show_tooltip": true
+    },
+    {
+      "type": "minecraft:item",
+      "item": {
+        "id": "papillon_end:aurorite_lamp"
+      },
+      "description": {
+        "contents": {
+          "text": "",
+          "extra": [
+            {
+              "translate": "codex.papillon_end.building.light.title",
+              "color": "light_purple",
+              "bold": true
+            },
+            {
+              "text": "\n"
+            },
+            {
+              "translate": "codex.papillon_end.building.light"
+            }
+          ]
+        },
+        "width": 280
+      },
+      "show_tooltip": true
+    },
+    {
+      "type": "minecraft:item",
+      "item": {
+        "id": "papillon_end:polished_end_stone"
+      },
+      "description": {
+        "contents": {
+          "text": "",
+          "extra": [
+            {
+              "translate": "codex.papillon_end.building.stone.title",
+              "color": "light_purple",
+              "bold": true
+            },
+            {
+              "text": "\n"
+            },
+            {
+              "translate": "codex.papillon_end.building.stone"
+            }
+          ]
+        },
+        "width": 280
+      },
+      "show_tooltip": true
+    }
+  ],
+  "pause": false,
+  "actions": [
+    {
+      "label": {
+        "translate": "codex.papillon_end.back"
+      },
+      "width": 100,
+      "action": {
+        "type": "minecraft:show_dialog",
+        "dialog": "papillon_end:codex"
+      }
+    }
+  ],
+  "columns": 2,
+  "exit_action": {
+    "label": {
+      "translate": "codex.papillon_end.close"
+    },
+    "width": 100
+  }
+}

@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "group": "modern_wardrobe",
+  "pattern": [
+    "AAA",
+    "AAB",
+    "AAA"
+  ],
+  "key": {
+    "A": "minecraft:stripped_warped_stem",
+    "B": "mcwfurnitures:cabinet_door"
+  },
+  "result": {
+    "count": 4,
+    "id": "mcwfurnitures:stripped_warped_modern_wardrobe"
+  }
+}

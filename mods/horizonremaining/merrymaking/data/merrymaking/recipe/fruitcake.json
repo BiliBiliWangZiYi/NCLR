@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    "merrymaking:icing",
+    "minecraft:sugar",
+    "minecraft:egg",
+    "minecraft:wheat",
+    "minecraft:sweet_berries",
+    "minecraft:milk_bucket",
+    "minecraft:apple"
+  ],
+  "result": {
+    "count": 1,
+    "id": "merrymaking:fruitcake"
+  }
+}

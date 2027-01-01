@@ -1,0 +1,1 @@
+{"type":"minecraft:crafting_shaped","category":"misc","pattern":["F","D","G"],"key":{"F":"minecraft:iron_ingot","D":"minecraft:lime_dye","G":"minecraft:glowstone"},"result":{"id":"modern_house:lime_pendant_lamp","count":2},"group":"modern_house:pendant_lamp"}

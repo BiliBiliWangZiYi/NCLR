@@ -1,0 +1,13 @@
+NOTICE
+
+Body Motion is an independent native mod for Horizon. Its animation concept
+and several pose layouts are inspired by Not Enough Animations
+(https://github.com/tr7zw/NotEnoughAnimations, Copyright (c) tr7zw, 2021).
+The current implementation — the poses, curves, constants, settings keys,
+defaults and translations — was written independently for this mod, and
+earlier ported variants of the map, lantern and bow behaviors have been
+retired. No source code, translation files, assets or configuration schema
+of Not Enough Animations are included.
+
+This file is provenance only. The license for everything in this repository
+is the MIT-style license in LICENSE.

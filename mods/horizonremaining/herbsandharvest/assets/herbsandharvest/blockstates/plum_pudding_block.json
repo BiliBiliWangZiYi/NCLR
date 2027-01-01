@@ -1,0 +1,25 @@
+{
+  "variants": {
+    "bites=0": {
+      "model": "herbsandharvest:block/dessert/pudding/pudding_4"
+    },
+    "bites=1": {
+      "model": "herbsandharvest:block/dessert/pudding/pudding_4"
+    },
+    "bites=2": {
+      "model": "herbsandharvest:block/dessert/pudding/pudding_3"
+    },
+    "bites=3": {
+      "model": "herbsandharvest:block/dessert/pudding/pudding_3"
+    },
+    "bites=4": {
+      "model": "herbsandharvest:block/dessert/pudding/pudding_2"
+    },
+    "bites=5": {
+      "model": "herbsandharvest:block/dessert/pudding/pudding_2"
+    },
+    "bites=6": {
+      "model": "herbsandharvest:block/dessert/pudding/pudding_1"
+    }
+  }
+}

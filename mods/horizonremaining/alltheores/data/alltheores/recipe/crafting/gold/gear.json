@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    " a ",
+    "ana",
+    " a "
+  ],
+  "key": {
+    "a": "minecraft:gold_ingot",
+    "n": "minecraft:iron_nugget"
+  },
+  "result": {
+    "id": "alltheores:gold_gear",
+    "count": 1
+  }
+}

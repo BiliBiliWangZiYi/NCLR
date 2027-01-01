@@ -1,0 +1,14 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    "merrymaking:left_diag_template",
+    "merrymaking:garland_horizontal_lights",
+    "merrymaking:garland_horizontal_lights",
+    "merrymaking:garland_horizontal_lights"
+  ],
+  "result": {
+    "count": 3,
+    "id": "merrymaking:garland_lights_diagonal_left"
+  }
+}

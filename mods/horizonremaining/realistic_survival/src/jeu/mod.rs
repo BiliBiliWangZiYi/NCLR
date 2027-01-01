@@ -1,0 +1,31 @@
+//! Les adaptateurs : tout ce qui parle à Horizon (ADR 0001).
+
+pub mod air;
+pub mod bouilloire;
+pub mod ciel;
+pub mod client;
+pub mod commandes;
+pub mod contenu;
+pub mod cultures;
+pub mod eau;
+pub mod ecran_titre;
+pub mod file;
+pub mod foyer;
+pub mod etat;
+pub mod format;
+pub mod fraicheur;
+pub mod glace;
+pub mod gourde;
+pub mod hud;
+pub mod jour;
+pub mod langue;
+pub mod lave;
+pub mod lecture;
+pub mod mer;
+pub mod musique;
+pub mod reserves;
+pub mod serveur;
+pub mod sol;
+pub mod thermique;
+pub mod vent;
+pub mod vetements;

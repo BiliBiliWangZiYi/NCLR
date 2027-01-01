@@ -1,0 +1,190 @@
+{
+  "type": "minecraft:block",
+  "pools": [
+    {
+      "condition": {
+        "type": "minecraft:survives_explosion"
+      },
+      "entries": [
+        {
+          "type": "minecraft:alternatives",
+          "children": [
+            {
+              "type": "minecraft:item",
+              "name": "merrymaking:weathered_pine_mantel",
+              "condition": {
+                "type": "minecraft:match_block",
+                "blocks": "merrymaking:weathered_pine_mantel",
+                "state": {
+                  "section": "0"
+                }
+              }
+            }
+          ]
+        }
+      ],
+      "rolls": 1
+    },
+    {
+      "condition": {
+        "type": "minecraft:survives_explosion"
+      },
+      "entries": [
+        {
+          "type": "minecraft:alternatives",
+          "children": [
+            {
+              "type": "minecraft:item",
+              "name": "merrymaking:stocking",
+              "condition": {
+                "type": "minecraft:match_block",
+                "blocks": "merrymaking:weathered_pine_mantel",
+                "state": {
+                  "stocking": "true"
+                }
+              }
+            }
+          ]
+        }
+      ],
+      "rolls": 1
+    },
+    {
+      "condition": {
+        "type": "minecraft:survives_explosion"
+      },
+      "entries": [
+        {
+          "type": "minecraft:alternatives",
+          "children": [
+            {
+              "type": "minecraft:item",
+              "name": "merrymaking:garland_horizontal",
+              "condition": {
+                "type": "minecraft:match_block",
+                "blocks": "merrymaking:weathered_pine_mantel",
+                "state": {
+                  "corner": "true",
+                  "type": "garland"
+                }
+              },
+              "modifier": [
+                {
+                  "type": "minecraft:set_count",
+                  "count": 2
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "minecraft:alternatives",
+          "children": [
+            {
+              "type": "minecraft:item",
+              "name": "merrymaking:garland_horizontal_lights",
+              "condition": {
+                "type": "minecraft:match_block",
+                "blocks": "merrymaking:weathered_pine_mantel",
+                "state": {
+                  "corner": "true",
+                  "type": "garland_white"
+                }
+              },
+              "modifier": [
+                {
+                  "type": "minecraft:set_count",
+                  "count": 2
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "minecraft:alternatives",
+          "children": [
+            {
+              "type": "minecraft:item",
+              "name": "merrymaking:garland_horizontal_multi",
+              "condition": {
+                "type": "minecraft:match_block",
+                "blocks": "merrymaking:weathered_pine_mantel",
+                "state": {
+                  "corner": "true",
+                  "type": "garland_multi"
+                }
+              },
+              "modifier": [
+                {
+                  "type": "minecraft:set_count",
+                  "count": 2
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "rolls": 1
+    },
+    {
+      "condition": {
+        "type": "minecraft:survives_explosion"
+      },
+      "entries": [
+        {
+          "type": "minecraft:alternatives",
+          "children": [
+            {
+              "type": "minecraft:item",
+              "name": "merrymaking:garland_horizontal",
+              "condition": {
+                "type": "minecraft:match_block",
+                "blocks": "merrymaking:weathered_pine_mantel",
+                "state": {
+                  "corner": "false",
+                  "type": "garland"
+                }
+              }
+            }
+          ]
+        },
+        {
+          "type": "minecraft:alternatives",
+          "children": [
+            {
+              "type": "minecraft:item",
+              "name": "merrymaking:garland_horizontal_lights",
+              "condition": {
+                "type": "minecraft:match_block",
+                "blocks": "merrymaking:weathered_pine_mantel",
+                "state": {
+                  "corner": "false",
+                  "type": "garland_white"
+                }
+              }
+            }
+          ]
+        },
+        {
+          "type": "minecraft:alternatives",
+          "children": [
+            {
+              "type": "minecraft:item",
+              "name": "merrymaking:garland_horizontal_multi",
+              "condition": {
+                "type": "minecraft:match_block",
+                "blocks": "merrymaking:weathered_pine_mantel",
+                "state": {
+                  "corner": "false",
+                  "type": "garland_multi"
+                }
+              }
+            }
+          ]
+        }
+      ],
+      "rolls": 1
+    }
+  ],
+  "random_sequence": "merrymaking:blocks/weathered_pine_mantel"
+}

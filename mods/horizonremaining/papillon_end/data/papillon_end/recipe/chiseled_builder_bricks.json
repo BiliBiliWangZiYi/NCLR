@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "building",
+  "key": {
+    "S": "papillon_end:builder_brick_slab",
+    "A": "papillon_end:aurorite_shard"
+  },
+  "pattern": [
+    " S ",
+    "SAS",
+    " S "
+  ],
+  "result": {
+    "id": "papillon_end:chiseled_builder_bricks",
+    "count": 2
+  }
+}

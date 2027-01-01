@@ -1,0 +1,12 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "group": "grounds",
+  "ingredients": [
+    "herbsandharvest:fresh_peppercorn"
+  ],
+  "result": {
+    "id": "herbsandharvest:ground_peppercorn",
+    "count": 4
+  }
+}

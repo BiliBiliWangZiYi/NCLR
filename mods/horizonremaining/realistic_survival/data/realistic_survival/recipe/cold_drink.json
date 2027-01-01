@@ -1,0 +1,23 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    "minecraft:ice",
+    {
+      "neoforge:ingredient_type": "neoforge:components",
+      "items": "minecraft:potion",
+      "components": {
+        "minecraft:potion_contents": {
+          "potion": "minecraft:water"
+        },
+        "minecraft:custom_data": {
+          "realistic_survival:eau": "pure"
+        }
+      }
+    }
+  ],
+  "result": {
+    "id": "realistic_survival:cold_drink",
+    "count": 1
+  }
+}

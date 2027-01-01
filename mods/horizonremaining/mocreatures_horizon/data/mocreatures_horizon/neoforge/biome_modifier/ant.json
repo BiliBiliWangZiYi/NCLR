@@ -1,0 +1,12 @@
+{
+  "type": "neoforge:add_spawns",
+  "biomes": "#mocreatures_horizon:ant_habitats",
+  "spawners": [
+    {
+      "type": "mocreatures_horizon:ant",
+      "weight": 12,
+      "minCount": 1,
+      "maxCount": 4
+    }
+  ]
+}

@@ -1,0 +1,154 @@
+{
+  "variants": {
+    "cable=false,modem=none": {
+      "model": "computercraft:block/cable"
+    },
+    "cable=false,modem=down_off": {
+      "model": "computercraft:block/cable"
+    },
+    "cable=false,modem=down_off_peripheral": {
+      "model": "computercraft:block/cable"
+    },
+    "cable=false,modem=down_on": {
+      "model": "computercraft:block/cable"
+    },
+    "cable=false,modem=down_on_peripheral": {
+      "model": "computercraft:block/cable"
+    },
+    "cable=false,modem=up_off": {
+      "model": "computercraft:block/cable"
+    },
+    "cable=false,modem=up_off_peripheral": {
+      "model": "computercraft:block/cable"
+    },
+    "cable=false,modem=up_on": {
+      "model": "computercraft:block/cable"
+    },
+    "cable=false,modem=up_on_peripheral": {
+      "model": "computercraft:block/cable"
+    },
+    "cable=false,modem=north_off": {
+      "model": "computercraft:block/cable"
+    },
+    "cable=false,modem=north_off_peripheral": {
+      "model": "computercraft:block/cable"
+    },
+    "cable=false,modem=north_on": {
+      "model": "computercraft:block/cable"
+    },
+    "cable=false,modem=north_on_peripheral": {
+      "model": "computercraft:block/cable"
+    },
+    "cable=false,modem=south_off": {
+      "model": "computercraft:block/cable"
+    },
+    "cable=false,modem=south_off_peripheral": {
+      "model": "computercraft:block/cable"
+    },
+    "cable=false,modem=south_on": {
+      "model": "computercraft:block/cable"
+    },
+    "cable=false,modem=south_on_peripheral": {
+      "model": "computercraft:block/cable"
+    },
+    "cable=false,modem=west_off": {
+      "model": "computercraft:block/cable"
+    },
+    "cable=false,modem=west_off_peripheral": {
+      "model": "computercraft:block/cable"
+    },
+    "cable=false,modem=west_on": {
+      "model": "computercraft:block/cable"
+    },
+    "cable=false,modem=west_on_peripheral": {
+      "model": "computercraft:block/cable"
+    },
+    "cable=false,modem=east_off": {
+      "model": "computercraft:block/cable"
+    },
+    "cable=false,modem=east_off_peripheral": {
+      "model": "computercraft:block/cable"
+    },
+    "cable=false,modem=east_on": {
+      "model": "computercraft:block/cable"
+    },
+    "cable=false,modem=east_on_peripheral": {
+      "model": "computercraft:block/cable"
+    },
+    "cable=true,modem=none": {
+      "model": "computercraft:block/cable"
+    },
+    "cable=true,modem=down_off": {
+      "model": "computercraft:block/cable"
+    },
+    "cable=true,modem=down_off_peripheral": {
+      "model": "computercraft:block/cable"
+    },
+    "cable=true,modem=down_on": {
+      "model": "computercraft:block/cable"
+    },
+    "cable=true,modem=down_on_peripheral": {
+      "model": "computercraft:block/cable"
+    },
+    "cable=true,modem=up_off": {
+      "model": "computercraft:block/cable"
+    },
+    "cable=true,modem=up_off_peripheral": {
+      "model": "computercraft:block/cable"
+    },
+    "cable=true,modem=up_on": {
+      "model": "computercraft:block/cable"
+    },
+    "cable=true,modem=up_on_peripheral": {
+      "model": "computercraft:block/cable"
+    },
+    "cable=true,modem=north_off": {
+      "model": "computercraft:block/cable"
+    },
+    "cable=true,modem=north_off_peripheral": {
+      "model": "computercraft:block/cable"
+    },
+    "cable=true,modem=north_on": {
+      "model": "computercraft:block/cable"
+    },
+    "cable=true,modem=north_on_peripheral": {
+      "model": "computercraft:block/cable"
+    },
+    "cable=true,modem=south_off": {
+      "model": "computercraft:block/cable"
+    },
+    "cable=true,modem=south_off_peripheral": {
+      "model": "computercraft:block/cable"
+    },
+    "cable=true,modem=south_on": {
+      "model": "computercraft:block/cable"
+    },
+    "cable=true,modem=south_on_peripheral": {
+      "model": "computercraft:block/cable"
+    },
+    "cable=true,modem=west_off": {
+      "model": "computercraft:block/cable"
+    },
+    "cable=true,modem=west_off_peripheral": {
+      "model": "computercraft:block/cable"
+    },
+    "cable=true,modem=west_on": {
+      "model": "computercraft:block/cable"
+    },
+    "cable=true,modem=west_on_peripheral": {
+      "model": "computercraft:block/cable"
+    },
+    "cable=true,modem=east_off": {
+      "model": "computercraft:block/cable"
+    },
+    "cable=true,modem=east_off_peripheral": {
+      "model": "computercraft:block/cable"
+    },
+    "cable=true,modem=east_on": {
+      "model": "computercraft:block/cable"
+    },
+    "cable=true,modem=east_on_peripheral": {
+      "model": "computercraft:block/cable"
+    }
+  }
+}

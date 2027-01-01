@@ -1,0 +1,24 @@
+{
+  "template": "minecraft:leather",
+  "max_stack_size": 1,
+  "components": {
+    "minecraft:equippable": {
+      "slot": "head",
+      "equip_sound": "minecraft:item.armor.equip_iron",
+      "damage_on_hurt": false,
+      "asset_id": "minecraft:copper"
+    },
+    "minecraft:enchantable": {
+      "value": 10
+    },
+    "minecraft:attribute_modifiers": [
+      {
+        "type": "minecraft:armor",
+        "amount": 2,
+        "id": "realistic_survival:armure_scaphandre",
+        "operation": "add_value",
+        "slot": "head"
+      }
+    ]
+  }
+}

@@ -1,0 +1,10 @@
+[package]
+name = "port-betterhurtcam"
+version = "1.15.0"
+edition = "2024"
+license = "MIT"
+description = "BetterHurtCam for Horizon (port of uku3lig/betterhurtcam, MIT)."
+
+[dependencies]
+horizon-mod-api = { path = "../../../crates/horizon-mod-api" }
+cloth = { package = "betterhurtcam_cloth", path = "src/cloth" }

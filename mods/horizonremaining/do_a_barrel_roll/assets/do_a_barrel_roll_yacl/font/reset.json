@@ -1,0 +1,14 @@
+{
+  "providers": [
+    {
+      "type": "bitmap",
+      "file": "do_a_barrel_roll_yacl:font/reset.png",
+      "ascent": 7,
+      "height": 8,
+      "chars": [
+        "\u27F2"
+      ]
+    }
+  ]
+}
+

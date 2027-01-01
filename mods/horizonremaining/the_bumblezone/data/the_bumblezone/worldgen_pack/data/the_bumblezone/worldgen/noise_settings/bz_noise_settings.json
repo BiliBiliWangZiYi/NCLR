@@ -1,0 +1,24 @@
+{
+  "sea_level": 40,
+  "disable_mob_generation": false,
+  "legacy_random_source": true,
+  "default_block": "minecraft:honeycomb_block",
+  "default_fluid": "minecraft:water",
+  "noise": {
+    "min_y": 0,
+    "height": 256,
+    "size_horizontal": 1,
+    "size_vertical": 1
+  },
+  "noise_router": {
+    "temperature": 0,
+    "vegetation": 0,
+    "continents": 0,
+    "erosion": 0,
+    "depth": 0,
+    "ridges": 0,
+    "chunk_surface_level": 0,
+    "final_density": 0
+  },
+  "material_rule": "the_bumblezone:bz_surface_rule"
+}

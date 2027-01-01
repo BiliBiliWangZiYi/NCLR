@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "building",
+  "key": {
+    "#": "minecraft:purpur_block",
+    "C": "minecraft:popped_chorus_fruit",
+    "G": "minecraft:glowstone"
+  },
+  "pattern": [
+    "C#C",
+    "#G#",
+    "C#C"
+  ],
+  "result": {
+    "id": "papillon_end:purpur_lantern",
+    "count": 2
+  }
+}

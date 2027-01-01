@@ -1,0 +1,19 @@
+{
+  "variants": {
+    "facing=north": {
+      "model": "mcwfurnitures:block/crimson_kitchen_sink"
+    },
+    "facing=east": {
+      "model": "mcwfurnitures:block/crimson_kitchen_sink",
+      "y": 90
+    },
+    "facing=south": {
+      "model": "mcwfurnitures:block/crimson_kitchen_sink",
+      "y": 180
+    },
+    "facing=west": {
+      "model": "mcwfurnitures:block/crimson_kitchen_sink",
+      "y": 270
+    }
+  }
+}

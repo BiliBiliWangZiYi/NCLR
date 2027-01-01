@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "SSS",
+    "ICI"
+  ],
+  "key": {
+    "S": "minecraft:snowball",
+    "I": "minecraft:iron_ingot",
+    "C": "minecraft:comparator"
+  },
+  "result": {
+    "id": "cookingforblockheads:ice_unit"
+  }
+}

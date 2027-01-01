@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "key": {
+    "P": "minecraft:oak_planks",
+    "S": "minecraft:stick"
+  },
+  "pattern": [
+    "SPS",
+    "SPS",
+    "SPS"
+  ],
+  "result": {
+    "count": 1,
+    "id": "merrymaking:oak_picket_fence_gate"
+  }
+}

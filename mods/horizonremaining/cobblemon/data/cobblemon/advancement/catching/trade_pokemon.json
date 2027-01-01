@@ -1,0 +1,20 @@
+{
+  "display": {
+    "icon": {
+      "id": "cobblemon:link_cable"
+    },
+    "title": {
+      "translate": "advancements.cobblemon.trade_pokemon"
+    },
+    "description": {
+      "translate": "advancements.cobblemon.trade_pokemon.description"
+    }
+  },
+  "parent": "cobblemon:catching/first_catch",
+  "criteria": {
+    "trade": {
+      "trigger": "minecraft:impossible"
+    }
+  },
+  "sends_telemetry_event": false
+}

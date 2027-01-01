@@ -1,0 +1,14 @@
+id = "horizonmatica"
+name = "Horizonmatica"
+version = "0.5.5"
+description = "Litematica for Horizon: load .litematic schematics as a ghost overlay, verify, save areas, material list and printer."
+authors = ["keksi2k"]
+license = "MIT"
+homepage = "https://github.com/keksi2k/horizonmatica"
+issues = "https://github.com/keksi2k/horizonmatica/issues"
+api = "0.2"
+side = "client"
+capabilities = ["registries"]
+
+# The mod uses the game's own renderer and block placement where the API has no counterpart
+# ([[native.mixin]] rows), so it is pinned to one Horizon build: Nightly 2026-12-06 (11cd443).

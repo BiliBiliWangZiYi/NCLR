@@ -1,0 +1,11 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    "herbsandharvest:pepperoni"
+  ],
+  "result": {
+    "id": "herbsandharvest:pepperoni_slice",
+    "count": 8
+  }
+}

@@ -1,0 +1,19 @@
+{
+  "variants": {
+    "facing=north": {
+      "model": "mcwfurnitures:block/light_gray_couch"
+    },
+    "facing=east": {
+      "model": "mcwfurnitures:block/light_gray_couch",
+      "y": 90
+    },
+    "facing=south": {
+      "model": "mcwfurnitures:block/light_gray_couch",
+      "y": 180
+    },
+    "facing=west": {
+      "model": "mcwfurnitures:block/light_gray_couch",
+      "y": 270
+    }
+  }
+}

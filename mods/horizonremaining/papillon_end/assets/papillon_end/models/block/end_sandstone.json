@@ -1,0 +1,8 @@
+{
+  "parent": "minecraft:block/cube_bottom_top",
+  "textures": {
+    "top": "papillon_end:block/end_sandstone_top",
+    "side": "papillon_end:block/end_sandstone",
+    "bottom": "papillon_end:block/end_sandstone_bottom"
+  }
+}

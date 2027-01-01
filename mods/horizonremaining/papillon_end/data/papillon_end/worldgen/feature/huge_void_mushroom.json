@@ -1,0 +1,30 @@
+{
+  "type": "minecraft:huge_brown_mushroom",
+  "can_place_on": {
+    "type": "minecraft:matching_block_tag",
+    "tag": "papillon_end:void_mushroom_soil"
+  },
+  "cap_provider": {
+    "id": "papillon_end:void_mushroom_block",
+    "properties": {
+      "down": "false",
+      "east": "true",
+      "north": "true",
+      "south": "true",
+      "up": "true",
+      "west": "true"
+    }
+  },
+  "foliage_radius": 3,
+  "stem_provider": {
+    "id": "papillon_end:void_mushroom_stem",
+    "properties": {
+      "down": "false",
+      "east": "true",
+      "north": "true",
+      "south": "true",
+      "up": "false",
+      "west": "true"
+    }
+  }
+}

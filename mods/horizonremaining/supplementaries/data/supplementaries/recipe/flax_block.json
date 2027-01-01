@@ -1,0 +1,15 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "FFF",
+    "FFF",
+    "FFF"
+  ],
+  "key": {
+    "F": "supplementaries:flax"
+  },
+  "result": {
+    "id": "supplementaries:flax_block",
+    "count": 1
+  }
+}

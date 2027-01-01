@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "www",
+    " g ",
+    "GpG"
+  ],
+  "key": {
+    "w": "#minecraft:planks",
+    "g": "minecraft:glass",
+    "G": "buildrust:wooden_gear",
+    "p": "minecraft:piston"
+  },
+  "result": {
+    "id": "buildrust:engine_wood",
+    "count": 1
+  }
+}

@@ -1,0 +1,12 @@
+id = "papillon_end"
+name = "Papillon End Update"
+version = "1.0.6"
+description = "Seven new End lands, builder cities, relics, six bosses and the Dawn beyond."
+authors = ["fluxxy33"]
+license = "MIT"
+homepage = "https://github.com/fluxxy33/fluxxy-pvp-pack/tree/papillon/papillon_end"
+# A native mod: Rust in src/, compiled by the launcher against the game build [native] pins, beside data/ and assets/.
+api = "0.2"
+side = "both"
+# registries: "May add blocks, items, mob effects and entity types to your worlds".
+capabilities = ["registries"]

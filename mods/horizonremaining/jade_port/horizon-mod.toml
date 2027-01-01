@@ -1,0 +1,12 @@
+id = "jade_port"
+name = "Jade"
+version = "26.3.5-h2"
+authors = ["Snownee (original)", "ItsTheLemon (Horizon port)"]
+license = "CC-BY-NC-SA-4.0"
+api = "0.2"
+side = "client"
+namespaces = ["jade"]
+capabilities = ["registries"]
+description = "Shows what you are looking at, with details such as health, crop growth and container contents. Unofficial Horizon port of Jade by Snownee, https://github.com/Snownee/Jade."
+credits = "Original mod: Jade by Snownee, https://modrinth.com/mod/jade"
+homepage = "https://github.com/ItsTheLemon/horizon-jade"

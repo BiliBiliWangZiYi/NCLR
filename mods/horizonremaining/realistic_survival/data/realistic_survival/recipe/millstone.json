@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    " K ",
+    "SSS",
+    "CCC"
+  ],
+  "key": {
+    "K": "minecraft:stick",
+    "S": "minecraft:smooth_stone",
+    "C": "minecraft:cobblestone"
+  },
+  "result": {
+    "id": "realistic_survival:millstone",
+    "count": 1
+  }
+}

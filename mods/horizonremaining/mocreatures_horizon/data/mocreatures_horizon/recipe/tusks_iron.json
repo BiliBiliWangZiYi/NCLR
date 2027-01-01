@@ -1,0 +1,15 @@
+{
+  "result": {
+    "id": "mocreatures_horizon:tusks_iron"
+  },
+  "key": {
+    "#": "minecraft:lead",
+    "X": "minecraft:iron_ingot"
+  },
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "X  ",
+    "X# ",
+    "XXX"
+  ]
+}

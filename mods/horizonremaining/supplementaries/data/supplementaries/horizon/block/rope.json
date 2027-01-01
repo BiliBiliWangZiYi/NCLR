@@ -1,0 +1,71 @@
+{
+  "template": "minecraft:glass",
+  "item": true,
+  "properties": {
+    "hardness": 0.2,
+    "explosion_resistance": 0.2,
+    "sounds": "minecraft:white_wool",
+    "requires_tool": false,
+    "occludes": false
+  },
+  "state_properties": {
+    "knot": {
+      "type": "enum",
+      "values": [
+        "false",
+        "true"
+      ]
+    },
+    "north": {
+      "type": "enum",
+      "values": [
+        "false",
+        "true"
+      ]
+    },
+    "east": {
+      "type": "enum",
+      "values": [
+        "false",
+        "true"
+      ]
+    },
+    "south": {
+      "type": "enum",
+      "values": [
+        "false",
+        "true"
+      ]
+    },
+    "west": {
+      "type": "enum",
+      "values": [
+        "false",
+        "true"
+      ]
+    },
+    "up": {
+      "type": "enum",
+      "values": [
+        "false",
+        "true"
+      ]
+    },
+    "down": {
+      "type": "enum",
+      "values": [
+        "false",
+        "true"
+      ]
+    }
+  },
+  "default_state": {
+    "knot": "false",
+    "north": "false",
+    "east": "false",
+    "south": "false",
+    "west": "false",
+    "up": "true",
+    "down": "true"
+  }
+}

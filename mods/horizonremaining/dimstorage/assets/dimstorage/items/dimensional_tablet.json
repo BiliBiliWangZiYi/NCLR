@@ -1,0 +1,6 @@
+{
+  "model": {
+    "model": "dimstorage:item/dimensional_tablet",
+    "type": "minecraft:model"
+  }
+}

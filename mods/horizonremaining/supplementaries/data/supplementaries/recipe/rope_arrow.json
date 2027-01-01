@@ -1,0 +1,11 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "ingredients": [
+    "minecraft:arrow",
+    "supplementaries:rope"
+  ],
+  "result": {
+    "id": "supplementaries:rope_arrow",
+    "count": 1
+  }
+}

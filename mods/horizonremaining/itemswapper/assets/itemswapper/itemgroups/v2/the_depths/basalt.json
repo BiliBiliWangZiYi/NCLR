@@ -1,0 +1,33 @@
+{
+    "type": "palette",
+    "priority": 45,
+    "displayName": "text.itemswapper.palette.the_depths.basalt",
+    "icon": "minecraft:basalt",
+    "items": [
+        "minecraft:basalt",
+        "minecraft:polished_basalt",
+        "minecraft:smooth_basalt"
+    ],
+    "shortcuts": [
+        {
+            "type": "link",
+            "target": "itemswapper:v2/the_depths/tuff"
+        },
+        {
+            "type": "link",
+            "target": "itemswapper:v2/the_depths/basalt"
+        },
+        {
+            "type": "link",
+            "target": "itemswapper:v2/the_depths/deepslate"
+        },
+        {
+            "type": "link",
+            "target": "itemswapper:v2/the_depths/blackstone"
+        },
+        {
+            "type": "link",
+            "target": "itemswapper:v2/the_depths/sculk"
+        }
+    ]
+}

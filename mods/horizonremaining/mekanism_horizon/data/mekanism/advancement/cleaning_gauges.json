@@ -1,0 +1,26 @@
+{
+  "criteria": {
+    "use_dropper": {
+      "trigger": "minecraft:impossible"
+    }
+  },
+  "display": {
+    "description": {
+      "translate": "advancements.mekanism.cleaning_gauges.description"
+    },
+    "frame": "goal",
+    "icon": {
+      "id": "mekanism:gauge_dropper"
+    },
+    "title": {
+      "translate": "advancements.mekanism.cleaning_gauges.title"
+    }
+  },
+  "parent": "mekanism:materials",
+  "requirements": [
+    [
+      "use_dropper"
+    ]
+  ],
+  "sends_telemetry_event": true
+}

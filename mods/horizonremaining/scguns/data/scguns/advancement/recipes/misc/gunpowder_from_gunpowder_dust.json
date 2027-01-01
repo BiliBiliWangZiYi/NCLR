@@ -1,0 +1,32 @@
+{
+  "parent": "minecraft:recipes/root",
+  "criteria": {
+    "has_gunpowder_dust": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": {
+        "items": [
+          {
+            "items": "scguns:gunpowder_dust"
+          }
+        ]
+      }
+    },
+    "has_the_recipe": {
+      "trigger": "minecraft:recipe_unlocked",
+      "conditions": {
+        "recipe": "scguns:gunpowder_from_gunpowder_dust"
+      }
+    }
+  },
+  "requirements": [
+    [
+      "has_the_recipe",
+      "has_gunpowder_dust"
+    ]
+  ],
+  "rewards": {
+    "recipes": [
+      "scguns:gunpowder_from_gunpowder_dust"
+    ]
+  }
+}

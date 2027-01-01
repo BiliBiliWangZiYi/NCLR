@@ -1,0 +1,18 @@
+{
+  "template": "minecraft:glass",
+  "properties": {
+    "hardness": 3.5,
+    "explosion_resistance": 3.5,
+    "requires_tool": true,
+    "sounds": "minecraft:glass"
+  },
+  "state_properties": {
+    "waterlogged": {
+      "type": "boolean"
+    }
+  },
+  "default_state": {
+    "waterlogged": "false"
+  },
+  "item": true
+}

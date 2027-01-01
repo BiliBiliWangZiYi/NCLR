@@ -1,0 +1,19 @@
+{
+  "category": "misc",
+  "key": {
+    "Q": "minecraft:quartz_block",
+    "g": "#c:ingots/gold",
+    "i": "#c:ingots/iron",
+    "m": "#theurgy:alchemical_mercuries"
+  },
+  "pattern": [
+    "imi",
+    "gQg",
+    "igi"
+  ],
+  "result": {
+    "count": 1,
+    "id": "theurgy:mercury_catalyst"
+  },
+  "type": "minecraft:crafting_shaped"
+}

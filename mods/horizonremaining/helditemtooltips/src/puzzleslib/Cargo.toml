@@ -1,0 +1,9 @@
+# The parts of Puzzles Lib (Fuzss, MPL-2.0) this mod uses, translated to Rust.
+[package]
+name = "helditemtooltips_puzzleslib"
+version = "0.1.0"
+edition = "2024"
+
+[dependencies]
+horizon-mod-api = { path = "../../../../../crates/horizon-mod-api" }
+

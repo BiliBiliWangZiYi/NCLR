@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "ingredients": [
+    "utilitarian:tiny_charcoal",
+    "utilitarian:tiny_charcoal",
+    "utilitarian:tiny_charcoal",
+    "utilitarian:tiny_charcoal",
+    "utilitarian:tiny_charcoal",
+    "utilitarian:tiny_charcoal",
+    "utilitarian:tiny_charcoal",
+    "utilitarian:tiny_charcoal"
+  ],
+  "result": {
+    "id": "minecraft:charcoal",
+    "count": 1
+  }
+}

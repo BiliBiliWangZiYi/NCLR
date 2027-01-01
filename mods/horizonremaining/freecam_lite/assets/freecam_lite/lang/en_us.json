@@ -1,0 +1,7 @@
+{
+  "key.categories.freecam_lite": "Freecam",
+  "key.freecam_lite.toggle": "Toggle Freecam",
+  "key.freecam_lite.gamma": "Toggle Gamma",
+  "freecam_lite.setting.speed": "Speed (blocks per tick)",
+  "freecam_lite.setting.gamma": "Gamma boost (1.0 = 100% vanilla max)"
+}

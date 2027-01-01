@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "group": "modern_desk",
+  "pattern": [
+    "AAA",
+    "BCB"
+  ],
+  "key": {
+    "A": "minecraft:stripped_crimson_stem",
+    "B": "minecraft:crimson_fence",
+    "C": "minecraft:stick"
+  },
+  "result": {
+    "count": 2,
+    "id": "mcwfurnitures:stripped_crimson_modern_desk"
+  }
+}

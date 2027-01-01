@@ -1,0 +1,113 @@
+{
+  "attributes": {
+    "minecraft:gameplay/natural_mob_spawns": {
+      "argument": {
+        "spawn_costs": {},
+        "spawns_by_category": {
+          "monster": [
+            {
+              "type": "minecraft:enderman",
+              "count": 4,
+              "weight": 10
+            },
+            {
+              "type": "papillon_end:crystal_enderman",
+              "count": {
+                "type": "minecraft:uniform",
+                "min_inclusive": 1,
+                "max_inclusive": 1
+              },
+              "weight": 3
+            },
+            {
+              "type": "papillon_end:void_ray",
+              "count": {
+                "type": "minecraft:uniform",
+                "min_inclusive": 1,
+                "max_inclusive": 1
+              },
+              "weight": 3
+            }
+          ],
+          "creature": [
+            {
+              "type": "papillon_end:amber_golem",
+              "count": {
+                "type": "minecraft:uniform",
+                "min_inclusive": 1,
+                "max_inclusive": 1
+              },
+              "weight": 4
+            }
+          ]
+        }
+      },
+      "modifier": "overlay"
+    },
+    "minecraft:visual/ambient_particles": {
+      "argument": [
+        {
+          "particle": {
+            "type": "minecraft:falling_honey"
+          },
+          "probability": 0.004
+        },
+        {
+          "particle": {
+            "type": "minecraft:firefly"
+          },
+          "probability": 0.01
+        }
+      ],
+      "modifier": "append"
+    },
+    "minecraft:visual/fog_color": "#5a3010",
+    "minecraft:audio/ambient_sounds": {
+      "loop": "papillon_end:ambient.amber_grove.loop",
+      "additions": {
+        "sound": "papillon_end:ambient.amber_grove.additions",
+        "tick_chance": 0.0111
+      },
+      "mood": {
+        "sound": "papillon_end:ambient.end.mood",
+        "tick_delay": 6000,
+        "block_search_extent": 8,
+        "offset": 2.0
+      }
+    }
+  },
+  "carvers": [],
+  "downfall": 0.5,
+  "effects": {
+    "water_color": "#3f76e4"
+  },
+  "features": [
+    [
+      "papillon_end:ground"
+    ],
+    [],
+    [],
+    [],
+    [
+      "minecraft:end_gateway_return",
+      "papillon_end:amber_crystal"
+    ],
+    [],
+    [
+      "papillon_end:ore_ender_shard",
+      "papillon_end:ore_aurorite",
+      "papillon_end:veiled_obsidian_blob"
+    ],
+    [
+      "papillon_end:ore_voidite"
+    ],
+    [],
+    [
+      "papillon_end:amber_tree",
+      "papillon_end:amber_bloom_patch"
+    ],
+    []
+  ],
+  "has_precipitation": false,
+  "temperature": 0.5
+}

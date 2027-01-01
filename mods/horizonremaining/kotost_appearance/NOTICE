@@ -1,0 +1,9 @@
+Kotost Ears + Tail 0.1.1
+Upstream authors: Kotost Games
+Upstream source: https://github.com/Leks2000/kotost-fieldwork/tree/433f7e15ff74bccf073d8fcfd6f64d7d7166e99e/kotost_appearance
+Upstream native package: https://github.com/horizon-rust/horizon-mods/releases/download/kotost_appearance-0.1.1/kotost_appearance-0.1.1.hmod
+Declared license in horizon-mod.toml: GPL-3.0-or-later
+
+The SPDX license text is in LICENSE. The upstream native package did not include a
+separate license file, so the SPDX text and this attribution record are added for the
+WASM port distribution without changing the declared license.

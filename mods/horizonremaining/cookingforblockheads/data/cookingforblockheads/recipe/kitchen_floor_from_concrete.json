@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "building",
+  "pattern": [
+    "BW",
+    "WB"
+  ],
+  "key": {
+    "B": "minecraft:white_concrete",
+    "W": "minecraft:black_concrete"
+  },
+  "result": {
+    "id": "cookingforblockheads:white_kitchen_floor",
+    "count": 4
+  }
+}

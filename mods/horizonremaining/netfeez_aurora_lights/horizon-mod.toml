@@ -1,0 +1,12 @@
+id = "netfeez_aurora_lights"
+name = "Aurora Lights"
+version = "0.1.4"
+description = "Dynamic glow for held and dropped light sources, optional colors, and a faint violet halo for enchanted gear."
+authors = ["NetFeez"]
+license = "Apache-2.0"
+homepage = "https://github.com/netfeez/aura-lights-mod"
+issues = "https://github.com/netfeez/aura-lights-mod/issues"
+credits = "Companion shader repo: https://github.com/netfeez/aura-bloom-shader"
+api = "0.2"
+side = "client"
+capabilities = ["registries"]

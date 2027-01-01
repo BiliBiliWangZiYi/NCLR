@@ -1,0 +1,12 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "group": "carpet",
+  "ingredients": [
+    "#minecraft:wool_carpets",
+    "dyenamics:maroon_dye"
+  ],
+  "result": {
+    "id": "dyenamics:maroon_carpet",
+    "count": 1
+  }
+}

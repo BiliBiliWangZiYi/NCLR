@@ -1,0 +1,27 @@
+{
+  "type": "minecraft:entity",
+  "pools": [
+    {
+      "rolls": 1,
+      "entries": [
+        {
+          "type": "minecraft:alternatives",
+          "children": [
+            {
+              "type": "minecraft:item",
+              "name": "mocreatures_horizon:unicorn_horn",
+              "condition": {
+                "type": "minecraft:random_chance",
+                "chance": 0.25
+              }
+            },
+            {
+              "type": "minecraft:item",
+              "name": "minecraft:leather"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

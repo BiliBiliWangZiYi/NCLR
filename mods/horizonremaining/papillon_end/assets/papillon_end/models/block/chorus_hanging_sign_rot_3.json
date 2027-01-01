@@ -1,0 +1,7 @@
+{
+  "parent": "minecraft:block/template_hanging_sign_rot_3",
+  "textures": {
+    "all": "papillon_end:block/chorus_hanging_sign",
+    "particle": "papillon_end:block/stripped_chorus_log"
+  }
+}

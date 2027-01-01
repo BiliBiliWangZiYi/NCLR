@@ -1,0 +1,8 @@
+{
+  "parent": "minecraft:block/inner_stairs",
+  "textures": {
+    "bottom": "dyenamicsandfriends:block/cr_glow_aquamarine",
+    "top": "dyenamicsandfriends:block/cr_glow_aquamarine",
+    "side": "dyenamicsandfriends:block/cr_glow_aquamarine"
+  }
+}

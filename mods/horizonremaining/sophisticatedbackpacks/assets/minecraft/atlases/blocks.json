@@ -1,0 +1,336 @@
+{
+  "sources": [
+    {
+      "type": "minecraft:single",
+      "resource": "sophisticatedbackpacks:block/backpack_front"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "sophisticatedbackpacks:block/backpack_side"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "sophisticatedbackpacks:block/backpack_top"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "sophisticatedbackpacks:block/copper_backpack_front"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "sophisticatedbackpacks:block/copper_backpack_side"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "sophisticatedbackpacks:block/copper_backpack_top"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "sophisticatedbackpacks:block/iron_backpack_front"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "sophisticatedbackpacks:block/iron_backpack_side"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "sophisticatedbackpacks:block/iron_backpack_top"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "sophisticatedbackpacks:block/gold_backpack_front"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "sophisticatedbackpacks:block/gold_backpack_side"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "sophisticatedbackpacks:block/gold_backpack_top"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "sophisticatedbackpacks:block/diamond_backpack_front"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "sophisticatedbackpacks:block/diamond_backpack_side"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "sophisticatedbackpacks:block/diamond_backpack_top"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "sophisticatedbackpacks:block/netherite_backpack_front"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "sophisticatedbackpacks:block/netherite_backpack_side"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "sophisticatedbackpacks:block/netherite_backpack_top"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "sophisticatedbackpacks:item/upgrade_base"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "sophisticatedbackpacks:item/pickup_upgrade"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "sophisticatedbackpacks:item/advanced_pickup_upgrade"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "sophisticatedbackpacks:item/filter_upgrade"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "sophisticatedbackpacks:item/advanced_filter_upgrade"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "sophisticatedbackpacks:item/magnet_upgrade"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "sophisticatedbackpacks:item/advanced_magnet_upgrade"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "sophisticatedbackpacks:item/feeding_upgrade"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "sophisticatedbackpacks:item/advanced_feeding_upgrade"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "sophisticatedbackpacks:item/compacting_upgrade"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "sophisticatedbackpacks:item/advanced_compacting_upgrade"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "sophisticatedbackpacks:item/void_upgrade"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "sophisticatedbackpacks:item/advanced_void_upgrade"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "sophisticatedbackpacks:item/restock_upgrade"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "sophisticatedbackpacks:item/advanced_restock_upgrade"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "sophisticatedbackpacks:item/deposit_upgrade"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "sophisticatedbackpacks:item/advanced_deposit_upgrade"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "sophisticatedbackpacks:item/refill_upgrade"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "sophisticatedbackpacks:item/advanced_refill_upgrade"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "sophisticatedbackpacks:item/inception_upgrade"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "sophisticatedbackpacks:item/everlasting_upgrade"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "sophisticatedbackpacks:item/smelting_upgrade"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "sophisticatedbackpacks:item/auto_smelting_upgrade"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "sophisticatedbackpacks:item/smoking_upgrade"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "sophisticatedbackpacks:item/auto_smoking_upgrade"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "sophisticatedbackpacks:item/blasting_upgrade"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "sophisticatedbackpacks:item/auto_blasting_upgrade"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "sophisticatedbackpacks:item/crafting_upgrade"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "sophisticatedbackpacks:item/stonecutter_upgrade"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "sophisticatedbackpacks:item/anvil_upgrade"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "sophisticatedbackpacks:item/smithing_upgrade"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "sophisticatedbackpacks:item/stack_upgrade_starter_tier"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "sophisticatedbackpacks:item/stack_upgrade_tier_1"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "sophisticatedbackpacks:item/stack_upgrade_tier_2"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "sophisticatedbackpacks:item/stack_upgrade_tier_3"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "sophisticatedbackpacks:item/stack_upgrade_tier_4"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "sophisticatedbackpacks:item/stack_upgrade_omega_tier"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "sophisticatedbackpacks:item/stack_downgrade_tier_1"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "sophisticatedbackpacks:item/stack_downgrade_tier_2"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "sophisticatedbackpacks:item/stack_downgrade_tier_3"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "sophisticatedbackpacks:item/stack_upgrade_starter_tier_to_tier_1_conversion"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "sophisticatedbackpacks:item/stack_upgrade_starter_tier_to_tier_2_conversion"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "sophisticatedbackpacks:item/stack_upgrade_starter_tier_to_tier_3_conversion"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "sophisticatedbackpacks:item/stack_upgrade_starter_tier_to_tier_4_conversion"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "sophisticatedbackpacks:item/stack_upgrade_tier_1_to_tier_2_conversion"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "sophisticatedbackpacks:item/stack_upgrade_tier_1_to_tier_3_conversion"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "sophisticatedbackpacks:item/stack_upgrade_tier_1_to_tier_4_conversion"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "sophisticatedbackpacks:item/stack_upgrade_tier_2_to_tier_3_conversion"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "sophisticatedbackpacks:item/stack_upgrade_tier_2_to_tier_4_conversion"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "sophisticatedbackpacks:item/stack_upgrade_tier_3_to_tier_4_conversion"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "sophisticatedbackpacks:item/jukebox_upgrade"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "sophisticatedbackpacks:item/advanced_jukebox_upgrade"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "sophisticatedbackpacks:item/tool_swapper_upgrade"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "sophisticatedbackpacks:item/advanced_tool_swapper_upgrade"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "sophisticatedbackpacks:item/tank_upgrade"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "sophisticatedbackpacks:item/battery_upgrade"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "sophisticatedbackpacks:item/pump_upgrade"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "sophisticatedbackpacks:item/advanced_pump_upgrade"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "sophisticatedbackpacks:item/xp_pump_upgrade"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "sophisticatedbackpacks:item/alchemy_upgrade"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "sophisticatedbackpacks:item/advanced_alchemy_upgrade"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "sophisticatedbackpacks:item/infinity_upgrade"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "sophisticatedbackpacks:item/survival_infinity_upgrade"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "sophisticatedbackpacks:item/mob_catcher_upgrade"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "sophisticatedbackpacks:item/advanced_mob_catcher_upgrade"
+    }
+  ]
+}

@@ -1,0 +1,23 @@
+[package]
+name = "port-wynncraft_all_in_one"
+version = "0.28.2"
+edition = "2024"
+
+[dependencies]
+# The pinned SDK's API crate, fetched into .horizon/sdk/ by any `cargo horizon-mod` command (the
+# launcher builds against its own copy of the same build). Any other registry dependency must be
+# pinned with `horizon-launcher native-lock .` before building.
+horizon-mod-api = { path = "../../../crates/horizon-mod-api" }
+# Decodes the voice recordings. It forbids unsafe code itself; byteorder, which it uses, has some.
+lewton = "0.10.2"
+
+# The SDK build this mod is made for: `cargo horizon-mod update` moves it.
+[package.metadata.horizon]
+sdk = "0342a42bd8279d6d5ba4b06ef6f3271b797f5667"
+
+[dev-dependencies]
+horizon-mod-api = { path = "../../../crates/horizon-mod-api", features = ["testing"] }
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+

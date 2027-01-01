@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "ABA",
+    "ACA"
+  ],
+  "key": {
+    "B": "#c:chests/wooden",
+    "C": "minecraft:iron_nugget",
+    "A": "minecraft:stick"
+  },
+  "result": {
+    "count": 1,
+    "id": "mcwfurnitures:cabinet_drawer"
+  }
+}

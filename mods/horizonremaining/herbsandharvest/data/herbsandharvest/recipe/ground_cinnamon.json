@@ -1,0 +1,12 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "group": "grounds",
+  "ingredients": [
+    "herbsandharvest:cinnamon"
+  ],
+  "result": {
+    "id": "herbsandharvest:ground_cinnamon",
+    "count": 4
+  }
+}

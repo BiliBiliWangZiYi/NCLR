@@ -1,0 +1,20 @@
+{
+  "display": {
+    "icon": {
+      "id": "cobblemon:pokemon_model"
+    },
+    "title": {
+      "translate": "advancements.cobblemon.first_catch"
+    },
+    "description": {
+      "translate": "advancements.cobblemon.first_catch.description"
+    }
+  },
+  "parent": "cobblemon:catching/root_catching",
+  "criteria": {
+    "catch": {
+      "trigger": "minecraft:impossible"
+    }
+  },
+  "sends_telemetry_event": false
+}

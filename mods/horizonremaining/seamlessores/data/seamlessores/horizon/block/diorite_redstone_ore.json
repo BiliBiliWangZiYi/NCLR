@@ -1,0 +1,7 @@
+{
+  "template": "minecraft:redstone_ore",
+  "properties": {
+    "sounds": "minecraft:diorite",
+    "map_color": 14
+  }
+}

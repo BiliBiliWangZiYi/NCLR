@@ -1,0 +1,33 @@
+{
+  "template": "minecraft:iron_helmet",
+  "components": {
+    "minecraft:max_damage": 110,
+    "minecraft:enchantable": {
+      "value": 17
+    },
+    "minecraft:repairable": {
+      "items": "mocreatures_horizon:reptile_hide"
+    },
+    "minecraft:attribute_modifiers": [
+      {
+        "type": "minecraft:armor",
+        "amount": 1,
+        "id": "minecraft:armor.helmet",
+        "operation": "add_value",
+        "slot": "head"
+      },
+      {
+        "type": "minecraft:armor_toughness",
+        "amount": 1,
+        "id": "minecraft:armor.helmet",
+        "operation": "add_value",
+        "slot": "head"
+      }
+    ],
+    "minecraft:equippable": {
+      "asset_id": "mocreatures_horizon:reptile",
+      "equip_sound": "minecraft:item.armor.equip_leather",
+      "slot": "head"
+    }
+  }
+}

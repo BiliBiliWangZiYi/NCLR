@@ -1,0 +1,15 @@
+{
+  "kidmode.name": "Tryb dla dzieci",
+  "kidmode.description": "Łagodniejszy świat: przyjazne i nieśmiertelne stworzenia, nieśmiertelny gracz, słoneczne dni i noce, które mijają same.",
+  "kidmode.setting.invulnerable_player": "Nieśmiertelny gracz",
+  "kidmode.setting.friendly_enemies": "Przyjaźni wrogowie",
+  "kidmode.setting.friendly_neutral_mobs": "Przyjazne neutralne stworzenia",
+  "kidmode.setting.friendly_mobs_fight_mobs": "Przyjazne stworzenia walczą z innymi",
+  "kidmode.setting.invulnerable_animals": "Nieśmiertelne zwierzęta",
+  "kidmode.setting.invulnerable_enemies": "Nieśmiertelni wrogowie",
+  "kidmode.setting.invulnerable_ender_dragon": "Nieśmiertelny Smok Endu",
+  "kidmode.setting.always_sunny": "Zawsze słonecznie",
+  "kidmode.setting.auto_sleep": "Automatyczny sen",
+  "kidmode.setting.tame_for_loot": "Oswajanie stworzeń",
+  "kidmode.setting.taming_hints": "Podpowiedzi oswajania"
+}

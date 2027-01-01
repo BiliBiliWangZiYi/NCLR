@@ -1,0 +1,9 @@
+{
+  "parent": "tconstruct:block/template/pane/noside",
+  "loader": "fusion:model",
+  "type": "fusion:connecting",
+  "textures": {
+    "pane": "tconstruct:block/clear_glass_connected",
+    "particle": "tconstruct:block/clear_glass"
+  }
+}

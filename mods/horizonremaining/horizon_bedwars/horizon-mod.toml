@@ -1,0 +1,9 @@
+id = "horizon_bedwars"
+name = "Horizon BedWars & Hub"
+version = "0.3.0"
+description = "Server-side BedWars mini-game with a persistent Lobby Hub (Survival <-> Lobby <-> BedWars) using isolated runtime void dimensions."
+authors = ["zhuimeng1233"]
+license = "MIT"
+api = "0.2"
+side = "server"
+capabilities = ["registries"]

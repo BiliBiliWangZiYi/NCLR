@@ -1,0 +1,141 @@
+{
+  "criteria": {
+    "chorus_forest": {
+      "trigger": "minecraft:location",
+      "conditions": {
+        "player": {
+          "type": "minecraft:entity_properties",
+          "entity": "this",
+          "predicate": {
+            "minecraft:location": {
+              "biomes": "papillon_end:chorus_forest"
+            }
+          }
+        }
+      }
+    },
+    "crystal_fields": {
+      "trigger": "minecraft:location",
+      "conditions": {
+        "player": {
+          "type": "minecraft:entity_properties",
+          "entity": "this",
+          "predicate": {
+            "minecraft:location": {
+              "biomes": "papillon_end:crystal_fields"
+            }
+          }
+        }
+      }
+    },
+    "void_marsh": {
+      "trigger": "minecraft:location",
+      "conditions": {
+        "player": {
+          "type": "minecraft:entity_properties",
+          "entity": "this",
+          "predicate": {
+            "minecraft:location": {
+              "biomes": "papillon_end:void_marsh"
+            }
+          }
+        }
+      }
+    },
+    "obsidian_desert": {
+      "trigger": "minecraft:location",
+      "conditions": {
+        "player": {
+          "type": "minecraft:entity_properties",
+          "entity": "this",
+          "predicate": {
+            "minecraft:location": {
+              "biomes": "papillon_end:obsidian_desert"
+            }
+          }
+        }
+      }
+    },
+    "star_glacier": {
+      "trigger": "minecraft:location",
+      "conditions": {
+        "player": {
+          "type": "minecraft:entity_properties",
+          "entity": "this",
+          "predicate": {
+            "minecraft:location": {
+              "biomes": "papillon_end:star_glacier"
+            }
+          }
+        }
+      }
+    },
+    "amber_grove": {
+      "trigger": "minecraft:location",
+      "conditions": {
+        "player": {
+          "type": "minecraft:entity_properties",
+          "entity": "this",
+          "predicate": {
+            "minecraft:location": {
+              "biomes": "papillon_end:amber_grove"
+            }
+          }
+        }
+      }
+    },
+    "ember_wastes": {
+      "trigger": "minecraft:location",
+      "conditions": {
+        "player": {
+          "type": "minecraft:entity_properties",
+          "entity": "this",
+          "predicate": {
+            "minecraft:location": {
+              "biomes": "papillon_end:ember_wastes"
+            }
+          }
+        }
+      }
+    }
+  },
+  "display": {
+    "icon": {
+      "id": "papillon_end:chorus_bloom"
+    },
+    "title": {
+      "translate": "advancements.papillon_end.all_biomes.title"
+    },
+    "description": {
+      "translate": "advancements.papillon_end.all_biomes.description"
+    },
+    "frame": "challenge"
+  },
+  "requirements": [
+    [
+      "chorus_forest"
+    ],
+    [
+      "crystal_fields"
+    ],
+    [
+      "void_marsh"
+    ],
+    [
+      "obsidian_desert"
+    ],
+    [
+      "star_glacier"
+    ],
+    [
+      "amber_grove"
+    ],
+    [
+      "ember_wastes"
+    ]
+  ],
+  "parent": "papillon_end:main/root",
+  "rewards": {
+    "experience": 50
+  }
+}

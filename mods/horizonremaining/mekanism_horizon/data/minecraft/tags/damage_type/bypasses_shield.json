@@ -1,0 +1,16 @@
+{
+  "values": [
+    {
+      "id": "mekanism:radiation",
+      "required": false
+    },
+    {
+      "id": "mekanism:sps",
+      "required": false
+    },
+    {
+      "id": "mekanismgenerators:fusion",
+      "required": false
+    }
+  ]
+}

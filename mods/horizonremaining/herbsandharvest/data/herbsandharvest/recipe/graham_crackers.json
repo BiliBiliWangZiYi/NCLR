@@ -1,0 +1,28 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    [
+      "herbsandharvest:barley",
+      "herbsandharvest:oats_item",
+      "herbsandharvest:rice_item",
+      "herbsandharvest:rye"
+    ],
+    "minecraft:egg",
+    "minecraft:sugar",
+    [
+      "herbsandharvest:camel_milk_bucket",
+      "herbsandharvest:goat_milk_bucket",
+      "herbsandharvest:sheep_milk_bucket",
+      "minecraft:milk_bucket"
+    ],
+    "herbsandharvest:butter",
+    "herbsandharvest:salt",
+    "herbsandharvest:ground_cinnamon",
+    "minecraft:honey_bottle"
+  ],
+  "result": {
+    "id": "herbsandharvest:graham_crackers",
+    "count": 8
+  }
+}

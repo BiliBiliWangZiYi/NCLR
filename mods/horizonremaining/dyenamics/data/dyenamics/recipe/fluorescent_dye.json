@@ -1,0 +1,13 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "group": "fluorescent_dye",
+  "ingredients": [
+    "minecraft:yellow_dye",
+    "minecraft:white_dye",
+    "minecraft:glowstone_dust"
+  ],
+  "result": {
+    "id": "dyenamics:fluorescent_dye",
+    "count": 3
+  }
+}

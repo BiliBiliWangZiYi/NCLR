@@ -1,0 +1,19 @@
+{
+    "emitters": {
+        "default": {
+            "type": "particle_interactions",
+            "particle": "leaf/falling_leaf",
+            "components": {
+                "appearance": "leaf/azalea_flowers"
+            },
+            "velocity_multiplier": 0.1
+        },
+        "block/ambient_leaves": {
+            "type": "particle_interactions",
+            "particle": "leaf/ambient/swirl",
+            "components": {
+                "appearance": "leaf/azalea_flowers"
+            }
+        }
+    }
+}

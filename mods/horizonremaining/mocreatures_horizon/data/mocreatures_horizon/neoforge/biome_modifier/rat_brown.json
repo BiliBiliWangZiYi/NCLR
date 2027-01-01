@@ -1,0 +1,12 @@
+{
+  "type": "neoforge:add_spawns",
+  "biomes": "#mocreatures_horizon:rat_brown_habitats",
+  "spawners": [
+    {
+      "type": "mocreatures_horizon:rat_brown",
+      "weight": 4,
+      "minCount": 1,
+      "maxCount": 2
+    }
+  ]
+}

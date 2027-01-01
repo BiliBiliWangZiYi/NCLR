@@ -1,0 +1,19 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "RIR",
+    "IBI",
+    "RFR"
+  ],
+  "key": {
+    "R": "minecraft:redstone",
+    "I": "minecraft:iron_ingot",
+    "B": "sophisticatedbackpacks:upgrade_base",
+    "F": "minecraft:blast_furnace"
+  },
+  "result": {
+    "id": "sophisticatedbackpacks:blasting_upgrade",
+    "count": 1
+  }
+}

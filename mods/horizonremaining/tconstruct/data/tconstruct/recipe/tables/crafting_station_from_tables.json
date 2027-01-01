@@ -1,0 +1,19 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "key": {
+    "p": "tconstruct:pattern",
+    "w": [
+      "tconstruct:part_builder",
+      "tconstruct:tinker_station"
+    ]
+  },
+  "pattern": [
+    "p",
+    "w"
+  ],
+  "texture": "w",
+  "match_all": false,
+  "result": {
+    "id": "tconstruct:crafting_station"
+  }
+}

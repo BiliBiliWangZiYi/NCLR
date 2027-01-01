@@ -1,0 +1,20 @@
+{
+  "elements": [
+    {
+      "element": {
+        "element_type": "minecraft:single_pool_element",
+        "location": "mss:1_21_5/mobs/pillager",
+        "locations": {
+          "1.21-1.21.1": "mss:1_21_0/mobs/pillager",
+          "1.21.2-1.21.4": "mss:1_21_2/mobs/pillager",
+          "1.21.5-26.3": "mss:1_21_5/mobs/pillager"
+        },
+        "processors": "minecraft:empty",
+        "projection": "rigid"
+      },
+      "weight": 1
+    }
+  ],
+  "fallback": "minecraft:empty",
+  "name": "mss:mobs/pillager"
+}

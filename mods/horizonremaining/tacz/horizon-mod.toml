@@ -1,0 +1,12 @@
+id = "tacz"
+name = "Timeless and Classics Zero (Horizon Port)"
+version = "0.1.0"
+description = "Unofficial native Horizon port of Timeless and Classics Zero (TaCZ 1.2.0)."
+authors = ["sivorytks", "Claude", "Gemini"]
+license = "GPL-3.0-only AND CC-BY-NC-ND-4.0"
+credits = "Unofficial native Horizon port of Timeless and Classics Zero (TaCZ) by MCModderAnchor (https://github.com/MCModderAnchor/TACZ). Code: GPL-3.0-only; bundled upstream TaCZ artwork/assets: CC BY-NC-ND 4.0 (see NOTICE). Ported by sivorytks with AI assistance from Claude (Anthropic) and Gemini (Google). Not affiliated with TaCZ."
+api = "0.2"
+side = "both"
+capabilities = ["registries"]
+
+# Pinned to Horizon Nightly 2026-12-13 (sdk-7ec3f5b46c2cd06bff377e8080bffef3e7edff19)

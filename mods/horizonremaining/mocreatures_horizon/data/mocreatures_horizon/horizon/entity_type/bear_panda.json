@@ -1,0 +1,21 @@
+{
+  "template": "minecraft:wolf",
+  "shadow_radius": 0.399,
+  "attributes": {
+    "minecraft:max_health": 20,
+    "minecraft:attack_damage": 4,
+    "minecraft:movement_speed": 0.25,
+    "minecraft:follow_range": 20,
+    "minecraft:scale": 1.2352941176470589
+  },
+  "sounds": {
+    "ambient": "minecraft:entity.panda.ambient",
+    "hurt": "minecraft:entity.panda.hurt",
+    "death": "minecraft:entity.panda.death"
+  },
+  "passenger_attachments": [
+    0,
+    0.93,
+    0
+  ]
+}

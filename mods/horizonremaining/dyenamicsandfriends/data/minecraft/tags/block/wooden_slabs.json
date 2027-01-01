@@ -1,0 +1,77 @@
+{
+  "replace": false,
+  "values": [
+    {
+      "id": "dyenamicsandfriends:regions_unexplored_amber_painted_slab",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:regions_unexplored_aquamarine_painted_slab",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:regions_unexplored_bubblegum_painted_slab",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:regions_unexplored_cherenkov_painted_slab",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:regions_unexplored_conifer_painted_slab",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:regions_unexplored_fluorescent_painted_slab",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:regions_unexplored_honey_painted_slab",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:regions_unexplored_icy_blue_painted_slab",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:regions_unexplored_lavender_painted_slab",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:regions_unexplored_maroon_painted_slab",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:regions_unexplored_mint_painted_slab",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:regions_unexplored_navy_painted_slab",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:regions_unexplored_peach_painted_slab",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:regions_unexplored_persimmon_painted_slab",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:regions_unexplored_rose_painted_slab",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:regions_unexplored_spring_green_painted_slab",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:regions_unexplored_ultramarine_painted_slab",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:regions_unexplored_wine_painted_slab",
+      "required": false
+    }
+  ]
+}

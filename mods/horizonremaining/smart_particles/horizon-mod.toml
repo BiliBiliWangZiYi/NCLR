@@ -1,0 +1,13 @@
+id = "smart_particles"
+name = "Smart Particles"
+version = "1.16.0-horizon.3"
+authors = ["Andrew Chedid (original)", "ItsTheLemon (Horizon port)"]
+license = "MIT"
+# A native mod: Rust in src/, compiled by the launcher against the game build [native] pins.
+api = "0.2"
+side = "client"
+capabilities = ["registries"]
+ported_from = { id = "smart_particles", version = "1.16.0 (26.3 Fabric)", license = "MIT", url = "https://github.com/chedidandrew/Smart_Particles" }
+description = "Limits how many particles there are and drops the least important ones first. Unofficial Horizon port of Smart Particles by Andrew Chedid, https://github.com/chedidandrew/Smart_Particles."
+credits = "Original mod: Smart Particles by Andrew Chedid, https://modrinth.com/mod/smart-particles"
+homepage = "https://github.com/ItsTheLemon/horizon-smart-particles"

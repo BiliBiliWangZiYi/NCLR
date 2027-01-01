@@ -1,0 +1,40 @@
+{
+  "template": "minecraft:iron_block",
+  "item": true,
+  "properties": {
+    "hardness": 2.5,
+    "explosion_resistance": 4.0,
+    "sounds": "minecraft:iron_block",
+    "occludes": false
+  },
+  "state_properties": {
+    "facing": {
+      "type": "enum",
+      "values": [
+        "north",
+        "south",
+        "east",
+        "west"
+      ]
+    },
+    "active": {
+      "type": "boolean"
+    }
+  },
+  "default_state": {
+    "facing": "north",
+    "active": "false"
+  },
+  "shapes": {
+    "default": [
+      [
+        0.25,
+        0.0,
+        0.25,
+        0.75,
+        0.4375,
+        0.75
+      ]
+    ]
+  }
+}

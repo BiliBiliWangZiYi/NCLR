@@ -1,0 +1,10 @@
+{
+  "type": "minecraft:smelting",
+  "category": "food",
+  "ingredient": "herbsandharvest:salmon_steak",
+  "result": {
+    "id": "herbsandharvest:cooked_salmon_steak"
+  },
+  "experience": 0.6,
+  "cookingtime": 300
+}

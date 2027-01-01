@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "equipment",
+  "pattern": [
+    "X X",
+    "XXX",
+    "XXX"
+  ],
+  "key": {
+    "X": "mocreatures_horizon:ancient_silver_ingot"
+  },
+  "result": {
+    "id": "mocreatures_horizon:ancient_silver_chestplate",
+    "count": 1
+  }
+}

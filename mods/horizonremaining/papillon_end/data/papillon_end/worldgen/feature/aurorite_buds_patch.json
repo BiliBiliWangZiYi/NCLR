@@ -1,0 +1,48 @@
+{
+  "type": "minecraft:simple_block",
+  "to_place": {
+    "type": "minecraft:weighted",
+    "entries": [
+      {
+        "data": {
+          "id": "papillon_end:small_aurorite_bud",
+          "properties": {
+            "facing": "up",
+            "waterlogged": "false"
+          }
+        },
+        "weight": 4
+      },
+      {
+        "data": {
+          "id": "papillon_end:medium_aurorite_bud",
+          "properties": {
+            "facing": "up",
+            "waterlogged": "false"
+          }
+        },
+        "weight": 3
+      },
+      {
+        "data": {
+          "id": "papillon_end:large_aurorite_bud",
+          "properties": {
+            "facing": "up",
+            "waterlogged": "false"
+          }
+        },
+        "weight": 2
+      },
+      {
+        "data": {
+          "id": "papillon_end:aurorite_cluster",
+          "properties": {
+            "facing": "up",
+            "waterlogged": "false"
+          }
+        },
+        "weight": 1
+      }
+    ]
+  }
+}

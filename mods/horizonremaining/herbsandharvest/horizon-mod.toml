@@ -1,0 +1,11 @@
+license = "MIT"
+id = "herbsandharvest"
+name = "Mama's Herbs and Harvest"
+version = "0.1.0-alpha.1"
+description = "Unofficial Horizon port of Mama's Herbs and Harvest (All Rights Reserved). Clean-room Rust rewrite with 100% original procedural pixel-art assets."
+authors = ["Original Author", "Dawnforger (Horizon port)"]
+api = "0.2"
+side = "both"
+capabilities = ["registries"]
+namespaces = []
+ported_from = { id = "herbsandharvest", version = "1.21.1-24", license = "All Rights Reserved", url = "https://mamailes.com/herbs/herbs.html" }

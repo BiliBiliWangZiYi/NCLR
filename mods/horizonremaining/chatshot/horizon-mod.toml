@@ -1,0 +1,13 @@
+id = "chatshot"
+name = "ChatShot"
+version = "1.0.11-h1"
+authors = ["DeDiamondPro (original)", "ItsTheLemon (Horizon port)"]
+license = "LGPL-3.0"
+api = "0.2"
+side = "client"
+capabilities = ["registries"]
+# YACL's textures and font (LGPL-3.0, src/yacl).
+namespaces = ["chatshot_yacl"]
+description = "Copy a chat message as text, or as a picture that looks just like the chat. Unofficial Horizon port of ChatShot by DeDiamondPro, https://github.com/DeDiamondPro/ChatShot."
+credits = "Original mod: ChatShot by DeDiamondPro, https://modrinth.com/mod/chatshot"
+homepage = "https://github.com/ItsTheLemon/horizon-chatshot"

@@ -1,0 +1,795 @@
+license = "CCPL-1.0"
+# CC: Tweaked for Horizon — the three computer blocks, the one block entity they share, the
+# terminal each draws and the four `/computercraft` usages. One flat package: this manifest is
+# the mod's only identity, `src/` is compiled by the launcher against the game build [native]
+# pins, and `assets/` + `data/` are the carried content.
+id = "computercraft"
+name = "CC: Tweaked"
+# 0.2.0-0.2.49 (the SDK migration and slices 1-53): the Lua subset, the peripheral surface and the pcall write-back families - each version's record is in notes.md.
+# 0.2.50 carries that write-back through a pcall-return alias whose
+# protected argument is a registered table field, probe first: the
+# pcall door registers the protected function's first parameter in
+# the outer tracks the field arrived through and forwards its
+# return tracks verbatim -- `pcall(function(x) local box = {v = x}
+# local ok2, y = pcall(function(z) return z end, box.v)
+# table.sort(y) end, t)` prints exactly 1, 2, 3 tab-separated from
+# {3, 1, 2} -- through a field assignment, a positional field, a
+# nested field path, a field-read alias, a direct sort inside the
+# inner function, multi-return picks, insert and a helper sort,
+# with partial mutations persisting through an error and a
+# suspension replaying exactly once; a wrong field, an
+# equal-content or fresh field value, a fresh-copy return and a
+# parameter-rebinding inner function adopt nothing, and the error
+# answer carries no tracks. A nested call as the inner protected
+# argument, a direct index pick of the pcall result, the vararg
+# identity, a computed key, a call return into the field and a
+# field on a tracked root stay copy-local, blocked by symbol,
+# beside the direct-call builtin argument and the other
+# table-field parts.
+# 0.2.51 carries that write-back through an alias received from
+# pcall's own returns whose protected argument is a nested call,
+# probe first: the pcall door registers the protected function's
+# first parameter in the tracks the nested call's first value
+# arrived through and forwards its return tracks verbatim --
+# `pcall(function(x) local ok2, y = pcall(function(z) return z end,
+# id(x)) table.sort(y) end, t)` prints exactly 1, 2, 3
+# tab-separated from {3, 1, 2} -- through double and triple nests,
+# a helper returning the nested call, a helper receiving the
+# tracked value, a direct sort inside the inner function,
+# multi-return picks, a nested multi-return with a tracked first
+# value, a non-last nested call, a computed callee, a
+# plain-assignment receiver and an aliased argument, with partial
+# mutations persisting through an error and a suspension
+# replaying exactly once; a fresh-copy or equal-content nested
+# return, a truncation-first-fresh multi-return and a
+# parameter-rebinding inner function or helper adopt nothing, and
+# the error answer carries no tracks. A tracked second value of a
+# nested multi-return, a status-first nested pcall argument, the
+# chunk-level form, a direct index pick of the pcall result, the
+# vararg identity, a computed key, a call return into the field
+# and a field on a tracked root stay copy-local, blocked by
+# symbol, beside the direct-call builtin argument and the other
+# table-field parts.
+# 0.2.52 carries that write-back through a direct call as the
+# protected builtin's own argument, probe first: the pcall builtin
+# arm adopts its mutated copy onto the tracks the target argument
+# itself arrived through (arg_tracks[index + 1], slice 49's rule)
+# -- `pcall(function(x) pcall(table.sort, id(x)) end, t)` prints
+# exactly 1, 2, 3 tab-separated from {3, 1, 2} -- through a double
+# nest, a helper return into insert, remove and move (source and
+# destination indices), multi-return expansion, a stored, field or
+# computed builtin and a computed callee, with partial mutations
+# persisting through an error and a suspension replaying exactly
+# once; a truncation-first-fresh pick, an equal-content or
+# fresh-copy return and a parameter-rebinding helper or protected
+# function adopt nothing, and a refused builtin or comparator
+# error adopts nothing. The chunk-level form, a status-first
+# nested pcall argument, a tracked second value of a nested
+# multi-return, a direct index pick of the pcall result, the
+# vararg identity, a computed key, a call return into the field, a
+# field on a tracked root and a method-call target stay copy-local,
+# blocked by symbol, beside the remaining table-field parts.
+# 0.2.53 registers a tracked second (or later) value of a nested
+# multi-return in the protected function's own parameter, probe
+# first: when the nested call is the sole protected argument
+# expression, each parameter registers from the tracks its own
+# expanded value arrived through (arg_tracks[j] at parameter
+# j - 1) -- `pcall(function(x) local ok2 = pcall(function(a, b)
+# table.sort(b) end, two(x)) end, t)` with two(y) returning
+# {9}, y prints exactly true, 1, 2, 3 tab-separated -- through a
+# helper returning the nested call, a helper receiving the
+# tracked second value, insert through the second parameter,
+# both values tracked, a computed callee, a tracked third value,
+# an aliased argument and a read-back inside, with a partial
+# mutation persisting through an error and a suspension
+# replaying exactly once; sorting through the fresh first
+# parameter, a fresh or equal-content second value, a non-last
+# nested call, a nested call outside the first protected slot, a
+# rebound second parameter or helper and an error inside the
+# nested call adopt nothing. The status-first nested pcall
+# argument, the chunk-level form, a nil-first multi-return, a
+# direct index pick of the pcall result, the vararg identity, a
+# computed key, a call return into the field, a field on a
+# tracked root and a method-call target stay copy-local, blocked
+# by symbol, beside the remaining table-field parts.
+# 0.2.54 is a method call as the nested protected argument:
+# through the return-b receiver, helpers, insert at the second
+# parameter, computed/tracked receivers, aliasing, persistence
+# and suspension; fresh/equal/rebound/non-last bounds adopt
+# nothing. Chunk-level, status-first, nil-first, vararg-method,
+# builtin-argument, direct-index, computed-key, call-into-field
+# and tracked-root parts stay copy-local by symbol.
+# 0.2.55 is a method call as the protected builtin's argument:
+# through a double nest, helpers, insert/remove/move, stored or
+# field callees, computed/tracked receivers, aliasing,
+# persistence and suspension; fresh/equal/rebound/truncation/
+# non-last bounds and comparator/method errors adopt nothing.
+# 0.2.56 is a vararg-returning method call as the protected
+# builtin's argument: method-door pack tracks adopt through a
+# double nest, helper-receives, insert/remove, non-last,
+# persistence and suspension; fresh/equal/status-first,
+# helper-forwarded and picked packs adopt nothing.
+# 0.2.57 is a plain-door vararg identity as the protected
+# builtin's argument; fresh/equal/status values adopt nothing.
+# 0.2.58 is a vararg pack picked into locals: `local a, b = ...`
+# registers each picked slot from the pack's tracks; fresh/equal
+# values, a rebound picked local and errors adopt nothing.
+# 0.2.59 is an indexed element of a constructor return as the
+# protected builtin's argument: return frames now snapshot
+# constructor element provenances, so `wrap(x)[1]` sorted
+# through the builtin adopts onto the element's tracks --
+# prints true, 1, 2, 3 from {3, 1, 2}; through a method wrap,
+# a deep index, a helper returning the indexed element,
+# insert, persistence and suspension replay; fresh/equal
+# elements, a wrong or computed index and errors adopt
+# nothing. Chunk-level, status-first,
+# nil-first, direct-index-of-pcall, computed-key,
+# call-into-field and tracked-root parts stay copy-local.
+# 0.2.60 is a named-table field return as the protected
+# builtin's argument: return frames also snapshot a named
+# return's registered field provenances, so `get().v` sorted
+# through the builtin adopts onto the field's tracks -- prints
+# true, 1, 2, 3; through a deep path, a method get, a helper
+# returning the field, an index-literal return, a constructor
+# wrapping the named table, insert, persistence and suspension
+# replay; a fresh/equal field, a wrong or
+# computed key, a field rebound before the return and errors
+# adopt nothing. Chunk-level and tracked-root parts stay
+# copy-local.
+# 0.2.61 is a deep named field path through a named-table
+# return as the protected builtin's argument: the registered
+# field provenances snapshot at any depth, so `get().w.v`
+# sorted through the builtin adopts onto the inner field's
+# tracks -- prints true, 1, 2, 3; through assignment-built
+# paths, depth three, a constructor wrapping the named table,
+# a helper returning the deep field, insert, persistence and
+# suspension replay; a fresh inner field, a wrong or computed
+# inner key and an inner field rebound before the return adopt
+# nothing. Chunk-level and tracked-root parts stay copy-local.
+# 0.2.61 is a deep named field path through a named-table
+# return as the protected builtin's argument: the registered
+# field provenances snapshot at any depth, so `get().w.v`
+# sorted through the builtin adopts onto the inner field's
+# tracks -- prints true, 1, 2, 3; through assignment-built
+# paths, depth three, a constructor wrapping the named table,
+# a helper returning the deep field, insert, persistence and
+# suspension replay; a fresh inner field, a wrong or computed
+# inner key and an inner field rebound before the return adopt
+# nothing. Chunk-level and tracked-root parts stay copy-local.
+# 0.2.62 is a call return stored into a same-frame table field
+# as the tracked sort target: the constructor's call leaves
+# register from their just-published return tracks while the
+# constructor is evaluated, so `{v = id(x)}` and `box.v = id(x)`
+# sort through the field -- prints true, 1, 2, 3 -- through a
+# plain assignment, insert, persistence through a later error,
+# a second intervening call, and suspension inside the call
+# replaying exactly once; a fresh-copy or equal-content return
+# and a whole-field rebind adopt nothing, and a helper returning
+# the field stays copy-local.
+# 0.2.63 is a helper returning a registered field: the argument's
+# registered field paths are mirrored onto the parameter frame, so
+# `local y = get(box)` with `function get(b) return b.v end` carries
+# the field's track and a later sort adopts back -- prints true, 1,
+# 2, 3 -- through a second parameter position, insert and
+# persistence through a later error, with a suspension inside the
+# helper replaying exactly once; a fresh field, a rebound field, an
+# equal-content unregistered twin and a computed argument stay
+# copy-local.
+# 0.2.64 is a call's returned field provenance consumed by the receiving
+# local: the call's returned field provenances are captured beside its slot
+# tracks and registered on the receiving local (or plain-assignment
+# receiver), so `local y = whole(box)` with `function whole(b) return b end`
+# carries the mirrored `[v]` provenance and `table.sort(y.v)` adopts back --
+# prints true, 1, 2, 3 -- through a constructor argument, insert and
+# persistence through a later error, with a suspension inside the helper
+# replaying exactly once; a fresh field, an equal-content twin, a computed
+# inner key and a helper chain stay copy-local.
+# 0.2.65 is a call's returned field provenance forwarded through a return
+# statement: `function outer(b) return whole(b) end` merges the call's
+# captured field provenances into the returned value's provenance slot,
+# aligned by value index, so a two-level chain, a three-level chain, an
+# insert and persistence through a later error adopt back -- prints true,
+# 1, 2, 3 -- while a fresh field, an equal-content twin, a computed inner
+# key and a second call before the forwarding one stay copy-local.
+# 0.2.66 is a computed inner key on a call-returned field as the tracked
+# sort target: a key that is a plain name holding a string or number at
+# the read resolves the registered field path, so `local k = "v"
+# table.sort(y[k])` adopts back -- prints true, 1, 2, 3 -- through insert,
+# persistence through a later error, an assignment receiver and a
+# suspension replaying exactly once; a key that differs between
+# registration and read, a key from a call return, a non-table key and a
+# rebound field stay copy-local.
+# 0.2.67 is a method call returning a registered field of its receiver:
+# the method door mirrors the receiver's field provenances onto its
+# `self` parameter, so `o:get()` with `function o:get() return self.v end`
+# carries `[v]` into the protected builtin's argument and the sort adopts
+# back -- prints true, 1, 2, 3 -- through a nested field, a helper
+# forwarding `self`, insert and persistence through a later error, with a
+# suspension replaying exactly once; a fresh field, an equal-content twin,
+# a rebound receiver field, a computed key, a non-first multi-return, a
+# whole-root return, a tracked-root receiver, a method argument's field and
+# a direct call-result receiver stay copy-local.
+# 0.2.68 is a method argument's registered field returned by the method:
+# the method door mirrors the argument's field provenances onto the
+# parameter at index + 1 exactly as the named door does, so `o:pass(box)`
+# with `function o:pass(b) return b.v end` carries `[v]` into the protected
+# builtin's argument and the sort adopts back -- prints true, 1, 2, 3 --
+# through a nested path, a helper forward, insert and persistence through a
+# later error, with a suspension replaying exactly once; a rebound argument
+# field, a fresh field, an equal-content twin, a non-first multi-return and
+# a computed key stay copy-local.
+# 0.2.69 is a method argument's field read through a computed key: the
+# return's named publication resolves a plain-name key at the read exactly
+# as the write-back target does, so `local k = "v" return b[k]` publishes
+# `[v]` and the sort adopts back -- prints true, 1, 2, 3 -- through a
+# numeric key, a nested computed path, insert and persistence through a
+# later error, with a suspension replaying exactly once; a key that differs
+# between registration and read, a key holding a table and a rebound argument
+# field stay copy-local (a key from a call return is a plain name at the read
+# and adopts, as stock Lua resolves it).
+# 0.2.70 is a method's non-first multi-return consumed by a later protected
+# parameter: the pcall function arm mirrors each expanded value's registered
+# field provenances onto its own parameter, so a field read of the second
+# parameter (`table.sort(b.v)`) resolves the tracked table and the sort
+# adopts back -- prints true, 1, 2, 3 -- beside the already-minted direct
+# second-parameter return, insert and persistence through a later error,
+# with a suspension replaying exactly once; a rebound second parameter and
+# an equal-content twin stay copy-local.
+# 0.2.71 is a method return's computed key that is a call expression: the
+# index read records the call key's own answer by the key expression's
+# address, so `return b[pick()]` resolves the registered `[v]` exactly as
+# `return b.v` does and the sort adopts back -- prints true, 1, 2, 3 --
+# through a helper-funneled key, a nested path, a numeric key, insert and
+# persistence through a later error, with a suspension replaying exactly
+# once; a differing key, a rebound key local and an equal-content twin stay
+# copy-local.
+# 0.2.72 is a method called on a call result: the call's own published field
+# provenances stand in for the receiver at the method door exactly as a
+# name-rooted receiver's do -- `get():pass()` mirrors what `get` registered --
+# slot-precisely: a registered field returned beside a fresh value applies only
+# to its aligned first value (`mk():get()` prints true, 1, 2, 3), with a
+# suspension replaying exactly once; a fresh receiver, an equal-content twin, a
+# rebound field and a tracked-root receiver stay copy-local.
+# 0.2.73 is a method called on a call result whose registered field sits on a
+# tracked root: `o = x; o.v = x` read as `mk():get()` -- the field rides the
+# root's whole-value snapshot, so its paths travel on their own return channel
+# and are force-registered on the method's `self`; the protected sort prints
+# exactly true, 1, 2, 3 from {3, 1, 2}, through a registered field beside a
+# fresh field, insert and persistence through a later error, with a suspension
+# replaying exactly once. A twin field, a fresh field, an equal-content twin
+# root, a rebound root, a sibling root's path and a root forwarded through a
+# call stay copy-local.
+# 0.2.74 carries the snapshot channel through a call in the return slot: a
+# root returned by `return id(o)` (or a method answering `id(self)`) forwards
+# the call's returned snapshot paths exactly as the field channel forwards its
+# provenances, so the method-call-result receiver mirrors them and the
+# protected sort prints exactly true, 1, 2, 3 from {3, 1, 2} (insert and
+# persistence too, a suspension replaying exactly once). An equal-content twin
+# wrapper, a rebound root and a fresh call return stay copy-local; an earlier
+# call in the same explist is not forwarded (no per-expression capture on this
+# channel).
+# 0.2.77 writes a method's whole-receiver return back into the receiver: a
+# method call that is the protected table builtin's target argument arms one
+# receiver track for its plain-name base, so `return self` publishes that slot
+# and the sorted copy lands in it (stock Lua sorts the receiver in place). An
+# equal-content twin return and a call-result receiver stay copy-local, and a
+# suspension replays exactly once.
+# 0.2.78 carries the same receiver track for an indexed receiver: `b.o:g()`
+# with `return self` arms the track as its literal field path (b.o ->
+# (frame, b, [o]), never a plain slot), so the protected sort writes back into
+# b.o only (1, 2, 3; insert too; a deeper b.o.p path) and the root keeps no
+# array. A twin return, a twin field, a field rebound inside the method, a
+# pre-call alias and a computed key stay copy-local, and a suspension replays
+# exactly once.
+# 0.2.79 resolves a computed-key receiver's path at arming time and stores it
+# on the track: `b[key]:g()` with `return self` writes back to the field the
+# read used, never re-resolving the key - so a key rebound inside the method
+# or by an argument cannot redirect the sorted copy, and an equal-content twin
+# field stays untouched. A plain-name key, a call key and deep mixed paths
+# mint; an arbitrary-expression key keeps its blocked symbol.
+# 0.2.83 resolves an assignment intermediate through __index: a present key descends raw,
+# an absent one consults __index exactly as a read does (a table proxy descended in place,
+# a function form called), and a table answer whose origin the metamethod's return resolved
+# (a captured slot or field path) redirects the write there after the root is written back;
+# an answer with no provable origin stays copy-local
+# (blocked(no-newindex-intermediate-index: unproven-origin)).
+# 0.2.84 redirects an __index function that answers its own first parameter: while that
+# parameter still holds the base the assignment walk passed, the remaining keys store at the
+# in-tree entry the walk already holds (stock Lua stores on the reference the metamethod
+# returned); a rebound parameter, a parameter path or any other transient origin stays
+# copy-local.
+# 0.2.85 follows a metamethod-local alias of a captured table: a local declared inside the
+# __index metamethod from a captured slot resolves through the alias chain at the return, so
+# the intermediate write lands in the slot that owns the table; a rebound alias or an alias
+# of a call-local stays copy-local.
+# 0.2.86 keeps the return origin a callee published when an __index function's return
+# expression is exactly one call: the write through the answered intermediate lands in the
+# slot that owns the table; a multi-value return, a builtin answer or a call-local return
+# stays copy-local.
+# The registry entry, file name and release must agree.
+version = "0.2.86"
+description = """A port of CC: Tweaked for Horizon: the three computer blocks (Computer, Advanced Computer
+and Command Computer), the terminal each draws on its front face, and the peripheral surface a
+running program reaches the world through. A computer's block entity keeps a program and a
+16-column, 10-row terminal in its saved data, boots the program once when it is powered, and runs it
+in a documented Lua 5.2 subset; a program asks the six blocks beside its computer through
+peripheral.getType, peripheral.getNames and peripheral.call over this package's own
+computercraft:peripheral capability, and five server commands (/computercraft load|run|screen|power)
+load or re-run a program, read the terminal back as one JSON line naming the block it read, and
+switch the computer on or off. The probe block computercraft:peripheral_harness and the jar's own
+monitor_normal/monitor_advanced blocks answer the key; both monitors report the one type the
+artefact documents and the 16-column terminal wraps it exactly. The disk drive now answers the same
+key with the artefact's drive type and its eleven method names; isDiskPresent reads the jar's own
+empty/full state property, and the floppy item, drive recipe, self-drop loot and generated art ship.
+The jar's speaker now answers the same key with only the artefact's getType answer: peripheral.getType()
+reports computercraft:speaker, wrapped to computercraft:sp|eaker on the computer's 16-column terminal,
+and a stone neighbour answers nil. The artefact's SpeakerPeripheral.class exposes getType, playNote,
+playSound, playAudio and stop — there is no getVolume/setVolume Lua method; volume is only an internal
+default to those sound methods. The speaker's block, recipe, self-drop loot and generated grille art
+ship. The jar's printer now answers the same key with only the artefact's getType answer:
+peripheral.getType() reports computercraft:printer, wrapped to computercraft:pr|inter on the
+computer's 16-column terminal, and a stone neighbour answers nil. PrinterPeripheral.class and
+rom/help/printers.txt agree on nine methods (getInkLevel, getPaperLevel, newPage, setPageTitle,
+getPageSize, setCursorPos, getCursorPos, write, endPage); all nine need the Lua item/table/terminal
+surface and are blocked(lua-item-surface), while startPrint/getPaper are not artefact methods at all.
+The printer's facing x top x bottom states, recipe, self-drop loot and generated tray art ship.
+The jar's redstone relay now answers the same key with RedstoneRelayPeripheral.getType()'s own
+literal computercraft:redstone_relay, wrapped to computercraft:re|dstone_relay on the computer's
+16-column terminal, while a stone neighbour answers nil. Its ten inherited RedstoneMethods
+(thirteen Lua names with the Analogue aliases) take a ComputerSide the shared capability handler
+is never told, so all are blocked(no-computer-side-redstone-access) and none is invented. The
+relay's facing state, self-drop loot and generated two-port art ship; its jar recipe now ships too,
+with computercraft:wired_modem carried by this version.
+The jar's four modem blocks (wireless_modem_normal, wireless_modem_advanced, wired_modem_full and
+cable) now answer the same key with ModemPeripheral.getType()'s own literal computercraft:modem,
+wrapped to computercraft:mo|dem on the computer's 16-column terminal, while a stone neighbour
+answers nil. isWireless answers the artefact's own wireless/wired distinction; open, isOpen, close,
+closeAll and transmit need a PacketNetwork, per-computer channel state and the modem_message event
+queue and are blocked(no-modem-network-events). The four blocks' states, recipes, self-drop loot and
+generated art ship, as does the wired_modem item that completes the redstone relay's recipe.
+The modem network now works at 0.2.11: an open channel set answers isOpen, /computercraft
+modemopen|modemclose change it (a channel below 65536 is the artefact's Invalid channel number), and
+/computercraft modemsend transmits a modem_message on this package's registered typed clientbound
+payload; a computer holding the channel within 64 blocks shows the modem_message line on its
+terminal while one on another channel shows nothing, and a wired packet is heard only by wired
+modems. The packet is a typed clientbound payload on computercraft:modem; the receiving terminal line
+is written by the server's router (a client cannot write a block entity at this pin), so no rendered
+client frame is claimed. At 0.2.12 a running program hears the network: os.pullEvent('modem_message') suspends the
+program, the router queues the event, and the next tick resumes it by deterministic replay
+so print(c, m) shows the channel and message; a program that is not waiting keeps the
+0.2.11 terminal line. rednet is not modelled, and cable-graph routing for wired-only links
+is not carried. At 0.2.13 the Lua subset holds tables — a constructor, indexing, assignment
+and length, with table-valued answers such as peripheral.getNames — as values that encode
+into the saved event queue and rebuild identically on every deterministic-replay resume;
+assignment copies a table rather than sharing it (a recorded deviation from Lua).
+At 0.2.14 rednet works over that network: each computer takes a persistent id from the world
+counter on its first powered tick and keeps it in its saved compound (os.getComputerID);
+rednet.open/close/isOpen track the modem sides a program opens, rednet.send/broadcast deliver
+a rednet_message event (sender id, message, protocol) to addressed or listening peers in modem
+range and rednet.receive suspends on the queue for it, and rednet.host/unhost/lookup register
+and find protocol hosts (lookup with no hostname answering one table of ids, a recorded
+deviation from the artefact's unpacked multiple returns); the wire-level DNS packet dance is
+replaced by the same scan the modem router uses, and a replayed run's send is deduped by a saved
+key so it never delivers twice. At 0.2.15 timers work: os.startTimer/os.cancelTimer deliver the
+timer event (and os.setAlarm/cancelAlarm the alarm event) on the same queue, with deadlines kept
+as remaining ticks in the computer's saved compound so a suspended program resumes by the same
+deterministic replay, and the timed rednet.receive/rednet.lookup forms answer nil when their
+timeout fires instead of suspending forever.
+At 0.2.16 the Lua subset has function values: local function declarations, global function
+statements, anonymous functions, calls through locals, globals and table fields, one returned
+value, recursion and closures capturing the defining scope by shared frame, so an upvalue
+assignment is visible to later calls; a function is rebuilt identically on every deterministic
+replay. Functions cannot be keyed in tables or sent over rednet (no snapshot form), and there
+are no varargs, method definitions or multiple returns from user functions.
+At 0.2.17 the Lua subset has `break`: it unwinds only to the innermost loop
+(after the loop, execution continues), never to a function caller — a break
+inside a function called from a loop, or outside any loop, is refused with
+`<break> outside loop`; the signal lives only within one execution pass, so a
+suspension abandons it whole and deterministic replay re-derives it identically.
+At 0.2.18 the Lua subset has `repeat ... until <cond>`: the body runs at least once,
+`until` is evaluated at the end of each pass in the body scope (so a local declared
+in the body drives the condition), a `break` inside exits without evaluating
+`until` at all, and a `return` inside unwinds the enclosing function, not the loop;
+each pass runs in a fresh body frame that stays live for the condition, and a
+suspension abandons the pass whole so deterministic replay re-derives it identically.
+At 0.2.19 the Lua subset has multiple assignment: `a, b = b, a` evaluates every
+right-hand value before any target is written, so the swap reads the old pair;
+fewer right-hand values than targets pad with nil, extra values are evaluated
+and discarded, locals, globals and table-index targets all take part, and a
+named call in the last right-hand slot expands as it already did in a `local`
+list; a suspension mid-assignment abandons the pass whole for replay.
+At 0.2.20 user functions return value lists: `return 1, 2` parses, a call in
+the last slot of an assignment, return, call-argument or trailing
+table-constructor list expands to every returned value, a call in any other
+slot or a single-value context truncates to the first value (nil when the
+function returns none), an empty return pads assignment targets with nil,
+and a suspension inside a multi-return function abandons the pass whole so
+deterministic replay re-derives the identical values.
+At 0.2.21 the subset has varargs: `function f(...)` (and `function g(a, ...)`)
+collects every argument past the named parameters into a pack held for that
+one call, never snapshotted; `...` expands to the whole pack only in the last
+slot of an expression list (`return ...`, `f(...)`, `print(...)`, a trailing
+table field), truncates to its first value elsewhere (nil when the pack is
+empty, padding assignment targets), and using `...` outside a vararg
+function — or naming a parameter after it — is a parse error, as in Lua. A
+suspension inside a vararg function abandons the pass whole so deterministic
+replay re-derives the identical pack.
+At 0.2.22 the subset has `pcall` and `error`: `error(msg)` raises a runtime
+error through the same boundary every other failure uses (a non-string or
+missing argument is raised as its `tostring` text), and `pcall(f, ...)` calls
+`f` under that boundary — answering `true` plus every value `f` returns, or
+`false` plus the caught error's own message with no `line N:` prefix (the
+prefix belongs only to the uncaught display, so an uncaught `error("boom")`
+still stops the program printing `line 1: boom`). A non-function first
+argument answers `false` plus `attempt to call a … value`. A suspension
+inside the protected call is never caught: it propagates for deterministic
+replay and re-derives the identical answer.
+At 0.2.23 the subset's lexer takes the remaining literal forms: long-bracket
+strings (`[[...]]`, and levelled `[==[...]==]` closing only at its own level,
+the first newline after the opening bracket skipped and no escapes inside,
+so `print([[hi]])` prints hi), hex literals (`0xff` is 255, `0XFF` likewise,
+and hex floats such as `0x1.8p1` are 3), and `\\ddd` decimal escapes in quoted
+strings (one to three digits naming one byte, so `"\\065\\066"` is AB; a value
+over 255 is refused and a lone byte at or above 0x80 keeps the subset's
+UTF-8 rule). Malformed hex and an unterminated long string are syntax errors
+in the lexer's existing wording, and every literal that already parsed reads
+exactly as it did.
+At 0.2.24 the subset has generic for: for k, v in pairs(t) do ... end walks a table
+in deterministic key order (numbers ascending, then strings), ipairs(t) walks the
+array part and stops at the first hole, next(t, k) answers the entry after k, and a
+user function can drive the loop with an explicit state and control (for i, v in
+iter, state, control do ... end). The loop stops when the iterator answers nil
+first, break exits it, return unwinds the enclosing function, and a suspension
+inside it abandons the pass whole so deterministic replay re-mints the triple and
+re-derives every step identically; the pairs and ipairs iterator is a builtin
+function value with no snapshot form.
+At 0.2.25 the subset has metamethods: setmetatable and getmetatable attach and read a metatable
+copy on a table value, an absent key consults __index as a function or as a table (present keys
+never do), arithmetic on a non-number consults __add and its sibling metamethods (left operand
+first, then the right), and a table whose metatable holds __call can be called with the table
+as its first argument. A protected metatable (one holding __metatable) answers that field from
+getmetatable and refuses to change. A suspension inside a metamethod abandons the pass whole
+for deterministic replay, and a data-only metatable encodes into the saved event queue; a
+metatable holding a function cannot be sent over rednet, exactly like a function value.
+At 0.2.26 the Lua subset has the string library: string.upper and string.lower map case over
+the string's characters, string.len counts bytes exactly like the length operator,
+string.sub, string.rep, string.reverse, string.byte and string.char work in character
+positions over the subset's UTF-8 strings (identical to Lua's byte positions for ASCII), and
+string.format renders the adopted percent conversions s, d, i, f, x, X, o and c with flags,
+width and precision. Strings are built under the same byte budget as concatenation, the
+library functions are also callable builtin values with no snapshot form (a suspension
+replays identically, a send over rednet refuses them), and the pattern functions find,
+match, gmatch and gsub are blocked(pattern-engine) because the subset has no pattern
+engine. The ROM, coroutines and the wider event kinds, the monitors' colour terminals, the drive's
+media/audio methods, the speaker's playNote/playSound/playAudio/stop and DFPWM media events,
+the printer's ink/paper/page methods, turtles, pocket computers and the jar's other seven block types
+are recorded gaps. At 0.2.27 the Lua subset has the table library:
+table.insert and table.remove edit the array prefix (an explicit
+position past the end answers nil and changes nothing), table.concat
+joins a stated range under the same byte budget as concatenation,
+table.pack keeps the argument count in an n field so nil holes survive
+and table.unpack answers a range as multiple values, table.move copies
+a range as if through a temporary, and table.sort orders the array
+prefix with its optional comparator. Tables are values in this subset,
+so a mutating call writes its result back when its table argument is a
+plain name (a statement-form table.sort(t) sorts t), a comparator
+suspension abandons the pass for deterministic replay, and a mutation
+attempted through pcall does not write back. At 0.2.28 the Lua subset
+has the math library: math.floor, math.ceil, math.abs, math.min,
+math.max, math.sqrt, math.exp, math.log (with the optional base),
+math.sin, math.cos, math.tan, math.asin, math.acos, math.atan,
+math.atan2, math.sinh, math.cosh, math.tanh, math.deg, math.rad,
+math.modf, math.frexp, math.ldexp and math.fmod over the subset's
+numbers, the math.pi and math.huge constants as field reads, and
+math.random with math.randomseed over a seeded generator held for one
+run pass, so a suspension's deterministic replay re-derives the
+identical draw sequence and an unseeded stream starts from a fixed seed
+every run. The functions are also callable builtin values with no
+snapshot form. At 0.2.29 the percent operator is Lua floor modulo
+and double-slash floor division joins it at multiply precedence, with
+an __idiv metamethod beside __mod, while math.fmod keeps the
+truncating remainder under its own name; a zero divisor answers NaN
+or infinity rather than an error. At 0.2.30 the os library gains the
+surface deterministic replay can prove: os.version answering CraftOS 1.9,
+os.pullEventRaw beside a pullEvent that refuses a terminate event as the
+bios does, os.queueEvent recorded by call order so a replayed run never
+enqueues twice, os.sleep and the global sleep waiting on their own timer,
+the computer label get/set pair with its alias persisted on the computer,
+os.clock over a powered tick counter and the ingame os.time, os.day and
+os.epoch reads over recorded level day-time samples (so a pre-suspension
+read replays byte-identical), the computerID alias, and os.shutdown and
+os.reboot halting the pass to power the computer off or restart it. The
+host-clock sources, os.date, the os.time date-table form and the
+filesystem loaders stay recorded blocked gaps. At 0.2.31 the
+remaining metamethods join the subset: the length operator consults
+__len (rawlen reads the raw border), unary minus consults __unm,
+concatenation consults __concat left then right, and the comparison
+operators consult __lt, __le and __eq under Lua 5.2's shared-metamethod
+rule (which also lets table.sort order tables through __lt);
+__tostring answers through tostring, print, error and string.format;
+rawget and rawset read and store without metamethods; and indexed
+assignment consults __newindex — a table proxy stores into the proxy,
+a function receives the receiver and its first parameter is adopted
+back so the canonical rawset idiom stores, while a present key always
+stores raw. Assignment intermediates stay raw, and a helper-mediated
+rawset inside a __newindex function is not adopted. At 0.2.32 the Lua subset has coroutines:
+coroutine.create, coroutine.resume, coroutine.yield, coroutine.wrap, coroutine.status and
+coroutine.running ride the whole-pass suspension model as a resume log — a later resume
+restores the thread's first-resume snapshot and re-executes its body, prefix yields answering
+their logged resume arguments while prints stay suppressed and world-mutating calls in a
+prefix segment are blocked(coroutine-prefix-effect); a suspension escaping a prefix segment
+is blocked(coroutine-host-suspend), and the pattern functions stay blocked(pattern-engine).
+At 0.2.33 the term library gains its screen-observable surface over the owned
+16-column, 10-row terminal: term.write splices text at the cursor with no
+wrapping and the cursor advancing by the full text length,
+term.clear and term.clearLine blank rows while the cursor stays put,
+term.setCursorPos and term.getCursorPos store and answer the pair
+unclamped, term.scroll shifts rows up or down, term.getSize answers
+16 and 10, and term.isColor answers false. The colour setters and
+getters, the palette pair and term.blit stay
+blocked(term-colour-screen), cursor blink stays
+blocked(term-cursor-blink), and redirect, current and native stay
+blocked(term-redirect), each recorded in the port notes. At 0.2.34 the
+monitors gain their term surface over per-monitor state: peripheral.call
+write, clear, clearLine, setCursorPos, getCursorPos, getSize and scroll
+run over the addressed monitor own terminal (kept in its block entity),
+multi-value reads expand as upstream answers them, isColor answers the
+advanced flag, and getTextScale/setTextScale keep a stored scale in half
+steps from 0.5 to 5. The colour family and blit stay
+blocked(term-colour-screen) and cursor blink stays
+blocked(term-cursor-blink). At 0.2.35 a program can wrap a peripheral
+beside it (peripheral.wrap answering the upstream closure table, or nil
+where nothing answers), redirect print and the term functions at the
+wrapped table with term.redirect (term.current answering the target,
+redirect returning the previous one so a restore is one call), and run
+the ROM monitor shape: print to the monitor while redirected, then
+restore. A missing term method on the target answers the upstream stub
+wording, term.native stays blocked(term-redirect), and the colour and
+blink kin keep their blocked symbols on either target. At 0.2.37 the
+string pattern functions join the subset: string.find answers start and
+end char positions plus captures (with an init and a plain form),
+string.match answers captures or the whole match, string.gmatch walks
+matches through an iterator closure, and string.gsub substitutes string
+templates (percent-zero and percent-one through percent-nine), table
+lookups and function answers under the byte budget — over character
+classes, sets, quantifiers, anchors, back-references, balanced matches
+and frontiers, with Lua's malformed-pattern errors. Positions count
+chars like the rest of the string library. At 0.2.38 the subset has
+method-call colon syntax: `s:match(pat)`, `str:gsub(pat, repl)` and
+table methods call with the receiver as the first argument (evaluated
+once), through the string library, table fields and __index alike,
+with last-slot expansion, statement form and method definitions
+(`function t:m() ... end`); a bare library receiver and
+parenthesis-free arguments stay blocked by symbol. At 0.2.39 a call's
+arguments may also be one string literal or one table constructor
+without parentheses — `s:match "%d+"` prints 42, `t:m{x = 9}` passes
+the table as the one argument, `print"hi"` and `(f)"hi"` call through
+the same named and computed doors a parenthesised call uses — and a
+suspension inside a sugar-called method replays identically. At 0.2.40
+the bare library names are values: `local s = string` stores the string
+library table, `print(s.upper("hi"))` prints HI through the same builtin
+a dotted read mints, and the table, math, os and peripheral libraries
+read, store, enumerate and call the same way, with a colon call on a
+library passing the table as self. At 0.2.41 the remaining bare library
+names are values too: `local t = term` then `print(t.getSize())` prints
+16 by 10 (and the named door still does), `local c = coroutine` creates,
+yields and resumes threads through the stored table with its plain-name
+write-back intact, and `local r = rednet` opens, sends and receives over
+the modem network through the stored table — a stored receive suspending
+and replaying exactly as the named call does — with rednet's three
+channel constants reading as values. Mutation through a stored copy of
+any library stays copy-local (blocked(libvalues: alias-mutation)).
+At 0.2.42 the subset has Lua 5.2 `goto` and labels: `goto skip
+print("bad") ::skip:: print("ok")` prints exactly ok, a backward goto
+loops, a label at the end of a loop body is the continue idiom, a goto
+leaves nested blocks and loops (and `repeat` without evaluating its
+`until`), and a function jumps to its own labels — all transient per
+pass, so a suspension replays the same jump. A goto with no visible
+label, a duplicate label, and a goto jumping into a local's scope are
+syntax errors, as upstream refuses them.
+At 0.2.43 a mutation made through pcall writes back: the subset's
+pcall now carries the slice-28 statement-form rule through the
+protected call, so `local t = {3, 1, 2} pcall(function() table.sort(t)
+end) print(t[1], t[2], t[3])` prints exactly 1, 2, 3 tab-separated,
+`pcall(table.sort, t)` and a protected function sorting its first
+parameter write the mutated table back to the plain-name argument as
+well, a mutation made before an error inside the protected call
+persists through the catch, nested pcalls compose, and a suspension
+inside the protected mutation replays the write-back exactly once.
+At 0.2.44 the write-back also follows a plain-name table through an
+intermediate local (`pcall(function(x) local y = x table.sort(y)
+end, t)`), an alias chain, a plain-assignment alias and a helper's
+parameter (one or more calls deep, any parameter position), nested
+pcalls composing and a suspension replaying exactly once, with
+partial mutations persisting through the catch; a wholesale rebind
+of the parameter or an alias adopts nothing, as upstream. An alias
+that leaves through a call return stays copy-local
+(blocked(pcall-table-writeback: helper-param)).
+At 0.2.45 the write-back also follows a plain-name table through a
+call return -- `pcall(function(x) local y = id(x) table.sort(y) end,
+t)` prints exactly 1, 2, 3 tab-separated from {3, 1, 2} -- through a
+helper returning its aliased argument, a multi-return pick (per
+value), a plain-assignment receive and a return-of-call, with
+partial mutations before an error persisting through the catch and
+a suspension replaying exactly once; an equal-content distinct
+table and a fresh-copy return adopt nothing, slot-precisely. The
+nested-call, direct-call-argument, vararg and pcall-return shapes
+stay copy-local, blocked by symbol.
+At 0.2.46 the write-back also follows a tracked table into a
+same-frame table field -- `pcall(function(x) local box = {v = x}
+table.sort(box.v) end, t)` prints exactly 1, 2, 3 tab-separated
+from {3, 1, 2} -- through constructor-field and field-assignment
+provenance, nested field paths, a helper parameter receiving the
+field, a local alias read from the field and direct index
+mutations through the field, with partial mutations persisting
+through an error and a suspension replaying exactly once; a
+whole-field rebind untracks the field, and a wrong or
+equal-content field adopts nothing. A call return into a field, a
+computed key and a field returned across a helper parameter stay
+copy-local, blocked by symbol. At 0.2.47 the write-back also
+follows a tracked table through a nested call argument --
+`pcall(function(x) local y = id(id(x)) table.sort(y) end, t)`
+prints exactly 1, 2, 3 tab-separated from {3, 1, 2} -- through
+double and triple nests, a helper receiving the nested call, a
+helper returning a nested call, multi-return expansion and
+truncation, computed and method callees, a nested-call receiver
+and a nested call of a field read, with partial mutations
+persisting through an error and a suspension replaying exactly
+once; an equal-content distinct inner table and a fresh-copy
+return adopt nothing, slot-precisely. A nested call as the
+protected function's argument stays copy-local, blocked by
+symbol, beside the direct-call-argument, vararg and pcall-return
+shapes and the three table-field parts. At 0.2.48 the write-back also
+follows a direct call argument to a mutating builtin --
+`pcall(function(x) table.sort(id(x)) end, t)` prints exactly 1, 2, 3
+tab-separated from {3, 1, 2} -- through a double nest, a helper
+return into insert and remove, multi-return expansion, a stored,
+field or computed builtin and a colon call on a call-result
+receiver, with partial mutations persisting through an error and a
+suspension replaying exactly once; an equal-content distinct table,
+a fresh-copy return, a truncation-first-fresh value and a
+parameter-rebinding helper adopt nothing, slot-precisely. A direct
+call as the protected builtin's argument and the vararg identity
+stay copy-local, blocked by symbol, beside the pcall-return shape
+and the three table-field parts. At 0.2.49 the write-back also
+follows an alias received from pcall's own returns --
+`pcall(function(x) local ok2, y = pcall(function(z) return z end,
+x) table.sort(y) end, t)` prints exactly 1, 2, 3 tab-separated
+from {3, 1, 2} -- through multi-return picks, a triple pcall
+chain, a return-of-pcall, a plain-assignment receiver, insert, a
+helper parameter and the no-argument closure door, with partial
+mutations persisting through an error and a suspension replaying
+exactly once; an equal-content distinct return, a fresh-copy
+return, a truncated status pick and a parameter-rebinding inner
+function adopt nothing, and the error answer carries no tracks.
+A field or a nested call as the inner protected argument, a
+direct index pick of the pcall result, the vararg identity and
+the direct-call builtin argument stay copy-local, blocked by
+symbol, beside the three table-field parts. At 0.2.50 the
+write-back also follows a pcall-return alias whose protected
+argument is a registered table field --
+`pcall(function(x) local box = {v = x} local ok2, y = pcall(function(z)
+return z end, box.v) table.sort(y) end, t)` prints exactly 1, 2, 3
+tab-separated from {3, 1, 2} -- through a field assignment, a
+positional field, a nested field path, a field-read alias, a
+direct sort inside the inner function, multi-return picks,
+insert and a helper sort, with partial mutations persisting
+through an error and a suspension replaying exactly once; a
+wrong field, an equal-content or fresh field value, a
+fresh-copy return and a parameter-rebinding inner function
+adopt nothing, and the error answer carries no tracks. A nested
+call as the inner protected argument, a direct index pick of
+the pcall result, the vararg identity, a computed key, a call
+return into the field and a field on a tracked root stay
+copy-local, blocked by symbol, beside the direct-call builtin
+argument and the other table-field parts. At 0.2.51 the write-back
+also follows a pcall-return alias whose protected argument is a
+nested call -- `pcall(function(x) local ok2, y = pcall(function(z)
+return z end, id(x)) table.sort(y) end, t)` prints exactly 1, 2, 3
+tab-separated from {3, 1, 2} -- through double and triple nests, a
+helper returning the nested call, a helper receiving the tracked
+value, a direct sort inside the inner function, multi-return
+picks, a nested multi-return with a tracked first value, a
+non-last nested call, a computed callee, a plain-assignment
+receiver and an aliased argument, with partial mutations
+persisting through an error and a suspension replaying exactly
+once; a fresh-copy or equal-content nested return, a
+truncation-first-fresh multi-return and a parameter-rebinding
+inner function or helper adopt nothing, and the error answer
+carries no tracks. A tracked second value of a nested
+multi-return, a status-first nested pcall argument, the
+chunk-level form, a direct index pick of the pcall result, the
+vararg identity, a computed key, a call return into the field and
+a field on a tracked root stay copy-local, blocked by symbol,
+beside the direct-call builtin argument and the other table-field
+parts. At 0.2.52 the write-back also follows a direct call as the
+protected builtin's own argument -- `pcall(function(x)
+pcall(table.sort, id(x)) end, t)` prints exactly 1, 2, 3
+tab-separated from {3, 1, 2} -- through a double nest, a helper
+return into insert, remove and move at source and destination
+indices, multi-return expansion, a stored, field or computed
+builtin and a computed callee, with partial mutations persisting
+through an error and a suspension replaying exactly once; a
+truncation-first-fresh pick, an equal-content or fresh-copy return
+and a parameter-rebinding helper or protected function adopt
+nothing, and a refused builtin or comparator error adopts nothing.
+The chunk-level form, a status-first nested pcall argument, a
+tracked second value of a nested multi-return, a direct index pick
+of the pcall result, the vararg identity, a computed key, a call
+return into the field, a field on a tracked root and a method-call
+target stay copy-local, blocked by symbol, beside the remaining
+table-field parts. At 0.2.53 a tracked second (or later) value of
+a nested multi-return also registers the protected function's
+second (or later) parameter -- `pcall(function(x) local ok2 =
+pcall(function(a, b) table.sort(b) end, two(x)) end, t)` with
+two(y) returning {9}, y prints exactly true, 1, 2, 3
+tab-separated -- through a helper returning the nested call, a
+helper receiving the tracked second value, insert through the
+second parameter, both values tracked, a computed callee and a
+tracked third value, with a partial mutation persisting through
+an error and a suspension replaying exactly once; sorting
+through the fresh first parameter, a fresh or equal-content
+second value, a non-last nested call, a rebound second parameter
+and an error inside the nested call adopt nothing. The
+chunk-level form, a status-first nested pcall argument, a
+nil-first multi-return, a direct index pick of the pcall result,
+the vararg identity, a computed key, a call return into the
+field, a field on a tracked root and a method-call target stay
+copy-local, blocked by symbol, beside the remaining table-field
+parts. At 0.2.54 a method call as the nested protected argument
+also registers the protected function's parameters from the
+method call's own per-value return tracks -- `pcall(function(x)
+local ok2 = pcall(function(a, b) table.sort(b) end, obj:two(x))
+end, t)` with obj:two(y) returning {9}, y prints exactly true, 1,
+2, 3 tab-separated -- through the return-b receiver, a helper
+returning the method call, a helper receiving the tracked value
+(at the direct door and making the inner pcall), insert through
+the second parameter, both values tracked, a computed receiver, a
+tracked third value, a tracked receiver returning self, an
+aliased argument and a read-back inside, with partial mutations
+persisting through an error and a suspension replaying exactly
+once; sorting through the fresh first parameter, a fresh or
+equal-content second value, a rebound second parameter, a fresh
+receiver returning self, a non-last method call, a method call
+outside the first protected slot and an error inside the method
+adopt nothing. The chunk-level form, a status-first method
+result, a nil-first method multi-return, a vararg method return,
+a method call as the protected builtin's argument, a direct index
+pick of the pcall result, the vararg identity, a computed key, a
+call return into the field and a field on a tracked root stay
+copy-local, blocked by symbol, beside the remaining table-field
+parts. At 0.2.55 a method call as the protected builtin's own
+argument also adopts the builtin's mutated copy onto the tracks
+the method call's returned value itself arrived through --
+`pcall(function(x) pcall(table.sort, obj:id(x)) end, t)` with
+obj:id(y) returning y prints exactly true, 1, 2, 3 tab-separated
+from {3, 1, 2} -- through a double nest, a helper returning the
+method call, a helper receiving the tracked value, insert and
+remove and move through a method target, a stored or field
+builtin callee, a computed receiver, a multi-return method with
+a tracked first value, a tracked receiver returning self, an
+aliased argument and a read-back inside, with partial mutations
+persisting through an error and a suspension replaying exactly
+once; a fresh or equal-content method return, a fresh-copy
+return, a rebound method or protected parameter, a fresh
+receiver returning self, a truncation-first-fresh pick, a
+non-last method target, a refused builtin or comparator error
+and an error inside the method adopt nothing. At 0.2.56 a vararg-returning method call also adopts onto its
+pack's tracks; fresh/equal/status-first values, helper-forwarded
+and picked packs adopt nothing. At 0.2.57 a plain vararg identity as the protected builtin's own argument also adopts -- `pcall(table.sort, idv(x))` prints true, 1, 2, 3; a pack picked into locals, fresh/equal-content/status-first values and errors adopt nothing. At 0.2.58 a vararg pack picked into locals also registers from the pack's tracks -- `obj:pick(...)` returning b prints true, 1, 2, 3; fresh/equal picks, a rebound picked local and errors adopt nothing. At 0.2.59 an indexed element of a constructor return also adopts -- `wrap(x)[1]` sorted through the builtin prints true, 1, 2, 3; fresh/equal elements and a wrong or computed index adopt nothing. At 0.2.60 a field of a named-table return also adopts -- `get().v` sorted through the builtin prints true, 1, 2, 3; fresh/equal fields, a wrong or computed key and a field rebound before the return adopt nothing. At 0.2.61 a deep field of a named-table return also adopts -- `get().w.v` sorted through the builtin prints true, 1, 2, 3; a fresh inner field, a wrong or computed inner key and an inner field rebound before the return adopt nothing. The chunk-level
+form, a status-first method result, a nil-first method
+multi-return, a vararg method return, a direct index pick of
+the pcall result, a computed key, a call return into the field
+and a field on a tracked root stay copy-local, blocked by
+symbol, beside the remaining table-field parts. Complete CCPL
+source inside the package."""
+authors = ["Daniel Ratcliffe", "Aaron Mills", "SquidDev", "AdLf0208"]
+# The upstream licence, read in full from the jar's manifest URL and carried verbatim as
+# LICENSE; LICENSE-NOTICE.md records where every notice was read. Copyleft-style, rank 1:
+# publishable under the same licence with this complete source, and local-only until the
+# campaign maintainer approves publishing.
+api = "0.2"
+side = "both"
+# registries: "May add blocks, items, mob effects and entity types to your worlds" — the three
+# computer blocks and the block entity type they share.
+capabilities = ["registries"]

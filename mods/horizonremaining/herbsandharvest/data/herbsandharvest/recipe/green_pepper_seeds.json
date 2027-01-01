@@ -1,0 +1,12 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "group": "seeds",
+  "ingredients": [
+    "herbsandharvest:green_pepper"
+  ],
+  "result": {
+    "id": "herbsandharvest:green_pepper_seeds",
+    "count": 1
+  }
+}

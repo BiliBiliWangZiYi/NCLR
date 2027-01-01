@@ -1,0 +1,51 @@
+Mainframe
+Copyright 2026 igoriv91
+https://github.com/igoriv91/mainframe-horizon
+
+Licensed under the Apache License, Version 2.0 (see LICENSE).
+
+Mainframe is based on wasmCraft 0.3.1, by botbehavior, and is not affiliated with it. These parts come
+from wasmCraft and were changed for Mainframe: src/computers/, rom/, guest/, data/mainframe/, the
+blocks' models and textures in assets/mainframe/, and tools/align-lock.py, tools/bundle-rom.py and
+tools/make-textures.py. The main changes: several programs at once in a computer, add-ons, fair
+sharing of time between programs, turtles drawn in motion, processors and chunk anchors for turtles,
+new IDs, and fixes to strings and memory in the Lua OS. wasmCraft's own notice follows.
+
+----------------------------------------------------------------------
+wasmCraft
+Copyright 2026 botbehavior
+https://github.com/botBehavior/wasmCraft
+
+This product includes software developed as part of wasmCraft. If you
+redistribute wasmCraft or a work based on it, keep this notice with it.
+
+Third-party components, under their own licenses:
+
+- rilua (https://github.com/wowemulation-dev/rilua), the Lua interpreter in the default OS, with one
+  change for wasm32. Compiled into every wasmCraft package. MIT OR Apache-2.0; used here under the
+  MIT License, in full below.
+
+----------------------------------------------------------------------
+rilua
+
+MIT License
+
+Copyright (c) 2023-2026 Daniel S. Reichenbach and WoW Emulation Contributors
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.

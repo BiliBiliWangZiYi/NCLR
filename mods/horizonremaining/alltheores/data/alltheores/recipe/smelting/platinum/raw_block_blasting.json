@@ -1,0 +1,11 @@
+{
+  "type": "minecraft:blasting",
+  "category": "misc",
+  "ingredient": "#c:storage_blocks/raw_platinum",
+  "result": {
+    "id": "alltheores:platinum_block",
+    "count": 1
+  },
+  "experience": 6.3,
+  "cookingtime": 100
+}

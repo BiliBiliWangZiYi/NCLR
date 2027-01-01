@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    "herbsandharvest:pitcher",
+    [
+      "herbsandharvest:camel_milk_bucket",
+      "herbsandharvest:goat_milk_bucket",
+      "herbsandharvest:sheep_milk_bucket",
+      "minecraft:milk_bucket"
+    ]
+  ],
+  "result": {
+    "id": "herbsandharvest:pitcher_milk",
+    "count": 1
+  }
+}

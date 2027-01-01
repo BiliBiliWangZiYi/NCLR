@@ -1,0 +1,12 @@
+{
+  "category": "misc",
+  "ingredients": [
+    "theurgy:crystallized_lava",
+    "minecraft:bucket"
+  ],
+  "result": {
+    "count": 1,
+    "id": "minecraft:lava_bucket"
+  },
+  "type": "minecraft:crafting_shapeless"
+}

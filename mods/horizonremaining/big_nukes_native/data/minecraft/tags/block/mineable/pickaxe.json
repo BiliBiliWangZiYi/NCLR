@@ -1,0 +1,135 @@
+{
+  "values": [
+    {
+      "id": "big_nukes:centrifuge",
+      "required": false
+    },
+    {
+      "id": "big_nukes:demolition_charge",
+      "required": false
+    },
+    {
+      "id": "big_nukes:tactical_warhead",
+      "required": false
+    },
+    {
+      "id": "big_nukes:atomic_bomb",
+      "required": false
+    },
+    {
+      "id": "big_nukes:neutron_bomb",
+      "required": false
+    },
+    {
+      "id": "big_nukes:dirty_bomb",
+      "required": false
+    },
+    {
+      "id": "big_nukes:launch_pad",
+      "required": false
+    },
+    {
+      "id": "big_nukes:launch_console",
+      "required": false
+    },
+    {
+      "id": "big_nukes:strike_beacon",
+      "required": false
+    },
+    {
+      "id": "big_nukes:sunbreaker_core",
+      "required": false
+    },
+    {
+      "id": "big_nukes:decontaminator",
+      "required": false
+    },
+    {
+      "id": "big_nukes:radar",
+      "required": false
+    },
+    {
+      "id": "big_nukes:assembly_table",
+      "required": false
+    },
+    {
+      "id": "big_nukes:silo_hatch",
+      "required": false
+    },
+    {
+      "id": "big_nukes:implosion_shell",
+      "required": false
+    },
+    {
+      "id": "big_nukes:neutron_reflector",
+      "required": false
+    },
+    "big_nukes:uranium_ore",
+    "big_nukes:deepslate_uranium_ore",
+    {
+      "id": "big_nukes:reinforced_concrete",
+      "required": false
+    },
+    {
+      "id": "big_nukes:armored_concrete",
+      "required": false
+    },
+    {
+      "id": "big_nukes:lead_shield",
+      "required": false
+    },
+    {
+      "id": "big_nukes:blast_damper",
+      "required": false
+    },
+    {
+      "id": "big_nukes:radiation_glass",
+      "required": false
+    },
+    {
+      "id": "big_nukes:cracked_reinforced_concrete",
+      "required": false
+    },
+    {
+      "id": "big_nukes:cracked_armored_concrete",
+      "required": false
+    },
+    {
+      "id": "big_nukes:cracked_lead_shield",
+      "required": false
+    },
+    {
+      "id": "big_nukes:cracked_blast_damper",
+      "required": false
+    },
+    {
+      "id": "big_nukes:cracked_radiation_glass",
+      "required": false
+    },
+    {
+      "id": "big_nukes:hermetic_door",
+      "required": false
+    },
+    {
+      "id": "big_nukes:fuel_generator",
+      "required": false
+    },
+    {
+      "id": "big_nukes:air_filter",
+      "required": false
+    },
+    {
+      "id": "big_nukes:bunker_lamp",
+      "required": false
+    },
+    {
+      "id": "big_nukes:siren",
+      "required": false
+    },
+    "big_nukes:trinitite",
+    {
+      "id": "big_nukes:satellite_debris",
+      "required": false
+    }
+  ]
+}

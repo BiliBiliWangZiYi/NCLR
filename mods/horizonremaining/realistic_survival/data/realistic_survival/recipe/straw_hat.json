@@ -1,0 +1,15 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "equipment",
+  "pattern": [
+    "PPP",
+    "P P"
+  ],
+  "key": {
+    "P": "realistic_survival:straw"
+  },
+  "result": {
+    "id": "realistic_survival:straw_hat",
+    "count": 1
+  }
+}

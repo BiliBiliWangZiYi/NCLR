@@ -1,0 +1,20 @@
+{
+  "type": "papillon_end:builder_structure",
+  "layout": "town",
+  "biomes": [
+    "papillon_end:chorus_forest",
+    "papillon_end:crystal_fields",
+    "papillon_end:void_marsh",
+    "papillon_end:obsidian_desert",
+    "papillon_end:star_glacier",
+    "papillon_end:amber_grove",
+    "papillon_end:ember_wastes",
+    "minecraft:end_highlands",
+    "minecraft:end_midlands",
+    "minecraft:end_barrens",
+    "minecraft:small_end_islands"
+  ],
+  "spawn_overrides": {},
+  "step": "top_layer_modification",
+  "terrain_adaptation": "none"
+}

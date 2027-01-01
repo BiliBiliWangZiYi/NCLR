@@ -1,0 +1,14 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    "minecraft:bread",
+    "minecraft:pumpkin_seeds",
+    "mocreatures_horizon:cooked_rat",
+    "minecraft:short_grass"
+  ],
+  "result": {
+    "id": "mocreatures_horizon:rat_burger",
+    "count": 1
+  }
+}

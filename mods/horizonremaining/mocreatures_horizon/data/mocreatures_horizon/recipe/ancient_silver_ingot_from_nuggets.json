@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "NNN",
+    "NNN",
+    "NNN"
+  ],
+  "key": {
+    "N": "mocreatures_horizon:ancient_silver_nugget"
+  },
+  "result": {
+    "id": "mocreatures_horizon:ancient_silver_ingot",
+    "count": 1
+  }
+}

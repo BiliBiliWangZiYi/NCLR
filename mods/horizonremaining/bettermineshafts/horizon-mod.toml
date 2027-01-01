@@ -1,0 +1,37 @@
+license = "LGPL-3.0-only"
+id = "bettermineshafts"
+name = "YUNG's Better Mineshafts"
+version = "0.2.18"
+description = """YUNG's Better Mineshafts 5.1.1 for Horizon: the mod's own mineshaft geometry, generated in
+Rust behind an SDK structure type. The jar has no templates at all (0 .nbt, 0 pools, 0 processor
+lists) — its mineshaft is a Java structure type that builds ten piece classes in code — so this
+port carries the jar's thirteen structure definitions with their per-variant palettes and writes
+the geometry itself: a vertical entrance shaft with ladder and doorway, a 9x8x24 main corridor with
+planks, fence supports, rails, lanterns, cobwebs and gravel piles, a 5x5x8 branch corridor, a
+5x9x5 stair that climbs a branch four blocks with ascending rails, a 5x5x5 mid-chain turn that
+leaves the run along a new facing with a curved corner rail, a 7x9x7 layered intersection that
+spawns three continuations (straight and both sides at its third level), a 5x10x5 two-floor
+layered intersection that spawns four continuations (both sides at its floor and both sides
+five blocks up, joined by a ladder between the floors), a 10x5x5 workstation room, and the
+end-of-chain pieces: a 5x5x4 ore deposit (its ore type drawn from the config weights and saved
+as OreType) and a 7x5x7 zombie-villager room with a spawner block entity set to
+zombie_villager, and a 9x4x9 side-room dungeon four blocks below a workstation room on its
+spawn roll (a cave_spider spawner and loot chests below the room's trapdoor), from the seed
+and the structure's own config.
+/bettermineshafts status reports the structure, its biomes and a deterministic probe;
+/bettermineshafts last reports the start just generated. A saved piece box and its opening
+lengths are validated and clamped before generation. The terrain-driven surface tunnel
+(a five-wide passage carved out of the shaft's top toward the drop-off the sampled
+surface ring finds) is generated too. Biome decorations remain a recorded
+gap in notes.md; minecart entities and the general furnace/barrel payloads are written."""
+authors = ["YUNGNICKYOUNG", "AdLf0208"]
+# A native mod: Rust in src/, compiled by the launcher against the game build [native] pins,
+# beside data/ and assets/. The id is the resource namespace and the only identity: Cargo's
+# package name and version are not the mod's.
+api = "0.2"
+# "both" is the installation side, not the hook's: the pieces are placed on the worldgen worker,
+# which belongs to the server (an integrated server in single-player needs the same code).
+side = "both"
+# "May add blocks, items, mob effects and entity types": this mod adds none — it places vanilla
+# blocks — but the SDK has one shared capabilities value and every package declares it.
+capabilities = ["registries"]

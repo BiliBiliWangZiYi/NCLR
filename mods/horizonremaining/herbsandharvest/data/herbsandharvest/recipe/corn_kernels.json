@@ -1,0 +1,12 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "group": "seeds",
+  "ingredients": [
+    "herbsandharvest:corn_kernels"
+  ],
+  "result": {
+    "id": "herbsandharvest:corn_kernels",
+    "count": 1
+  }
+}

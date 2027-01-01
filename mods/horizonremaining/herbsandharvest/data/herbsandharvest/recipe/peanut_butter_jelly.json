@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    "herbsandharvest:peanut_butter",
+    "herbsandharvest:bread_slice",
+    [
+      "herbsandharvest:blackberry_jam",
+      "herbsandharvest:raspberry_jam"
+    ]
+  ],
+  "result": {
+    "id": "herbsandharvest:peanut_butter_jelly",
+    "count": 1
+  }
+}

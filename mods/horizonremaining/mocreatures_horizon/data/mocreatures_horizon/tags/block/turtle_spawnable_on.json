@@ -1,0 +1,10 @@
+{
+  "values": [
+    "#minecraft:animals_spawnable_on",
+    "minecraft:sand",
+    "minecraft:gravel",
+    "minecraft:mud",
+    "minecraft:dirt",
+    "minecraft:clay"
+  ]
+}

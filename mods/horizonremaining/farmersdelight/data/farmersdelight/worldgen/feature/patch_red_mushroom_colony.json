@@ -1,0 +1,9 @@
+{
+  "type": "minecraft:simple_block",
+  "to_place": {
+    "id": "farmersdelight:red_mushroom_colony",
+    "properties": {
+      "age": "3"
+    }
+  }
+}

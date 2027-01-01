@@ -1,0 +1,41 @@
+{
+  "template": "minecraft:netherite_boots",
+  "rarity": "uncommon",
+  "components": {
+    "minecraft:max_damage": 546,
+    "minecraft:enchantable": {
+      "value": 18
+    },
+    "minecraft:repairable": {
+      "items": "#papillon_end:repairs_voidite_armor"
+    },
+    "minecraft:equippable": {
+      "slot": "feet",
+      "asset_id": "papillon_end:voidite",
+      "equip_sound": "minecraft:item.armor.equip_netherite"
+    },
+    "minecraft:attribute_modifiers": [
+      {
+        "type": "minecraft:armor",
+        "amount": 3,
+        "operation": "add_value",
+        "slot": "feet",
+        "id": "minecraft:armor.boots"
+      },
+      {
+        "type": "minecraft:armor_toughness",
+        "amount": 3.5,
+        "operation": "add_value",
+        "slot": "feet",
+        "id": "minecraft:armor.boots"
+      },
+      {
+        "type": "minecraft:knockback_resistance",
+        "amount": 0.15,
+        "operation": "add_value",
+        "slot": "feet",
+        "id": "minecraft:armor.boots"
+      }
+    ]
+  }
+}

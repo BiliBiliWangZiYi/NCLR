@@ -1,0 +1,11 @@
+{
+  "values": [
+    "#minecraft:animals_spawnable_on",
+    "minecraft:coarse_dirt",
+    "minecraft:podzol",
+    "minecraft:snow_block",
+    "minecraft:red_sand",
+    "minecraft:terracotta",
+    "#minecraft:terracotta"
+  ]
+}

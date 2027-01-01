@@ -256,7 +256,6 @@ static NSString *NCLRInstanceConfigHome(void) {
 // chosen room across the trip back to the Home page and only materialises the
 // engine JSON immediately before a game launch.
 static NSDictionary *NCLRRoomPendingContext;
-static NSString *NCLRRoomAccountOwner;
 
 static BOOL NCLRRoomText(NSString *value, NSUInteger maximum) {
     if (![value isKindOfClass:NSString.class] || value.length == 0 ||
@@ -303,6 +302,7 @@ NSDictionary<NSString *, id> *NCLRRoomActiveContext(void) {
         @"role": session[@"role"] ?: @"",
         @"roomID": session[@"room_id"] ?: @"",
         @"accountOwner": pending[@"accountOwner"] ?: @"",
+        @"seat": pending[@"seat"] ?: @"",
         @"instanceID": pending[@"instanceID"] ?: @"",
         @"instanceHome": pending[@"instanceHome"] ?: @"",
         @"gameVersion": pending[@"gameVersion"] ?: @"",
@@ -313,10 +313,10 @@ NSDictionary<NSString *, id> *NCLRRoomActiveContext(void) {
     return visible;
 }
 
-BOOL NCLRRoomActivateHost(NSString *roomID, NSString *roomToken, NSString *world,
+BOOL NCLRRoomActivateHost(NSString *roomID, NSString *roomToken, NSString *seat, NSString *world,
                           NSString *instanceID, NSString *instanceHome, NSString *gameVersion,
-                          NSString *accountOwner) {
-    if (![NSThread isMainThread] || !NCLRRoomDigits(roomID, 8) ||
+                          NSString *accountOwner, BOOL allowOffline) {
+    if (![NSThread isMainThread] || !NCLRRoomDigits(roomID, 8) || seat.length != 32 ||
         ![roomToken isKindOfClass:NSString.class] || roomToken.length != 43 ||
         [roomToken rangeOfCharacterFromSet:
             [[NSCharacterSet characterSetWithCharactersInString:
@@ -327,20 +327,21 @@ BOOL NCLRRoomActivateHost(NSString *roomID, NSString *roomToken, NSString *world
         !NCLRRoomText(accountOwner, 64)) return NO;
     NSMutableDictionary *session = [@{
         @"room_id": roomID, @"role": @"host", @"room_token": roomToken,
-        @"world": world, @"instance_id": instanceID,
+        @"world": world, @"instance_id": instanceID, @"allow_offline": @(allowOffline),
         @"required_mods": @[],
     } mutableCopy];
     if (gameVersion.length) session[@"game_version"] = gameVersion;
     NCLRRoomPendingContext = @{@"session": session, @"instanceID": instanceID,
         @"instanceHome": instanceHome, @"gameVersion": gameVersion ?: @"",
-        @"accountOwner": accountOwner};
+        @"accountOwner": accountOwner, @"seat": seat};
     return YES;
 }
 
-BOOL NCLRRoomActivateGuest(NSString *roomID, NSString *code, NSString *hostName,
+BOOL NCLRRoomActivateGuest(NSString *roomID, NSString *seat, NSString *code, NSString *ticket, NSString *hostName,
                            NSString *instanceID, NSString *instanceHome, NSString *gameVersion,
                            NSString *accountOwner, NSArray<NSDictionary *> *requiredMods) {
-    if (![NSThread isMainThread] || !NCLRRoomDigits(roomID, 8) || !NCLRRoomDigits(code, 6) ||
+    if (![NSThread isMainThread] || !NCLRRoomDigits(roomID, 8) || seat.length != 32 ||
+        (code.length && !NCLRRoomDigits(code, 6)) || (ticket.length && ticket.length != 43) ||
         !NCLRRoomText(hostName, 80) || !NCLRRoomText(instanceID, 160) ||
         ![instanceHome isKindOfClass:NSString.class] || !instanceHome.isAbsolutePath ||
         (gameVersion.length && !NCLRRoomText(gameVersion, 64)) ||
@@ -365,10 +366,11 @@ BOOL NCLRRoomActivateGuest(NSString *roomID, NSString *code, NSString *hostName,
         @"room_id": roomID, @"role": @"guest", @"code": code, @"host_name": hostName,
         @"required_mods": clean,
     } mutableCopy];
+    if (ticket.length) session[@"ticket"] = ticket;
     if (gameVersion.length) session[@"game_version"] = gameVersion;
     NCLRRoomPendingContext = @{@"session": session, @"instanceID": instanceID,
         @"instanceHome": instanceHome, @"gameVersion": gameVersion ?: @"",
-        @"accountOwner": accountOwner};
+        @"accountOwner": accountOwner, @"seat": seat};
     return YES;
 }
 
@@ -705,7 +707,7 @@ static void NCLRFinishGameBackground(BOOL disconnect) {
     NCLRGameBackgroundTask = UIBackgroundTaskInvalid;
     ++NCLRGameBackgroundGeneration;
     if (disconnect) {
-        NCLRRoomSessionReset();
+        [NCLRMultiplayerRoomsController finishRoom];
         if (nclr_direct_background) nclr_direct_background();
     }
     if (task != UIBackgroundTaskInvalid) {
@@ -4901,6 +4903,7 @@ static CGFloat NCLRKeyWidthForPosition(NSDictionary *position, NSString *key) {
 @property (nonatomic, strong) NSMutableSet<NSString *> *hiddenKeys;
 @property (nonatomic, strong) NSMutableArray<NSMutableDictionary *> *menuKeys;
 + (instancetype)shared;
+- (BOOL)showsMenuPointer;
 - (BOOL)isHidden:(NSString *)key;
 - (void)setHidden:(BOOL)hidden forKey:(NSString *)key;
 - (void)applyPreset:(NSString *)preset;
@@ -4931,7 +4934,92 @@ static CGFloat NCLRKeyWidthForPosition(NSDictionary *position, NSString *key) {
 @end
 
 
+static UIColor *NCLRLayoutAccent(void) {
+    return [UIColor colorWithRed:0.32 green:0.85 blue:0.71 alpha:1.0];
+}
+
+static void NCLRStyleLayoutSlider(UISlider *slider) {
+    static UIImage *thumb;
+    static dispatch_once_t once;
+    dispatch_once(&once, ^{
+        UIGraphicsImageRenderer *renderer = [[UIGraphicsImageRenderer alloc] initWithSize:CGSizeMake(18, 18)];
+        thumb = [renderer imageWithActions:^(UIGraphicsImageRendererContext *context) {
+            [[UIColor colorWithWhite:0.25 alpha:0.28] setFill];
+            CGContextFillEllipseInRect(context.CGContext, CGRectMake(0, 0, 18, 18));
+            [[UIColor colorWithWhite:0.98 alpha:1] setFill];
+            CGContextFillEllipseInRect(context.CGContext, CGRectMake(1, 1, 16, 16));
+        }];
+    });
+    [slider setThumbImage:thumb forState:UIControlStateNormal];
+    [slider setThumbImage:thumb forState:UIControlStateHighlighted];
+}
+
+static CGFloat NCLRGameViewportAspect(UIView *view) {
+    CGSize size = view.window.bounds.size;
+    if (size.width < 1 || size.height < 1) size = UIScreen.mainScreen.bounds.size;
+    return MAX(size.width, size.height) / MAX(1, MIN(size.width, size.height));
+}
+
+static CGSize NCLRLayoutGUI(void) {
+    CGSize native = UIScreen.mainScreen.nativeBounds.size;
+    CGFloat width = MAX(native.width, native.height), height = MIN(native.width, native.height);
+    CGFloat scale = MAX(1, floor(MIN(width / 320, height / 240)));
+    return CGSizeMake(ceil(width / scale), ceil(height / scale));
+}
+
+static CGPoint NCLRDefaultMenuCenter(NSInteger index, CGFloat scale) {
+    CGSize gui = NCLRLayoutGUI();
+    CGFloat edge = MAX(16, MIN(24, gui.height * 0.25)) * scale;
+    CGFloat inset = index == 0 ? edge * 1.5 + 16 : edge * 0.5 + 8;
+    return CGPointMake(1 - inset / gui.width, 0.42 + edge * 0.5 / gui.height);
+}
+
+static CGRect NCLRMenuPairRect(UIView *canvas, NSString *controller, NSInteger index) {
+    CGSize area = canvas.bounds.size;
+    CGSize gui = NCLRLayoutGUI();
+    CGFloat scale = [NCLRKeymap.shared menuButtonScaleForController:controller];
+    CGFloat side = MAX(16, MIN(24, gui.height * 0.25)) * scale * area.height / gui.height;
+    CGPoint center = [NCLRKeymap.shared menuButtonCentre:index controller:controller];
+    return CGRectMake(MAX(0, MIN(area.width - side, center.x * area.width - side * 0.5)),
+                      MAX(0, MIN(area.height - side, center.y * area.height - side * 0.5)), side, side);
+}
+
+static BOOL NCLRKeypadDirection(NSString *key) {
+    return [@[@"forward", @"back", @"left", @"right"] containsObject:key];
+}
+
+static BOOL NCLRKeypadMirrored(NSString *key) {
+    return NCLRKeymap.shared.leftHanded && [@[@"move", @"sprint", @"jump", @"sneak", @"attack",
+        @"use", @"chat", @"pause", @"settings", @"inventory", @"debug", @"perspective",
+        @"offhand", @"shield", @"keyboard"] containsObject:key];
+}
+
+static CGRect NCLRKeypadBounds(NSString *key, CGSize viewport) {
+    NCLRKeymap *map = NCLRKeymap.shared;
+    NSDictionary *position = map.positions[key];
+    if (!position || viewport.height <= 0 || viewport.width <= 0) return CGRectZero;
+    BOOL menu = NCLRIsMenuKey(key) || [map isMenuCanvasKey:key];
+    CGFloat unit = viewport.height * (menu ? 1 : MAX(0.5, MIN(2.5, map.buttonSize)));
+    CGFloat cap = MIN(viewport.height, viewport.width);
+    CGFloat width = MIN(cap, NCLRKeyWidthForPosition(position, key) * unit);
+    CGFloat height = MIN(cap, [position[@"size"] doubleValue] * unit);
+    CGFloat horizontal = MAX(0.025, MIN(0.975, [position[@"x"] doubleValue]));
+    CGFloat vertical = MAX(0.025, MIN(0.975, [position[@"y"] doubleValue]));
+    if (NCLRKeypadMirrored(key)) horizontal = 1 - horizontal;
+    CGFloat left = horizontal * viewport.width - width * 0.5;
+    CGFloat top = vertical * viewport.height - height * 0.5;
+    if (![map isMenuCanvasKey:key]) {
+        left = MAX(0, MIN(viewport.width - width, left));
+        top = MAX(0, MIN(viewport.height - height, top));
+    }
+    return CGRectMake(left, top, width, height);
+}
+
 @implementation NCLRKeymap
+- (BOOL)showsMenuPointer {
+    return NCLRVirtualMouseActive();
+}
+
 + (instancetype)shared {
     static NCLRKeymap *keymap;
     static dispatch_once_t once;
@@ -5017,7 +5105,7 @@ static CGFloat NCLRKeyWidthForPosition(NSDictionary *position, NSString *key) {
     NSDictionary *json = NCLRReadKeypadConfiguration();
     NSNumber *size = json[@"buttonSize"];
     if ([size isKindOfClass:[NSNumber class]]) {
-        self.buttonSize = MAX(0.5, MIN(2.0, size.doubleValue));
+        self.buttonSize = MAX(0.5, MIN(2.5, size.doubleValue));
     }
     NSString *mode = NCLRString(json[@"touchMode"]);
     if (mode.length > 0) {
@@ -5103,7 +5191,7 @@ static CGFloat NCLRKeyWidthForPosition(NSDictionary *position, NSString *key) {
     self.menuButtons = pairs;
     NSNumber *buttonStyle = json[@"buttonStyle"];
     if ([buttonStyle isKindOfClass:[NSNumber class]]) {
-        self.buttonStyle = MAX(0, MIN(2, buttonStyle.integerValue));
+        self.buttonStyle = buttonStyle.integerValue == 1 ? 1 : 0;
     }
     NSNumber *iconLabels = json[@"iconLabels"];
     if ([iconLabels isKindOfClass:[NSNumber class]]) {
@@ -5244,7 +5332,6 @@ static CGFloat NCLRKeyWidthForPosition(NSDictionary *position, NSString *key) {
 
 - (BOOL)touchesControlAtPoint:(CGPoint)point inSize:(CGSize)size {
     if (size.width < 1.0 || size.height < 1.0) return NO;
-    CGFloat scale = MAX(0.5, MIN(2.0, self.buttonSize));
     // A dynamic joystick may be started anywhere in its half of the lower
     // screen, while the saved `move` rect only names its resting place.
     BOOL joystickSide = self.leftHanded ? point.x > size.width * 0.5
@@ -5254,19 +5341,8 @@ static CGFloat NCLRKeyWidthForPosition(NSDictionary *position, NSString *key) {
     }
     for (NSString *key in self.positions) {
         if ([self.hiddenKeys containsObject:key] || [self.deletedKeys containsObject:key]) continue;
-        if (NCLRIsMenuKey(key)) continue;
-        NSDictionary *position = self.positions[key];
-        if (![position isKindOfClass:NSDictionary.class]) continue;
-        CGFloat x = [position[@"x"] doubleValue];
-        CGFloat y = [position[@"y"] doubleValue];
-        CGFloat side = [position[@"size"] doubleValue];
-        CGFloat width = [position[@"width"] doubleValue];
-        if (width <= 0.0) width = side;
-        CGFloat w = MAX(width, side) * size.height * scale;
-        CGFloat h = side * size.height * scale;
-        CGFloat cx = (self.leftHanded ? 1.0 - x : x) * size.width;
-        CGFloat cy = y * size.height;
-        CGRect box = CGRectInset(CGRectMake(cx - w * 0.5, cy - h * 0.5, w, h), -6.0, -6.0);
+        if (NCLRIsMenuKey(key) || [self isMenuCanvasKey:key] || NCLRKeypadDirection(key)) continue;
+        CGRect box = CGRectInset(NCLRKeypadBounds(key, size), -6.0, -6.0);
         if (CGRectContainsPoint(box, point)) return YES;
     }
     return NO;
@@ -5450,7 +5526,10 @@ static CGFloat NCLRKeyWidthForPosition(NSDictionary *position, NSString *key) {
     if (point.count == 2) {
         return CGPointMake([point[0] doubleValue], [point[1] doubleValue]);
     }
-    return index == 0 ? CGPointMake(0.88, 0.42) : CGPointMake(0.95, 0.42);
+    if (![controller isEqualToString:@"keypad"]) {
+        return index == 0 ? CGPointMake(0.88, 0.42) : CGPointMake(0.95, 0.42);
+    }
+    return NCLRDefaultMenuCenter(index, [self menuButtonScaleForController:controller]);
 }
 
 - (void)setMenuButtonCentre:(CGPoint)centre index:(NSInteger)index controller:(NSString *)controller {
@@ -7160,7 +7239,6 @@ typedef void (^NCLRAuthCompletion)(NSString *token, NSString *name, NSString *er
     for (void (^waiter)(NSDictionary *, NSError *) in waiters) {
         dispatch_async(dispatch_get_main_queue(), ^{ waiter(nil, [self accountChangedError]); });
     }
-    [NCLRCommunitySession forgetPlayer:key];
     NSUserDefaults *defaults = NSUserDefaults.standardUserDefaults;
     if ([[defaults stringForKey:NCLRSelectedAccountKey] isEqual:key]) {
         [defaults removeObjectForKey:NCLRSelectedAccountKey];
@@ -7513,6 +7591,10 @@ typedef void (^NCLRAuthCompletion)(NSString *token, NSString *name, NSString *er
     });
 }
 @end
+
+BOOL NCLRRoomCanRequireMicrosoft(void) {
+    return [NCLRAuth.shared.selectedAccount[@"type"] isEqual:@"msa"];
+}
 
 #pragma mark - UI helpers
 
@@ -7909,6 +7991,7 @@ static void NCLRPauseGameServices(void) {
     atomic_store(&NCLRGameRunning, false);
     NCLRFinishGameBackground(NO);
     NCLRHardwareGameActive = NO;
+    [NCLRLauncherPageContent setHomeRefreshPaused:NO];
     [NCLRHardwareInput.shared refreshPointerLock];
     [NCLRHardwareInput.shared stop];
     [NCLRGyro.shared stop];
@@ -7943,7 +8026,7 @@ static void NCLRShowLauncher(NCLRDisplayCadence *cadence, CADisplayLink *link) {
     game.hidden = YES;
     [NCLRStore.shared captureSharedSettings];
     NCLRRunningInstanceID = nil;
-    NCLRRoomSessionReset();
+    [NCLRMultiplayerRoomsController finishRoom];
     unsetenv("HORIZON_SESSION_FILE");
     unsetenv("HORIZON_PLAYER_NAME");
     unsetenv("HORIZON_OFFLINE_SKIN");
@@ -7973,6 +8056,7 @@ static BOOL NCLRResumeTitle(UIWindow *launcher, NCLRGameLoading *loading) {
     horizon_ios_audio_output_changed();
     atomic_store(&NCLRGameRunning, true);
     NCLRSetPressureForeground(true);
+    [NCLRLauncherPageContent setHomeRefreshPaused:YES];
     launcher.userInteractionEnabled = NO;
     [game makeKeyAndVisible];
     launcher.hidden = YES;
@@ -8106,7 +8190,7 @@ static void NCLRPrepareShaderCaches(void) {
         [NCLRStore.shared captureSharedSettings];
         unsetenv("HORIZON_SESSION_FILE");
         [files removeItemAtPath:sessionPath error:nil];
-        NCLRRoomSessionReset();
+        NCLRRoomLaunchCleanup();
         return 6;
     }
     NCLRGameAudioActive = YES;
@@ -8118,6 +8202,8 @@ static void NCLRPrepareShaderCaches(void) {
     cadence.loading = loading;
     cadence.launcher = launcherWindow;
     cadence.didReturn = loading.didReturn;
+    // Hiding a retained UIWindow does not end the app's foreground session.
+    [NCLRLauncherPageContent setHomeRefreshPaused:YES];
     launcherWindow.userInteractionEnabled = NO;
     [launcherWindow resignKeyWindow];
     launcherWindow.hidden = YES;
@@ -8221,7 +8307,7 @@ static void NCLRPrepareShaderCaches(void) {
     [display invalidate];
     unsetenv("HORIZON_SESSION_FILE");
     [files removeItemAtPath:sessionPath error:nil];
-    NCLRRoomSessionReset();
+    [NCLRMultiplayerRoomsController finishRoom];
     launcherWindow.userInteractionEnabled = YES;
     [launcherWindow makeKeyAndVisible];
     return result;
@@ -8303,6 +8389,7 @@ static NSString *NCLRRoomPrepareLaunch(NSString *gameHome, NSString *instanceID,
             !directory)
             return [NSString stringWithFormat:@"房主选择的本地存档“%@”已不存在，无法启动联机房。", world ?: @""];
     } else if ([session[@"role"] isEqual:@"guest"]) {
+        if (!NCLRRoomDigits(session[@"code"], 6)) return @"房主还没有打开世界，请回到联机大厅等待。";
         NSString *problem = NCLRRoomValidateLiveMods(session[@"required_mods"] ?: @[]);
         if (problem.length) return problem;
     } else {
@@ -8464,6 +8551,9 @@ static NSString *NCLRRoomPrepareLaunch(NSString *gameHome, NSString *instanceID,
         @"subtitle": store.javaNativeServer ? [NSString stringWithFormat:@"Fabric%@ · 单人及多人游戏", selected.gameVersion]
             : @"Native26.3 · 单人及多人游戏",
         @"playerView": stage,
+        @"gameHome": store.instanceDirectory ?: @"",
+        @"resourceHome": store.resourceHome ?: @"",
+        @"gameVersion": selected.gameVersion ?: @"26.3",
         @"appearancePreview": @(self.appearancePreview),
         @"versionCount": [NSString stringWithFormat:@"%lu", (unsigned long)store.versions.count],
         @"rows": NCLRLauncherVersionRows(YES),
@@ -8622,6 +8712,10 @@ static NSString *NCLRRoomPrepareLaunch(NSString *gameHome, NSString *instanceID,
 }
 
 - (void)launchGameIfReady {
+    [self launchGameWithVerifiedSeat:nil];
+}
+
+- (void)launchGameWithVerifiedSeat:(NSString *)verifiedSeat {
     if (NCLRHardwareGameActive || NCLRResourcePreparer.shared.preparing || self.checkingAccount) return;
     NCLRAuth *auth = NCLRAuth.shared;
     __block NSDictionary *account = auth.selectedAccount;
@@ -8717,6 +8811,24 @@ static NSString *NCLRRoomPrepareLaunch(NSString *gameHome, NSString *instanceID,
         [self updateLaunchControlsAnimated:YES];
         return;
     }
+    // Check membership and the host's actual mod list after slow resource
+    // preparation. A navigation or account change cancels this launch.
+    NSString *seat = NCLRRoomActiveContext()[@"seat"];
+    if (seat.length && ![verifiedSeat isEqual:seat]) {
+        self.checkingAccount = YES;
+        self.prepareStatus = @"正在核对联机房间和模组…";
+        [self updateLaunchControlsAnimated:YES];
+        [NCLRMultiplayerRoomsController verifyLaunch:^(NSString *problem) {
+            self.checkingAccount = NO;
+            self.prepareStatus = nil;
+            [self updateLaunchControlsAnimated:YES];
+            if (!self.viewIfLoaded.window || UIApplication.sharedApplication.applicationState != UIApplicationStateActive ||
+                ![auth.selectedAccount[@"key"] isEqual:account[@"key"]]) return;
+            if (problem.length) { [self showLaunchError:problem]; return; }
+            if ([NCLRRoomActiveContext()[@"seat"] isEqual:seat]) [self launchGameWithVerifiedSeat:seat];
+        }];
+        return;
+    }
     if (![NCLRStore.shared prepareRuntimeLinks]) {
         [self showLaunchError:@"无法打开实例目录，请检查文件权限和可用空间。"];
         return;
@@ -8804,7 +8916,7 @@ static NSString *NCLRRoomPrepareLaunch(NSString *gameHome, NSString *instanceID,
     if (![NCLRStore.shared prepareGameSettings]) {
         unsetenv("HORIZON_SESSION_FILE");
         [files removeItemAtPath:sessionPath error:nil];
-        NCLRRoomSessionReset();
+        NCLRRoomLaunchCleanup();
         [self showLaunchError:@"无法同步实例的游戏设置或资源配置，请检查文件权限和可用空间。"];
         return;
     }
@@ -8824,7 +8936,6 @@ static NSString *NCLRRoomPrepareLaunch(NSString *gameHome, NSString *instanceID,
     __weak typeof(self) weakHome = self;
     loading.didReturn = ^{
         NCLRHomeController *home = weakHome;
-        NCLRRoomSessionReset();
         BOOL failed = horizon_ios_launcher_parked() == 2;
         home.prepareStatus = failed ? @"游戏启动失败，请检查模组和账号后重试。"
                                     : @"已返回启动器，可切换账号、模组和启动配置。";
@@ -8844,7 +8955,7 @@ static NSString *NCLRRoomPrepareLaunch(NSString *gameHome, NSString *instanceID,
             [NCLRStore.shared captureSharedSettings];
             unsetenv("HORIZON_SESSION_FILE");
             [files removeItemAtPath:sessionPath error:nil];
-            NCLRRoomSessionReset();
+            NCLRRoomLaunchCleanup();
             NCLRResumeWasmQueue();
             [self updateLaunchControlsAnimated:NO];
             return;
@@ -10555,6 +10666,8 @@ static BOOL NCLRIsKeyboardKey(NSString *picked) {
         [picked isEqualToString:@"键盘"] || [picked isEqualToString:@"系统键盘"];
 }
 
+@class NCLRLayoutCanvas;
+
 @interface NCLRKeymapController : NCLRPageController <UIDocumentPickerDelegate>
 @property (nonatomic, strong) UISlider *sizeSlider;
 @property (nonatomic, strong) UILabel *sizeValue;
@@ -10577,7 +10690,10 @@ static BOOL NCLRIsKeyboardKey(NSString *picked) {
 @property (nonatomic, strong) UIButton *keyArtButton;
 /// The key the image picker is choosing for (nil when the picker is not for art).
 @property (nonatomic, copy) NSString *pickingArtForKey;
-@property (nonatomic, strong) UISegmentedControl *styleControl;
+@property (nonatomic, strong) NSArray<UIButton *> *styleButtons;
+@property (nonatomic, strong) UIView *keySample;
+@property (nonatomic, strong) UIStackView *sceneBar;
+@property (nonatomic, strong) NSLayoutConstraint *canvasAspect;
 @property (nonatomic, strong) UISwitch *leftHandedSwitch;
 @property (nonatomic, strong) UISwitch *joystickSprintSwitch;
 @property (nonatomic, strong) UISlider *sensitivitySlider;
@@ -10586,10 +10702,7 @@ static BOOL NCLRIsKeyboardKey(NSString *picked) {
 @property (nonatomic, strong) UILabel *deadzoneValue;
 @property (nonatomic, strong) UISwitch *sprintButtonSwitch;
 @property (nonatomic, strong) UISwitch *iconLabelsSwitch;
-@property (nonatomic, strong) NSMutableDictionary<NSString *, UISwitch *> *visibilitySwitches;
-@property (nonatomic, strong) NSMutableArray<UIButton *> *keyButtons;
-@property (nonatomic, strong) UIView *preview;
-@property (nonatomic, strong) UIView *grid;
+@property (nonatomic, strong) NCLRLayoutCanvas *preview;
 @property (nonatomic, strong) UIView *selection;
 @property (nonatomic, strong) UIView *resizeHandle;
 @property (nonatomic, strong) NSMutableDictionary<NSString *, UIButton *> *previewButtons;
@@ -10601,13 +10714,11 @@ static BOOL NCLRIsKeyboardKey(NSString *picked) {
 @property (nonatomic, strong) UIButton *canvasClose;
 @property (nonatomic, strong) UIButton *undoTool;
 @property (nonatomic, strong) UIButton *redoTool;
-@property (nonatomic, strong) UIButton *gridTool;
 @property (nonatomic, strong) UIView *touchSettings;
 @property (nonatomic, strong) UIStackView *editorWorkspace;
 @property (nonatomic, strong) UIView *editorInspector;
 @property (nonatomic, strong) NSLayoutConstraint *inspectorWidth;
 @property (nonatomic, strong) NSLayoutConstraint *stackedInspectorHeight;
-@property (nonatomic, strong) UIView *editorHeader;
 @property (nonatomic, strong) UILabel *canvasStatus;
 @property (nonatomic, assign) BOOL canvasFullscreen;
 @property (nonatomic, strong) NSMutableArray<NSDictionary *> *undoStack;
@@ -10769,7 +10880,7 @@ static const CGFloat NCLRLauncherSidebarWidth = 228.0;
     self.mouseLookSensitivitySlider = [self sliderWithMinimum:0.5 maximum:10 value:preferences.mouseLookSensitivity
         label:@"外接鼠标视角灵敏度倍率" action:@selector(mouseLookSensitivityChanged:)];
 
-    NSString *bundleVersion = [NSBundle mainBundle].infoDictionary[@"NCLRVersionName"] ?: @"V2.5.2";
+    NSString *bundleVersion = [NSBundle mainBundle].infoDictionary[@"NCLRVersionName"] ?: @"V2.5.6";
     __weak typeof(self) weakSelf = self;
     [self hostPage:@"settings" values:@{
         @"theme": theme, @"source": source, @"downloadConcurrency": downloadConcurrency, @"wasm": wasm, @"motion": motion,
@@ -10994,8 +11105,153 @@ static const CGFloat NCLRLauncherSidebarWidth = 228.0;
 }
 @end
 
-@interface NCLRKeyCanvas : UIView
+@interface NCLRLayoutCanvas : UIView
+@property (nonatomic, assign) NSInteger backdrop;
+- (BOOL)controlsIntersectRect:(CGRect)rect;
+- (void)presentFrom:(UIViewController *)editor;
+- (UIStackView *)sceneBar:(UISegmentedControl *)scenes;
+@end
+
+@interface NCLRLayoutPreviewController : UIViewController
+@property (nonatomic, strong) NCLRLayoutCanvas *canvas;
+@property (nonatomic, strong) UIButton *closeButton;
+@end
+
+@implementation NCLRLayoutPreviewController
+- (void)viewDidLoad {
+    [super viewDidLoad];
+    self.view.backgroundColor = UIColor.blackColor;
+    [self.view addSubview:self.canvas];
+    UIButton *close = [UIButton buttonWithType:UIButtonTypeSystem];
+    close.backgroundColor = [UIColor colorWithWhite:0.04 alpha:0.73];
+    close.tintColor = UIColor.whiteColor;
+    close.layer.cornerRadius = 22;
+    close.accessibilityLabel = @"退出游戏预览";
+    [close setImage:[UIImage systemImageNamed:@"xmark"] forState:UIControlStateNormal];
+    self.closeButton = close;
+    [close addTarget:self action:@selector(close) forControlEvents:UIControlEventTouchUpInside];
+    [self.view addSubview:close];
+}
+- (void)viewDidLayoutSubviews {
+    [super viewDidLayoutSubviews];
+    CGFloat aspect = NCLRGameViewportAspect(self.view);
+    CGFloat height = MIN(self.view.bounds.size.height, self.view.bounds.size.width / aspect);
+    self.canvas.bounds = CGRectMake(0, 0, height * aspect, height);
+    self.canvas.center = CGPointMake(CGRectGetMidX(self.view.bounds), CGRectGetMidY(self.view.bounds));
+    [self.canvas layoutIfNeeded];
+    // Keep the exit button clear of keys near the top of the preview.
+    CGRect safe = CGRectInset(self.view.safeAreaLayoutGuide.layoutFrame, 6, 5);
+    CGRect close = CGRectMake(CGRectGetMidX(safe) - 22, CGRectGetMinY(safe), 44, 44);
+    for (NSNumber *anchor in @[@0.5, @1, @0, @0.25, @0.75]) {
+        CGRect candidate = close;
+        candidate.origin.x = CGRectGetMinX(safe) + anchor.doubleValue * MAX(0, safe.size.width - 44);
+        CGRect target = [self.canvas convertRect:CGRectInset(candidate, -4, -4) fromView:self.view];
+        if (![self.canvas controlsIntersectRect:target]) {
+            close = candidate;
+            break;
+        }
+    }
+    self.closeButton.frame = close;
+}
+- (void)close { [self dismissViewControllerAnimated:YES completion:nil]; }
+- (BOOL)prefersStatusBarHidden { return YES; }
+- (BOOL)prefersHomeIndicatorAutoHidden { return YES; }
+@end
+
+@implementation NCLRLayoutCanvas
+- (BOOL)controlsIntersectRect:(CGRect)rect {
+    for (UIView *control in self.subviews) {
+        if (!control.hidden && CGRectIntersectsRect(rect, control.frame)) return YES;
+    }
+    return NO;
+}
+- (void)presentFrom:(UIViewController *)editor {
+    [editor.view endEditing:YES];
+    NCLRLayoutPreviewController *preview = [NCLRLayoutPreviewController new];
+    preview.canvas = self;
+    preview.modalPresentationStyle = UIModalPresentationFullScreen;
+    self.layer.cornerRadius = 0;
+    [editor presentViewController:preview animated:!UIAccessibilityIsReduceMotionEnabled() completion:nil];
+}
+- (void)setBackdrop:(NSInteger)backdrop {
+    _backdrop = backdrop;
+    [self setNeedsDisplay];
+}
+- (UIStackView *)sceneBar:(UISegmentedControl *)scenes {
+    NSArray *icons = @[@"square.grid.3x3", @"sun.max", @"moon"];
+    NSArray *names = @[@"网格", @"白天", @"黄昏"];
+    UIStackView *bar = [[UIStackView alloc] initWithArrangedSubviews:@[scenes, [UIView new]]];
+    bar.alignment = UIStackViewAlignmentCenter;
+    bar.spacing = 2;
+    scenes.apportionsSegmentWidthsByContent = YES;
+    [scenes setContentCompressionResistancePriority:UILayoutPriorityDefaultLow forAxis:UILayoutConstraintAxisHorizontal];
+    for (NSInteger index = 0; index < 3; index++) {
+        UIButton *button = [UIButton buttonWithType:UIButtonTypeSystem];
+        button.tag = index;
+        button.accessibilityLabel = names[index];
+        button.layer.cornerRadius = 10;
+        [button setImage:[UIImage systemImageNamed:icons[index]] forState:UIControlStateNormal];
+        [button addTarget:self action:@selector(changeBackdrop:) forControlEvents:UIControlEventTouchUpInside];
+        [button.widthAnchor constraintEqualToConstant:36].active = YES;
+        [button.heightAnchor constraintEqualToConstant:36].active = YES;
+        [bar addArrangedSubview:button];
+        if (index == 0) [self changeBackdrop:button];
+        else button.tintColor = UIColor.secondaryLabelColor;
+    }
+    return bar;
+}
+- (void)changeBackdrop:(UIButton *)sender {
+    self.backdrop = sender.tag;
+    for (UIView *item in sender.superview.subviews) {
+        if (![item isKindOfClass:UIButton.class]) continue;
+        BOOL active = item == sender;
+        item.backgroundColor = active ? [NCLRLayoutAccent() colorWithAlphaComponent:0.16] : UIColor.clearColor;
+        item.tintColor = active ? [UIColor colorWithDynamicProvider:^UIColor *(UITraitCollection *traits) {
+            return traits.userInterfaceStyle == UIUserInterfaceStyleDark ? NCLRLayoutAccent() : UIColor.systemTealColor;
+        }] : UIColor.secondaryLabelColor;
+        item.accessibilityTraits = UIAccessibilityTraitButton | (active ? UIAccessibilityTraitSelected : 0);
+    }
+}
+- (void)drawRect:(CGRect)dirty {
+    CGRect area = self.bounds;
+    [[UIColor colorWithRed:0.034 green:0.064 blue:0.088 alpha:1] setFill];
+    UIRectFill(area);
+    if (self.backdrop) {
+        UIImage *scene = [UIImage imageNamed:self.backdrop == 1 ? @"layout-village.jpg" : @"layout-survival.jpg"];
+        if (scene.size.width > 0 && scene.size.height > 0) {
+            CGFloat factor = MAX(area.size.width / scene.size.width, area.size.height / scene.size.height);
+            CGSize size = CGSizeMake(scene.size.width * factor, scene.size.height * factor);
+            CGFloat top = (area.size.height - size.height) * (self.backdrop == 1 ? 0.5 : 1);
+            [scene drawInRect:CGRectMake((area.size.width - size.width) / 2, top, size.width, size.height)];
+        } else {
+            [[UIColor colorWithRed:0.26 green:0.49 blue:0.64 alpha:self.backdrop == 1 ? 1 : 0.35] setFill];
+            UIRectFillUsingBlendMode(area, kCGBlendModeNormal);
+        }
+        [[UIColor colorWithWhite:0 alpha:0.15] setFill];
+        UIRectFillUsingBlendMode(area, kCGBlendModeNormal);
+        return;
+    }
+    CGContextRef context = UIGraphicsGetCurrentContext();
+    CGContextSetLineWidth(context, 0.5);
+    for (NSInteger index = 1; index < 20; index++) {
+        CGFloat horizontal = area.size.width * index / 20.0;
+        CGFloat vertical = area.size.height * index / 10.0;
+        CGContextSetRGBStrokeColor(context, 0.35, 0.49, 0.58, index == 10 ? 0.50 : 0.22);
+        CGContextMoveToPoint(context, horizontal, 0);
+        CGContextAddLineToPoint(context, horizontal, area.size.height);
+        if (index < 10) {
+            CGContextMoveToPoint(context, 0, vertical);
+            CGContextAddLineToPoint(context, area.size.width, vertical);
+        }
+        CGContextStrokePath(context);
+    }
+}
+@end
+
+@interface NCLRKeyCanvas : NCLRLayoutCanvas
 @property (nonatomic, copy) void (^layoutKeys)(void);
+@property (nonatomic, weak) UIButton *selectedButton;
+@property (nonatomic, weak) UIView *resizeHandle;
 @end
 
 @implementation NCLRKeyCanvas
@@ -11003,28 +11259,196 @@ static const CGFloat NCLRLauncherSidebarWidth = 228.0;
     [super layoutSubviews];
     if (self.layoutKeys) self.layoutKeys();
 }
+
+- (UIView *)hitTest:(CGPoint)point withEvent:(UIEvent *)event {
+    UIView *hit = [super hitTest:point withEvent:event];
+    // A small key's resize handle can cover its entire centre on a scaled-down canvas.
+    if (hit && hit == self.resizeHandle && self.selectedButton && !self.selectedButton.hidden) {
+        CGPoint center = self.selectedButton.center;
+        if (hypot(point.x - center.x, point.y - center.y) < 5) return self.selectedButton;
+    }
+    if (hit != self) return hit;
+    UIView *nearest = nil;
+    CGFloat distance = CGFLOAT_MAX;
+    for (UIView *subview in self.subviews.reverseObjectEnumerator) {
+        if (![subview isKindOfClass:UIButton.class] || subview.hidden || subview.alpha <= 0.0) continue;
+        CGRect frame = subview.frame;
+        CGFloat expandX = MAX(0.0, (44.0 - CGRectGetWidth(frame)) / 2.0);
+        CGFloat expandY = MAX(0.0, (44.0 - CGRectGetHeight(frame)) / 2.0);
+        CGRect target = CGRectInset(frame, -expandX, -expandY);
+        if (!CGRectContainsPoint(target, point)) continue;
+        CGFloat current = hypot(CGRectGetMidX(frame) - point.x, CGRectGetMidY(frame) - point.y);
+        if (current < distance) {
+            distance = current;
+            nearest = subview;
+        }
+    }
+    return nearest ?: hit;
+}
 @end
 
-@interface NCLRGridOverlay : UIView
-@end
-@implementation NCLRGridOverlay
-- (void)drawRect:(CGRect)rect {
-    CGContextRef ctx = UIGraphicsGetCurrentContext();
-    CGContextSetStrokeColorWithColor(ctx, [NCLRBorder() colorWithAlphaComponent:0.55].CGColor);
-    CGContextSetLineWidth(ctx, 0.5);
-    for (NSInteger i = 1; i < 10; i++) {
-        CGFloat x = CGRectGetWidth(rect) * i / 10.0;
-        CGFloat y = CGRectGetHeight(rect) * i / 10.0;
-        CGContextMoveToPoint(ctx, x, 0); CGContextAddLineToPoint(ctx, x, CGRectGetHeight(rect));
-        CGContextMoveToPoint(ctx, 0, y); CGContextAddLineToPoint(ctx, CGRectGetWidth(rect), y);
+static NSString *NCLRKeypadCaption(NSString *key) {
+    NCLRKeymap *map = NCLRKeymap.shared;
+    if (map.labels[key].length) return map.labels[key];
+    if ([key isEqual:@"move"]) return @"";
+    if (map.iconLabels) {
+        NSString *icon = @{@"pause":@"II", @"inventory":@"E", @"debug":@"F3", @"perspective":@"F5",
+            @"sprint":@">>", @"jump":@"^", @"sneak":@"v", @"attack":@"X", @"use":@"+",
+            @"chat":@"T", @"settings":@"*", @"offhand":@"F", @"shield":@"O", @"keyboard":@"K"}[key];
+        if (icon) return icon;
     }
-    CGContextStrokePath(ctx);
-    CGContextSetStrokeColorWithColor(ctx, NCLRBorder().CGColor);
-    CGContextMoveToPoint(ctx, CGRectGetMidX(rect), 0);
-    CGContextAddLineToPoint(ctx, CGRectGetMidX(rect), CGRectGetHeight(rect));
-    CGContextMoveToPoint(ctx, 0, CGRectGetMidY(rect));
-    CGContextAddLineToPoint(ctx, CGRectGetWidth(rect), CGRectGetMidY(rect));
-    CGContextStrokePath(ctx);
+    NSString *name = @{@"pause":@"ESC", @"inventory":@"E", @"debug":@"F3", @"perspective":@"F5",
+        @"sprint":@"CTRL", @"jump":@"SPACE", @"sneak":@"SHIFT", @"attack":@"LMB", @"use":@"RMB",
+        @"chat":@"T", @"settings":@"F1", @"offhand":@"F", @"shield":@"RMB", @"keyboard":@"键盘"}[key];
+    if (name) return name;
+    if (map.combinations[key].count) return [map.combinations[key] componentsJoinedByString:@"+"];
+    return [map labelForCanvasKey:key];
+}
+
+static NSString *NCLRKeypadTitle(NSString *key) {
+    if (!key.length) return @"选择画布上的按键";
+    return @{@"move":@"移动", @"pause":@"暂停", @"inventory":@"背包", @"debug":@"调试",
+             @"perspective":@"切换视角", @"sprint":@"冲刺", @"jump":@"跳跃", @"sneak":@"潜行",
+             @"attack":@"攻击", @"use":@"使用", @"chat":@"聊天", @"settings":@"隐藏界面",
+             @"offhand":@"切换副手", @"shield":@"举盾", @"keyboard":@"系统键盘"}[key] ?: NCLRKeypadCaption(key);
+}
+
+static UIImage *NCLRKeypadArt(NSString *key) {
+    NSString *name = [NCLRKeymap.shared artForKey:key];
+    if (!name.length || ![name.lastPathComponent isEqual:name] || ![name.pathExtension.lowercaseString isEqual:@"png"]) return nil;
+    NSString *path = [[NCLRInstanceConfigHome() stringByAppendingPathComponent:@"touchpad-backgrounds"]
+                      stringByAppendingPathComponent:name];
+    static NSCache *cache;
+    static dispatch_once_t once;
+    dispatch_once(&once, ^{ cache = [NSCache new]; cache.countLimit = 48; });
+    UIImage *image = [cache objectForKey:path];
+    if (!image) {
+        image = [UIImage imageWithContentsOfFile:path];
+        if (image) [cache setObject:image forKey:path];
+    }
+    return image;
+}
+
+static CGRect NCLRKeyFace(CGRect frame, BOOL square) {
+    if (square) return frame;
+    CGFloat side = MIN(frame.size.width, frame.size.height);
+    return CGRectMake(CGRectGetMidX(frame) - side / 2, CGRectGetMidY(frame) - side / 2, side, side);
+}
+
+static void NCLRDrawKeyFace(CGRect frame, CGFloat viewportHeight, BOOL square, BOOL pressed, NSString *label) {
+    CGRect face = NCLRKeyFace(frame, square);
+    if (CGRectIsEmpty(face)) return;
+    CGFloat shortSide = MIN(face.size.width, face.size.height);
+    CGFloat radius = square ? MIN(shortSide * 0.112, viewportHeight * 0.01435) : shortSide / 2;
+    CGFloat stroke = MIN(shortSide * 0.10, viewportHeight * (pressed ? 0.0061 : 0.00437));
+    UIColor *outline = pressed ? [UIColor colorWithRed:0.93 green:0.95 blue:0.97 alpha:1]
+                               : [UIColor colorWithRed:0.831 green:0.855 blue:0.875 alpha:0.61];
+    for (NSInteger pass = 0; pass < 2; pass++) {
+        CGFloat line = pass == 0 ? stroke : stroke * 0.42;
+        CGFloat inset = line / 2 + (pass == 0 ? 0 : stroke);
+        UIBezierPath *path = [UIBezierPath bezierPathWithRoundedRect:CGRectInset(face, inset, inset)
+                                                       cornerRadius:MAX(0, radius - inset)];
+        path.lineWidth = line;
+        [(pass == 0 ? outline : [UIColor colorWithWhite:0.09 alpha:0.33]) setStroke];
+        [path stroke];
+    }
+    if (!label.length) return;
+    CGFloat fontSize = MIN(viewportHeight * 0.0355, face.size.height * 0.53);
+    UIFont *font = [UIFont monospacedSystemFontOfSize:fontSize weight:UIFontWeightMedium];
+    CGFloat textWidth = [label sizeWithAttributes:@{NSFontAttributeName:font}].width;
+    CGFloat limit = face.size.width * (square ? 0.85 : 0.79);
+    if (textWidth > limit) font = [font fontWithSize:fontSize * limit / textWidth];
+    NSShadow *shadow = [NSShadow new];
+    shadow.shadowColor = [UIColor colorWithWhite:0.04 alpha:0.85];
+    shadow.shadowOffset = CGSizeMake(font.pointSize * 0.055, font.pointSize * 0.08);
+    shadow.shadowBlurRadius = font.pointSize * 0.11;
+    NSDictionary *attributes = @{NSFontAttributeName:font, NSForegroundColorAttributeName:UIColor.whiteColor,
+                                 NSShadowAttributeName:shadow};
+    CGSize size = [label sizeWithAttributes:attributes];
+    [label drawAtPoint:CGPointMake(CGRectGetMidX(face) - size.width / 2, CGRectGetMidY(face) - size.height / 2)
+        withAttributes:attributes];
+}
+
+static void NCLRDrawKeycap(NSString *key, CGRect frame, CGFloat viewportHeight, BOOL pressed, BOOL editing) {
+    if (!key.length || CGRectIsEmpty(frame)) return;
+    NCLRKeymap *map = NCLRKeymap.shared;
+    CGFloat opacity = [map opacityForKey:key];
+    if (editing) opacity = [map isHidden:key] ? 0.24 : NCLRKeypadEditorAlpha(opacity);
+    if (opacity <= 0) return;
+    CGContextRef context = UIGraphicsGetCurrentContext();
+    CGContextSaveGState(context);
+    CGContextSetAlpha(context, opacity);
+    BOOL square = map.buttonStyle == 1;
+    UIImage *art = NCLRKeypadArt(key);
+    if (art) {
+        [art drawInRect:frame];
+    } else if ([key isEqual:@"move"]) {
+        if ([map.touchMode isEqual:@"dpad"]) {
+            CGFloat width = frame.size.width / 3, height = frame.size.height / 3;
+            CGPoint cells[] = {{1,0}, {0,1}, {2,1}, {1,2}};
+            NSArray *titles = @[@"^", @"<", @">", @"v"];
+            for (NSInteger index = 0; index < 4; index++) {
+                CGRect cell = CGRectMake(frame.origin.x + cells[index].x * width,
+                                         frame.origin.y + cells[index].y * height, width, height);
+                NCLRDrawKeyFace(cell, viewportHeight, square, pressed, titles[index]);
+            }
+        } else {
+            CGRect stick = NCLRKeyFace(frame, NO);
+            CGFloat inset = stick.size.width * 0.33;
+            NCLRDrawKeyFace(stick, viewportHeight, NO, NO, nil);
+            NCLRDrawKeyFace(CGRectInset(stick, inset, inset), viewportHeight, NO, pressed, nil);
+        }
+    } else {
+        NCLRDrawKeyFace(frame, viewportHeight, square, pressed, NCLRKeypadCaption(key));
+    }
+    CGContextRestoreGState(context);
+}
+
+@interface NCLRKeycapButton : UIButton
+@property (nonatomic) CGFloat viewportHeight;
+@property (nonatomic) BOOL editingKey;
+@property (nonatomic) BOOL sample;
+@end
+
+@implementation NCLRKeycapButton
+- (instancetype)initWithFrame:(CGRect)frame {
+    if ((self = [super initWithFrame:frame])) {
+        self.opaque = NO;
+        self.backgroundColor = UIColor.clearColor;
+        self.contentMode = UIViewContentModeRedraw;
+        self.multipleTouchEnabled = YES;
+    }
+    return self;
+}
+- (void)setHighlighted:(BOOL)highlighted {
+    [super setHighlighted:highlighted];
+    [self setNeedsDisplay];
+}
+- (void)drawRect:(CGRect)dirty {
+    NSString *key = self.accessibilityIdentifier;
+    if (!key.length) return;
+    CGFloat height = self.viewportHeight;
+    CGRect frame = self.bounds;
+    if (self.sample) {
+        CGRect layout = NCLRKeypadBounds(key, CGSizeMake(200, 100));
+        if (CGRectIsEmpty(layout)) return;
+        CGFloat factor = MIN(frame.size.width / layout.size.width, frame.size.height / layout.size.height);
+        height = 100 * factor;
+        frame = CGRectMake((frame.size.width - layout.size.width * factor) / 2,
+                           (frame.size.height - layout.size.height * factor) / 2,
+                           layout.size.width * factor, layout.size.height * factor);
+    }
+    if ([key hasPrefix:@"pointer."]) {
+        NCLRDrawKeyFace(frame, height, NCLRKeymap.shared.buttonStyle == 1, self.highlighted,
+                        [key substringFromIndex:8]);
+    } else {
+        NCLRDrawKeycap(key, frame, height, self.highlighted, self.editingKey);
+    }
+    if (self.sample && !NCLRDarkMode && !NCLRKeypadArt(key)) {
+        // Keep the inspector thumbnail transparent even over a white card.
+        [UIColor.labelColor setFill];
+        UIRectFillUsingBlendMode(self.bounds, kCGBlendModeSourceIn);
+    }
 }
 @end
 
@@ -11033,8 +11457,6 @@ static const CGFloat NCLRLauncherSidebarWidth = 228.0;
 - (void)viewDidLoad {
     [super viewDidLoad];
     self.view.backgroundColor = NCLRColor(0.02, 0.02, 0.02, 1.0);
-    self.keyButtons = [NSMutableArray array];
-    self.visibilitySwitches = [NSMutableDictionary dictionary];
     self.previewButtons = [NSMutableDictionary dictionary];
     self.undoStack = [NSMutableArray array];
     self.redoStack = [NSMutableArray array];
@@ -11044,7 +11466,7 @@ static const CGFloat NCLRLauncherSidebarWidth = 228.0;
     self.stack.spacing = 8;
 
     UIView *menu = [self card];
-    self.menuToggle = [self button:@"触控设置  ▾" action:@selector(toggleMenu) primary:NO];
+    self.menuToggle = [self button:@"收起触控设置  ▴" action:@selector(toggleMenu) primary:NO];
     self.menuToggle.contentHorizontalAlignment = UIControlContentHorizontalAlignmentLeft;
     self.menuToggle.titleLabel.font = [UIFont systemFontOfSize:14.0 weight:UIFontWeightSemibold];
     self.sizePresetControl = [[UISegmentedControl alloc] initWithItems:@[@"小", @"标准", @"大"]];
@@ -11060,7 +11482,8 @@ static const CGFloat NCLRLauncherSidebarWidth = 228.0;
     self.sizeSlider.minimumValue = 0.5f;
     self.sizeSlider.maximumValue = 2.5f;
     self.sizeSlider.value = NCLRKeymap.shared.buttonSize;
-    self.sizeSlider.minimumTrackTintColor = NCLRColor(0.95, 0.95, 0.95, 1.0);
+    NCLRStyleLayoutSlider(self.sizeSlider);
+    self.sizeSlider.minimumTrackTintColor = NCLRDarkMode ? NCLRLayoutAccent() : NCLRAccent();
     [self.sizeSlider addTarget:self action:@selector(sizeChanged:)
               forControlEvents:UIControlEventValueChanged];
     self.sizeValue = [self label:[NSString stringWithFormat:@"%.2fx", NCLRKeymap.shared.buttonSize]
@@ -11125,7 +11548,8 @@ static const CGFloat NCLRLauncherSidebarWidth = 228.0;
     self.sensitivitySlider.minimumValue = 0.5f;
     self.sensitivitySlider.maximumValue = NCLRTouchpadMaximumSensitivity;
     self.sensitivitySlider.value = NCLRKeymap.shared.sensitivity;
-    self.sensitivitySlider.minimumTrackTintColor = NCLRColor(0.95, 0.95, 0.95, 1.0);
+    NCLRStyleLayoutSlider(self.sensitivitySlider);
+    self.sensitivitySlider.minimumTrackTintColor = NCLRDarkMode ? NCLRLayoutAccent() : NCLRAccent();
     [self.sensitivitySlider addTarget:self action:@selector(sensitivityChanged:)
                      forControlEvents:UIControlEventValueChanged];
     self.sensitivityValue = [self label:[NSString stringWithFormat:@"%.1fx", NCLRKeymap.shared.sensitivity]
@@ -11144,7 +11568,8 @@ static const CGFloat NCLRLauncherSidebarWidth = 228.0;
     self.deadzoneSlider.minimumValue = 0.05f;
     self.deadzoneSlider.maximumValue = 0.35f;
     self.deadzoneSlider.value = NCLRKeymap.shared.joystickDeadzone;
-    self.deadzoneSlider.minimumTrackTintColor = NCLRColor(0.95, 0.95, 0.95, 1.0);
+    NCLRStyleLayoutSlider(self.deadzoneSlider);
+    self.deadzoneSlider.minimumTrackTintColor = NCLRDarkMode ? NCLRLayoutAccent() : NCLRAccent();
     [self.deadzoneSlider addTarget:self action:@selector(deadzoneChanged:)
                   forControlEvents:UIControlEventValueChanged];
     self.deadzoneValue = [self label:[NSString stringWithFormat:@"%.0f%%", NCLRKeymap.shared.joystickDeadzone * 100.0]
@@ -11184,18 +11609,18 @@ static const CGFloat NCLRLauncherSidebarWidth = 228.0;
     self.presetControl.selectedSegmentIndex = 0;
     [self.presetControl addTarget:self action:@selector(presetChanged:)
                  forControlEvents:UIControlEventValueChanged];
-    self.styleControl = [[UISegmentedControl alloc] initWithItems:@[@"圆盘", @"方框", @"极简"]];
-    self.styleControl.selectedSegmentIndex = NCLRKeymap.shared.buttonStyle;
-    [self.styleControl addTarget:self action:@selector(styleChanged:)
-                forControlEvents:UIControlEventValueChanged];
+    self.styleButtons = @[[self shapeButton:@"方框" symbol:@"square" style:1],
+                          [self shapeButton:@"圆形" symbol:@"circle" style:0]];
+    [self syncShapeButtons];
     UILabel *menuPairSizeLabel = [self label:@"菜单 L/R 大小" size:12.0 weight:UIFontWeightSemibold
                                       color:NCLRColor(0.94, 0.94, 0.94, 1.0)];
     self.menuPairSizeSlider = [[UISlider alloc] init];
     self.menuPairSizeSlider.translatesAutoresizingMaskIntoConstraints = NO;
     self.menuPairSizeSlider.minimumValue = 0.5f;
     self.menuPairSizeSlider.maximumValue = 2.0f;
-    self.menuPairSizeSlider.value = [NCLRKeymap.shared menuButtonScaleForController:NCLRActiveTouchController()];
-    self.menuPairSizeSlider.minimumTrackTintColor = NCLRColor(0.95, 0.95, 0.95, 1.0);
+    self.menuPairSizeSlider.value = [NCLRKeymap.shared menuButtonScaleForController:@"keypad"];
+    NCLRStyleLayoutSlider(self.menuPairSizeSlider);
+    self.menuPairSizeSlider.minimumTrackTintColor = NCLRDarkMode ? NCLRLayoutAccent() : NCLRAccent();
     self.menuPairSizeSlider.accessibilityLabel = @"菜单 L/R 大小";
     self.menuPairSizeSlider.accessibilityValue = [NSString stringWithFormat:@"%.2fx", self.menuPairSizeSlider.value];
     [self.menuPairSizeSlider addTarget:self action:@selector(menuPairSizeChanged:)
@@ -11212,26 +11637,28 @@ static const CGFloat NCLRLauncherSidebarWidth = 228.0;
     menuPairSizeRow.translatesAutoresizingMaskIntoConstraints = NO;
     [self.menuPairSizeValue.widthAnchor constraintEqualToConstant:48.0].active = YES;
     UIStackView *settings = [[UIStackView alloc] initWithArrangedSubviews:
-        @[self.styleControl, menuPairSizeRow, self.sizeRow,
+        @[self.presetControl, menuPairSizeRow, self.sizeRow,
           self.modeControl, dynamicRow, leftRow, sprintRow, sensitivityRow,
           deadzoneRow, sprintButtonRow, iconLabelsRow]];
     settings.axis = UILayoutConstraintAxisVertical;
     settings.spacing = 8.0;
-    settings.hidden = YES;
-    self.touchSettings = settings;
+    menu.hidden = YES;
+    self.touchSettings = menu;
     UIStackView *menuStack = [[UIStackView alloc] initWithArrangedSubviews:@[self.menuToggle, settings]];
     menuStack.axis = UILayoutConstraintAxisVertical;
     menuStack.spacing = 8.0;
     menuStack.translatesAutoresizingMaskIntoConstraints = NO;
     [menu addSubview:menuStack];
+    NSLayoutConstraint *menuBottom = [menuStack.bottomAnchor constraintEqualToAnchor:menu.bottomAnchor constant:-10];
+    menuBottom.priority = 999;
     [NSLayoutConstraint activateConstraints:@[
         [menuStack.leadingAnchor constraintEqualToAnchor:menu.leadingAnchor constant:12.0],
         [menuStack.trailingAnchor constraintEqualToAnchor:menu.trailingAnchor constant:-12.0],
         [menuStack.topAnchor constraintEqualToAnchor:menu.topAnchor constant:10.0],
-        [menuStack.bottomAnchor constraintEqualToAnchor:menu.bottomAnchor constant:-10.0],
+        menuBottom,
     ]];
     UIView *previewCard = [self card];
-    self.canvasStatus = [self label:@"触控编辑" size:18 weight:UIFontWeightBold
+    self.canvasStatus = [self label:@"按键编辑  ·  keypad" size:17 weight:UIFontWeightBold
                               color:NCLRColor(0.94, 0.94, 0.94, 1.0)];
     self.canvasStatus.numberOfLines = 1;
     self.canvasStatus.accessibilityTraits |= UIAccessibilityTraitHeader;
@@ -11240,13 +11667,23 @@ static const CGFloat NCLRLauncherSidebarWidth = 228.0;
     self.redoTool = [self canvasTool:@"arrow.uturn.forward" label:@"重做" action:@selector(redoTapped)];
     UIButton *keyboardTool = [self canvasTool:@"keyboard" label:@"编辑系统键盘按钮位置"
                                        action:@selector(editKeyboardOverlay)];
-    self.gridTool = [self canvasTool:@"grid" label:@"显示或隐藏网格" action:@selector(toggleGrid)];
+    UIButton *play = [self button:@"游戏预览" action:@selector(playPreview) primary:YES];
+    play.titleLabel.font = [UIFont systemFontOfSize:14 weight:UIFontWeightSemibold];
+    [play setImage:[UIImage systemImageNamed:@"play"] forState:UIControlStateNormal];
+    [play setPreferredSymbolConfiguration:[UIImageSymbolConfiguration configurationWithPointSize:13]
+                            forImageInState:UIControlStateNormal];
+    [play setTitle:@" 游戏预览" forState:UIControlStateNormal];
+    play.accessibilityLabel = @"游戏预览";
+    play.tintColor = [play titleColorForState:UIControlStateNormal];
+    [play.widthAnchor constraintEqualToConstant:100].active = YES;
     self.canvasClose = [self canvasTool:@"arrow.up.left.and.arrow.down.right" label:@"全屏编辑" action:@selector(toggleCanvas)];
     UIButton *more = [self canvasTool:@"ellipsis" label:@"更多布局操作" action:NULL];
     __weak typeof(self) weakEditor = self;
     more.menu = [UIMenu menuWithChildren:@[
-        [UIAction actionWithTitle:@"添加触控键" image:[UIImage systemImageNamed:@"plus"] identifier:nil
-                         handler:^(__kindof UIAction *action) { [weakEditor addKeyTapped]; }],
+        [UIAction actionWithTitle:@"查看隐藏按键" image:[UIImage systemImageNamed:@"eye.slash"] identifier:nil
+                         handler:^(__kindof UIAction *action) { [weakEditor chooseHiddenKey]; }],
+        [UIAction actionWithTitle:@"触控设置" image:[UIImage systemImageNamed:@"slider.horizontal.3"] identifier:nil
+                         handler:^(__kindof UIAction *action) { [weakEditor toggleMenu]; }],
         [UIAction actionWithTitle:@"导入布局" image:[UIImage systemImageNamed:@"square.and.arrow.down"] identifier:nil
                          handler:^(__kindof UIAction *action) { [weakEditor importKeymap]; }],
         [UIAction actionWithTitle:@"导出布局" image:[UIImage systemImageNamed:@"square.and.arrow.up"] identifier:nil
@@ -11258,8 +11695,9 @@ static const CGFloat NCLRLauncherSidebarWidth = 228.0;
     UIButton *addKeyTool = [self canvasTool:@"plus" label:@"添加触控键" action:@selector(addKeyTapped)];
     // Keep the actions reachable on narrow displays without shrinking the hit targets.
     UIStackView *toolbar = [[UIStackView alloc] initWithArrangedSubviews:
-        @[self.undoTool, self.redoTool, addKeyTool, keyboardTool, self.gridTool, self.canvasClose, more]];
+        @[self.undoTool, self.redoTool, addKeyTool, keyboardTool, more, self.canvasClose, play]];
     toolbar.spacing = 2;
+    toolbar.alignment = UIStackViewAlignmentCenter;
     toolbar.translatesAutoresizingMaskIntoConstraints = NO;
     UIScrollView *tools = [[UIScrollView alloc] init];
     tools.showsHorizontalScrollIndicator = NO;
@@ -11274,8 +11712,8 @@ static const CGFloat NCLRLauncherSidebarWidth = 228.0;
     header.alignment = UIStackViewAlignmentCenter;
     header.layoutMarginsRelativeArrangement = YES;
     header.directionalLayoutMargins = NSDirectionalEdgeInsetsZero;
-    self.editorHeader = header;
     [self.stack addArrangedSubview:header];
+    [self.stack addArrangedSubview:menu];
     NSLayoutConstraint *fitTools = [tools.widthAnchor constraintEqualToAnchor:toolbar.widthAnchor];
     fitTools.priority = UILayoutPriorityDefaultHigh;
     [self.canvasStatus setContentCompressionResistancePriority:UILayoutPriorityDefaultLow
@@ -11294,11 +11732,12 @@ static const CGFloat NCLRLauncherSidebarWidth = 228.0;
     ]];
     [self updateCanvasTools];
     NCLRKeyCanvas *keyCanvas = [[NCLRKeyCanvas alloc] init];
+    keyCanvas.accessibilityIdentifier = @"nclr.keypad.canvas";
     __weak typeof(self) weakLayout = self;
     keyCanvas.layoutKeys = ^{ [weakLayout layoutPreviewKeys]; };
     self.preview = keyCanvas;
     self.preview.translatesAutoresizingMaskIntoConstraints = NO;
-    self.preview.backgroundColor = NCLRSunkenSurface();
+    self.preview.contentMode = UIViewContentModeRedraw;
     self.preview.layer.cornerRadius = 12.0;
     self.preview.clipsToBounds = YES;
     self.layoutScreenControl = [[UISegmentedControl alloc] initWithItems:@[@"游戏内", @"背包", @"暂停"]];
@@ -11307,30 +11746,27 @@ static const CGFloat NCLRLauncherSidebarWidth = 228.0;
     self.layoutScreenControl.accessibilityLabel = @"选择触控布局界面";
     [self.layoutScreenControl addTarget:self action:@selector(layoutScreenChanged)
                        forControlEvents:UIControlEventValueChanged];
-    [previewCard addSubview:self.layoutScreenControl];
+    self.sceneBar = [keyCanvas sceneBar:self.layoutScreenControl];
+    self.sceneBar.translatesAutoresizingMaskIntoConstraints = NO;
+    [previewCard addSubview:self.sceneBar];
     [previewCard addSubview:self.preview];
     self.previewCard = previewCard;
     self.previewHeight = [self.preview.heightAnchor constraintEqualToConstant:200.0];
+    self.previewHeight.priority = 750.0;
     self.previewTop = [self.preview.topAnchor constraintEqualToAnchor:previewCard.topAnchor constant:48];
     [NSLayoutConstraint activateConstraints:@[
         [self.preview.centerXAnchor constraintEqualToAnchor:previewCard.centerXAnchor],
-        [self.layoutScreenControl.leadingAnchor constraintEqualToAnchor:previewCard.leadingAnchor constant:12],
-        [self.layoutScreenControl.trailingAnchor constraintEqualToAnchor:previewCard.trailingAnchor constant:-12],
-        [self.layoutScreenControl.topAnchor constraintEqualToAnchor:previewCard.topAnchor constant:8],
+        [self.sceneBar.leadingAnchor constraintEqualToAnchor:previewCard.leadingAnchor constant:10],
+        [self.sceneBar.trailingAnchor constraintEqualToAnchor:previewCard.trailingAnchor constant:-10],
+        [self.sceneBar.topAnchor constraintEqualToAnchor:previewCard.topAnchor constant:6],
+        [self.sceneBar.heightAnchor constraintEqualToConstant:36],
         [self.layoutScreenControl.heightAnchor constraintEqualToConstant:32],
         self.previewTop,
         [self.preview.widthAnchor constraintLessThanOrEqualToAnchor:previewCard.widthAnchor constant:-24.0],
         [self.preview.bottomAnchor constraintEqualToAnchor:previewCard.bottomAnchor constant:-10.0],
         self.previewHeight,
     ]];
-    NSLayoutConstraint *previewAspect = [self.preview.widthAnchor constraintEqualToAnchor:self.preview.heightAnchor multiplier:16.0 / 9.0];
-    previewAspect.priority = 999.0;
-    previewAspect.active = YES;
-    self.grid = [[NCLRGridOverlay alloc] initWithFrame:self.preview.bounds];
-    self.grid.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
-    self.grid.userInteractionEnabled = NO;
-    self.grid.backgroundColor = UIColor.clearColor;
-    [self.preview addSubview:self.grid];
+    [self updateCanvasAspect];
     self.zonePreview = [CAShapeLayer layer];
     self.zonePreview.fillColor = [UIColor.systemTealColor colorWithAlphaComponent:0.22].CGColor;
     self.zonePreview.strokeColor = UIColor.systemTealColor.CGColor;
@@ -11340,14 +11776,22 @@ static const CGFloat NCLRLauncherSidebarWidth = 228.0;
 
     self.selection = [[UIView alloc] initWithFrame:CGRectZero];
     self.selection.userInteractionEnabled = NO;
-    self.selection.backgroundColor = [NCLRAccent() colorWithAlphaComponent:0.16];
-    self.selection.layer.cornerRadius = 10.0;
+    self.selection.backgroundColor = UIColor.clearColor;
+    self.selection.layer.borderWidth = 1.0;
+    self.selection.layer.borderColor = NCLRLayoutAccent().CGColor;
+    self.selection.layer.cornerRadius = 6.0;
     self.selection.hidden = YES;
     [self.preview addSubview:self.selection];
 
-    self.resizeHandle = [[UIView alloc] initWithFrame:CGRectMake(0, 0, 24, 24)];
-    self.resizeHandle.backgroundColor = NCLRAccent();
-    self.resizeHandle.layer.cornerRadius = 12.0;
+    self.resizeHandle = [[UIView alloc] initWithFrame:CGRectMake(0, 0, 22, 22)];
+    keyCanvas.resizeHandle = self.resizeHandle;
+    UIView *dot = [[UIView alloc] initWithFrame:CGRectMake(7, 7, 8, 8)];
+    dot.userInteractionEnabled = NO;
+    dot.backgroundColor = NCLRLayoutAccent();
+    dot.layer.cornerRadius = 4;
+    dot.layer.borderWidth = 0.75;
+    dot.layer.borderColor = UIColor.blackColor.CGColor;
+    [self.resizeHandle addSubview:dot];
     self.resizeHandle.hidden = YES;
     self.resizeHandle.userInteractionEnabled = YES;
     [self.resizeHandle addGestureRecognizer:[[UIPanGestureRecognizer alloc] initWithTarget:self
@@ -11412,7 +11856,7 @@ static const CGFloat NCLRLauncherSidebarWidth = 228.0;
     keySizeRow.axis = UILayoutConstraintAxisHorizontal;
     keySizeRow.spacing = 10.0;
     keySizeRow.alignment = UIStackViewAlignmentCenter;
-    UILabel *keyOpacityLabel = [self label:@"按键不透明度" size:12.0 weight:UIFontWeightSemibold
+    UILabel *keyOpacityLabel = [self label:@"不透明度" size:12.0 weight:UIFontWeightSemibold
                                        color:NCLRColor(0.94, 0.94, 0.94, 1.0)];
     self.keyOpacitySlider = [[UISlider alloc] init];
     self.keyOpacitySlider.minimumValue = 0.0f;
@@ -11467,8 +11911,7 @@ static const CGFloat NCLRLauncherSidebarWidth = 228.0;
     swipeThroughRow.axis = UILayoutConstraintAxisHorizontal;
     swipeThroughRow.alignment = UIStackViewAlignmentCenter;
     swipeThroughRow.spacing = 8;
-    UILabel *inspectorTitle = [self eyebrow:@"选中按键"];
-    inspectorTitle.textColor = NCLRAccent();
+    self.keyEditTitle.font = [UIFont systemFontOfSize:15 weight:UIFontWeightSemibold];
     self.keyEditTitle.numberOfLines = 1;
     [self.keyEditTitle setContentCompressionResistancePriority:UILayoutPriorityDefaultLow
                                                       forAxis:UILayoutConstraintAxisHorizontal];
@@ -11479,11 +11922,39 @@ static const CGFloat NCLRLauncherSidebarWidth = 228.0;
                                forState:UIControlStateNormal];
     self.keyCoordinates = [self label:@"X —   Y —" size:12 weight:UIFontWeightMedium color:NCLRAccent()];
     self.keyCoordinates.font = [UIFont monospacedDigitSystemFontOfSize:12 weight:UIFontWeightMedium];
-    NSMutableArray<UIView *> *inspector = [@[inspectorTitle, self.keyEditTitle, self.keyCoordinates] mutableCopy];
+    self.keyCoordinates.textColor = UIColor.secondaryLabelColor;
+    self.keyCoordinates.adjustsFontSizeToFitWidth = YES;
+    self.keyCoordinates.minimumScaleFactor = 0.76;
+    self.keyCoordinates.numberOfLines = 1;
+    UIStackView *summary = [[UIStackView alloc] initWithArrangedSubviews:@[self.keyEditTitle, self.keyCoordinates]];
+    summary.axis = UILayoutConstraintAxisVertical;
+    summary.spacing = 4;
+    NCLRKeycapButton *sample = [[NCLRKeycapButton alloc] initWithFrame:CGRectZero];
+    sample.sample = YES;
+    sample.editingKey = YES;
+    sample.userInteractionEnabled = NO;
+    sample.isAccessibilityElement = NO;
+    [sample.widthAnchor constraintEqualToConstant:44].active = YES;
+    [sample.heightAnchor constraintEqualToConstant:44].active = YES;
+    self.keySample = sample;
+    UIStackView *summaryRow = [[UIStackView alloc] initWithArrangedSubviews:@[summary, sample]];
+    summaryRow.spacing = 6;
+    summaryRow.alignment = UIStackViewAlignmentCenter;
+    self.keyWidthSlider.accessibilityLabel = @"宽度";
+    self.keySizeSlider.accessibilityLabel = @"高度";
+    for (UISlider *slider in @[self.keySizeSlider, self.keyWidthSlider, self.keyOpacitySlider]) {
+        NCLRStyleLayoutSlider(slider);
+        slider.minimumTrackTintColor = NCLRDarkMode ? NCLRLayoutAccent() : NCLRAccent();
+    }
+    NSMutableArray<UIView *> *inspector = [@[summaryRow, keyWidthRow, keySizeRow, keyOpacityRow] mutableCopy];
+    UIView *coordinateGap = [UIView new];
+    [coordinateGap.heightAnchor constraintEqualToConstant:12.0].active = YES;
+    [inspector addObject:coordinateGap];
     for (NSString *axis in @[@"X", @"Y"]) {
         UISlider *slider = [[UISlider alloc] init];
         slider.minimumValue = 0.025;
         slider.maximumValue = 0.975;
+        NCLRStyleLayoutSlider(slider);
         slider.enabled = NO;
         slider.accessibilityLabel = [axis stringByAppendingString:@" 坐标"];
         slider.minimumTrackTintColor = NCLRAccent();
@@ -11502,7 +11973,7 @@ static const CGFloat NCLRLauncherSidebarWidth = 228.0;
                                    color:NCLRColor(0.94, 0.94, 0.94, 1.0)];
     self.keyLabelField = [[UITextField alloc] init];
     self.keyLabelField.placeholder = @"按键上的文字（留空用键名）";
-    self.keyLabelField.textColor = UIColor.whiteColor;
+    self.keyLabelField.textColor = UIColor.labelColor;
     self.keyLabelField.tintColor = NCLRAccent();
     self.keyLabelField.font = [UIFont systemFontOfSize:13.0 weight:UIFontWeightMedium];
     self.keyLabelField.borderStyle = UITextBorderStyleRoundedRect;
@@ -11534,12 +12005,12 @@ static const CGFloat NCLRLauncherSidebarWidth = 228.0;
             [NCLRKeymap.shared save];
         }
     };
-    [inspector addObjectsFromArray:@[keyWidthRow, keySizeRow, self.zoneEditor, keyOpacityRow, keyLabelRow,
+    [inspector addObjectsFromArray:@[self.zoneEditor, keyLabelRow,
                                       self.keyArtButton, keyVisibleRow, self.triggerControl,
                                       swipeThroughRow, self.deleteKeyButton]];
     UIStackView *keyStack = [[UIStackView alloc] initWithArrangedSubviews:inspector];
     keyStack.axis = UILayoutConstraintAxisVertical;
-    keyStack.spacing = 9.0;
+    keyStack.spacing = 5.0;
     keyStack.translatesAutoresizingMaskIntoConstraints = NO;
     [keyCard addSubview:keyStack];
     [NSLayoutConstraint activateConstraints:@[
@@ -11548,33 +12019,92 @@ static const CGFloat NCLRLauncherSidebarWidth = 228.0;
         [keyStack.topAnchor constraintEqualToAnchor:keyCard.topAnchor constant:14.0],
         [keyStack.bottomAnchor constraintEqualToAnchor:keyCard.bottomAnchor constant:-14.0],
     ]];
+    UIView *styleCard = [self card];
+    UILabel *styleTitle = [self label:@"按键样式" size:15.0 weight:UIFontWeightSemibold
+                                 color:NCLRColor(0.94, 0.94, 0.94, 1.0)];
+    UIStackView *shapes = [[UIStackView alloc] initWithArrangedSubviews:self.styleButtons];
+    shapes.spacing = 8;
+    shapes.distribution = UIStackViewDistributionFillEqually;
+    UIStackView *styleStack = [[UIStackView alloc] initWithArrangedSubviews:@[styleTitle, shapes]];
+    styleStack.axis = UILayoutConstraintAxisVertical;
+    styleStack.spacing = 7.0;
+    styleStack.translatesAutoresizingMaskIntoConstraints = NO;
+    [styleCard addSubview:styleStack];
+    [NSLayoutConstraint activateConstraints:@[
+        [styleStack.leadingAnchor constraintEqualToAnchor:styleCard.leadingAnchor constant:16.0],
+        [styleStack.trailingAnchor constraintEqualToAnchor:styleCard.trailingAnchor constant:-16.0],
+        [styleStack.topAnchor constraintEqualToAnchor:styleCard.topAnchor constant:10.0],
+        [styleStack.bottomAnchor constraintEqualToAnchor:styleCard.bottomAnchor constant:-10.0],
+    ]];
     // The inspector's content height must not stretch the canvas column.
     UIScrollView *inspectorScroll = [[UIScrollView alloc] init];
     inspectorScroll.contentInsetAdjustmentBehavior = UIScrollViewContentInsetAdjustmentNever;
     inspectorScroll.delaysContentTouches = NO;
     inspectorScroll.layer.cornerRadius = 18;
-    inspectorScroll.backgroundColor = NCLRSurface();
-    [inspectorScroll addSubview:keyCard];
+    inspectorScroll.backgroundColor = UIColor.clearColor;
+    UIStackView *inspectorCards = [[UIStackView alloc] initWithArrangedSubviews:@[styleCard, keyCard]];
+    inspectorCards.axis = UILayoutConstraintAxisVertical;
+    inspectorCards.spacing = 10.0;
+    inspectorCards.translatesAutoresizingMaskIntoConstraints = NO;
+    [inspectorScroll addSubview:inspectorCards];
     [NSLayoutConstraint activateConstraints:@[
-        [keyCard.leadingAnchor constraintEqualToAnchor:inspectorScroll.contentLayoutGuide.leadingAnchor],
-        [keyCard.trailingAnchor constraintEqualToAnchor:inspectorScroll.contentLayoutGuide.trailingAnchor],
-        [keyCard.topAnchor constraintEqualToAnchor:inspectorScroll.contentLayoutGuide.topAnchor],
-        [keyCard.bottomAnchor constraintEqualToAnchor:inspectorScroll.contentLayoutGuide.bottomAnchor],
-        [keyCard.widthAnchor constraintEqualToAnchor:inspectorScroll.frameLayoutGuide.widthAnchor],
+        [inspectorCards.leadingAnchor constraintEqualToAnchor:inspectorScroll.contentLayoutGuide.leadingAnchor],
+        [inspectorCards.trailingAnchor constraintEqualToAnchor:inspectorScroll.contentLayoutGuide.trailingAnchor],
+        [inspectorCards.topAnchor constraintEqualToAnchor:inspectorScroll.contentLayoutGuide.topAnchor],
+        [inspectorCards.bottomAnchor constraintEqualToAnchor:inspectorScroll.contentLayoutGuide.bottomAnchor],
+        [inspectorCards.widthAnchor constraintEqualToAnchor:inspectorScroll.frameLayoutGuide.widthAnchor],
     ]];
     self.editorInspector = inspectorScroll;
     self.inspectorWidth = [inspectorScroll.widthAnchor constraintEqualToConstant:222];
-    self.stackedInspectorHeight = [inspectorScroll.heightAnchor constraintEqualToAnchor:keyCard.heightAnchor];
+    self.stackedInspectorHeight = [inspectorScroll.heightAnchor constraintEqualToAnchor:inspectorCards.heightAnchor];
     self.stackedInspectorHeight.priority = 999;
     self.stackedInspectorHeight.active = YES;
     self.editorWorkspace = [[UIStackView alloc] initWithArrangedSubviews:@[previewCard, inspectorScroll]];
     self.editorWorkspace.axis = UILayoutConstraintAxisVertical;
     self.editorWorkspace.spacing = 12;
     [self.stack addArrangedSubview:self.editorWorkspace];
-    UIButton *keyboardLayout = [self button:@"编辑系统键盘按钮位置"
-                                     action:@selector(editKeyboardOverlay) primary:NO];
-    [self.stack addArrangedSubview:keyboardLayout];
-    [self.stack addArrangedSubview:menu];
+    [self selectKey:@"jump"];
+}
+
+- (UIButton *)shapeButton:(NSString *)title symbol:(NSString *)symbol style:(NSInteger)style {
+    UIButtonConfiguration *configuration = UIButtonConfiguration.plainButtonConfiguration;
+    configuration.title = title;
+    configuration.image = [UIImage systemImageNamed:symbol];
+    configuration.imagePadding = 7;
+    configuration.contentInsets = NSDirectionalEdgeInsetsMake(4, 5, 4, 5);
+    configuration.preferredSymbolConfigurationForImage = [UIImageSymbolConfiguration configurationWithPointSize:14];
+    configuration.titleTextAttributesTransformer = ^NSDictionary *(NSDictionary *incoming) {
+        NSMutableDictionary *attributes = [incoming mutableCopy];
+        attributes[NSFontAttributeName] = [UIFont systemFontOfSize:14 weight:UIFontWeightSemibold];
+        return attributes;
+    };
+    UIButton *button = [UIButton buttonWithConfiguration:configuration primaryAction:nil];
+    button.tag = style;
+    button.accessibilityLabel = title;
+    button.layer.cornerRadius = 10;
+    button.layer.borderWidth = 1;
+    [button.heightAnchor constraintEqualToConstant:42].active = YES;
+    [button addTarget:self action:@selector(styleChanged:) forControlEvents:UIControlEventTouchUpInside];
+    return button;
+}
+
+- (void)syncShapeButtons {
+    for (UIButton *button in self.styleButtons) {
+        BOOL selected = button.tag == NCLRKeymap.shared.buttonStyle;
+        UIColor *accent = NCLRDarkMode ? NCLRLayoutAccent() : NCLRAccent();
+        button.tintColor = selected ? accent : UIColor.secondaryLabelColor;
+        UIColor *border = NCLRDarkMode ? [UIColor colorWithWhite:0.34 alpha:1] : UIColor.lightGrayColor;
+        button.layer.borderColor = (selected ? accent : border).CGColor;
+        button.accessibilityTraits = UIAccessibilityTraitButton | (selected ? UIAccessibilityTraitSelected : 0);
+    }
+}
+
+- (void)updateCanvasAspect {
+    CGFloat aspect = NCLRGameViewportAspect(self.view);
+    if (fabs(self.canvasAspect.multiplier - aspect) < 0.0001) return;
+    self.canvasAspect.active = NO;
+    self.canvasAspect = [self.preview.widthAnchor constraintEqualToAnchor:self.preview.heightAnchor multiplier:aspect];
+    self.canvasAspect.active = YES;
 }
 
 - (void)refreshPreviewButtons {
@@ -11588,38 +12118,9 @@ static const CGFloat NCLRLauncherSidebarWidth = 228.0;
             [key isEqualToString:@"left"] || [key isEqualToString:@"right"]) {
             continue;
         }
-        UIButton *button = [UIButton buttonWithType:UIButtonTypeSystem];
+        NCLRKeycapButton *button = [[NCLRKeycapButton alloc] initWithFrame:CGRectZero];
         button.accessibilityIdentifier = key;
-        BOOL move = [key isEqualToString:@"move"];
-        if (move) {
-            [button setTitle:nil forState:UIControlStateNormal];
-            button.backgroundColor = NCLRSurface();
-            UIView *knob = [[UIView alloc] initWithFrame:CGRectZero];
-            knob.tag = 991;
-            knob.userInteractionEnabled = NO;
-            knob.backgroundColor = NCLRAccent();
-            knob.layer.cornerRadius = 8.0;
-            [button addSubview:knob];
-            UILabel *caption = [self label:@"移动" size:9.0 weight:UIFontWeightSemibold
-                                         color:NCLRColor(0.92, 0.92, 0.92, 1.0)];
-            caption.tag = 992;
-            caption.textAlignment = NSTextAlignmentCenter;
-            caption.userInteractionEnabled = NO;
-            caption.translatesAutoresizingMaskIntoConstraints = YES;
-            [button addSubview:caption];
-        } else {
-            NSString *binding = [NCLRKeymap.shared labelForCanvasKey:key];
-            button.accessibilityLabel = binding;
-            NSString *caption = [binding isEqualToString:@"MouseLeft"] ? @"左键"
-                : [binding isEqualToString:@"MouseRight"] ? @"右键"
-                : [binding isEqualToString:@"MouseMiddle"] ? @"中键"
-                : [binding isEqualToString:@"Space"] ? @"空格" : binding;
-            [button setTitle:caption forState:UIControlStateNormal];
-            [button setTitleColor:NCLRColor(0.04, 0.04, 0.04, 1.0) forState:UIControlStateNormal];
-            button.titleLabel.font = [UIFont monospacedSystemFontOfSize:11.0 weight:UIFontWeightBold];
-            button.backgroundColor = NCLRColor(0.95, 0.95, 0.95, 0.86);
-            button.layer.cornerRadius = 8.0;
-        }
+        button.editingKey = YES;
         [button addGestureRecognizer:[[UIPanGestureRecognizer alloc] initWithTarget:self
                                                                             action:@selector(dragKey:)]];
         [button addGestureRecognizer:[[UITapGestureRecognizer alloc] initWithTarget:self
@@ -11627,18 +12128,46 @@ static const CGFloat NCLRLauncherSidebarWidth = 228.0;
         [self.preview addSubview:button];
         self.previewButtons[key] = button;
     }
-    for (NSString *key in self.previewButtons) {
-        self.previewButtons[key].alpha = NCLRKeypadEditorAlpha([NCLRKeymap.shared opacityForKey:key]);
+    for (NSString *key in self.previewButtons.allKeys) {
+        if ([canvasKeys containsObject:key]) continue;
+        [self.previewButtons[key] removeFromSuperview];
+        [self.previewButtons removeObjectForKey:key];
     }
     [self.preview bringSubviewToFront:self.selection];
     [self.preview bringSubviewToFront:self.resizeHandle];
     [self.preview setNeedsLayout];
 }
 
+- (void)chooseHiddenKey {
+    NCLRKeymap *map = NCLRKeymap.shared;
+    NSMutableSet *hidden = [map.hiddenKeys mutableCopy];
+    [hidden minusSet:map.deletedKeys];
+    [hidden intersectSet:[NSSet setWithArray:self.previewButtons.allKeys]];
+    UIAlertController *sheet = [UIAlertController alertControllerWithTitle:@"隐藏按键"
+        message:hidden.count ? @"选择要编辑的按键，可在属性中重新开启显示。" : @"当前没有隐藏按键。"
+        preferredStyle:UIAlertControllerStyleActionSheet];
+    for (NSString *key in [hidden.allObjects sortedArrayUsingSelector:@selector(compare:)]) {
+        [sheet addAction:[UIAlertAction actionWithTitle:NCLRKeypadTitle(key) style:UIAlertActionStyleDefault
+            handler:^(UIAlertAction *action) {
+                self.layoutScreenControl.selectedSegmentIndex = 0;
+                [self selectKey:key];
+            }]];
+    }
+    [sheet addAction:[UIAlertAction actionWithTitle:@"取消" style:UIAlertActionStyleCancel handler:nil]];
+    sheet.popoverPresentationController.sourceView = self.canvasStatus;
+    sheet.popoverPresentationController.sourceRect = self.canvasStatus.bounds;
+    [self presentViewController:sheet animated:YES completion:nil];
+}
+
 - (void)viewDidLayoutSubviews {
     [super viewDidLayoutSubviews];
     CGFloat width = CGRectGetWidth(self.view.bounds);
-    BOOL wide = !self.canvasFullscreen && width >= 720;
+    [self updateCanvasAspect];
+    CGFloat margin = MAX(12, MAX(self.view.safeAreaInsets.left, self.view.safeAreaInsets.right));
+    self.stackLeading.constant = margin;
+    self.stackTrailing.constant = -margin;
+    BOOL wide = !self.canvasFullscreen && width - margin * 2 >= 590;
+    self.inspectorWidth.constant = MIN(300, MAX(208, (width - margin * 2) * 0.275));
     UILayoutConstraintAxis axis = wide ? UILayoutConstraintAxisHorizontal : UILayoutConstraintAxisVertical;
     if (self.editorWorkspace.axis != axis) {
         self.inspectorWidth.active = NO;
@@ -11653,7 +12182,7 @@ static const CGFloat NCLRLauncherSidebarWidth = 228.0;
                       - 18 - 44 - self.stack.spacing - self.previewTop.constant - 10;
     CGFloat canvasWidth = width - self.stackLeading.constant + self.stackTrailing.constant - 24;
     if (wide) canvasWidth -= self.inspectorWidth.constant + self.editorWorkspace.spacing;
-    CGFloat height = floor(MIN(MAX(120, available), MAX(0, canvasWidth) * 9 / 16));
+    CGFloat height = floor(MIN(MAX(120, available), MAX(0, canvasWidth) / self.canvasAspect.multiplier));
     if (height > 0 && self.previewHeight.constant != height) self.previewHeight.constant = height;
 }
 
@@ -11674,14 +12203,14 @@ static const CGFloat NCLRLauncherSidebarWidth = 228.0;
 - (void)updateCanvasTools {
     self.undoTool.enabled = self.undoStack.count > 0;
     self.redoTool.enabled = self.redoStack.count > 0;
-    self.gridTool.tintColor = self.grid.hidden ? NCLRColor(0.94, 0.94, 0.94, 1.0) : NCLRAccent();
-    self.gridTool.accessibilityValue = self.grid.hidden ? @"已隐藏" : @"已显示";
+    [self syncShapeButtons];
 }
 
 - (void)toggleMenu {
+    if (self.canvasFullscreen) [self toggleCanvas];
     self.touchSettings.hidden = !self.touchSettings.hidden;
-    [self.menuToggle setTitle:(self.touchSettings.hidden ? @"触控设置  ▾" : @"触控设置  ▴")
-                     forState:UIControlStateNormal];
+    [self.view layoutIfNeeded];
+    [self.scroll setContentOffset:CGPointMake(0, -self.scroll.adjustedContentInset.top) animated:NO];
 }
 
 - (void)sizePresetChanged:(UISegmentedControl *)control {
@@ -11693,10 +12222,6 @@ static const CGFloat NCLRLauncherSidebarWidth = 228.0;
 - (void)sizeChanged:(UISlider *)slider {
     self.sizeValue.text = [NSString stringWithFormat:@"%.2fx", slider.value];
     NCLRKeymap.shared.buttonSize = slider.value;
-    for (UIButton *button in self.keyButtons) {
-        button.titleLabel.font = [UIFont monospacedSystemFontOfSize:14.0 * slider.value
-                                                              weight:UIFontWeightSemibold];
-    }
     [self.preview setNeedsLayout];
 }
 
@@ -11719,7 +12244,7 @@ static const CGFloat NCLRLauncherSidebarWidth = 228.0;
 
 - (void)layoutScreenChanged {
     NSInteger screen = self.layoutScreenControl.selectedSegmentIndex;
-    NSString *key = screen == 1 ? NCLRInventoryEscape : screen == 2 ? NCLRPauseEscape : nil;
+    NSString *key = screen == 1 ? NCLRInventoryEscape : screen == 2 ? NCLRPauseEscape : @"jump";
     [self selectKey:key];
 }
 
@@ -11731,10 +12256,10 @@ static const CGFloat NCLRLauncherSidebarWidth = 228.0;
         self.keyCoordinates.text = @"X —   Y —";
         return;
     }
-    self.keyXSlider.value = [position[@"x"] doubleValue];
+    self.keyXSlider.value = NCLRKeypadMirrored(self.selectedKey) ? 1 - [position[@"x"] doubleValue] : [position[@"x"] doubleValue];
     self.keyYSlider.value = [position[@"y"] doubleValue];
     self.keyCoordinates.text = [NSString stringWithFormat:@"X %.1f%%   Y %.1f%%",
-        100 * [position[@"x"] doubleValue], 100 * [position[@"y"] doubleValue]];
+        100 * self.keyXSlider.value, 100 * self.keyYSlider.value];
 }
 
 - (void)keyCoordinateChanged:(UISlider *)sender {
@@ -11742,7 +12267,8 @@ static const CGFloat NCLRLauncherSidebarWidth = 228.0;
     NSMutableDictionary *position = [NCLRKeymap.shared.positions[self.selectedKey] mutableCopy];
     if (!position) return;
     NSDictionary *before = sender.isTracking ? nil : [self keyLayoutSnapshot];
-    position[sender == self.keyXSlider ? @"x" : @"y"] = @(sender.value);
+    if (sender == self.keyXSlider) position[@"x"] = @(NCLRKeypadMirrored(self.selectedKey) ? 1 - sender.value : sender.value);
+    else position[@"y"] = @(sender.value);
     NCLRKeymap.shared.positions[self.selectedKey] = position;
     if (before) {
         [self pushUndo:before];
@@ -11757,72 +12283,66 @@ static const CGFloat NCLRLauncherSidebarWidth = 228.0;
         return;
     }
     [self layoutMenuPairButtons];
-    self.grid.frame = self.preview.bounds;
     self.zonePreview.hidden = YES;
+    NCLRKeymap *map = NCLRKeymap.shared;
     for (NSString *key in self.previewButtons) {
-        UIButton *button = self.previewButtons[key];
-        // A menu key added here lives in `menuKeys`, not `bindings`; requiring a
-        // binding hid it from the editor while the game still drew it on the
-        // pause/inventory screen.
-        BOOL exists = NCLRKeymap.shared.bindings[key] != nil ||
-            [NCLRKeymap.shared isMenuCanvasKey:key];
-        NSString *caption = NCLRKeymap.shared.labels[key];
-        if (caption.length > 0) [button setTitle:caption forState:UIControlStateNormal];
-        button.hidden = ![self showsKeyOnCanvas:key] ||
-            [NCLRKeymap.shared.deletedKeys containsObject:key] || !exists;
+        NCLRKeycapButton *button = (NCLRKeycapButton *)self.previewButtons[key];
+        BOOL hidden = [map isHidden:key];
+        button.hidden = ![self showsKeyOnCanvas:key] || [map.deletedKeys containsObject:key] || !map.positions[key] ||
+                        (hidden && ![key isEqual:self.selectedKey]);
         if (button.hidden) continue;
-        NSDictionary *position = key.length ? NCLRKeymap.shared.positions[key] : nil;
-        if (position == nil) position = @{ @"x" : @0.5, @"y" : @0.5, @"size" : @0.08, @"width" : @0.08 };
-        CGFloat x = [position[@"x"] doubleValue];
-        CGFloat y = [position[@"y"] doubleValue];
-        CGRect area = [self previewContentRect];
-        BOOL menuKey = NCLRIsMenuKey(key);
-        CGFloat scale = menuKey ? 1.0 : NCLRKeymap.shared.buttonSize;
-        CGFloat size = [position[@"size"] doubleValue] * area.size.height * scale;
-        CGFloat width = NCLRKeyWidthForPosition(position, key) * area.size.height * scale;
-        size = MIN(area.size.height, MAX(menuKey ? 1.0 : 26.0, size));
-        width = MIN(area.size.width, MAX(menuKey ? 1.0 : 26.0, width));
-        CGFloat centerX = area.origin.x + x * area.size.width;
-        CGFloat centerY = area.origin.y + y * area.size.height;
-        centerX = MAX(CGRectGetMinX(area) + width / 2.0,
-                      MIN(CGRectGetMaxX(area) - width / 2.0, centerX));
-        centerY = MAX(CGRectGetMinY(area) + size / 2.0,
-                      MIN(CGRectGetMaxY(area) - size / 2.0, centerY));
-        button.frame = CGRectMake(centerX - width / 2.0, centerY - size / 2.0, width, size);
-        button.titleLabel.font = [UIFont monospacedSystemFontOfSize:MAX(9.0, 11.0 * NCLRKeymap.shared.buttonSize)
-                                                              weight:UIFontWeightBold];
-        BOOL move = [key isEqualToString:@"move"];
-        BOOL hidden = [NCLRKeymap.shared isHidden:key];
-        BOOL selected = [key isEqualToString:self.selectedKey];
-        button.alpha = NCLRKeypadEditorAlpha([NCLRKeymap.shared opacityForKey:key]);
-        UIColor *keyInk = hidden || move ? NCLRColor(0.95, 0.95, 0.95, 1.0)
-            : NCLRDarkMode ? UIColor.blackColor : UIColor.whiteColor;
-        button.backgroundColor = hidden || move ? NCLRSurface() : NCLRAccent();
-        [button setTitleColor:keyInk forState:UIControlStateNormal];
-        button.titleLabel.adjustsFontSizeToFitWidth = YES;
-        button.titleLabel.minimumScaleFactor = 0.65;
-        button.accessibilityValue = hidden ? @"游戏中隐藏" : @"游戏中显示";
-        button.layer.cornerRadius = move ? size / 2.0 : 8.0;
-        UIView *knob = [button viewWithTag:991];
-        UILabel *moveCaption = (UILabel *)[button viewWithTag:992];
-        if (move) {
-            if (selected && !hidden && !self.zoneEditor.hidden && NCLRKeymap.shared.joystickSafeZone) {
-                [CATransaction begin];
-                [CATransaction setDisableActions:YES];
-                self.zonePreview.frame = area;
-                CGRect stick = CGRectOffset(button.frame, -area.origin.x, -area.origin.y);
-                self.zonePreview.path = [NCLRJoystickZoneEditor outline:stick
-                    scale:NCLRKeymap.shared.joystickSafeScale].CGPath;
-                self.zonePreview.hidden = NO;
-                [CATransaction commit];
-            }
-            CGFloat knobSize = MAX(18.0, size * 0.42);
-            knob.frame = CGRectMake((size - knobSize) / 2.0, (size - knobSize) / 2.0 - 4.0, knobSize, knobSize);
-            knob.layer.cornerRadius = knobSize / 2.0;
-            moveCaption.frame = CGRectMake(0.0, size - 18.0, size, 14.0);
+        button.frame = NCLRKeypadBounds(key, self.preview.bounds.size);
+        button.viewportHeight = self.preview.bounds.size.height;
+        button.accessibilityLabel = NCLRKeypadTitle(key);
+        button.accessibilityValue = hidden ? @"游戏中隐藏" : NCLRKeypadCaption(key);
+        [button setNeedsDisplay];
+        if ([key isEqual:@"move"] && [key isEqual:self.selectedKey] && !hidden &&
+            !self.zoneEditor.hidden && map.joystickSafeZone) {
+            [CATransaction begin];
+            [CATransaction setDisableActions:YES];
+            self.zonePreview.frame = self.preview.bounds;
+            self.zonePreview.path = [NCLRJoystickZoneEditor outline:button.frame scale:map.joystickSafeScale].CGPath;
+            self.zonePreview.hidden = NO;
+            [CATransaction commit];
         }
     }
+    [self.keySample setNeedsDisplay];
     [self updateSelection];
+}
+
+- (void)playPreview {
+    NCLRKeyCanvas *canvas = [[NCLRKeyCanvas alloc] init];
+    canvas.contentMode = UIViewContentModeRedraw;
+    canvas.backdrop = self.preview.backdrop ?: 1;
+    canvas.clipsToBounds = YES;
+    NCLRKeymap *map = NCLRKeymap.shared;
+    NSMutableArray *keys = [NSMutableArray array];
+    for (NSString *key in self.previewButtons) {
+        if (![self showsKeyOnCanvas:key] || !map.positions[key] || [map isHidden:key] ||
+            [map.deletedKeys containsObject:key] || [map opacityForKey:key] <= 0) continue;
+        [keys addObject:key];
+    }
+    if (self.layoutScreenControl.selectedSegmentIndex != 0 && [map showsMenuPointer]) {
+        [keys addObjectsFromArray:@[@"pointer.L", @"pointer.R"]];
+    }
+    for (NSString *key in keys) {
+        NCLRKeycapButton *button = [[NCLRKeycapButton alloc] initWithFrame:CGRectZero];
+        button.accessibilityIdentifier = key;
+        button.accessibilityLabel = NCLRKeypadTitle(key);
+        [canvas addSubview:button];
+    }
+    __weak NCLRKeyCanvas *weakCanvas = canvas;
+    canvas.layoutKeys = ^{
+        NCLRKeyCanvas *view = weakCanvas;
+        for (NCLRKeycapButton *button in view.subviews) {
+            NSString *key = button.accessibilityIdentifier;
+            button.viewportHeight = view.bounds.size.height;
+            button.frame = [key hasPrefix:@"pointer."] ? NCLRMenuPairRect(view, @"keypad", [key hasSuffix:@"R"])
+                                                       : NCLRKeypadBounds(key, view.bounds.size);
+            [button setNeedsDisplay];
+        }
+    };
+    [canvas presentFrom:self];
 }
 
 - (void)pickKeyArt {
@@ -11860,8 +12380,7 @@ static const CGFloat NCLRLauncherSidebarWidth = 228.0;
     if (key.length == 0) return;
     [NCLRKeymap.shared setCanvasLabel:sender.text forKey:key];
     [self refreshPreviewButtons];
-    self.keyEditTitle.text = sender.text.length > 0 ? sender.text
-        : ([self.previewButtons[key] titleForState:UIControlStateNormal] ?: key);
+    self.keyEditTitle.text = NCLRKeypadTitle(key);
 }
 
 - (void)selectKey:(NSString *)key {
@@ -11881,7 +12400,7 @@ static const CGFloat NCLRLauncherSidebarWidth = 228.0;
     self.swipeThroughSwitch.on = key.length > 0 &&
         [NCLRKeymap.shared.swipeThroughKeys containsObject:key];
     self.keySizeSlider.enabled = key.length > 0;
-    self.keyVisibleSwitch.enabled = key.length > 0 && !NCLRIsMenuKey(key) && !menuCanvasKey;
+    self.keyVisibleSwitch.enabled = key.length > 0 && !NCLRIsMenuKey(key) && !menuCanvasKey && ![key isEqual:@"keyboard"];
     NSDictionary *position = key.length ? NCLRKeymap.shared.positions[key] : nil;
     CGFloat size = [position[@"size"] doubleValue];
     if (size <= 0.0) size = 0.12;
@@ -11905,9 +12424,10 @@ static const CGFloat NCLRLauncherSidebarWidth = 228.0;
     self.keyLabelField.text = key.length ? (NCLRKeymap.shared.labels[key] ?: @"") : @"";
     self.keyLabelField.enabled = key.length > 0 && !NCLRIsMenuKey(key) && !menuCanvasKey &&
         ![key isEqualToString:@"move"];
-    NSString *caption = key.length ? [self.previewButtons[key] titleForState:UIControlStateNormal] : nil;
-    self.keyEditTitle.text = key.length > 0 ? (caption ?: @"移动摇杆") : @"选择画布上的按键";
-    self.canvasStatus.text = key.length ? self.keyEditTitle.text : @"触控编辑";
+    self.keyEditTitle.text = NCLRKeypadTitle(key);
+    self.keySample.accessibilityIdentifier = key;
+    self.keySample.hidden = !key.length;
+    [self.keySample setNeedsDisplay];
     [self updateCoordinateReadout];
     [self updateCanvasTools];
     [self.preview setNeedsLayout];
@@ -11918,6 +12438,7 @@ static const CGFloat NCLRLauncherSidebarWidth = 228.0;
     return @{@"positions": [keymap.positions copy], @"hidden": [keymap.hiddenKeys copy],
              @"bindings": [keymap.bindings copy], @"deletedKeys": [keymap.deletedKeys copy],
              @"combinations": [keymap.combinations copy] ?: @{}, @"labels": [keymap.labels copy] ?: @{},
+             @"buttonStyle": @(keymap.buttonStyle),
              @"keyOpacities": [keymap.keyOpacities copy] ?: @{},
              @"joystickSafeZone": @(keymap.joystickSafeZone),
              @"joystickSafeScale": @(keymap.joystickSafeScale),
@@ -11948,6 +12469,7 @@ static const CGFloat NCLRLauncherSidebarWidth = 228.0;
 
 - (void)restoreKeyLayoutSnapshot:(NSDictionary *)snapshot {
     NCLRKeymap *keys = NCLRKeymap.shared;
+    keys.buttonStyle = [snapshot[@"buttonStyle"] integerValue];
     keys.joystickSafeZone = [snapshot[@"joystickSafeZone"] boolValue];
     keys.joystickSafeScale = [snapshot[@"joystickSafeScale"] doubleValue];
     keys.positions = [snapshot[@"positions"] mutableCopy];
@@ -12030,8 +12552,8 @@ static const CGFloat NCLRLauncherSidebarWidth = 228.0;
     [NCLRKeymap.shared setOpacity:sender.value forKey:self.selectedKey];
     self.keyOpacityValue.text = [NSString stringWithFormat:@"%.0f%%", sender.value * 100.0];
     sender.accessibilityValue = self.keyOpacityValue.text;
-    UIButton *button = self.previewButtons[self.selectedKey];
-    button.alpha = NCLRKeypadEditorAlpha(sender.value);
+    [self.previewButtons[self.selectedKey] setNeedsDisplay];
+    [self.keySample setNeedsDisplay];
     if (before) {
         [self pushUndo:before];
         [NCLRKeymap.shared save];
@@ -12048,21 +12570,27 @@ static const CGFloat NCLRLauncherSidebarWidth = 228.0;
 }
 
 - (void)updateSelection {
+    ((NCLRKeyCanvas *)self.preview).selectedButton = self.selectedKey.length ? self.previewButtons[self.selectedKey] : nil;
     if (self.selectedKey.length == 0) {
         self.selection.hidden = YES;
         self.resizeHandle.hidden = YES;
         return;
     }
     UIButton *button = self.previewButtons[self.selectedKey];
-    if (button == nil) {
-        self.selection.hidden = YES;
-        self.resizeHandle.hidden = YES;
+    if (!button || button.hidden) {
+        self.selection.hidden = self.resizeHandle.hidden = YES;
         return;
     }
-    CGRect frame = CGRectInset(button.frame, -3.0, -3.0);
+    BOOL move = [self.selectedKey isEqual:@"move"];
+    BOOL square = move ? [NCLRKeymap.shared.touchMode isEqual:@"dpad"] :
+        NCLRKeymap.shared.buttonStyle == 1 || NCLRKeypadArt(self.selectedKey) != nil;
+    CGRect frame = CGRectInset(NCLRKeyFace(button.frame, square), -3, -3);
     self.selection.frame = frame;
+    self.selection.layer.cornerRadius = square ? MIN(7, frame.size.height * 0.18) : frame.size.height * 0.5;
     self.selection.hidden = NO;
-    self.resizeHandle.center = CGPointMake(CGRectGetMaxX(frame), CGRectGetMaxY(frame));
+    CGFloat offset = square ? 1 : 0.7071;
+    self.resizeHandle.center = CGPointMake(CGRectGetMidX(frame) + offset * frame.size.width * 0.5,
+                                           CGRectGetMidY(frame) + offset * frame.size.height * 0.5);
     self.resizeHandle.hidden = NO;
 }
 
@@ -12071,41 +12599,22 @@ static const CGFloat NCLRLauncherSidebarWidth = 228.0;
     [self selectKey:button.accessibilityIdentifier];
 }
 
-/// One of the menu pointer's two buttons on the canvas: grey, outlined, and
-/// dragged like any other key.
 - (UIButton *)menuPairCanvasButton:(NSString *)title {
-    UIButton *button = [UIButton buttonWithType:UIButtonTypeCustom];
-    [button setTitle:title forState:UIControlStateNormal];
-    [button setTitleColor:UIColor.whiteColor forState:UIControlStateNormal];
-    button.titleLabel.font = [UIFont monospacedSystemFontOfSize:13.0 weight:UIFontWeightBold];
-    button.backgroundColor = NCLRColor(0.55, 0.55, 0.55, 1.0);
-    button.layer.cornerRadius = 6.0;
-    button.layer.borderWidth = 1.0;
-    button.layer.borderColor = UIColor.whiteColor.CGColor;
+    NCLRKeycapButton *button = [[NCLRKeycapButton alloc] initWithFrame:CGRectZero];
+    button.accessibilityIdentifier = [@"pointer." stringByAppendingString:title];
     button.accessibilityLabel = [@"菜单" stringByAppendingString:title];
-    [button addGestureRecognizer:[[UIPanGestureRecognizer alloc] initWithTarget:self
-                                                                         action:@selector(dragMenuPair:)]];
+    [button addGestureRecognizer:[[UIPanGestureRecognizer alloc] initWithTarget:self action:@selector(dragMenuPair:)]];
     return button;
 }
 
 - (void)layoutMenuPairButtons {
-    CGRect area = [self previewContentRect];
-    if (CGRectIsEmpty(area) || self.menuLeftCanvasButton == nil) return;
-    NSString *controller = NCLRActiveTouchController();
-    CGPoint centres[2] = {
-        [NCLRKeymap.shared menuButtonCentre:0 controller:controller],
-        [NCLRKeymap.shared menuButtonCentre:1 controller:controller],
-    };
-    NSArray<UIButton *> *buttons = @[self.menuLeftCanvasButton, self.menuRightCanvasButton];
-    CGFloat scale = [NCLRKeymap.shared menuButtonScaleForController:controller];
-    CGFloat side = MAX(30.0, MIN(46.0, CGRectGetHeight(area) * 0.13)) * scale;
+    NSArray *buttons = @[self.menuLeftCanvasButton, self.menuRightCanvasButton];
     for (NSInteger index = 0; index < 2; index++) {
-        UIButton *button = buttons[index];
-        CGFloat cx = area.origin.x + centres[index].x * area.size.width;
-        CGFloat cy = area.origin.y + centres[index].y * area.size.height;
-        cx = MAX(CGRectGetMinX(area) + side / 2.0, MIN(CGRectGetMaxX(area) - side / 2.0, cx));
-        cy = MAX(CGRectGetMinY(area) + side / 2.0, MIN(CGRectGetMaxY(area) - side / 2.0, cy));
-        button.frame = CGRectMake(cx - side / 2.0, cy - side / 2.0, side, side);
+        NCLRKeycapButton *button = buttons[index];
+        button.hidden = self.layoutScreenControl.selectedSegmentIndex == 0;
+        button.viewportHeight = self.preview.bounds.size.height;
+        button.frame = NCLRMenuPairRect(self.preview, @"keypad", index);
+        [button setNeedsDisplay];
     }
 }
 
@@ -12119,17 +12628,15 @@ static const CGFloat NCLRLauncherSidebarWidth = 228.0;
     CGFloat y = MAX(0.05, MIN(0.95, (point.y - area.origin.y) / area.size.height));
     NSInteger index = button == self.menuLeftCanvasButton ? 0 : 1;
     // The button follows the finger at once; the file is written when it lands.
-    CGFloat side = button.bounds.size.width;
     button.center = CGPointMake(point.x, point.y);
     if (sender.state == UIGestureRecognizerStateEnded ||
         sender.state == UIGestureRecognizerStateCancelled) {
         [NCLRKeymap.shared setMenuButtonCentre:CGPointMake(x, y)
                                           index:index
-                                     controller:NCLRActiveTouchController()];
+                                     controller:@"keypad"];
         [self layoutMenuPairButtons];
         [[[UIImpactFeedbackGenerator alloc] initWithStyle:UIImpactFeedbackStyleLight] impactOccurred];
     }
-    (void)side;
 }
 
 - (void)dragKey:(UIPanGestureRecognizer *)sender {
@@ -12142,12 +12649,7 @@ static const CGFloat NCLRLauncherSidebarWidth = 228.0;
     if (CGRectIsEmpty(area)) return;
     if (sender.state == UIGestureRecognizerStateBegan) {
         [self selectKey:key];
-        NSDictionary *savedPosition = NCLRKeymap.shared.positions[key];
-        CGFloat x = [savedPosition[@"x"] doubleValue];
-        CGFloat y = [savedPosition[@"y"] doubleValue];
-        self.dragStartCenter = savedPosition
-            ? CGPointMake(area.origin.x + x * area.size.width, area.origin.y + y * area.size.height)
-            : button.center;
+        self.dragStartCenter = button.center;
         self.gestureStartPositions = [self keyLayoutSnapshot];
         [[[UIImpactFeedbackGenerator alloc] initWithStyle:UIImpactFeedbackStyleLight] impactOccurred];
     }
@@ -12163,15 +12665,15 @@ static const CGFloat NCLRLauncherSidebarWidth = 228.0;
     if (y < 0.043) y = 0.025;
     if (y > 0.957) y = 0.975;
     for (NSString *other in NCLRKeymap.shared.positions) {
-        if (![self showsKeyOnCanvas:other] || [other isEqualToString:key] || [NCLRKeymap.shared.deletedKeys containsObject:other]) continue;
-        NSDictionary *p = NCLRKeymap.shared.positions[other];
-        CGFloat ox = [p[@"x"] doubleValue], oy = [p[@"y"] doubleValue];
+        UIButton *target = self.previewButtons[other];
+        if (!target || target.hidden || [other isEqual:key] || [NCLRKeymap.shared isHidden:other]) continue;
+        CGFloat ox = target.center.x / area.size.width, oy = target.center.y / area.size.height;
         if (fabs(x - ox) < 0.018) x = ox;
         if (fabs(y - oy) < 0.018) y = oy;
     }
     NSDictionary *old = NCLRKeymap.shared.positions[key];
     NCLRKeymap.shared.positions[key] = @{
-        @"x" : @(x),
+        @"x" : @(NCLRKeypadMirrored(key) ? 1 - x : x),
         @"y" : @(y),
         @"size" : old[@"size"] ?: @0.12,
         @"width" : @(NCLRKeyWidthForPosition(old, key)),
@@ -12200,24 +12702,24 @@ static const CGFloat NCLRLauncherSidebarWidth = 228.0;
     if (button == nil) {
         return;
     }
-    CGPoint point = [sender locationInView:self.preview];
-    CGFloat distance = NCLRIsMenuKey(self.selectedKey) ? fabs(point.y - button.center.y)
-        : hypot(point.x - button.center.x, point.y - button.center.y);
-    CGFloat size = MAX(NCLRIsMenuKey(self.selectedKey) ? 1.0 : 28.0, distance * 2.0);
-    CGRect area = [self previewContentRect];
-    CGFloat normalized = size / MAX(1.0, area.size.height * (NCLRIsMenuKey(self.selectedKey) ? 1.0 : NCLRKeymap.shared.buttonSize));
-    normalized = MAX(0.045, MIN(0.45, normalized));
-    NSDictionary *old = NCLRKeymap.shared.positions[self.selectedKey];
+    NSDictionary *old = self.gestureStartPositions[@"positions"][self.selectedKey];
+    if (!old) return;
+    CGFloat oldHeight = [old[@"size"] doubleValue];
     CGFloat oldWidth = NCLRKeyWidthForPosition(old, self.selectedKey);
-    CGFloat oldSize = [old[@"size"] doubleValue];
-    CGFloat width = normalized * (oldSize > 0.0 ? oldWidth / oldSize : 1.0);
-    width = MAX(0.045, MIN(1.0, width));
+    BOOL menu = NCLRIsMenuKey(self.selectedKey) || [NCLRKeymap.shared isMenuCanvasKey:self.selectedKey];
+    CGFloat unit = self.preview.bounds.size.height * (menu ? 1 : NCLRKeymap.shared.buttonSize);
+    CGPoint translation = [sender translationInView:self.preview];
+    CGFloat delta = (translation.x + translation.y) / MAX(1, unit);
+    CGFloat ratio = 1 + delta / MIN(oldWidth, oldHeight);
+    ratio = MAX(0.045 / MIN(oldWidth, oldHeight), MIN(MIN(1 / oldWidth, 0.45 / oldHeight), ratio));
+    CGFloat width = oldWidth * ratio, height = oldHeight * ratio;
     NCLRKeymap.shared.positions[self.selectedKey] = @{
-        @"x" : old[@"x"] ?: @0.5,
-        @"y" : old[@"y"] ?: @0.5,
-        @"size" : @(normalized),
-        @"width" : @(width),
+        @"x" : old[@"x"], @"y" : old[@"y"], @"size" : @(height), @"width" : @(width),
     };
+    self.keyWidthSlider.value = width;
+    self.keySizeSlider.value = height;
+    self.keyWidthValue.text = [NSString stringWithFormat:@"%.2f", width];
+    self.keySizeValue.text = [NSString stringWithFormat:@"%.2f", height];
     if (sender.state == UIGestureRecognizerStateEnded ||
         sender.state == UIGestureRecognizerStateCancelled) {
         [self pushUndo:self.gestureStartPositions];
@@ -12254,11 +12756,6 @@ static const CGFloat NCLRLauncherSidebarWidth = 228.0;
     [[[UIImpactFeedbackGenerator alloc] initWithStyle:UIImpactFeedbackStyleLight] impactOccurred];
 }
 
-- (void)toggleGrid {
-    self.grid.hidden = !self.grid.hidden;
-    [self updateCanvasTools];
-}
-
 - (void)resetLayoutTapped {
     UIAlertController *alert = [UIAlertController alertControllerWithTitle:@"重置布局"
                                                                    message:@"当前预设的位置和显隐会被恢复为默认值。"
@@ -12276,12 +12773,6 @@ static const CGFloat NCLRLauncherSidebarWidth = 228.0;
     [self presentViewController:alert animated:YES completion:nil];
 }
 
-- (NSArray<NSString *> *)controlKeys {
-    return @[@"move", @"jump", @"sneak", @"sprint", @"attack",
-             @"use", @"inventory", @"chat", @"pause", @"settings",
-             @"debug", @"perspective", @"offhand", @"shield", @"keyboard"];
-}
-
 - (void)deadzoneChanged:(UISlider *)slider {
     NCLRKeymap.shared.joystickDeadzone = slider.value;
     self.deadzoneValue.text = [NSString stringWithFormat:@"%.0f%%", slider.value * 100.0];
@@ -12293,6 +12784,8 @@ static const CGFloat NCLRLauncherSidebarWidth = 228.0;
 
 - (void)leftHandedChanged:(UISwitch *)sender {
     NCLRKeymap.shared.leftHanded = sender.on;
+    [self updateCoordinateReadout];
+    [self.preview setNeedsLayout];
 }
 
 - (void)joystickSprintChanged:(UISwitch *)sender {
@@ -12306,14 +12799,21 @@ static const CGFloat NCLRLauncherSidebarWidth = 228.0;
 
 - (void)iconLabelsChanged:(UISwitch *)sender {
     NCLRKeymap.shared.iconLabels = sender.on;
+    [self.preview setNeedsLayout];
 }
 
-- (void)styleChanged:(UISegmentedControl *)control {
-    NCLRKeymap.shared.buttonStyle = control.selectedSegmentIndex;
+- (void)styleChanged:(UIButton *)control {
+    if (NCLRKeymap.shared.buttonStyle == control.tag) return;
+    NSDictionary *before = [self keyLayoutSnapshot];
+    NCLRKeymap.shared.buttonStyle = control.tag;
+    [self pushUndo:before];
+    [NCLRKeymap.shared save];
+    [self syncShapeButtons];
+    [self.preview setNeedsLayout];
 }
 
 - (void)menuPairSizeChanged:(UISlider *)sender {
-    [NCLRKeymap.shared setMenuButtonScale:sender.value controller:NCLRActiveTouchController()];
+    [NCLRKeymap.shared setMenuButtonScale:sender.value controller:@"keypad"];
     self.menuPairSizeValue.text = [NSString stringWithFormat:@"%.2fx", sender.value];
     sender.accessibilityValue = self.menuPairSizeValue.text;
     [self layoutMenuPairButtons];
@@ -12324,21 +12824,8 @@ static const CGFloat NCLRLauncherSidebarWidth = 228.0;
     NSInteger index = MAX(0, MIN((NSInteger)presets.count - 1, control.selectedSegmentIndex));
     [NCLRKeymap.shared applyPreset:presets[index]];
     [NCLRKeymap.shared save];
-    for (NSString *key in self.visibilitySwitches) {
-        self.visibilitySwitches[key].on = ![NCLRKeymap.shared isHidden:key];
-    }
-    [self.preview setNeedsLayout];
-    [self.view layoutIfNeeded];
-}
-
-- (void)visibilityChanged:(UISwitch *)sender {
-    NSArray<NSString *> *keys = [self controlKeys];
-    if (sender.tag < 0 || sender.tag >= (NSInteger)keys.count) return;
-    NSString *key = keys[sender.tag];
-    [NCLRKeymap.shared setHidden:!sender.on forKey:key];
-    [NCLRKeymap.shared save];
-    UIButton *preview = self.previewButtons[key];
-    preview.alpha = sender.on ? 1.0 : 0.22;
+    [self refreshPreviewButtons];
+    [self selectKey:NCLRKeymap.shared.positions[self.selectedKey ?: @""] ? self.selectedKey : @"jump"];
 }
 
 - (void)exportKeymap {
@@ -12402,8 +12889,28 @@ static const CGFloat NCLRLauncherSidebarWidth = 228.0;
     BOOL ok = valid && [data writeToFile:NCLRKeymap.shared.path options:NSDataWritingAtomic error:&error];
     if (ok) {
         [NCLRKeymap.shared load];
+        NCLRKeymap *map = NCLRKeymap.shared;
+        [self.undoStack removeAllObjects];
+        [self.redoStack removeAllObjects];
+        self.leftHandedSwitch.on = map.leftHanded;
+        self.dynamicSwitch.on = map.dynamicJoystick;
+        self.joystickSprintSwitch.on = map.joystickSprint;
+        self.sprintButtonSwitch.on = map.sprintButton;
+        self.iconLabelsSwitch.on = map.iconLabels;
+        self.modeControl.selectedSegmentIndex = [map.touchMode isEqual:@"dpad"] ? (map.splitControls ? 3 : 2)
+                                              : ([map.touchMode isEqual:@"tap"] ? 1 : 0);
+        self.sensitivitySlider.value = map.sensitivity;
+        self.deadzoneSlider.value = map.joystickDeadzone;
+        self.sizeSlider.value = map.buttonSize;
+        self.menuPairSizeSlider.value = [map menuButtonScaleForController:@"keypad"];
+        self.menuPairSizeValue.text = [NSString stringWithFormat:@"%.2fx", self.menuPairSizeSlider.value];
+        [self sizeChanged:self.sizeSlider];
+        [self sensitivityChanged:self.sensitivitySlider];
+        [self deadzoneChanged:self.deadzoneSlider];
+        [self refreshPreviewButtons];
+        [self layoutScreenChanged];
     }
-    NSString *message = ok ? @"已导入，退出触控编辑再进入即可看到新布局。"
+    NSString *message = ok ? @"已更新当前布局。"
                            : (error.localizedDescription ?: @"请选择 keypad 布局 JSON。");
     UIAlertController *alert = [UIAlertController alertControllerWithTitle:ok ? @"导入成功" : @"导入失败"
                                                                    message:message
@@ -12413,6 +12920,8 @@ static const CGFloat NCLRLauncherSidebarWidth = 228.0;
 }
 
 - (void)modeChanged:(UISegmentedControl *)control {
+    NCLRKeymap.shared.touchMode = @[@"crosshair", @"tap", @"dpad", @"dpad"][control.selectedSegmentIndex];
+    NCLRKeymap.shared.splitControls = control.selectedSegmentIndex == 3;
     self.zoneEditor.hidden = ![self.selectedKey isEqual:@"move"] || control.selectedSegmentIndex >= 2;
     [self.preview setNeedsLayout];
 }
@@ -12431,6 +12940,7 @@ static const CGFloat NCLRLauncherSidebarWidth = 228.0;
     }
     [keys save];
     [self refreshPreviewButtons];
+    self.layoutScreenControl.selectedSegmentIndex = 0;
     [self selectKey:@"keyboard"];
     [self.preview setNeedsLayout];
     [self.view layoutIfNeeded];
@@ -12525,21 +13035,18 @@ static const CGFloat NCLRLauncherSidebarWidth = 228.0;
 }
 
 - (CGRect)previewContentRect {
-    if (!self.canvasFullscreen) return self.preview.bounds;
-    return UIEdgeInsetsInsetRect(self.preview.bounds, UIEdgeInsetsMake(10.0, 10.0, 10.0, 10.0));
+    return self.preview.bounds;
 }
 
 - (void)toggleCanvas {
     self.canvasFullscreen = !self.canvasFullscreen;
-    for (UIView *view in self.stack.arrangedSubviews) {
-        view.hidden = self.canvasFullscreen && view != self.editorWorkspace && view != self.editorHeader;
-    }
+    self.touchSettings.hidden = YES;
     if (self.canvasFullscreen) {
         self.inspectorWidth.active = NO;
         self.stackedInspectorHeight.active = NO;
     }
     self.editorInspector.hidden = self.canvasFullscreen;
-    self.layoutScreenControl.hidden = self.canvasFullscreen;
+    self.sceneBar.hidden = self.canvasFullscreen;
     self.previewTop.constant = self.canvasFullscreen ? 8 : 48;
     [self.view setNeedsLayout];
     NSString *symbol = self.canvasFullscreen ? @"arrow.down.right.and.arrow.up.left" : @"arrow.up.left.and.arrow.down.right";
@@ -12569,13 +13076,12 @@ static const CGFloat NCLRLauncherSidebarWidth = 228.0;
     NCLRKeymap.shared.sensitivity = self.sensitivitySlider.value;
     NCLRKeymap.shared.joystickDeadzone = self.deadzoneSlider.value;
     NCLRKeymap.shared.sprintButton = self.sprintButtonSwitch.on;
-    NCLRKeymap.shared.buttonStyle = self.styleControl.selectedSegmentIndex;
     NCLRKeymap.shared.iconLabels = self.iconLabelsSwitch.on;
-    [NCLRKeymap.shared save];
-    UIAlertController *alert = [UIAlertController alertControllerWithTitle:@"已保存"
-                                                                   message:[NSString stringWithFormat:
-                                                                    @"触控界面已写入：\n%@", NCLRKeymap.shared.path]
-                                                            preferredStyle:UIAlertControllerStyleAlert];
+    NSError *error = nil;
+    BOOL saved = [NCLRKeymap.shared saveWithError:&error];
+    UIAlertController *alert = [UIAlertController alertControllerWithTitle:saved ? @"已保存" : @"无法保存按键布局"
+                                        message:saved ? nil : (error.localizedDescription ?: @"请检查存储空间后重试。")
+                                 preferredStyle:UIAlertControllerStyleAlert];
     [alert addAction:[UIAlertAction actionWithTitle:@"好" style:UIAlertActionStyleDefault handler:nil]];
     [self presentViewController:alert animated:YES completion:nil];
 }
@@ -12585,64 +13091,17 @@ static const CGFloat NCLRLauncherSidebarWidth = 228.0;
 }
 @end
 
-@interface NCLRKeypadPreview : UIView
+@interface NCLRKeypadPreview : NCLRLayoutCanvas
 @end
 
 @implementation NCLRKeypadPreview
 - (void)drawRect:(CGRect)rect {
-    NCLRKeymap *layout = NCLRKeymap.shared;
-    CGSize viewport = self.bounds.size;
-    if (viewport.width <= 0 || viewport.height <= 0) return;
-    BOOL dpad = [layout.touchMode isEqualToString:@"dpad"];
-    BOOL crosshair = [layout.touchMode isEqualToString:@"crosshair"] || layout.splitControls;
-    NSSet *movement = [NSSet setWithArray:@[@"forward", @"back", @"left", @"right"]];
-    NSArray<NSString *> *keys = [layout.bindings.allKeys sortedArrayUsingSelector:@selector(compare:)];
-    for (NSString *key in keys) {
-        if ([movement containsObject:key] || NCLRIsMenuKey(key) ||
-            [layout isHidden:key] || [layout.deletedKeys containsObject:key]) continue;
-        if (!crosshair && ([key isEqualToString:@"attack"] || [key isEqualToString:@"use"])) continue;
-        if ([key isEqualToString:@"sprint"] &&
-            (dpad || !layout.sprintButton || layout.joystickSprint)) continue;
-
-        NSDictionary *position = layout.positions[key];
-        if (!position) continue;
-        CGFloat unit = viewport.height * layout.buttonSize;
-        CGFloat width = MIN(viewport.width, NCLRKeyWidthForPosition(position, key) * unit);
-        CGFloat height = MIN(viewport.height, [position[@"size"] doubleValue] * unit);
-        CGFloat x = [position[@"x"] doubleValue];
-        if (layout.leftHanded) x = 1.0 - x;
-        CGFloat left = MAX(0, MIN(viewport.width - width, x * viewport.width - width / 2));
-        CGFloat top = MAX(0, MIN(viewport.height - height,
-            [position[@"y"] doubleValue] * viewport.height - height / 2));
-        CGRect button = CGRectMake(left, top, width, height);
-        BOOL move = [key isEqualToString:@"move"];
-        CGFloat radius = move && !dpad ? MIN(width, height) / 2 : MIN(6.0, height / 4);
-        CGFloat opacity = [layout opacityForKey:key];
-        [[NCLRAccent() colorWithAlphaComponent:opacity] setFill];
-        [[UIBezierPath bezierPathWithRoundedRect:button cornerRadius:radius] fill];
-        if (move) {
-            UIImage *icon = [UIImage systemImageNamed:dpad ? @"dpad" : @"circle.circle"];
-            UIColor *symbolColor = [UIColor.whiteColor colorWithAlphaComponent:opacity];
-            UIImage *symbol = [icon imageWithTintColor:symbolColor
-                                        renderingMode:UIImageRenderingModeAlwaysOriginal];
-            CGFloat size = MIN(width, height) * 0.55;
-            [symbol drawInRect:CGRectMake(CGRectGetMidX(button) - size / 2,
-                CGRectGetMidY(button) - size / 2, size, size)];
-        } else if (width >= 8 && height >= 8) {
-            NSString *binding = layout.bindings[key];
-            NSString *title = [@{@"MouseLeft": @"左键", @"MouseRight": @"右键",
-                @"MouseMiddle": @"中键", @"Space": @"空格"} objectForKey:binding] ?: binding;
-            NSMutableParagraphStyle *paragraph = [[NSMutableParagraphStyle alloc] init];
-            paragraph.alignment = NSTextAlignmentCenter;
-            paragraph.lineBreakMode = NSLineBreakByTruncatingTail;
-            UIFont *font = [UIFont systemFontOfSize:MIN(12.0, height * 0.62) weight:UIFontWeightSemibold];
-            [title drawInRect:CGRectMake(left + 1, CGRectGetMidY(button) - font.lineHeight / 2,
-                width - 2, font.lineHeight) withAttributes:@{
-                    NSFontAttributeName: font,
-                    NSForegroundColorAttributeName: [UIColor.whiteColor colorWithAlphaComponent:opacity],
-                    NSParagraphStyleAttributeName: paragraph
-                }];
-        }
+    [super drawRect:rect];
+    NCLRKeymap *map = NCLRKeymap.shared;
+    for (NSString *key in map.bindings) {
+        if (NCLRKeypadDirection(key) || NCLRIsMenuKey(key) || [map isMenuCanvasKey:key] ||
+            [map isHidden:key] || [map.deletedKeys containsObject:key]) continue;
+        NCLRDrawKeycap(key, NCLRKeypadBounds(key, self.bounds.size), self.bounds.size.height, NO, NO);
     }
 }
 @end
@@ -12997,6 +13456,7 @@ static const CGFloat NCLRLauncherSidebarWidth = 228.0;
     preview.clipsToBounds = YES;
     self.layoutPreview = preview;
     [self.pageContent updateValues:@{@"preview": preview, @"touchpad": @(self.touchpad != nil),
+                                     @"previewAspect": @(self.touchpad ? 16.0 / 9.0 : NCLRGameViewportAspect(self.view)),
                                      @"touchpadJoystick": @([self.touchpad.movement isEqualToString:@"joystick"])}];
 }
 
@@ -13725,7 +14185,6 @@ static CIContext *NCLRTransitionCIContext(void) {
 @implementation NCLRRootController
 - (void)viewDidLoad {
     [super viewDidLoad];
-    [NCLRCommunitySession selectPlayer:NCLRAuth.shared.selectedAccount[@"key"]];
     self.view.backgroundColor = NCLRCanvas();
     [NSNotificationCenter.defaultCenter addObserver:self
                                            selector:@selector(resourcesDidChange:)
@@ -14180,10 +14639,6 @@ static CIContext *NCLRTransitionCIContext(void) {
 
 - (void)refreshAccount {
     NSDictionary *account = NCLRAuth.shared.selectedAccount;
-    NSString *roomOwner = account[@"key"] ?: @"";
-    if (NCLRRoomAccountOwner != nil && ![NCLRRoomAccountOwner isEqual:roomOwner]) NCLRRoomSessionReset();
-    NCLRRoomAccountOwner = roomOwner;
-    [NCLRCommunitySession selectPlayer:account[@"key"]];
     NSString *name = account[@"name"] ?: @"未登录";
     NSString *detail = account ? NCLRAccountKind(account) : @"添加账号";
     NSUInteger revision = ++self.accountAvatarRevision;

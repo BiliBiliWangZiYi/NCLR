@@ -1,0 +1,19 @@
+{
+  "category": "misc",
+  "ingredients": [
+    "powah:crystal_niotic",
+    "powah:crystal_niotic",
+    "powah:crystal_niotic",
+    "powah:crystal_niotic",
+    "powah:crystal_niotic",
+    "powah:crystal_niotic",
+    "powah:crystal_niotic",
+    "powah:crystal_niotic",
+    "powah:crystal_niotic"
+  ],
+  "result": {
+    "count": 1,
+    "id": "powah:niotic_crystal_block"
+  },
+  "type": "minecraft:crafting_shapeless"
+}

@@ -1,0 +1,28 @@
+{
+  "variants": {
+    "moisture=0": {
+      "model": "realistic_survival:block/mulch"
+    },
+    "moisture=1": {
+      "model": "realistic_survival:block/mulch"
+    },
+    "moisture=2": {
+      "model": "realistic_survival:block/mulch"
+    },
+    "moisture=3": {
+      "model": "realistic_survival:block/mulch"
+    },
+    "moisture=4": {
+      "model": "realistic_survival:block/mulch"
+    },
+    "moisture=5": {
+      "model": "realistic_survival:block/mulch"
+    },
+    "moisture=6": {
+      "model": "realistic_survival:block/mulch"
+    },
+    "moisture=7": {
+      "model": "realistic_survival:block/mulch_moist"
+    }
+  }
+}

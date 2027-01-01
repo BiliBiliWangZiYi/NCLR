@@ -1,0 +1,35 @@
+{
+  "criteria": {
+    "scepter": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": {
+        "items": [
+          {
+            "items": "papillon_end:builders_scepter"
+          }
+        ]
+      }
+    }
+  },
+  "display": {
+    "icon": {
+      "id": "papillon_end:builders_scepter"
+    },
+    "title": {
+      "translate": "advancements.papillon_end.colossus.title"
+    },
+    "description": {
+      "translate": "advancements.papillon_end.colossus.description"
+    },
+    "frame": "challenge"
+  },
+  "requirements": [
+    [
+      "scepter"
+    ]
+  ],
+  "parent": "papillon_end:main/great_city",
+  "rewards": {
+    "experience": 150
+  }
+}

@@ -1,0 +1,15 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "NN",
+    "NN",
+    "NN"
+  ],
+  "key": {
+    "N": "minecraft:netherite_ingot"
+  },
+  "result": {
+    "id": "supplementaries:netherite_door",
+    "count": 3
+  }
+}

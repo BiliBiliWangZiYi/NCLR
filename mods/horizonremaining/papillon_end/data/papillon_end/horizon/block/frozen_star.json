@@ -1,0 +1,6 @@
+{
+  "template": "minecraft:sea_lantern",
+  "properties": {
+    "sounds": "minecraft:amethyst_block"
+  }
+}

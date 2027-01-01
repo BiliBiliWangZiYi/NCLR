@@ -1,0 +1,12 @@
+id = "tweakermore"
+name = "TweakerMore"
+version = "3.34.0-h3"
+authors = ["Fallen_Breath (original)", "ItsTheLemon (Horizon port)"]
+license = "LGPL-3.0"
+api = "0.2"
+side = "client"
+namespaces = ["tweakermore_malilib"]
+capabilities = ["registries"]
+description = "A big box of tweaks: container helpers, info overlays, render switches and small fixes, each with its own hotkey. Unofficial Horizon port of TweakerMore by Fallen_Breath, https://github.com/Fallen-Breath/tweakermore."
+credits = "Original mod: TweakerMore by Fallen_Breath, https://modrinth.com/mod/tweakermore"
+homepage = "https://github.com/ItsTheLemon/horizon-tweakermore"

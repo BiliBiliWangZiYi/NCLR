@@ -1,0 +1,13 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    "civilization:basalt_chunk",
+    "civilization:basalt_chunk",
+    "civilization:basalt_chunk"
+  ],
+  "result": {
+    "id": "civilization:griddle",
+    "count": 1
+  }
+}

@@ -1,0 +1,1 @@
+{"type":"minecraft:crafting_shaped","category":"misc","pattern":["P  ","PWP","S S"],"key":{"W":"minecraft:magenta_wool","P":"#minecraft:planks","S":"minecraft:stick"},"result":{"id":"modern_house:magenta_chair","count":2},"group":"modern_house:chair"}

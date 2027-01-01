@@ -1,0 +1,13 @@
+id = "fpvhorizon"
+name = "FPV Horizon"
+version = "1.2.0"
+description = "Fly real FPV drones as in a sim. H (L1+R1) puts your drone down and takes you to its camera; R (Triangle) arms; V views; [ ] changes drone; Backspace resets; J opens the setup screen."
+authors = ["Eren"]
+license = "GPL-3.0-only"
+api = "0.2"
+side = "client"
+capabilities = ["registries"]
+
+# Mixins change game code, so this mod is pinned to the exact game build it is made for.
+# Move both pins together to the instance's build (horizon-launcher versions --installed;
+# mixins = horizon_mod_package::mixins_tool::REV at that build).

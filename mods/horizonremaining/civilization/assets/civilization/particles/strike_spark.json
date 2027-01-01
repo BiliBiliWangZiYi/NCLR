@@ -1,0 +1,11 @@
+{
+  "textures": ["minecraft:lava"],
+  "horizon:behaviour": {
+    "velocity_jitter": [0.004, 0.004, 0.004],
+    "gravity": 0.4,
+    "friction": 1.0,
+    "lifetime": 10,
+    "size": [0.093, 0.045],
+    "alpha": [1.0, 0.85]
+  }
+}

@@ -1,0 +1,19 @@
+{
+  "variants": {
+    "facing=north": {
+      "model": "mcwfurnitures:block/stripped_crimson_drawer_counter"
+    },
+    "facing=east": {
+      "model": "mcwfurnitures:block/stripped_crimson_drawer_counter",
+      "y": 90
+    },
+    "facing=south": {
+      "model": "mcwfurnitures:block/stripped_crimson_drawer_counter",
+      "y": 180
+    },
+    "facing=west": {
+      "model": "mcwfurnitures:block/stripped_crimson_drawer_counter",
+      "y": 270
+    }
+  }
+}

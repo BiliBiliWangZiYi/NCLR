@@ -1,0 +1,9 @@
+{
+  "parent": "minecraft:block/template_bed_head",
+  "textures": {
+    "particle": "dyenamics:block/lavender_wool",
+    "east": "dyenamics:block/lavender_wool",
+    "west": "dyenamics:block/lavender_wool",
+    "up": "dyenamics:block/lavender_wool"
+  }
+}

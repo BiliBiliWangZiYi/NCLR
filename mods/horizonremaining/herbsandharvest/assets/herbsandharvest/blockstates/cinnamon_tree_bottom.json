@@ -1,0 +1,9 @@
+{
+  "multipart": [
+    {
+      "apply": {
+        "model": "herbsandharvest:block/tree/cinnamon_bottom_3"
+      }
+    }
+  ]
+}

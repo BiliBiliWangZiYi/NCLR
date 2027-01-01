@@ -1,0 +1,10 @@
+{
+  "type": "neoforge:add_spawns",
+  "biomes": "#mocreatures_horizon:wild_horse_plains",
+  "spawners": {
+    "type": "mocreatures_horizon:pale_brown_horse",
+    "weight": 4,
+    "minCount": 1,
+    "maxCount": 4
+  }
+}

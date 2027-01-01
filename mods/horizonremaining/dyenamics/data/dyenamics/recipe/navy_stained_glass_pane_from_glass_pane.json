@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "group": "stained_glass_pane",
+  "pattern": [
+    "###",
+    "#D#",
+    "###"
+  ],
+  "key": {
+    "#": "minecraft:glass_pane",
+    "D": "dyenamics:navy_dye"
+  },
+  "result": {
+    "id": "dyenamics:navy_stained_glass_pane",
+    "count": 8
+  }
+}

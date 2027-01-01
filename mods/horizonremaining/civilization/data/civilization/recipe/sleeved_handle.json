@@ -1,0 +1,12 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "equipment",
+  "ingredients": [
+    "civilization:hardened_handle",
+    "#civilization:sleeves"
+  ],
+  "result": {
+    "id": "civilization:sleeved_handle",
+    "count": 1
+  }
+}

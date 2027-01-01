@@ -1,0 +1,13 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "equipment",
+  "ingredients": [
+    "#civilization:bone_or_antler",
+    "civilization:plant_fiber",
+    "#civilization:cutting_tools"
+  ],
+  "result": {
+    "id": "civilization:fish_gorge",
+    "count": 1
+  }
+}

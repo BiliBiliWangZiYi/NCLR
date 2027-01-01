@@ -1,0 +1,20 @@
+{
+  "template": "minecraft:ravager",
+  "width": 2.0,
+  "height": 2.0,
+  "attributes": {
+    "minecraft:max_health": 300.0,
+    "minecraft:attack_damage": 16.0,
+    "minecraft:armor": 6.0,
+    "minecraft:follow_range": 64.0,
+    "minecraft:knockback_resistance": 1.0
+  },
+  "allowed_in_peaceful": false,
+  "sounds": {
+    "ambient": "papillon_end:boss.worm.ambient",
+    "hurt": "papillon_end:boss.worm.hurt",
+    "death": "papillon_end:boss.worm.death",
+    "step": "none",
+    "volume": 3.0
+  }
+}

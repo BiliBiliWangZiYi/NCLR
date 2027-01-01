@@ -1,0 +1,8 @@
+license = "GPL-3.0-only AND CC-BY-4.0"
+id = "mocreatures_horizon"
+name = "Mo Creatures — Horizon"
+version = "0.11.1"
+description = "Adds woodland birds, deer, bears, turkeys, boars, ostriches, elephants, mammoths, ducks, mice, rats, and wildlife food based on Mo Creatures Extended."
+api = "0.2"
+side = "both"
+capabilities = ["registries"]

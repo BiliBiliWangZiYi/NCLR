@@ -1,0 +1,19 @@
+{
+  "category": "misc",
+  "key": {
+    "A": "#c:gems/amethyst",
+    "G": "#c:glass_blocks",
+    "M": "#c:ores/netherite_scrap",
+    "R": "#c:rods/blaze"
+  },
+  "pattern": [
+    " GM",
+    " RG",
+    "A  "
+  ],
+  "result": {
+    "count": 1,
+    "id": "theurgy:divination_rod_t4"
+  },
+  "type": "minecraft:crafting_shaped"
+}

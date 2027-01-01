@@ -1,0 +1,10 @@
+{
+  "type": "neoforge:add_spawns",
+  "biomes": "#mocreatures_horizon:silver_skeleton_habitats",
+  "spawners": {
+    "type": "mocreatures_horizon:silver_skeleton",
+    "weight": 6,
+    "minCount": 1,
+    "maxCount": 4
+  }
+}

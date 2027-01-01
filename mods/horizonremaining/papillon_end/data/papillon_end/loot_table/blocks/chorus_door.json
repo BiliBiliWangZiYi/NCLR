@@ -1,0 +1,25 @@
+{
+  "type": "minecraft:block",
+  "pools": [
+    {
+      "condition": {
+        "type": "minecraft:survives_explosion"
+      },
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "condition": {
+            "type": "minecraft:match_block",
+            "blocks": "papillon_end:chorus_door",
+            "state": {
+              "half": "lower"
+            }
+          },
+          "name": "papillon_end:chorus_door"
+        }
+      ],
+      "rolls": 1
+    }
+  ],
+  "random_sequence": "papillon_end:blocks/chorus_door"
+}

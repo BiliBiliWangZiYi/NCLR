@@ -1,0 +1,8 @@
+[package]
+name = "detailabreconst_eclipseui"
+version = "1.0.5"
+edition = "2024"
+license = "MIT"
+
+[dependencies]
+horizon-mod-api = { path = "../../../../../crates/horizon-mod-api" }

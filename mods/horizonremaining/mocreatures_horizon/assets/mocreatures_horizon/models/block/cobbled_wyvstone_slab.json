@@ -1,0 +1,8 @@
+{
+  "parent": "minecraft:block/slab",
+  "textures": {
+    "bottom": "mocreatures_horizon:block/cobblestone_wyvern",
+    "side": "mocreatures_horizon:block/cobblestone_wyvern",
+    "top": "mocreatures_horizon:block/cobblestone_wyvern"
+  }
+}

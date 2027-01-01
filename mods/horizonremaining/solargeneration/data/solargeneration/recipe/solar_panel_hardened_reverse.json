@@ -1,0 +1,11 @@
+{
+  "category": "misc",
+  "ingredients": [
+    "solargeneration:solar_helmet_hardened"
+  ],
+  "result": {
+    "count": 1,
+    "id": "solargeneration:solar_panel_hardened"
+  },
+  "type": "minecraft:crafting_shapeless"
+}

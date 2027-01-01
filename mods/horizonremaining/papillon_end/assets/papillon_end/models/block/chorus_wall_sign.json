@@ -1,0 +1,7 @@
+{
+  "parent": "minecraft:block/template_wall_sign",
+  "textures": {
+    "all": "papillon_end:block/chorus_sign",
+    "particle": "papillon_end:block/chorus_planks"
+  }
+}

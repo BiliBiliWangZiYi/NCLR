@@ -1,0 +1,9 @@
+id = "eternity_world_map"
+name = "Eternity world map"
+version = "0.1.2"
+description = "Zero-overhead native minimap, persistent fullscreen world map (M), Cave Mode, mob radar, and 3D waypoints."
+authors = ["qwinterx"]
+license = "MIT"
+api = "0.2"
+side = "client"
+capabilities = ["registries"]

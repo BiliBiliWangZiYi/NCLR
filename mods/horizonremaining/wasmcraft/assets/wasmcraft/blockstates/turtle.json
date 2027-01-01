@@ -1,0 +1,8 @@
+{
+  "variants": {
+    "facing=north": { "model": "wasmcraft:block/turtle" },
+    "facing=east": { "model": "wasmcraft:block/turtle", "y": 90 },
+    "facing=south": { "model": "wasmcraft:block/turtle", "y": 180 },
+    "facing=west": { "model": "wasmcraft:block/turtle", "y": 270 }
+  }
+}

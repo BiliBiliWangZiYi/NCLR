@@ -1,0 +1,66 @@
+{
+    "type": "list",
+    "priority": 50,
+    "displayName": "text.itemswapper.directory.weapons",
+    "link": "itemswapper:v2/tools",
+    "icon": "minecraft:netherite_sword",
+    "items": [
+        "minecraft:shield",
+        "minecraft:bow",
+        "minecraft:crossbow",
+        "minecraft:trident",
+        "minecraft:mace",
+        "minecraft:netherite_sword",
+        "minecraft:diamond_sword",
+        "minecraft:iron_sword",
+        "minecraft:golden_sword",
+        "minecraft:copper_sword",
+        "minecraft:stone_sword",
+        "minecraft:wooden_sword",
+        "minecraft:netherite_spear",
+        "minecraft:diamond_spear",
+        "minecraft:iron_spear",
+        "minecraft:golden_spear",
+        "minecraft:copper_spear",
+        "minecraft:stone_spear",
+        "minecraft:wooden_spear",
+        "minecraft:netherite_axe",
+        "minecraft:diamond_axe",
+        "minecraft:iron_axe",
+        "minecraft:golden_axe",
+        "minecraft:copper_axe",
+        "minecraft:stone_axe",
+        "minecraft:wooden_axe"
+    ],
+    "ignoreItems": [
+        "minecraft:netherite_axe",
+        "minecraft:diamond_axe",
+        "minecraft:iron_axe",
+        "minecraft:golden_axe",
+        "minecraft:copper_axe",
+        "minecraft:stone_axe",
+        "minecraft:wooden_axe"
+    ],
+    "shortcuts": [
+        {
+            "type": "link",
+            "target": "itemswapper:v2/technical/directory_technical"
+        },
+        {
+            "type": "link",
+            "target": "itemswapper:v2/functional/functional"
+        },
+        {
+            "type": "link",
+            "target": "itemswapper:v2/tools"
+        },
+        {
+            "type": "link",
+            "target": "itemswapper:v2/weapons"
+        },
+        {
+            "type": "link",
+            "target": "itemswapper:v2/consumables/consumables"
+        }
+    ]
+}

@@ -1,0 +1,12 @@
+{
+  "group": "mekanism:fungi",
+  "input": {
+    "count": 1,
+    "ingredient": "#c:mushrooms"
+  },
+  "output": {
+    "amount": 10,
+    "id": "mekanism:fungi"
+  },
+  "type": "mekanism:chemical_conversion"
+}

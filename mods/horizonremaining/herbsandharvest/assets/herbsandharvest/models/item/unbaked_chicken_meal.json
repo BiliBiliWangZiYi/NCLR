@@ -1,0 +1,6 @@
+{
+  "parent": "minecraft:item/generated",
+  "textures": {
+    "layer0": "herbsandharvest:item/unbaked_chicken_meal"
+  }
+}

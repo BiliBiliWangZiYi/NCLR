@@ -1,0 +1,19 @@
+{
+  "category": "misc",
+  "key": {
+    "b": "powah:crystal_blazing",
+    "c": "powah:capacitor_blazing",
+    "d": "powah:dielectric_casing",
+    "f": "powah:magmator_hardened"
+  },
+  "pattern": [
+    "bbb",
+    "cdc",
+    "bfb"
+  ],
+  "result": {
+    "count": 1,
+    "id": "powah:magmator_blazing"
+  },
+  "type": "minecraft:crafting_shaped"
+}

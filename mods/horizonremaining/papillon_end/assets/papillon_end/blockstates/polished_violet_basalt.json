@@ -1,0 +1,16 @@
+{
+  "variants": {
+    "axis=x": {
+      "model": "papillon_end:block/polished_violet_basalt",
+      "x": 90,
+      "y": 90
+    },
+    "axis=y": {
+      "model": "papillon_end:block/polished_violet_basalt"
+    },
+    "axis=z": {
+      "model": "papillon_end:block/polished_violet_basalt",
+      "x": 90
+    }
+  }
+}

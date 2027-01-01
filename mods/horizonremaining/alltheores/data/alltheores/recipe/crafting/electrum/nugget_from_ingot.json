@@ -1,0 +1,11 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    "#c:ingots/electrum"
+  ],
+  "result": {
+    "id": "alltheores:electrum_nugget",
+    "count": 9
+  }
+}

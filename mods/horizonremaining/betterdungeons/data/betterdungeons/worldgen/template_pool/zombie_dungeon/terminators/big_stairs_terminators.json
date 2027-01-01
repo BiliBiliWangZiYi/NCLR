@@ -1,0 +1,17 @@
+{
+  "elements": [
+    {
+      "element": {
+        "element_type": "yungsapi:yung_single_element",
+        "location": "betterdungeons:zombie_dungeon/big_stairs_crumbled_0",
+        "max_count": 4,
+        "name": "big_stairs_crumbled_0",
+        "processors": "betterdungeons:zombie_dungeon/zombie_dungeon",
+        "projection": "rigid"
+      },
+      "weight": 1
+    }
+  ],
+  "fallback": "minecraft:empty",
+  "name": "betterdungeons:big_stairs_terminators"
+}

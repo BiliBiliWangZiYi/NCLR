@@ -1,0 +1,12 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    "alltheores:copper_dust",
+    "#c:dusts/nickel"
+  ],
+  "result": {
+    "id": "alltheores:constantan_dust",
+    "count": 2
+  }
+}

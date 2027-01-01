@@ -1,0 +1,11 @@
+{
+  "parent": "minecraft:block/block",
+  "loader": "civilization:hearth_frame",
+  "textures": {
+    "particle": "minecraft:block/oak_log",
+    "oak": "minecraft:block/oak_log",
+    "dark": "minecraft:block/spruce_log",
+    "pale": "minecraft:block/stripped_oak_log",
+    "end": "minecraft:block/oak_log_top"
+  }
+}

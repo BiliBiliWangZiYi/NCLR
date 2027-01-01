@@ -1,0 +1,9 @@
+id = "enderrf"
+name = "Ender Storage: Energy"
+version = "0.1.0-alpha.1"
+description = "Unofficial Horizon port of Ender Storage: Energy (MIT) by benbenlaw & rglKali: Ender Battery (100,000 FE shared frequency storage, 4,000 FE/t auto-eject) and Ender Flask (64,000 mB shared chemical storage, 400 mB/t auto-eject)."
+authors = ["benbenlaw, rglKali", "Dawnforger (Horizon port)"]
+license = "MIT"
+api = "0.2"
+side = "both"
+capabilities = ["registries"]

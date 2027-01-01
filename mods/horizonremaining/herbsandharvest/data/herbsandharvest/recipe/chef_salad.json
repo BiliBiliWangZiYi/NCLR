@@ -1,0 +1,21 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    "minecraft:bowl",
+    [
+      "minecraft:cooked_chicken",
+      "herbsandharvest:cooked_chicken_cutlet"
+    ],
+    "minecraft:cooked_porkchop",
+    "herbsandharvest:feta_wedge",
+    "herbsandharvest:lettuce",
+    "herbsandharvest:onion",
+    "herbsandharvest:tomato",
+    "minecraft:carrot"
+  ],
+  "result": {
+    "id": "herbsandharvest:chef_salad",
+    "count": 1
+  }
+}

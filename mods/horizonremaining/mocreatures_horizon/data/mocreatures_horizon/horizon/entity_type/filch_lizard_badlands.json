@@ -1,0 +1,15 @@
+{
+  "template": "minecraft:cat",
+  "shadow_radius": 0.23,
+  "attributes": {
+    "minecraft:max_health": 8,
+    "minecraft:armor": 2,
+    "minecraft:movement_speed": 0.25,
+    "minecraft:scale": 0.4285714285714286
+  },
+  "sounds": {
+    "ambient": "minecraft:entity.cat.hiss",
+    "hurt": "minecraft:entity.cat.hiss",
+    "death": "minecraft:entity.cat.death"
+  }
+}

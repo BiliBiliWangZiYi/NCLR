@@ -1,0 +1,12 @@
+{
+  "template": "minecraft:paper",
+  "components": {
+    "minecraft:lore": [
+      {
+        "translate": "info.mocreatures_horizon.scroll_of_renaming",
+        "color": "gray",
+        "italic": false
+      }
+    ]
+  }
+}

@@ -1,0 +1,9 @@
+{
+  "multipart": [
+    {
+      "apply": {
+        "model": "herbsandharvest:block/display/cupcake_stand/cupcake_stand"
+      }
+    }
+  ]
+}

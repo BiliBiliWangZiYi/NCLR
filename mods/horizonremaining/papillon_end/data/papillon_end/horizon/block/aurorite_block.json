@@ -1,0 +1,9 @@
+{
+  "template": "minecraft:diamond_block",
+  "properties": {
+    "hardness": 5.0,
+    "explosion_resistance": 6.0,
+    "light": 12,
+    "sounds": "minecraft:amethyst_block"
+  }
+}

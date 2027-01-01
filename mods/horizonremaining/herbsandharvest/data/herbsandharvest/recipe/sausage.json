@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    "minecraft:porkchop",
+    "herbsandharvest:minced_garlic",
+    "herbsandharvest:chopped_sage",
+    "herbsandharvest:chopped_thyme",
+    "herbsandharvest:chopped_rosemary",
+    "herbsandharvest:salt",
+    "herbsandharvest:ground_peppercorn"
+  ],
+  "result": {
+    "id": "herbsandharvest:sausage",
+    "count": 1
+  }
+}

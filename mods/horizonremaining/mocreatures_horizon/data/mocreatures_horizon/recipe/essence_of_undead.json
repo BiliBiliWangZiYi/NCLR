@@ -1,0 +1,12 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "ingredients": [
+    "minecraft:rotten_flesh",
+    "mocreatures_horizon:heart_of_undead",
+    "minecraft:glass_bottle"
+  ],
+  "result": {
+    "id": "mocreatures_horizon:essence_of_undead",
+    "count": 1
+  }
+}

@@ -1,0 +1,32 @@
+{
+  "criteria": {
+    "aurorite": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": {
+        "items": [
+          {
+            "items": "papillon_end:aurorite_shard"
+          }
+        ]
+      }
+    }
+  },
+  "display": {
+    "icon": {
+      "id": "papillon_end:aurorite_shard"
+    },
+    "title": {
+      "translate": "advancements.papillon_end.aurorite.title"
+    },
+    "description": {
+      "translate": "advancements.papillon_end.aurorite.description"
+    },
+    "frame": "task"
+  },
+  "requirements": [
+    [
+      "aurorite"
+    ]
+  ],
+  "parent": "papillon_end:main/ender_shard"
+}

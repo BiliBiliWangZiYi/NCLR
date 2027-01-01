@@ -1,0 +1,11 @@
+[package]
+name = "port-reacharound"
+version = "1.4.2"
+license = "CC-BY-NC-SA-3.0"
+edition = "2024"
+
+[dependencies]
+# The pinned SDK's API crate, fetched into .horizon/sdk/ (the launcher builds against its own copy).
+horizon-mod-api = { path = "../../../crates/horizon-mod-api" }
+# Cloth Config for Horizon (LGPL-3.0): the settings screen.
+cloth = { package = "reacharound_cloth", path = "src/cloth" }

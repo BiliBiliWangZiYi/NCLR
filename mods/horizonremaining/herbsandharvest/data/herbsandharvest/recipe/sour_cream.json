@@ -1,0 +1,19 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    "minecraft:bowl",
+    "herbsandharvest:cream_bucket",
+    "herbsandharvest:lemon",
+    [
+      "herbsandharvest:camel_milk_bucket",
+      "herbsandharvest:goat_milk_bucket",
+      "herbsandharvest:sheep_milk_bucket",
+      "minecraft:milk_bucket"
+    ]
+  ],
+  "result": {
+    "id": "herbsandharvest:sour_cream",
+    "count": 1
+  }
+}

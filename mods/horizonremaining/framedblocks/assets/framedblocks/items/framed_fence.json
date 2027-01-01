@@ -1,0 +1,10 @@
+{
+  "model": {
+    "type": "minecraft:special",
+    "base": "framedblocks:item/framed_fence",
+    "model": {
+      "type": "framedblocks:camo",
+      "frame": "framedblocks:framed_fence"
+    }
+  }
+}

@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "key": {
+    "P": "minecraft:bamboo_planks",
+    "S": "minecraft:bamboo_slab"
+  },
+  "pattern": [
+    "SSS",
+    "P P",
+    "P P"
+  ],
+  "result": {
+    "count": 1,
+    "id": "merrymaking:bamboo_mantel"
+  }
+}

@@ -1,0 +1,10 @@
+{
+  "template": "minecraft:parrot",
+  "shadow_radius": 0.21,
+  "attributes": {
+    "minecraft:max_health": 6.0,
+    "minecraft:movement_speed": 0.3,
+    "minecraft:step_height": 1.0,
+    "minecraft:scale": 1.0
+  }
+}

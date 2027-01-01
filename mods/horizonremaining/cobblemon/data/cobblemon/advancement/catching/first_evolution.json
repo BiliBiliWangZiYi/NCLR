@@ -1,0 +1,21 @@
+{
+  "parent": "cobblemon:catching/first_catch",
+  "display": {
+    "icon": {
+      "id": "cobblemon:rare_candy"
+    },
+    "title": {
+      "translate": "advancements.cobblemon.first_evolution"
+    },
+    "description": {
+      "translate": "advancements.cobblemon.first_evolution.description"
+    },
+    "frame": "task"
+  },
+  "criteria": {
+    "evolve": {
+      "trigger": "minecraft:impossible"
+    }
+  },
+  "sends_telemetry_event": false
+}

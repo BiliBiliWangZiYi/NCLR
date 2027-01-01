@@ -1,0 +1,7 @@
+{
+  "parent": "minecraft:block/door_bottom_right",
+  "textures": {
+    "bottom": "mocreatures_horizon:block/door_wyvwood_lower",
+    "top": "mocreatures_horizon:block/door_wyvwood_upper"
+  }
+}

@@ -1,0 +1,20 @@
+{
+  "elements": [
+    {
+      "element": {
+        "element_type": "minecraft:single_pool_element",
+        "location": "mss:1_21_9/desert_pyramid",
+        "locations": {
+          "1.21-1.21.4": "mss:1_21_0/desert_pyramid",
+          "1.21.5-1.21.8": "mss:1_21_5/desert_pyramid",
+          "1.21.9-26.3": "mss:1_21_9/desert_pyramid"
+        },
+        "processors": "mss:spawners/desert_pyramid",
+        "projection": "rigid"
+      },
+      "weight": 1
+    }
+  ],
+  "fallback": "minecraft:empty",
+  "name": "desert_pyramid_start_pool"
+}

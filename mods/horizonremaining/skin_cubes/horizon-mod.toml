@@ -1,0 +1,10 @@
+id = "skin_cubes"
+name = "Skin Cubes"
+version = "1.0.0"
+description = "The outer layer of player skins as solid cubes, first person sleeves and worn player heads included."
+authors = ["Kriby45"]
+credits = "An original take on the effect of 3D Skin Layers by tr7zw; none of its code. Developed with Claude: Sonnet 5.6."
+license = "MIT"
+api = "0.2"
+side = "client"
+capabilities = ["registries"]

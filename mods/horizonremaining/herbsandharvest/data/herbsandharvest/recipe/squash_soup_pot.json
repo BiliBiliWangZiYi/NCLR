@@ -1,0 +1,19 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    "herbsandharvest:empty_pot",
+    "herbsandharvest:squash",
+    "herbsandharvest:cream_bucket",
+    "herbsandharvest:onion",
+    "herbsandharvest:salt",
+    "herbsandharvest:ground_peppercorn",
+    "herbsandharvest:chopped_sage",
+    "herbsandharvest:chopped_thyme",
+    "herbsandharvest:ground_ginger"
+  ],
+  "result": {
+    "id": "herbsandharvest:squash_soup_pot",
+    "count": 1
+  }
+}

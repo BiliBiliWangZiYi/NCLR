@@ -1,0 +1,18 @@
+{
+  "type": "neoforge:add_spawns",
+  "biomes": "#mocreatures_horizon:deer_habitat",
+  "spawners": [
+    {
+      "type": "mocreatures_horizon:deer_doe",
+      "weight": 3,
+      "minCount": 1,
+      "maxCount": 3
+    },
+    {
+      "type": "mocreatures_horizon:deer_stag",
+      "weight": 1,
+      "minCount": 1,
+      "maxCount": 1
+    }
+  ]
+}

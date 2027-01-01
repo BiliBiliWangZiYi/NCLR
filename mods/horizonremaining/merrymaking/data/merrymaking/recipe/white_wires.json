@@ -1,0 +1,12 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    "minecraft:iron_nugget",
+    "minecraft:white_dye"
+  ],
+  "result": {
+    "count": 4,
+    "id": "merrymaking:white_wires"
+  }
+}

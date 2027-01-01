@@ -1,0 +1,116 @@
+{
+  "temperature": -0.32,
+  "downfall": 0.42,
+  "has_precipitation": true,
+  "effects": {
+    "water_color": "#415e9a"
+  },
+  "attributes": {
+    "minecraft:visual/sky_color": "#91baff",
+    "minecraft:visual/water_fog_color": "#101f47",
+    "minecraft:gameplay/natural_mob_spawns": {
+      "spawns_by_category": {
+        "monster": [
+          {
+            "type": "minecraft:zombie",
+            "weight": 12,
+            "count": 3
+          },
+          {
+            "type": "minecraft:skeleton",
+            "weight": 10,
+            "count": 2
+          },
+          {
+            "type": "minecraft:spider",
+            "weight": 8,
+            "count": 2
+          },
+          {
+            "type": "minecraft:creeper",
+            "weight": 7,
+            "count": 1
+          },
+          {
+            "type": "minecraft:enderman",
+            "weight": 1,
+            "count": 1
+          },
+          {
+            "type": "minecraft:drowned",
+            "weight": 4,
+            "count": 2
+          }
+        ],
+        "ambient": [
+          {
+            "type": "minecraft:bat",
+            "weight": 1,
+            "count": 3
+          }
+        ],
+        "water_ambient": [
+          {
+            "type": "minecraft:salmon",
+            "weight": 4,
+            "count": 3
+          },
+          {
+            "type": "minecraft:cod",
+            "weight": 1,
+            "count": 2
+          }
+        ],
+        "water_creature": [
+          {
+            "type": "minecraft:squid",
+            "weight": 1,
+            "count": 2
+          }
+        ]
+      },
+      "spawn_costs": {}
+    }
+  },
+  "carvers": [
+    "minecraft:cave",
+    "minecraft:canyon",
+    "minecraft:cave_extra_underground"
+  ],
+  "features": [
+    [],
+    [
+      "minecraft:lake_lava_underground"
+    ],
+    [
+      "minecraft:amethyst_geode"
+    ],
+    [
+      "minecraft:monster_room"
+    ],
+    [],
+    [],
+    [
+      "reterraforged:classic_ore_gravel",
+      "reterraforged:classic_ore_dirt",
+      "reterraforged:classic_ore_coal",
+      "reterraforged:classic_ore_iron",
+      "reterraforged:classic_ore_copper_small",
+      "reterraforged:classic_ore_gold",
+      "reterraforged:classic_ore_redstone",
+      "reterraforged:classic_ore_lapis",
+      "reterraforged:classic_ore_diamond_small"
+    ],
+    [],
+    [
+      "minecraft:spring_water"
+    ],
+    [
+      "minecraft:glow_lichen",
+      "reterraforged:classic_lake_grass"
+    ],
+    [
+      "minecraft:freeze_top_layer"
+    ]
+  ]
+}

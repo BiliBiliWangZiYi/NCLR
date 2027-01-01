@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "key": {
+    "P": "minecraft:birch_planks",
+    "S": "minecraft:birch_slab"
+  },
+  "pattern": [
+    "SSS",
+    "P P",
+    "P P"
+  ],
+  "result": {
+    "count": 1,
+    "id": "merrymaking:birch_mantel"
+  }
+}

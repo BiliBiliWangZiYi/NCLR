@@ -2,12 +2,15 @@
 
 NS_ASSUME_NONNULL_BEGIN
 
+FOUNDATION_EXPORT BOOL NCLRRoomCanRequireMicrosoft(void);
+
 /// Main-thread room context shared by SwiftUI and the Objective-C launch
 /// lifecycle. Nothing is written to disk until a game launch starts.
-FOUNDATION_EXPORT BOOL NCLRRoomActivateHost(NSString *roomID, NSString *roomToken, NSString *world,
+FOUNDATION_EXPORT BOOL NCLRRoomActivateHost(NSString *roomID, NSString *roomToken, NSString *seat, NSString *world,
                                             NSString *instanceID, NSString *instanceHome,
-                                            NSString *gameVersion, NSString *accountOwner);
-FOUNDATION_EXPORT BOOL NCLRRoomActivateGuest(NSString *roomID, NSString *code, NSString *hostName,
+                                            NSString *gameVersion, NSString *accountOwner, BOOL allowOffline);
+FOUNDATION_EXPORT BOOL NCLRRoomActivateGuest(NSString *roomID, NSString *seat, NSString *code,
+                                             NSString *ticket, NSString *hostName,
                                              NSString *instanceID, NSString *instanceHome,
                                              NSString *gameVersion, NSString *accountOwner,
                                              NSArray<NSDictionary *> *requiredMods);

@@ -1,0 +1,9 @@
+{
+  "template": "minecraft:large_amethyst_bud",
+  "properties": {
+    "hardness": 1.5,
+    "light": 4,
+    "sounds": "minecraft:large_amethyst_bud",
+    "occludes": false
+  }
+}

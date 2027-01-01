@@ -1,0 +1,7 @@
+{
+  "template": "minecraft:deepslate_bricks",
+  "properties": {
+    "hardness": 8.0,
+    "explosion_resistance": 1200.0
+  }
+}

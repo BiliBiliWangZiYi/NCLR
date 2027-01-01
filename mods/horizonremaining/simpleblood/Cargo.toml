@@ -1,0 +1,13 @@
+[package]
+name = "port-simpleblood"
+version = "1.4.0"
+license = "LicenseRef-Simple-Blood"
+edition = "2024"
+
+[dependencies]
+flate2 = "1"
+horizon-mod-api = { path = "../../../crates/horizon-mod-api" }
+indexmap = { version = "2", features = ["serde"] }
+log = "0.4"
+serde = { version = "1", features = ["derive"] }
+serde_json = { version = "1", features = ["preserve_order"] }

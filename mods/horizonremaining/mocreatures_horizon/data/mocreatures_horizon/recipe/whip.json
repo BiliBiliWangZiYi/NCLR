@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "equipment",
+  "pattern": [
+    "#L#",
+    "L L",
+    "# S"
+  ],
+  "key": {
+    "#": "mocreatures_horizon:big_cat_claw",
+    "L": "minecraft:leather",
+    "S": "minecraft:stick"
+  },
+  "result": {
+    "id": "mocreatures_horizon:whip",
+    "count": 1
+  }
+}

@@ -1,0 +1,13 @@
+[package]
+name = "rekkit_core_buildrust"
+version = "0.1.6"
+edition = "2021"
+description = "Shared foundation library for Rekkit mods (energy systems, inventories, fluid tanks, connected grids, side config, multiblocks, frequency keys, and Horizon native hook traits)"
+license = "MIT"
+
+[lib]
+crate-type = ["rlib"]
+
+[dependencies]
+serde = { version = "1.0.230", features = ["derive"] }
+serde_json = "1.0.157"

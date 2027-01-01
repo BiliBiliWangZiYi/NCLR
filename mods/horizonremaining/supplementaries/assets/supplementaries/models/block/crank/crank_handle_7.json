@@ -1,0 +1,72 @@
+{
+  "textures": {
+    "all": "supplementaries:block/crank",
+    "particle": "supplementaries:block/crank"
+  },
+  "elements": [
+    {
+      "from": [
+        2.84,
+        7.0,
+        9
+      ],
+      "to": [
+        9.0,
+        10.72,
+        11
+      ],
+      "faces": {
+        "down": {
+          "texture": "#all"
+        },
+        "up": {
+          "texture": "#all"
+        },
+        "north": {
+          "texture": "#all"
+        },
+        "south": {
+          "texture": "#all"
+        },
+        "west": {
+          "texture": "#all"
+        },
+        "east": {
+          "texture": "#all"
+        }
+      }
+    },
+    {
+      "from": [
+        2.84,
+        8.72,
+        6
+      ],
+      "to": [
+        4.84,
+        10.72,
+        9
+      ],
+      "faces": {
+        "down": {
+          "texture": "#all"
+        },
+        "up": {
+          "texture": "#all"
+        },
+        "north": {
+          "texture": "#all"
+        },
+        "south": {
+          "texture": "#all"
+        },
+        "west": {
+          "texture": "#all"
+        },
+        "east": {
+          "texture": "#all"
+        }
+      }
+    }
+  ]
+}

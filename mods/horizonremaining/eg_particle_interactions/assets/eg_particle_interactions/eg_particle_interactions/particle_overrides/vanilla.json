@@ -1,0 +1,31 @@
+{
+    "emitters": {
+        "default": {
+            "type": "special_particle",
+            "particle": {
+                "type": "block"
+            },
+            "velocity_multiplier": 4
+        },
+        "block/mace_smash": {
+            "type": "special_particle",
+            "particle": {
+                "type": "dust_pillar"
+            },
+            "velocity_multiplier": 1
+        },
+        "block/crack": {
+            "type": "special_particle",
+            "particle": {
+                "type": "block_crack"
+            },
+            "velocity_multiplier": 4
+        },
+        "block/falling_block_unstable": {
+            "type": "special_particle",
+            "particle": {
+                "type": "falling_dust"
+            }
+        }
+    }
+}

@@ -1,0 +1,10 @@
+{
+  "model": {
+    "type": "minecraft:special",
+    "base": "framedblocks:item/framed_double_slab",
+    "model": {
+      "type": "framedblocks:camo",
+      "frame": "framedblocks:block/framed_double_slab"
+    }
+  }
+}

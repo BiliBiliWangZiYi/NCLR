@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "S",
+    "P",
+    "R"
+  ],
+  "key": {
+    "S": "minecraft:slime_block",
+    "P": "minecraft:piston",
+    "R": "minecraft:redstone"
+  },
+  "result": {
+    "id": "supplementaries:spring_launcher",
+    "count": 1
+  }
+}

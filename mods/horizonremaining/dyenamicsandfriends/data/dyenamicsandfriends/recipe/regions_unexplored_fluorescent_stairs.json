@@ -1,0 +1,15 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "x  ",
+    "xx ",
+    "xxx"
+  ],
+  "key": {
+    "x": "dyenamicsandfriends:regions_unexplored_fluorescent_painted_planks"
+  },
+  "result": {
+    "id": "dyenamicsandfriends:regions_unexplored_fluorescent_painted_stairs",
+    "count": 4
+  }
+}

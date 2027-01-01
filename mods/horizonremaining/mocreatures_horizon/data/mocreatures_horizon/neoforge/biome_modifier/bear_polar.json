@@ -1,0 +1,10 @@
+{
+  "type": "neoforge:add_spawns",
+  "biomes": "#mocreatures_horizon:bear_polar_habitat",
+  "spawners": {
+    "type": "mocreatures_horizon:bear_polar",
+    "weight": 8,
+    "minCount": 1,
+    "maxCount": 2
+  }
+}

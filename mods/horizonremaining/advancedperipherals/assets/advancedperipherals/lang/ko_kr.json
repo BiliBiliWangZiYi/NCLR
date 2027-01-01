@@ -1,0 +1,19 @@
+{
+  "block.advancedperipherals.block_reader": "블록 리더",
+  "block.advancedperipherals.chat_box": "채팅 박스",
+  "block.advancedperipherals.energy_detector": "에너지 탐지기",
+  "block.advancedperipherals.environment_detector": "환경 탐지기",
+  "block.advancedperipherals.geo_scanner": "지리 스캐너",
+  "block.advancedperipherals.inventory_manager": "인벤토리 관리자",
+  "block.advancedperipherals.nbt_storage": "NBT 스토리지",
+  "block.advancedperipherals.peripheral_casing": "주변 케이싱",
+  "block.advancedperipherals.player_detector": "플레이어 탐지기",
+  "item.advancedperipherals.chunk_controller": "청크 컨트롤러",
+  "item.advancedperipherals.end_automata_core": "최종 오토마타 코어",
+  "item.advancedperipherals.husbandry_automata_core": "농사 오토마타 코어",
+  "item.advancedperipherals.memory_card": "메모리 카드",
+  "item.advancedperipherals.overpowered_end_automata_core": "강력한 최종 오토마타 코어",
+  "item.advancedperipherals.overpowered_husbandry_automata_core": "강력한 농사 오토마타 코어",
+  "item.advancedperipherals.overpowered_weak_automata_core": "강력한 약한 오토마타 코어",
+  "item.advancedperipherals.weak_automata_core": "약한 오토마타 코어"
+}

@@ -1,0 +1,13 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "ingredients": [
+    "mocreatures_horizon:essence_of_fire",
+    "mocreatures_horizon:essence_of_darkness",
+    "mocreatures_horizon:essence_of_undead",
+    "minecraft:glowstone_dust"
+  ],
+  "result": {
+    "id": "mocreatures_horizon:essence_of_lightness",
+    "count": 1
+  }
+}

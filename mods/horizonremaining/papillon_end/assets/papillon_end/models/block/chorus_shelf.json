@@ -1,0 +1,7 @@
+{
+  "parent": "minecraft:block/template_shelf_body",
+  "textures": {
+    "all": "papillon_end:block/chorus_shelf",
+    "particle": "papillon_end:block/stripped_chorus_log"
+  }
+}

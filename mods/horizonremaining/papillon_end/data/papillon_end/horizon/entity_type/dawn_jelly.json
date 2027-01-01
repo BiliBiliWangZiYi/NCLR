@@ -1,0 +1,15 @@
+{
+  "template": "minecraft:guardian",
+  "width": 0.8,
+  "height": 0.8,
+  "attributes": {
+    "minecraft:max_health": 10.0,
+    "minecraft:movement_speed": 0.2
+  },
+  "allowed_in_peaceful": true,
+  "sounds": {
+    "ambient": "minecraft:entity.glow_squid.ambient",
+    "hurt": "minecraft:entity.glow_squid.hurt",
+    "death": "minecraft:entity.glow_squid.death"
+  }
+}

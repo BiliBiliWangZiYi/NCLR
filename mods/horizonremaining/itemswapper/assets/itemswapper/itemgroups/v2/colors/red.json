@@ -1,0 +1,43 @@
+{
+    "type": "palette",
+    "priority": 50,
+    "displayName": "text.itemswapper.palette.color.red",
+    "items": [
+        "minecraft:red_dye",
+        "minecraft:red_concrete_powder",
+        "minecraft:red_concrete",
+        "minecraft:red_concrete_slab",
+        "minecraft:red_concrete_stairs",
+        "minecraft:red_terracotta",
+        "minecraft:red_glazed_terracotta",
+        "minecraft:red_wool",
+        "minecraft:red_wool_slab",
+        "minecraft:red_wool_stairs",
+        "minecraft:red_carpet",
+        "minecraft:red_stained_glass",
+        "minecraft:red_stained_glass_pane",
+        "minecraft:red_candle",
+        "minecraft:red_banner",
+        "minecraft:red_bed",
+        "minecraft:red_harness",
+        "minecraft:red_cushion"
+    ],
+    "shortcuts": [
+        {
+            "type": "link",
+            "target": "itemswapper:v2/colors/yellow"
+        },
+        {
+            "type": "link",
+            "target": "itemswapper:v2/colors/orange"
+        },
+        {
+            "type": "link",
+            "target": "itemswapper:v2/colors/red"
+        },
+        {
+            "type": "link",
+            "target": "itemswapper:v2/colors/brown"
+        }
+    ]
+}

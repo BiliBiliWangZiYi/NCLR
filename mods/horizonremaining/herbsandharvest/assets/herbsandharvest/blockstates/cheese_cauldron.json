@@ -1,0 +1,92 @@
+{
+  "multipart": [
+    {
+      "when": {
+        "heated": "true"
+      },
+      "apply": {
+        "model": "herbsandharvest:block/cheese_cauldron/cheese_cauldron_hot"
+      }
+    },
+    {
+      "when": {
+        "heated": "false"
+      },
+      "apply": {
+        "model": "herbsandharvest:block/cheese_cauldron/cheese_cauldron"
+      }
+    },
+    {
+      "when": {
+        "milk": "cow"
+      },
+      "apply": {
+        "model": "herbsandharvest:block/cheese_cauldron/cauldron_milk"
+      }
+    },
+    {
+      "when": {
+        "milk": "camel"
+      },
+      "apply": {
+        "model": "herbsandharvest:block/cheese_cauldron/cauldron_milk"
+      }
+    },
+    {
+      "when": {
+        "milk": "sheep"
+      },
+      "apply": {
+        "model": "herbsandharvest:block/cheese_cauldron/cauldron_milk"
+      }
+    },
+    {
+      "when": {
+        "milk": "goat"
+      },
+      "apply": {
+        "model": "herbsandharvest:block/cheese_cauldron/cauldron_milk"
+      }
+    },
+    {
+      "when": {
+        "stage": "milk"
+      },
+      "apply": {
+        "model": "herbsandharvest:block/cheese_cauldron/cauldron_milk"
+      }
+    },
+    {
+      "when": {
+        "stage": "cream"
+      },
+      "apply": {
+        "model": "herbsandharvest:block/cheese_cauldron/cauldron_cream"
+      }
+    },
+    {
+      "when": {
+        "stage": "curdling"
+      },
+      "apply": {
+        "model": "herbsandharvest:block/cheese_cauldron/cauldron_curdling"
+      }
+    },
+    {
+      "when": {
+        "stage": "curds"
+      },
+      "apply": {
+        "model": "herbsandharvest:block/cheese_cauldron/cauldron_curds"
+      }
+    },
+    {
+      "when": {
+        "stage": "empty"
+      },
+      "apply": {
+        "model": "herbsandharvest:block/cheese_cauldron/cheese_cauldron"
+      }
+    }
+  ]
+}

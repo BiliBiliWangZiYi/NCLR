@@ -1,0 +1,15 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "X*X",
+    "X*X"
+  ],
+  "key": {
+    "X": "mocreatures_horizon:wyvwood_planks",
+    "*": "minecraft:stick"
+  },
+  "result": {
+    "id": "mocreatures_horizon:wyvwood_fence",
+    "count": 3
+  }
+}

@@ -1,0 +1,20 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "redstone",
+  "key": {
+    "A": "advancedperipherals:peripheral_casing",
+    "B": "#c:storage_blocks/redstone",
+    "C": "minecraft:comparator",
+    "G": "#c:ingots/gold",
+    "R": "minecraft:redstone_torch"
+  },
+  "pattern": [
+    "BRB",
+    "CAC",
+    "BGB"
+  ],
+  "result": {
+    "count": 1,
+    "id": "advancedperipherals:energy_detector"
+  }
+}

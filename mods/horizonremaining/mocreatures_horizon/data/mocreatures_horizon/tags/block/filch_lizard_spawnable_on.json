@@ -1,0 +1,17 @@
+{
+  "values": [
+    "#minecraft:animals_spawnable_on",
+    "minecraft:sand",
+    "minecraft:red_sand",
+    "minecraft:terracotta",
+    "minecraft:orange_terracotta",
+    "minecraft:yellow_terracotta",
+    "minecraft:white_terracotta",
+    "minecraft:red_terracotta",
+    "minecraft:brown_terracotta",
+    "minecraft:light_gray_terracotta",
+    "minecraft:coarse_dirt",
+    "minecraft:gravel",
+    "mocreatures_horizon:silver_sand"
+  ]
+}

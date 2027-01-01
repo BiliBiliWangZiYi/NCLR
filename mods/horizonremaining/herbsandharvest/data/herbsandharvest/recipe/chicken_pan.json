@@ -1,0 +1,10 @@
+{
+  "type": "minecraft:smelting",
+  "category": "blocks",
+  "ingredient": "herbsandharvest:unbaked_chicken_meal",
+  "result": {
+    "id": "herbsandharvest:chicken_pan"
+  },
+  "experience": 0.6,
+  "cookingtime": 300
+}

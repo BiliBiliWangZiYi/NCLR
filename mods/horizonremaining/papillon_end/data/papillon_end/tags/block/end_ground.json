@@ -1,0 +1,23 @@
+{
+  "replace": false,
+  "values": [
+    "papillon_end:plum_stone",
+    "papillon_end:moonstone",
+    "papillon_end:void_slate",
+    "papillon_end:end_sandstone",
+    "papillon_end:weathered_end_stone",
+    "papillon_end:amber_stone",
+    "papillon_end:ember_stone",
+    "papillon_end:star_ice",
+    "papillon_end:star_snow",
+    "papillon_end:amber_moss",
+    "papillon_end:ember_ash",
+    "papillon_end:smoldering_stone",
+    "minecraft:end_stone",
+    "papillon_end:end_moss",
+    "papillon_end:frosted_end_stone",
+    "papillon_end:void_soil",
+    "papillon_end:end_sand",
+    "papillon_end:veiled_obsidian"
+  ]
+}

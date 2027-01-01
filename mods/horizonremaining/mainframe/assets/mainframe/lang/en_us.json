@@ -1,0 +1,11 @@
+{
+  "block.mainframe.computer": "Computer",
+  "block.mainframe.wireless_modem": "Wireless Modem",
+  "block.mainframe.turtle": "Turtle",
+  "block.mainframe.monitor": "Monitor",
+  "block.mainframe.disk_drive": "Disk Drive",
+  "item.mainframe.floppy_disk": "Floppy Disk",
+  "item.mainframe.diamond_processor": "Diamond Processor",
+  "item.mainframe.netherite_processor": "Netherite Processor",
+  "item.mainframe.chunk_anchor": "Chunk Anchor"
+}

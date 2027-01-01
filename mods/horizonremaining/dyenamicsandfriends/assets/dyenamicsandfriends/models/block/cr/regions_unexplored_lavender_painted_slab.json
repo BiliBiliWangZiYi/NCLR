@@ -1,0 +1,8 @@
+{
+  "parent": "minecraft:block/slab",
+  "textures": {
+    "bottom": "dyenamicsandfriends:block/cr_wood_lavender",
+    "top": "dyenamicsandfriends:block/cr_wood_lavender",
+    "side": "dyenamicsandfriends:block/cr_wood_lavender"
+  }
+}

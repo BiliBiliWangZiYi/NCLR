@@ -1,0 +1,5 @@
+{
+  "template": "minecraft:snowball",
+  "item": "mocreatures_horizon:golem_rock",
+  "damage": 4.0
+}

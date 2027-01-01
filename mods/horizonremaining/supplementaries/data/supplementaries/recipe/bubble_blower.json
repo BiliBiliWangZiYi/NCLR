@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    " S ",
+    " G ",
+    "I  "
+  ],
+  "key": {
+    "S": "supplementaries:soap",
+    "G": "minecraft:gold_nugget",
+    "I": "minecraft:stick"
+  },
+  "result": {
+    "id": "supplementaries:bubble_blower",
+    "count": 1
+  }
+}

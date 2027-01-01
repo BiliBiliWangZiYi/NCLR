@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "group": "stool_chair",
+  "pattern": [
+    "A",
+    "A",
+    "B"
+  ],
+  "key": {
+    "A": "minecraft:birch_log",
+    "B": "minecraft:birch_fence"
+  },
+  "result": {
+    "count": 1,
+    "id": "mcwfurnitures:birch_stool_chair"
+  }
+}

@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "BBB",
+    "B B",
+    "BFB"
+  ],
+  "key": {
+    "B": "minecraft:bricks",
+    "F": "minecraft:campfire"
+  },
+  "result": {
+    "id": "realistic_survival:fireplace",
+    "count": 1
+  }
+}

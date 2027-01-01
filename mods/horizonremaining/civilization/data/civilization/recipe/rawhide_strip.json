@@ -1,0 +1,12 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "equipment",
+  "ingredients": [
+    "civilization:raw_hide",
+    "#civilization:knives"
+  ],
+  "result": {
+    "id": "civilization:rawhide_strip",
+    "count": 4
+  }
+}

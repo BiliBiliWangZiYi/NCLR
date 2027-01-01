@@ -1,0 +1,8 @@
+{
+  "type": "civilization:wild_tinder",
+  "habitat": "cattail",
+  "biomes": "#civilization:has_structure/cattail",
+  "spawn_overrides": {},
+  "step": "surface_structures",
+  "terrain_adaptation": "none"
+}

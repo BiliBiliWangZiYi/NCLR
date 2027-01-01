@@ -1,0 +1,15 @@
+{
+  "category": "misc",
+  "key": {
+    "a": "minecraft:lapis_lazuli"
+  },
+  "pattern": [
+    "aa",
+    "aa"
+  ],
+  "result": {
+    "count": 36,
+    "id": "solargeneration:lapis_shard"
+  },
+  "type": "minecraft:crafting_shaped"
+}

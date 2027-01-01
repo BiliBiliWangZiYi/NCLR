@@ -1,0 +1,16 @@
+{
+  "template": "minecraft:cat",
+  "shadow_radius": 0.1,
+  "attributes": {
+    "minecraft:max_health": 4.0,
+    "minecraft:movement_speed": 0.25,
+    "minecraft:armor": 1.0,
+    "minecraft:safe_fall_distance": 1024.0,
+    "minecraft:scale": 0.4285714285714286
+  },
+  "sounds": {
+    "hurt": "minecraft:entity.silverfish.hurt",
+    "death": "minecraft:entity.silverfish.hurt",
+    "ambient": "minecraft:entity.parrot.ambient"
+  }
+}

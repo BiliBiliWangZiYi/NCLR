@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "group": "cupboard_counter",
+  "pattern": [
+    "A",
+    "B"
+  ],
+  "key": {
+    "A": "minecraft:crimson_slab",
+    "B": "mcwfurnitures:crimson_wardrobe"
+  },
+  "result": {
+    "count": 1,
+    "id": "mcwfurnitures:crimson_cupboard_counter"
+  }
+}

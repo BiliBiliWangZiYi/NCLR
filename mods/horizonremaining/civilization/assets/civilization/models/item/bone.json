@@ -1,0 +1,29 @@
+{
+  "parent": "minecraft:block/block",
+  "textures": {
+    "kernel": "civilization:block/forage_kernel",
+    "pith": "civilization:block/forage_pith",
+    "particle": "civilization:block/forage_pith"
+  },
+  "display": {
+    "gui": {
+      "rotation": [
+        25,
+        330,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ]
+    }
+  },
+  "elements": [
+    {"from":[7.225,1.5,7.225],"to":[8.775,14.5,8.775],"faces":{"west":{"texture":"#pith","uv":[7,0,9,16]},"east":{"texture":"#pith","uv":[7,0,9,16]},"down":{"texture":"#pith","uv":[7,7,9,9]},"up":{"texture":"#pith","uv":[7,7,9,9]},"north":{"texture":"#pith","uv":[7,0,9,16]},"south":{"texture":"#pith","uv":[7,0,9,16]}}},
+    {"from":[6.05,1.25,6.75],"to":[7.95,3.35,9.25],"faces":{"west":{"texture":"#kernel","uv":[6,13,10,16]},"east":{"texture":"#kernel","uv":[6,13,10,16]},"down":{"texture":"#kernel","uv":[5,6,8,10]},"up":{"texture":"#kernel","uv":[5,6,8,10]},"north":{"texture":"#kernel","uv":[5,13,8,16]},"south":{"texture":"#kernel","uv":[5,13,8,16]}}},
+    {"from":[6.05,12.65,6.75],"to":[7.95,14.75,9.25],"faces":{"west":{"texture":"#kernel","uv":[6,0,10,3]},"east":{"texture":"#kernel","uv":[6,0,10,3]},"down":{"texture":"#kernel","uv":[5,6,8,10]},"up":{"texture":"#kernel","uv":[5,6,8,10]},"north":{"texture":"#kernel","uv":[5,0,8,3]},"south":{"texture":"#kernel","uv":[5,0,8,3]}}},
+    {"from":[8.05,1.25,6.75],"to":[9.95,3.35,9.25],"faces":{"west":{"texture":"#kernel","uv":[6,13,10,16]},"east":{"texture":"#kernel","uv":[6,13,10,16]},"down":{"texture":"#kernel","uv":[8,6,11,10]},"up":{"texture":"#kernel","uv":[8,6,11,10]},"north":{"texture":"#kernel","uv":[8,13,11,16]},"south":{"texture":"#kernel","uv":[8,13,11,16]}}},
+    {"from":[8.05,12.65,6.75],"to":[9.95,14.75,9.25],"faces":{"west":{"texture":"#kernel","uv":[6,0,10,3]},"east":{"texture":"#kernel","uv":[6,0,10,3]},"down":{"texture":"#kernel","uv":[8,6,11,10]},"up":{"texture":"#kernel","uv":[8,6,11,10]},"north":{"texture":"#kernel","uv":[8,0,11,3]},"south":{"texture":"#kernel","uv":[8,0,11,3]}}}
+  ]
+}

@@ -1,0 +1,11 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "building",
+  "ingredients": [
+    "#cookingforblockheads:ovens",
+    "minecraft:purple_dye"
+  ],
+  "result": {
+    "id": "cookingforblockheads:purple_oven"
+  }
+}

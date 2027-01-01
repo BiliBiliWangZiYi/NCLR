@@ -1,0 +1,13 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "equipment",
+  "ingredients": [
+    "civilization:raw_hide",
+    "civilization:bone_needle",
+    "civilization:sinew"
+  ],
+  "result": {
+    "id": "civilization:hide_leggings",
+    "count": 1
+  }
+}

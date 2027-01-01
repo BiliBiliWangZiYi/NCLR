@@ -163,6 +163,11 @@ overlays=(
     nclr-p2p-hmod
     nclr-p2p-rooms
     nclr-jank-stability
+    nclr-p2p-lobby
+    nclr-frame-reaudit
+    nclr-keypad-outlines
+    nclr-p2p-offline
+    nclr-p2p-admission
     fabric-server-runtime
 )
 

@@ -1,0 +1,11 @@
+{
+  "category": "misc",
+  "ingredients": [
+    "theurgy:logistics_item_inserter"
+  ],
+  "result": {
+    "count": 1,
+    "id": "theurgy:logistics_item_extractor"
+  },
+  "type": "minecraft:crafting_shapeless"
+}

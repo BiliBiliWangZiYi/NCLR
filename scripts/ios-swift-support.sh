@@ -70,7 +70,7 @@ nclr_compile_ios_sources() {
 
     if nclr_uses_swift_sidebar "$source"; then
         # Library compilation supplies @objc symbols alongside Objective-C main.
-        local swift_sources=("$ROOT/ios/NCLRSidebar.swift")
+        local swift_sources=("$ROOT/ios/NCLRSidebar.swift" "$ROOT/ios/NCLRLauncherCache.swift")
         if nclr_uses_swift_page_content "$source"; then
             swift_sources+=("$ROOT/ios/NCLRLauncherPageContent.swift" "$ROOT/ios/NCLRGameMenu.swift" "$ROOT/ios/NCLRHomeAppearance.swift")
             swift_sources+=("$ROOT/ios/NCLRLauncherNotices.swift")
@@ -83,7 +83,7 @@ nclr_compile_ios_sources() {
         fi
         if grep -Fq '#import "NCLRDownloadCenter.h"' "$source" ||
             grep -Fq '#import "NCLRMultiplayerRooms.h"' "$source"; then
-            swift_sources+=("$ROOT/ios/NCLRDownloadCenter.swift" "$ROOT/ios/NCLRCommunitySession.swift"
+            swift_sources+=("$ROOT/ios/NCLRDownloadCenter.swift" "$ROOT/ios/NCLRCommunitySession.swift" "$ROOT/ios/NCLRCommunityInbox.swift"
                 "$ROOT/ios/NCLRCommunityViews.swift" "$ROOT/ios/NCLRProjectConversation.swift")
         fi
         if grep -Fq '#import "NCLRMultiplayerRooms.h"' "$source"; then
@@ -138,7 +138,11 @@ nclr_compile_ios_sources() {
             -target "$IOS_TARGET" -isysroot "$SDK" \
             -fobjc-arc -O2 -I "$ROOT/ios" \
             -c "$ROOT/ios/NCLRModCommunity.m" -o "$objects/NCLRModCommunity.o"
-        IOS_OBJECTS+=("$objects/NCLRModCommunity.o")
+        nclr_native_compile clang \
+            -target "$IOS_TARGET" -isysroot "$SDK" \
+            -fobjc-arc -O2 -I "$ROOT/ios" \
+            -c "$ROOT/ios/NCLRCommunityTransfer.m" -o "$objects/NCLRCommunityTransfer.o"
+        IOS_OBJECTS+=("$objects/NCLRModCommunity.o" "$objects/NCLRCommunityTransfer.o")
     fi
 
     if nclr_uses_touchpad_layout "$source"; then
@@ -169,6 +173,12 @@ nclr_stage_touchpad_resources() {
     if nclr_uses_touchpad_layout "$source"; then
         # Finder metadata on imported artwork cannot be signed in an iOS bundle.
         cp -RX "$ROOT/assets/bedrock-touch" "$app/touchpad-assets"
+        local scene
+        for scene in village survival; do
+            if [ -n "${HORIZON_DIR:-}" ] && [ -f "$HORIZON_DIR/docs/media/$scene.jpg" ]; then
+                cp -X "$HORIZON_DIR/docs/media/$scene.jpg" "$app/layout-$scene.jpg"
+            fi
+        done
     fi
 }
 

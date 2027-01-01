@@ -1,0 +1,10 @@
+{
+  "model": {
+    "type": "minecraft:special",
+    "base": "framedblocks:item/framed_slope_panel",
+    "model": {
+      "type": "framedblocks:camo",
+      "frame": "framedblocks:framed_slope_panel"
+    }
+  }
+}

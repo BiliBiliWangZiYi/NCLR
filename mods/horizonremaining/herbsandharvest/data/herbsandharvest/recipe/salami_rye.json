@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    "herbsandharvest:salami_slice",
+    "herbsandharvest:rye_slice",
+    "herbsandharvest:gouda_wedge",
+    "herbsandharvest:cabbage",
+    "herbsandharvest:mayo",
+    "herbsandharvest:tomato",
+    "herbsandharvest:onion"
+  ],
+  "result": {
+    "id": "herbsandharvest:salami_rye",
+    "count": 1
+  }
+}

@@ -1,0 +1,32 @@
+{
+  "template": "minecraft:furnace",
+  "properties": {
+    "hardness": 0.3,
+    "explosion_resistance": 0.3,
+    "requires_tool": false,
+    "sounds": "minecraft:glass",
+    "occludes": false
+  },
+  "state_properties": {
+    "type": {
+      "type": "enum",
+      "values": [
+        "0",
+        "1",
+        "2"
+      ]
+    },
+    "jovial": {
+      "type": "enum",
+      "values": [
+        "0",
+        "1",
+        "2"
+      ]
+    }
+  },
+  "default_state": {
+    "type": "0",
+    "jovial": "0"
+  }
+}

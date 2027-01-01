@@ -1,0 +1,10 @@
+id = "auto_lectern"
+name = "auto_lectern"
+version = "1.0.0"
+description = """Exact 1:1 Rust port of Auto Lectern (capthehacker99, CC-BY-NC-SA-4.0), which cycles librarian trades by breaking and replacing lecterns until an offered book matches your goal. The upstream license and credit carry with this port; see LICENSE."""
+authors = ["capthehacker99", "sparticle"]
+license = "CC-BY-NC-SA-4.0"
+homepage = "https://github.com/Sparticle62ops/horizon-auto-lectern"
+api = "0.2"
+side = "client"
+capabilities = ["registries"]

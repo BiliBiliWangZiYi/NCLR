@@ -1,0 +1,9 @@
+id = "seamlessores"
+name = "Seamless Ores"
+version = "0.1.0"
+description = "Ores that match the stone they form in."
+authors = ["ChillPavz"]
+license = "All Rights Reserved"
+api = "0.2"
+side = "both"
+capabilities = ["registries"]

@@ -1,0 +1,33 @@
+{
+  "display": {
+    "icon": {
+      "id": "cobblemon:revive"
+    },
+    "title": {
+      "translate": "advancements.cobblemon.use_revive"
+    },
+    "description": {
+      "translate": "advancements.cobblemon.use_revive.description"
+    }
+  },
+  "parent": "cobblemon:agriculture/obtain_revival_herb",
+  "criteria": {
+    "use_revive": {
+      "trigger": "minecraft:impossible"
+    },
+    "use_max_revive": {
+      "trigger": "minecraft:impossible"
+    },
+    "use_revival_herb": {
+      "trigger": "minecraft:impossible"
+    }
+  },
+  "requirements": [
+    [
+      "use_revive",
+      "use_max_revive",
+      "use_revival_herb"
+    ]
+  ],
+  "sends_telemetry_event": false
+}

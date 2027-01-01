@@ -1,0 +1,9 @@
+id = "kotost_appearance"
+name = "Kotost Ears + Tail"
+version = "0.1.1"
+description = "Animated ears and articulated tail on your local player."
+authors = ["Kotost Games"]
+license = "GPL-3.0-or-later"
+api = "0.2"
+side = "client"
+capabilities = ["registries"]

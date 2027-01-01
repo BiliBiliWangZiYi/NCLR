@@ -1,0 +1,11 @@
+{
+  "replace": false,
+  "values": [
+    "papillon_end:frost_fern",
+    "papillon_end:amber_bloom",
+    "papillon_end:cinder_grass",
+    "papillon_end:dawn_tallgrass",
+    "papillon_end:dawn_flower",
+    "papillon_end:chorus_grass"
+  ]
+}

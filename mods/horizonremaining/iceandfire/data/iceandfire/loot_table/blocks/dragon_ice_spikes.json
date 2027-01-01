@@ -1,0 +1,26 @@
+{
+  "type": "minecraft:block",
+  "pools": [
+    {
+      "rolls": 1,
+      "entries": [
+        {
+          "type": "minecraft:alternatives",
+          "children": [
+            {
+              "type": "minecraft:item",
+              "condition": {
+                "type": "minecraft:any_of",
+                "terms": [
+                  "minecraft:tool/can_silk_touch"
+                ]
+              },
+              "name": "iceandfire:dragon_ice_spikes"
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "random_sequence": "iceandfire:blocks/dragon_ice_spikes"
+}

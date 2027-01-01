@@ -1,0 +1,12 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    "merrymaking:gingerbread_dough",
+    "merrymaking:icing"
+  ],
+  "result": {
+    "count": 4,
+    "id": "merrymaking:gingerbread_cookie"
+  }
+}

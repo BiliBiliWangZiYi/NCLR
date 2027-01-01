@@ -1,0 +1,30 @@
+{
+  "criteria": {
+    "entered_end": {
+      "trigger": "minecraft:changed_dimension",
+      "conditions": {
+        "to": "minecraft:the_end"
+      }
+    }
+  },
+  "display": {
+    "icon": {
+      "id": "papillon_end:codex"
+    },
+    "title": {
+      "translate": "advancements.papillon_end.root.title"
+    },
+    "description": {
+      "translate": "advancements.papillon_end.root.description"
+    },
+    "frame": "task",
+    "background": "minecraft:gui/advancements/backgrounds/end",
+    "show_toast": false,
+    "announce_to_chat": false
+  },
+  "requirements": [
+    [
+      "entered_end"
+    ]
+  ]
+}

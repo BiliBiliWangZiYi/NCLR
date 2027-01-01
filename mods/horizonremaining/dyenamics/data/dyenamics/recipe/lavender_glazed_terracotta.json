@@ -1,0 +1,11 @@
+{
+  "type": "minecraft:smelting",
+  "category": "blocks",
+  "ingredient": "dyenamics:lavender_terracotta",
+  "experience": 0.1,
+  "cookingtime": 200,
+  "result": {
+    "id": "dyenamics:lavender_glazed_terracotta",
+    "count": 1
+  }
+}

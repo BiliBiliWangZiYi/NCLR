@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "equipment",
+  "key": {
+    "I": "minecraft:iron_ingot",
+    "S": "minecraft:stone",
+    "T": "merrymaking:diamond_upgrade_smithing_template"
+  },
+  "pattern": [
+    "ITI",
+    "ISI",
+    "III"
+  ],
+  "result": {
+    "count": 2,
+    "id": "merrymaking:diamond_upgrade_smithing_template"
+  }
+}

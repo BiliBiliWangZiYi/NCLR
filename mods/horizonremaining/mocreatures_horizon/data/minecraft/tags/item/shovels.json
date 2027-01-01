@@ -1,0 +1,12 @@
+{
+  "replace": false,
+  "values": [
+    "mocreatures_horizon:ancient_silver_mattock",
+    "mocreatures_horizon:dark_scorpion_mattock",
+    "mocreatures_horizon:earth_scorpion_mattock",
+    "mocreatures_horizon:fire_scorpion_mattock",
+    "mocreatures_horizon:frost_scorpion_mattock",
+    "mocreatures_horizon:undead_scorpion_mattock",
+    "mocreatures_horizon:shark_mattock"
+  ]
+}

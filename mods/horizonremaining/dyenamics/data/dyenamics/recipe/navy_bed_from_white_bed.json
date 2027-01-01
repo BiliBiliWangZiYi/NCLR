@@ -1,0 +1,12 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "group": "dyed_bed",
+  "ingredients": [
+    "#minecraft:beds",
+    "dyenamics:navy_dye"
+  ],
+  "result": {
+    "id": "dyenamics:navy_bed",
+    "count": 1
+  }
+}

@@ -1,0 +1,14 @@
+{
+  "replace": false,
+  "values": [
+    "mocreatures_horizon:ancient_silver_boots",
+    "mocreatures_horizon:fur_boots",
+    "mocreatures_horizon:hide_boots",
+    "mocreatures_horizon:reptile_boots",
+    "mocreatures_horizon:dark_scorpion_boots",
+    "mocreatures_horizon:earth_scorpion_boots",
+    "mocreatures_horizon:fire_scorpion_boots",
+    "mocreatures_horizon:frost_scorpion_boots",
+    "mocreatures_horizon:undead_scorpion_boots"
+  ]
+}

@@ -137,12 +137,12 @@ struct CommunityAccountRow: View {
                 if let user = session.user { CommunityEditView(user: user, palette: palette) }
             } label: { EmptyView() }
         }
-        .confirmationDialog("退出当前玩家的社区账号？", isPresented: $confirming, titleVisibility: .visible) {
+        .confirmationDialog("退出社区账号？", isPresented: $confirming, titleVisibility: .visible) {
             Button("退出社区账号", role: .destructive) {
                 do { try session.logout() } catch { self.error = error.localizedDescription }
             }
             Button("取消", role: .cancel) {}
-        } message: { Text("游戏账号会保持登录。") }
+        } message: { Text("社区登录与游戏账号切换相互独立。") }
         .communityError($error)
         .onChange(of: session.generation) { _ in login = false; edit = false; confirming = false }
         .task(id: phase) {
@@ -416,6 +416,7 @@ private struct CommunityPhotoPicker: UIViewControllerRepresentable {
 struct CommunityInteractionButton<Content: View>: View {
     let action: NCLRCommunitySession.Interaction
     let palette: NCLRAccountPalette
+    var count: Int? = nil
     var changed: ((Bool) -> Void)? = nil
     @ViewBuilder let label: (Bool) -> Content
     @ObservedObject private var session = NCLRCommunitySession.shared
@@ -427,13 +428,15 @@ struct CommunityInteractionButton<Content: View>: View {
         switch action {
         case let .favorite(_, id): session.favorites.contains(id)
         case let .follow(name): session.following.contains(name)
-        case let .like(id): session.likes.contains(id)
+        case .like: session.likes.contains(action.path)
         }
     }
 
     private var accessibilityName: String {
         switch action {
-        case .like: enabled ? "取消赞" : "点赞"
+        case .like(.comment, _): enabled ? "取消赞" : "点赞"
+        case .like(.post, _): enabled ? "取消动态点赞" : "点赞动态"
+        case .like(.project, _): enabled ? "取消模组点赞" : "点赞模组"
         case .favorite: enabled ? "取消收藏" : "收藏"
         case .follow: enabled ? "已关注" : "关注"
         }
@@ -448,8 +451,9 @@ struct CommunityInteractionButton<Content: View>: View {
                 defer { sending = false }
                 guard session.generation == id else { return }
                 do {
-                    try await session.toggle(action)
-                    if session.generation == id { changed?(enabled) }
+                    if let selected = try await session.toggle(action, count: count), session.generation == id {
+                        changed?(selected)
+                    }
                 } catch { if session.generation == id { self.error = error.localizedDescription } }
             }
         } label: { label(enabled) }
@@ -458,6 +462,35 @@ struct CommunityInteractionButton<Content: View>: View {
         .sheet(isPresented: $login) { CommunityLoginView(palette: palette) }
         .task(id: session.generation) { await session.loadInteractions() }
         .communityError($error)
+    }
+}
+
+struct CommunityLikeButton: View {
+    let kind: NCLRCommunitySession.ReactionKind
+    let id: String
+    let count: Int
+    let palette: NCLRAccountPalette
+    @ObservedObject private var session = NCLRCommunitySession.shared
+
+    var body: some View {
+        let action = NCLRCommunitySession.Interaction.like(kind, id)
+        let total = session.likeCounts[action.path] ?? max(0, count)
+        let project = kind == .project
+        let prefix = kind == .comment ? "nclr.community.like." : "nclr.community.like.\(kind.rawValue)."
+        CommunityInteractionButton(action: action, palette: palette, count: total) { liked in
+            HStack(spacing: 5) {
+                Image(systemName: liked ? "heart.fill" : "heart")
+                Text(total, format: .number.notation(.compactName)).monospacedDigit().lineLimit(1)
+            }
+            .font(project ? .subheadline.weight(.semibold) : .footnote.weight(.medium))
+            .foregroundStyle(liked ? Color.pink : (project ? palette.foreground : palette.secondary))
+            .padding(.horizontal, project ? 12 : 0)
+            .frame(minWidth: 44, minHeight: 44, alignment: project ? .center : .leading)
+            .background(project ? palette.surface : Color.clear, in: Capsule())
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain).fixedSize()
+        .accessibilityIdentifier(prefix + id).accessibilityValue("\(total)")
     }
 }
 

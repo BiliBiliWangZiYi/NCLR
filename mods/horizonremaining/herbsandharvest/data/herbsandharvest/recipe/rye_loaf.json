@@ -1,0 +1,14 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "BBB"
+  ],
+  "key": {
+    "B": "herbsandharvest:rye"
+  },
+  "result": {
+    "id": "herbsandharvest:rye_loaf",
+    "count": 1
+  }
+}

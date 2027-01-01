@@ -1,0 +1,11 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    "#c:ingots/lumium"
+  ],
+  "result": {
+    "id": "alltheores:lumium_nugget",
+    "count": 9
+  }
+}

@@ -1,0 +1,23 @@
+{
+  "template": "minecraft:zombie",
+  "shadow_radius": 0.64,
+  "attributes": {
+    "minecraft:max_health": 25,
+    "minecraft:movement_speed": 0.325,
+    "minecraft:attack_damage": 3.5,
+    "minecraft:armor": 4,
+    "minecraft:scale": 0.45,
+    "minecraft:spawn_reinforcements": 0.0
+  },
+  "sounds": {
+    "ambient": "minecraft:entity.spider.ambient",
+    "hurt": "minecraft:entity.spider.hurt",
+    "death": "minecraft:entity.spider.death",
+    "step": "minecraft:entity.spider.step"
+  },
+  "passenger_attachments": [
+    0,
+    0.525,
+    0
+  ]
+}

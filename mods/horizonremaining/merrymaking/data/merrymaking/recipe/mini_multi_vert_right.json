@@ -1,0 +1,14 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    "merrymaking:right_vert_template",
+    "merrymaking:tree_lights_multi",
+    "merrymaking:tree_lights_multi",
+    "merrymaking:tree_lights_multi"
+  ],
+  "result": {
+    "count": 3,
+    "id": "merrymaking:mini_multi_vertical_right"
+  }
+}

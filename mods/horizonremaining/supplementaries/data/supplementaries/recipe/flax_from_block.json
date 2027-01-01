@@ -1,0 +1,10 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "ingredients": [
+    "supplementaries:flax_block"
+  ],
+  "result": {
+    "id": "supplementaries:flax",
+    "count": 9
+  }
+}

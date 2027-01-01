@@ -1,0 +1,9 @@
+license = "CC-BY-NC-SA-4.0"
+id = "naturescompass"
+name = "Nature's Compass"
+version = "0.1.0-alpha.1"
+description = "Unofficial Horizon port of Nature's Compass (CC BY-NC-SA 4.0). Clean-room Rust rewrite matching ATM10 Aeronautics behavior."
+authors = ["ChaosTheDude", "Dawnforger (Horizon port)"]
+api = "0.2"
+side = "both"
+capabilities = ["registries"]

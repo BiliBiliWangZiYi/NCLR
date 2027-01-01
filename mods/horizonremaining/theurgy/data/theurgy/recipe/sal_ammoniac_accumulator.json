@@ -1,0 +1,18 @@
+{
+  "category": "misc",
+  "key": {
+    "I": "#c:ingots/iron",
+    "R": "#c:rods/wooden",
+    "S": "#c:stones"
+  },
+  "pattern": [
+    "SSS",
+    "III",
+    "R R"
+  ],
+  "result": {
+    "count": 1,
+    "id": "theurgy:sal_ammoniac_accumulator"
+  },
+  "type": "minecraft:crafting_shaped"
+}

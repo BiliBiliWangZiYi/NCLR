@@ -1,0 +1,11 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "building",
+  "ingredients": [
+    "#cookingforblockheads:cooking_tables",
+    "minecraft:lime_dye"
+  ],
+  "result": {
+    "id": "cookingforblockheads:lime_cooking_table"
+  }
+}

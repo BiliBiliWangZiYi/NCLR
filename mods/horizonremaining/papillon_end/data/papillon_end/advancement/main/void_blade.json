@@ -1,0 +1,35 @@
+{
+  "criteria": {
+    "blade": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": {
+        "items": [
+          {
+            "items": "papillon_end:void_blade"
+          }
+        ]
+      }
+    }
+  },
+  "display": {
+    "icon": {
+      "id": "papillon_end:void_blade"
+    },
+    "title": {
+      "translate": "advancements.papillon_end.void_blade.title"
+    },
+    "description": {
+      "translate": "advancements.papillon_end.void_blade.description"
+    },
+    "frame": "goal"
+  },
+  "requirements": [
+    [
+      "blade"
+    ]
+  ],
+  "parent": "papillon_end:main/kill_guardian",
+  "rewards": {
+    "experience": 50
+  }
+}

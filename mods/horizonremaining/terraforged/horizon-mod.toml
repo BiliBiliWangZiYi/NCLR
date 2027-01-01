@@ -1,0 +1,10 @@
+license = "MIT"
+id = "terraforged"
+name = "TerraForged for Horizon"
+version = "0.2.0-preview.1"
+description = "Editable TerraForged terrain and fixed Classic worlds with native spawn search."
+authors = ["TheApple05", "TerraForged Revival contributors"]
+api = "0.2"
+side = "both"
+capabilities = ["registries"]
+namespaces = ["reterraforged"]

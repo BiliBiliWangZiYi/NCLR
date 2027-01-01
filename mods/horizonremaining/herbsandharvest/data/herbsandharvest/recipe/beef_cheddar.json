@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    "minecraft:cooked_beef",
+    "herbsandharvest:bread_slice",
+    "herbsandharvest:bread_slice",
+    "herbsandharvest:cheddar_wedge",
+    "herbsandharvest:lettuce",
+    "herbsandharvest:mayo",
+    "herbsandharvest:tomato"
+  ],
+  "result": {
+    "id": "herbsandharvest:beef_cheddar",
+    "count": 1
+  }
+}

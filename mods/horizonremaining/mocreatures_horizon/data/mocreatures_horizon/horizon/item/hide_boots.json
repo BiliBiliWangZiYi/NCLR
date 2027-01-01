@@ -1,0 +1,26 @@
+{
+  "template": "minecraft:iron_boots",
+  "components": {
+    "minecraft:max_damage": 104,
+    "minecraft:enchantable": {
+      "value": 18
+    },
+    "minecraft:repairable": {
+      "items": "mocreatures_horizon:hide"
+    },
+    "minecraft:attribute_modifiers": [
+      {
+        "type": "minecraft:armor",
+        "amount": 1,
+        "id": "minecraft:armor.boots",
+        "operation": "add_value",
+        "slot": "feet"
+      }
+    ],
+    "minecraft:equippable": {
+      "asset_id": "mocreatures_horizon:hide",
+      "equip_sound": "minecraft:item.armor.equip_leather",
+      "slot": "feet"
+    }
+  }
+}

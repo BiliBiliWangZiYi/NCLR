@@ -1,0 +1,9 @@
+{
+  "values": [
+    "civilization:obsidian_outcrop",
+    "civilization:flint_outcrop",
+    "civilization:limestone_outcrop",
+    "civilization:sandstone_outcrop",
+    "civilization:basalt_outcrop"
+  ]
+}

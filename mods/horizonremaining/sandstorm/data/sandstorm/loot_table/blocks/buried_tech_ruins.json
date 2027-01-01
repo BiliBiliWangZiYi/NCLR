@@ -1,0 +1,22 @@
+{
+  "type": "minecraft:block",
+  "pools": [
+    {
+      "bonus_rolls": 0.0,
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "sandstorm:scrap_metal",
+          "weight": 85
+        },
+        {
+          "type": "minecraft:item",
+          "name": "sandstorm:advanced_refraction_lens",
+          "weight": 15
+        }
+      ],
+      "rolls": 1.0
+    }
+  ],
+  "random_sequence": "sandstorm:blocks/buried_tech_ruins"
+}

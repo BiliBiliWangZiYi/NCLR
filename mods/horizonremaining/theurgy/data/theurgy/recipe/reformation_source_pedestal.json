@@ -1,0 +1,18 @@
+{
+  "category": "misc",
+  "key": {
+    "S": "#theurgy:alchemical_sulfurs",
+    "i": "#c:ingots/iron",
+    "s": "minecraft:blackstone"
+  },
+  "pattern": [
+    "sSs",
+    "iii",
+    "sss"
+  ],
+  "result": {
+    "count": 1,
+    "id": "theurgy:reformation_source_pedestal"
+  },
+  "type": "minecraft:crafting_shaped"
+}

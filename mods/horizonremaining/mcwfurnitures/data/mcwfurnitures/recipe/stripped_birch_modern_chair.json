@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "group": "modern_chair",
+  "pattern": [
+    "BA",
+    "CC"
+  ],
+  "key": {
+    "A": "minecraft:stripped_birch_log",
+    "B": "minecraft:birch_slab",
+    "C": "minecraft:birch_fence"
+  },
+  "result": {
+    "count": 1,
+    "id": "mcwfurnitures:stripped_birch_modern_chair"
+  }
+}

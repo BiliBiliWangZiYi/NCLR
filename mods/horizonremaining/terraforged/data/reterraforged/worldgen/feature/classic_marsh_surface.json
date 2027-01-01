@@ -1,0 +1,12 @@
+{
+  "type": "terraforged:swamp_surface",
+  "clay_material": {
+    "id": "minecraft:clay"
+  },
+  "gravel_material": {
+    "id": "minecraft:gravel"
+  },
+  "dirt_material": {
+    "id": "minecraft:dirt"
+  }
+}

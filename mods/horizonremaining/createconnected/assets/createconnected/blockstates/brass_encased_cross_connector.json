@@ -1,0 +1,17 @@
+{
+  "variants": {
+    "axis=x": {
+      "model": "createconnected:block/brass_encased_cross_connector",
+      "x": 90,
+      "y": 90
+    },
+    "axis=y": {
+      "model": "createconnected:block/brass_encased_cross_connector"
+    },
+    "axis=z": {
+      "model": "createconnected:block/brass_encased_cross_connector",
+      "x": 90,
+      "y": 180
+    }
+  }
+}

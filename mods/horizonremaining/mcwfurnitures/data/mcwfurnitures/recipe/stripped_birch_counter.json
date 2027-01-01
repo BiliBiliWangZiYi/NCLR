@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "group": "counter",
+  "pattern": [
+    "A",
+    "B"
+  ],
+  "key": {
+    "A": "minecraft:birch_slab",
+    "B": "minecraft:stripped_birch_log"
+  },
+  "result": {
+    "count": 1,
+    "id": "mcwfurnitures:stripped_birch_counter"
+  }
+}

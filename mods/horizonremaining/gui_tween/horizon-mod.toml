@@ -1,0 +1,10 @@
+id = "gui_tween"
+name = "GUI Tween"
+version = "0.1.2"
+description = "Unofficial Horizon port of GUI Tween (originally by remarxk). Smooth, configurable animations for container windows, items, hotbar, HUD, chat, and boss bars. Not affiliated with or endorsed by remarxk or the Horizon team."
+authors = ["GUI Tween Horizon Port Contributors"]
+api = "0.2"
+side = "client"
+capabilities = ["registries"]
+license = "MIT"
+credits = "Original GUI Tween mod for Minecraft Java Edition by remarxk (https://github.com/remarxk/GUI-Tween), MIT License"

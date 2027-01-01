@@ -1,0 +1,12 @@
+id = "chatnotify"
+version = "3.104.2-horizon.2"
+name = "ChatNotify"
+authors = ["TerminalMC (original)", "ItsTheLemon (Horizon port)"]
+license = "Apache-2.0"
+api = "0.2"
+side = "client"
+capabilities = ["registries"]
+ported_from = { id = "chatnotify", version = "3.104.2", license = "Apache-2.0", url = "https://github.com/TerminalMC/ChatNotify" }
+description = "Plays a sound and highlights the message when your name or a word you pick comes up in chat. Unofficial Horizon port of ChatNotify by TerminalMC, https://github.com/TerminalMC/ChatNotify."
+credits = "Original mod: ChatNotify by TerminalMC, https://modrinth.com/mod/chatnotify"
+homepage = "https://github.com/ItsTheLemon/horizon-chat-notify"

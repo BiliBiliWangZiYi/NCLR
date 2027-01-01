@@ -1,0 +1,96 @@
+# Notices and credits
+
+Chat Translate (`chat_translate`) for Horizon is an original native mod by Awin-G,
+released under **MIT** (see `LICENSE`). It is unofficial and is not affiliated with,
+sponsored or endorsed by Google, Mojang, Microsoft, the Horizon project, Ollama or
+any API/model provider.
+
+## What the package contains
+
+- **Rust code** in `src/`: original work by Awin-G, MIT.
+- **Language files** in `assets/chat_translate/lang/` (145 languages): original
+  labels, tooltips and language-choice text written or machine-translated for this
+  project. They are not copies of Minecraft's language files and contain no
+  Minecraft translations. Some wording may coincide with ordinary translations of
+  the same short labels. The text has not been reviewed by native speakers.
+- **Icon** `icon.png`: original artwork drawn for this project. No Mojang or
+  upstream artwork is included.
+- **Screenshots** in `screenshots/`: captured in a local Horizon test world with
+  this mod and a local offline dedicated server. In-game imagery belongs to its
+  respective authors (Mojang/Microsoft). The screenshots show no other mod's
+  content and no API key or configured remote endpoint.
+
+The repository and package include no Mojang game jars, assets, language files,
+data-pack files, world data or game-code tables. They include no model weights,
+no Ollama binary and no server implementation from any third-party project.
+
+## Models and translation services
+
+The mod talks to an **OpenAI-compatible chat-completions API** chosen by the
+player. It does not bundle, download or manage a model. The built-in choices are:
+
+| Model id | Provider / family | Notes |
+|---|---|---|
+| `translategemma:4b` | TranslateGemma, Google | Default. Translation-specific. Not bundled. |
+| `translategemma:12b` | TranslateGemma, Google | Higher quality, heavier. Not bundled. |
+| `aya-expanse:8b` | Aya Expanse, Cohere | General multilingual model. Not bundled. |
+| `qwen3.5:9b` | Qwen, Alibaba | General multilingual model. Not bundled. |
+
+`TranslateGemma` is a Google model built on Gemma 3; its model weights are
+distributed by Google under their own terms and are not part of this project.
+Aya Expanse, Qwen and any other model are the work of their respective authors
+and remain under their own terms. Ollama, LM Studio, vLLM and other servers are
+separate projects; this mod neither bundles them nor claims affiliation with
+them.
+
+The README also recommends **Tencent Hy-MT3-1.8B** for chat translation. It is a
+third-party model by Tencent, released under Apache 2.0; official weights are
+hosted on Hugging Face at
+<https://huggingface.co/tencent/Hy-MT3-1.8B-GGUF> and on ModelScope. It is not
+bundled, downloaded or managed by this mod, and using it is subject to Tencent's
+model licence and usage terms.
+
+The player supplies the API endpoint through `OPENAI_BASE_URL` /
+`OPENAI_API_BASE` and, optionally, a key through `OPENAI_API_KEY`. No remote
+endpoint, key, account or token is bundled in the repository or package; the
+default localhost URL is built into the code. Message text is sent to that
+endpoint; the default is a local Ollama server at
+`http://127.0.0.1:11434/v1`. The mod does not log the key. An optional
+`CHAT_TRANSLATE_MODEL` environment variable can override the model ID without
+changing the built-in choices; any model it names is supplied by the player's
+own server, not bundled here.
+
+When translating, the request may also include recent in-memory chat context:
+up to the last 4 player-chat lines and recently active player IDs (from the
+last 8 player-chat lines within 10 minutes). Those lines are sent to the same
+configured API as the message being translated. Context is never written to
+disk by the mod and is cleared on logout; it is not included in `/translate`
+local echo lines.
+
+## Language text
+
+The 145 `assets/chat_translate/lang/*.json` files are original text for this
+mod's own interface strings: eight setting labels, their tooltips, the "same as
+interface language" option and the language chooser. They were written or
+machine-translated for this project. They do not contain Minecraft's own
+language files or game data. Joke languages and small languages intentionally
+reuse their parent language's text. Corrections are welcome through GitHub
+issues.
+
+The built-in Simplified Chinese glossary hints in `src/glossary.rs` are original
+short translations written for this project. They are not copied from
+Minecraft language files or game data. The table is intentionally small and
+generic and can be extended with new terms and aliases.
+
+## Names and trademarks
+
+Minecraft, Mojang, Microsoft, Horizon, TranslateGemma, Gemma, Google, Cohere,
+Alibaba, Qwen, Ollama and other names are trademarks or names of their respective
+owners. Use of a name here is for identification and compatibility only.
+
+## Contact and takedown
+
+This is a small, independent community project. If you believe content here
+infringes your rights or needs attribution corrected, open an issue at
+<https://github.com/Awin-G/horizon-chat-translate/issues> or contact Awin-G
+through GitHub; the material will be removed or revised promptly.

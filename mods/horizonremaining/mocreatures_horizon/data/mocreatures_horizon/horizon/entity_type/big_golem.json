@@ -1,0 +1,19 @@
+{
+  "template": "minecraft:zombie",
+  "attributes": {
+    "minecraft:max_health": 50,
+    "minecraft:attack_damage": 7,
+    "minecraft:armor": 0,
+    "minecraft:movement_speed": 0.25,
+    "minecraft:scale": 2.2051282051282053,
+    "minecraft:follow_range": 24,
+    "minecraft:spawn_reinforcements": 0,
+    "minecraft:knockback_resistance": 0.9
+  },
+  "shadow_radius": 0.93,
+  "sounds": {
+    "ambient": "minecraft:intentionally_empty",
+    "hurt": "minecraft:entity.iron_golem.hurt",
+    "death": "minecraft:entity.iron_golem.death"
+  }
+}

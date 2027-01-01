@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "DDD",
+    "DBD",
+    "DDD"
+  ],
+  "key": {
+    "D": "minecraft:diamond_block",
+    "B": "sophisticatedbackpacks:stack_upgrade_tier_2"
+  },
+  "result": {
+    "id": "sophisticatedbackpacks:stack_upgrade_tier_3",
+    "count": 1
+  }
+}

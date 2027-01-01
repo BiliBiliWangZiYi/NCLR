@@ -1,0 +1,10 @@
+{
+  "type": "papillon_end:builder_structure",
+  "layout": "amber_hive",
+  "biomes": [
+    "papillon_end:amber_grove"
+  ],
+  "spawn_overrides": {},
+  "step": "surface_structures",
+  "terrain_adaptation": "none"
+}

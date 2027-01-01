@@ -1,0 +1,19 @@
+{
+  "elements": [
+    {
+      "element": {
+        "element_type": "minecraft:single_pool_element",
+        "location": "mss:1_21_9/arena/arena_3",
+        "locations": {
+          "1.21-1.21.4": "mss:1_21_0/arena/arena_3",
+          "1.21.5-1.21.8": "mss:1_21_5/arena/arena_3",
+          "1.21.9-26.3": "mss:1_21_9/arena/arena_3"
+        },
+        "processors": "mss:spawners/arena",
+        "projection": "rigid"
+      },
+      "weight": 1
+    }
+  ],
+  "fallback": "minecraft:empty"
+}

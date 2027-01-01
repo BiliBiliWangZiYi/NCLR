@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "equipment",
+  "pattern": [
+    "X X",
+    "XXX",
+    "XXX"
+  ],
+  "key": {
+    "X": "mocreatures_horizon:reptile_hide"
+  },
+  "result": {
+    "id": "mocreatures_horizon:reptile_chestplate",
+    "count": 1
+  }
+}

@@ -1,0 +1,251 @@
+{
+  "model": {
+    "type": "minecraft:select",
+    "property": "minecraft:custom_model_data",
+    "index": 0,
+    "cases": [
+      {
+        "when": "aluminum",
+        "model": {
+          "type": "minecraft:model",
+          "model": "tconstruct:item/part/boots_plating/armor/plate/boots/plating_tconstruct_aluminum"
+        }
+      },
+      {
+        "when": "amethyst_bronze",
+        "model": {
+          "type": "minecraft:model",
+          "model": "tconstruct:item/part/boots_plating/armor/plate/boots/plating_tconstruct_amethyst_bronze"
+        }
+      },
+      {
+        "when": "ancient",
+        "model": {
+          "type": "minecraft:model",
+          "model": "tconstruct:item/part/boots_plating/armor/plate/boots/plating_tconstruct_ancient"
+        }
+      },
+      {
+        "when": "bronze",
+        "model": {
+          "type": "minecraft:model",
+          "model": "tconstruct:item/part/boots_plating/armor/plate/boots/plating_tconstruct_bronze"
+        }
+      },
+      {
+        "when": "cinderslime",
+        "model": {
+          "type": "minecraft:model",
+          "model": "tconstruct:item/part/boots_plating/armor/plate/boots/plating_tconstruct_cinderslime"
+        }
+      },
+      {
+        "when": "cobalt",
+        "model": {
+          "type": "minecraft:model",
+          "model": "tconstruct:item/part/boots_plating/armor/plate/boots/plating_tconstruct_cobalt"
+        }
+      },
+      {
+        "when": "constantan",
+        "model": {
+          "type": "minecraft:model",
+          "model": "tconstruct:item/part/boots_plating/armor/plate/boots/plating_tconstruct_constantan"
+        }
+      },
+      {
+        "when": "copper",
+        "model": {
+          "type": "minecraft:model",
+          "model": "tconstruct:item/part/boots_plating/armor/plate/boots/plating_tconstruct_copper"
+        }
+      },
+      {
+        "when": "electrum",
+        "model": {
+          "type": "minecraft:model",
+          "model": "tconstruct:item/part/boots_plating/armor/plate/boots/plating_tconstruct_electrum"
+        }
+      },
+      {
+        "when": "fiery",
+        "model": {
+          "type": "minecraft:model",
+          "model": "tconstruct:item/part/boots_plating/armor/plate/boots/plating_tconstruct_fiery"
+        }
+      },
+      {
+        "when": "gold",
+        "model": {
+          "type": "minecraft:model",
+          "model": "tconstruct:item/part/boots_plating/armor/plate/boots/plating_tconstruct_gold"
+        }
+      },
+      {
+        "when": "hepatizon",
+        "model": {
+          "type": "minecraft:model",
+          "model": "tconstruct:item/part/boots_plating/armor/plate/boots/plating_tconstruct_hepatizon"
+        }
+      },
+      {
+        "when": "invar",
+        "model": {
+          "type": "minecraft:model",
+          "model": "tconstruct:item/part/boots_plating/armor/plate/boots/plating_tconstruct_invar"
+        }
+      },
+      {
+        "when": "iron",
+        "model": {
+          "type": "minecraft:model",
+          "model": "tconstruct:item/part/boots_plating/armor/plate/boots/plating_tconstruct_iron"
+        }
+      },
+      {
+        "when": "knightly",
+        "model": {
+          "type": "minecraft:model",
+          "model": "tconstruct:item/part/boots_plating/armor/plate/boots/plating_tconstruct_knightmetal"
+        }
+      },
+      {
+        "when": "knightmetal",
+        "model": {
+          "type": "minecraft:model",
+          "model": "tconstruct:item/part/boots_plating/armor/plate/boots/plating_tconstruct_knightmetal"
+        }
+      },
+      {
+        "when": "knightslime",
+        "model": {
+          "type": "minecraft:model",
+          "model": "tconstruct:item/part/boots_plating/armor/plate/boots/plating_tconstruct_knightslime"
+        }
+      },
+      {
+        "when": "kobold",
+        "model": {
+          "type": "minecraft:model",
+          "model": "tconstruct:item/part/boots_plating/armor/plate/boots/plating_tconstruct_cobalt"
+        }
+      },
+      {
+        "when": "lead",
+        "model": {
+          "type": "minecraft:model",
+          "model": "tconstruct:item/part/boots_plating/armor/plate/boots/plating_tconstruct_lead"
+        }
+      },
+      {
+        "when": "magnetite",
+        "model": {
+          "type": "minecraft:model",
+          "model": "tconstruct:item/part/boots_plating/armor/plate/boots/plating_tconstruct_steel"
+        }
+      },
+      {
+        "when": "manyullyn",
+        "model": {
+          "type": "minecraft:model",
+          "model": "tconstruct:item/part/boots_plating/armor/plate/boots/plating_tconstruct_manyullyn"
+        }
+      },
+      {
+        "when": "nicrosil",
+        "model": {
+          "type": "minecraft:model",
+          "model": "tconstruct:item/part/boots_plating/armor/plate/boots/plating_tconstruct_nicrosil"
+        }
+      },
+      {
+        "when": "obsidian",
+        "model": {
+          "type": "minecraft:model",
+          "model": "tconstruct:item/part/boots_plating/armor/plate/boots/plating_tconstruct_obsidian"
+        }
+      },
+      {
+        "when": "osmium",
+        "model": {
+          "type": "minecraft:model",
+          "model": "tconstruct:item/part/boots_plating/armor/plate/boots/plating_tconstruct_osmium"
+        }
+      },
+      {
+        "when": "pewter",
+        "model": {
+          "type": "minecraft:model",
+          "model": "tconstruct:item/part/boots_plating/armor/plate/boots/plating_tconstruct_pewter"
+        }
+      },
+      {
+        "when": "pig_iron",
+        "model": {
+          "type": "minecraft:model",
+          "model": "tconstruct:item/part/boots_plating/armor/plate/boots/plating_tconstruct_pig_iron"
+        }
+      },
+      {
+        "when": "queens_slime",
+        "model": {
+          "type": "minecraft:model",
+          "model": "tconstruct:item/part/boots_plating/armor/plate/boots/plating_tconstruct_queens_slime"
+        }
+      },
+      {
+        "when": "rose_gold",
+        "model": {
+          "type": "minecraft:model",
+          "model": "tconstruct:item/part/boots_plating/armor/plate/boots/plating_tconstruct_rose_gold"
+        }
+      },
+      {
+        "when": "scorched_stone",
+        "model": {
+          "type": "minecraft:model",
+          "model": "tconstruct:item/part/boots_plating/armor/plate/boots/plating_tconstruct_scorched_stone"
+        }
+      },
+      {
+        "when": "seared_stone",
+        "model": {
+          "type": "minecraft:model",
+          "model": "tconstruct:item/part/boots_plating/armor/plate/boots/plating_tconstruct_seared_stone"
+        }
+      },
+      {
+        "when": "silver",
+        "model": {
+          "type": "minecraft:model",
+          "model": "tconstruct:item/part/boots_plating/armor/plate/boots/plating_tconstruct_silver"
+        }
+      },
+      {
+        "when": "slimesteel",
+        "model": {
+          "type": "minecraft:model",
+          "model": "tconstruct:item/part/boots_plating/armor/plate/boots/plating_tconstruct_slimesteel"
+        }
+      },
+      {
+        "when": "steel",
+        "model": {
+          "type": "minecraft:model",
+          "model": "tconstruct:item/part/boots_plating/armor/plate/boots/plating_tconstruct_steel"
+        }
+      },
+      {
+        "when": "steeleaf",
+        "model": {
+          "type": "minecraft:model",
+          "model": "tconstruct:item/part/boots_plating/armor/plate/boots/plating_tconstruct_steeleaf"
+        }
+      }
+    ],
+    "fallback": {
+      "type": "minecraft:model",
+      "model": "tconstruct:item/part/boots_plating/armor/plate/boots/plating"
+    }
+  }
+}

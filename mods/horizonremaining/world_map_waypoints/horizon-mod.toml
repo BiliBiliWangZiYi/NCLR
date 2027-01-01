@@ -1,0 +1,12 @@
+id = "world_map_waypoints"
+name = "World Map & Waypoints"
+version = "0.2.1"
+description = "A world map that fills in as you explore, with waypoints and a navigation HUD."
+authors = ["gutirodrii"]
+license = "MIT"
+homepage = "https://github.com/gutirodrii/horizon-mods-src/tree/main/world_map_waypoints"
+# A native mod: Rust in src/, compiled by the launcher against the game build [native] pins, beside data/ and assets/.
+api = "0.2"
+side = "both"
+# registries: "May add blocks, items, mob effects and entity types to your worlds".
+capabilities = ["registries"]

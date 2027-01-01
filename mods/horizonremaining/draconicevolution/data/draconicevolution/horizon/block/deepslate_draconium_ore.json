@@ -1,0 +1,10 @@
+{
+  "template": "minecraft:deepslate_diamond_ore",
+  "item": true,
+  "properties": {
+    "hardness": 12.0,
+    "explosion_resistance": 15.0,
+    "sounds": "minecraft:deepslate",
+    "requires_tool": true
+  }
+}

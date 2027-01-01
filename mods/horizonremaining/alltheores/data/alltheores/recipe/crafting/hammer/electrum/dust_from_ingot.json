@@ -1,0 +1,12 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    "#alltheores:ore_hammers",
+    "#c:ingots/electrum"
+  ],
+  "result": {
+    "id": "alltheores:electrum_dust",
+    "count": 1
+  }
+}

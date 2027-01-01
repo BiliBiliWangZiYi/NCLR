@@ -1,0 +1,11 @@
+{
+  "replace": false,
+  "values": [
+    "utilitarian:snad",
+    "utilitarian:red_snad",
+    "utilitarian:soul_snad",
+    "utilitarian:drit",
+    "utilitarian:grrass",
+    "utilitarian:cursed_grrass"
+  ]
+}

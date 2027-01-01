@@ -1,0 +1,8 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "ingredients": ["mocreatures_horizon:sugar_lump"],
+  "result": {
+    "id": "minecraft:sugar",
+    "count": 4
+  }
+}

@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    " N ",
+    "NTN",
+    " N "
+  ],
+  "key": {
+    "N": "minecraft:iron_nugget",
+    "T": "minecraft:torch"
+  },
+  "result": {
+    "id": "supplementaries:sconce",
+    "count": 2
+  }
+}

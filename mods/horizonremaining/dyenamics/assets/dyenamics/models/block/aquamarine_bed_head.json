@@ -1,0 +1,9 @@
+{
+  "parent": "minecraft:block/template_bed_head",
+  "textures": {
+    "particle": "dyenamics:block/aquamarine_wool",
+    "east": "dyenamics:block/aquamarine_wool",
+    "west": "dyenamics:block/aquamarine_wool",
+    "up": "dyenamics:block/aquamarine_wool"
+  }
+}

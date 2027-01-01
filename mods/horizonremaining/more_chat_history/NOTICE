@@ -1,0 +1,13 @@
+Chat Memory and History
+
+Original code and files: Copyright (c) 2026 Mateusz Korniak, MIT licence (LICENSE).
+
+src/mixins/saved_chat.rs and src/mixins/command_history.rs contain modified copies of the bodies of
+Chat::push_message and Chat::add_recent from Horizon (crates/horizon-client-render/src/chat.rs,
+https://github.com/horizon-rust/horizon).
+Copyright (c) Ludovic Marie, the Horizon Team and its contributors.
+Horizon's licence is the GNU Lesser General Public License, version 3 or later: those two files are under
+LGPL-3.0-or-later (LICENSE-LGPL-3.0.txt, which refers to LICENSE-GPL-3.0.txt). My changes to them are under the
+same licence.
+
+assets/more_chat_history/sounds/*.ogg: converted Pixabay sounds, Pixabay Content License, authors in README.md.

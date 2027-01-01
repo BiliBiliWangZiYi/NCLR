@@ -1,0 +1,36 @@
+{
+  "display": {
+    "icon": {
+      "id": "cobblemon:fossilized_fish"
+    },
+    "title": {
+      "translate": "advancements.cobblemon.resurrect_galar_fossil"
+    },
+    "description": {
+      "translate": "advancements.cobblemon.resurrect_galar_fossil.description"
+    }
+  },
+  "parent": "cobblemon:geological/resurrect_pokemon",
+  "criteria": {
+    "resurrected_dracozolt": {
+      "trigger": "minecraft:impossible"
+    },
+    "resurrected_dracovish": {
+      "trigger": "minecraft:impossible"
+    },
+    "resurrected_arctozolt": {
+      "trigger": "minecraft:impossible"
+    },
+    "resurrected_arctovish": {
+      "trigger": "minecraft:impossible"
+    }
+  },
+  "requirements": [
+    [
+      "resurrected_arctovish",
+      "resurrected_arctozolt",
+      "resurrected_dracovish",
+      "resurrected_dracozolt"
+    ]
+  ]
+}

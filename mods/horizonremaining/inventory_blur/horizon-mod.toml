@@ -1,0 +1,34 @@
+id = "inventory_blur"
+name = "Inventory Blur"
+version = "1.0.0"
+description = """A Rust port of [Inventory Blur](https://github.com/Enchanted-Games/inventory-blur)
+(Enchanted_Games / ioblackshaw, CC BY-NC 4.0): applies the 1.20.5+ menu
+background blur to in-world inventories (chests, the player inventory and
+other Screen-extended menus) instead of the vanilla dark gradient.
+
+The 1:1 core (ModConstants, the Logging wrapper, ModEntry, the loader
+entrypoints and ScreenMixin's renderTransparentBackground replacement:
+skip the vanilla dark gradient entirely, apply the blur once per frame
+when the render state's first stratum after blur is still unset, then
+tile the bundled inworld_inventory_background.png over the menu) runs
+inside the mod API wiring. Upstream holds no config file, so there are
+no settings to register.
+
+The draw itself waits on horizon-rust/horizon#19349, the screen-render
+hook the port needs (first filed as #10131, closed 2026-11-06 without
+the surface landing in the SDK). Until it lands the screens draw
+vanilla's gradient.
+
+Pinned to Horizon f00125f61f794aaa3d4e950d301f353b35b6ee3d and
+horizon-mixins e59da9094f0c2fdda6c627fe9eff22dec6a906f0; exact 1:1 Rust
+port tested against those revisions.
+
+Licence: CC-BY-NC-4.0. Source: https://github.com/Sparticle62ops/horizon-inventory-blur
+"""
+authors = ["Enchanted-Games", "sparticle"]
+license = "CC-BY-NC-4.0"
+homepage = "https://github.com/Sparticle62ops/horizon-inventory-blur"
+api = "0.2"
+namespaces = ["eg-inventory-blur"]
+side = "client"
+capabilities = ["registries"]

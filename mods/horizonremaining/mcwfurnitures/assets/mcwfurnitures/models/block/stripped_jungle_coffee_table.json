@@ -1,0 +1,7 @@
+{
+  "parent": "mcwfurnitures:block/tpl_coffee_table",
+  "textures": {
+    "mat": "mcwfurnitures:block/mat_jungle",
+    "particle": "mcwfurnitures:block/mat_jungle"
+  }
+}

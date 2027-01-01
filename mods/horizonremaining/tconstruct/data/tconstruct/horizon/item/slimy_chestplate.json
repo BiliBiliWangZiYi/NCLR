@@ -1,0 +1,1 @@
+{"template":"minecraft:leather_chestplate","max_stack_size":1,"components":{"minecraft:equippable":{"asset_id":"tconstruct:slime","equip_sound":"minecraft:item.armor.equip_leather","slot":"chest"}}}

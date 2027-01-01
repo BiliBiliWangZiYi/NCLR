@@ -1,0 +1,20 @@
+{
+  "values": [
+    "luminax:white_luminax_wall",
+    "luminax:light_gray_luminax_wall",
+    "luminax:gray_luminax_wall",
+    "luminax:black_luminax_wall",
+    "luminax:brown_luminax_wall",
+    "luminax:red_luminax_wall",
+    "luminax:orange_luminax_wall",
+    "luminax:yellow_luminax_wall",
+    "luminax:lime_luminax_wall",
+    "luminax:green_luminax_wall",
+    "luminax:cyan_luminax_wall",
+    "luminax:light_blue_luminax_wall",
+    "luminax:blue_luminax_wall",
+    "luminax:purple_luminax_wall",
+    "luminax:magenta_luminax_wall",
+    "luminax:pink_luminax_wall"
+  ]
+}

@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "BXB",
+    "XTX",
+    "BXB"
+  ],
+  "key": {
+    "B": "minecraft:bone",
+    "X": "minecraft:gold_nugget",
+    "T": "minecraft:ghast_tear"
+  },
+  "result": {
+    "id": "mocreatures_horizon:ghost_amulet"
+  }
+}

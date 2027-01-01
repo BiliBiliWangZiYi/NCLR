@@ -1,0 +1,21 @@
+{
+  "values": [
+    {
+      "id": "minecraft:slime_ball",
+      "required": false
+    },
+    {
+      "id": "tconstruct:sky_slime_ball",
+      "required": false
+    },
+    {
+      "id": "tconstruct:ichor_slime_ball",
+      "required": false
+    },
+    {
+      "id": "tconstruct:ender_slime_ball",
+      "required": false
+    },
+    "minecraft:magma_cream"
+  ]
+}

@@ -1,0 +1,10 @@
+{
+  "type": "minecraft:smithing_transform",
+  "addition": "minecraft:diamond_chestplate",
+  "base": "merrymaking:red_ugly_christmas_sweater_iron",
+  "result": {
+    "count": 1,
+    "id": "merrymaking:red_ugly_christmas_sweater"
+  },
+  "template": "merrymaking:diamond_upgrade_smithing_template"
+}

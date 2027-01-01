@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    "minecraft:glowstone_dust",
+    "minecraft:glowstone_dust",
+    "minecraft:glowstone_dust",
+    "minecraft:glowstone_dust",
+    "#c:dusts/silver",
+    "alltheores:tin_dust",
+    "alltheores:tin_dust",
+    "alltheores:tin_dust"
+  ],
+  "result": {
+    "id": "alltheores:lumium_dust",
+    "count": 4
+  }
+}

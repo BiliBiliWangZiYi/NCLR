@@ -1,0 +1,12 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "ingredients": [
+    "minecraft:water_bucket",
+    "minecraft:porkchop",
+    "supplementaries:ash"
+  ],
+  "result": {
+    "id": "supplementaries:soap",
+    "count": 4
+  }
+}

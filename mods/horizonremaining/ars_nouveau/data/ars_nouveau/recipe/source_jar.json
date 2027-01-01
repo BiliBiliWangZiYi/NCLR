@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "key": {
+    "x": "minecraft:glass",
+    "y": "minecraft:oak_slab"
+  },
+  "pattern": [
+    "yyy",
+    "x x",
+    "yyy"
+  ],
+  "result": {
+    "count": 1,
+    "id": "ars_nouveau:source_jar"
+  }
+}

@@ -1,0 +1,19 @@
+{
+  "block.advancedperipherals.block_reader": "Cititor de bloc",
+  "block.advancedperipherals.chat_box": "Cutie de chat",
+  "block.advancedperipherals.energy_detector": "Detector de energie",
+  "block.advancedperipherals.environment_detector": "Detector de mediu",
+  "block.advancedperipherals.geo_scanner": "Geo Scaner",
+  "block.advancedperipherals.inventory_manager": "Manager de inventar",
+  "block.advancedperipherals.nbt_storage": "Stocare NBT",
+  "block.advancedperipherals.peripheral_casing": "Carcasa periferică",
+  "block.advancedperipherals.player_detector": "Detector de jucător",
+  "item.advancedperipherals.chunk_controller": "Controler de chunk",
+  "item.advancedperipherals.end_automata_core": "Nucleu automata de End",
+  "item.advancedperipherals.husbandry_automata_core": "Nucleu automata crescut",
+  "item.advancedperipherals.memory_card": "Card de memorie",
+  "item.advancedperipherals.overpowered_end_automata_core": "Nucleu automata super-puternic de End",
+  "item.advancedperipherals.overpowered_husbandry_automata_core": "Nucleu automata super-puternic crescut",
+  "item.advancedperipherals.overpowered_weak_automata_core": "Nucleu automata super-puternic slab",
+  "item.advancedperipherals.weak_automata_core": "Nucleu automata slab"
+}

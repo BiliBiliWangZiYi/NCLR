@@ -1,0 +1,9 @@
+Mouse Tweaks for Horizon
+
+- The code (src/) is adapted from Horizon's built-in `horizon_inventory` mod
+  (https://github.com/horizon-rust/horizon), LGPL-3.0-or-later: see LICENSE and
+  LICENSE-GPL-3.0.txt.
+- icon.png is the Mouse Tweaks logo from Mouse Tweaks 2.31
+  (https://github.com/YaLTeR/MouseTweaks), Copyright (c) 2023 Ivan Molodetskikh,
+  BSD-3-Clause: see LICENSE-MouseTweaks-BSD-3-Clause.txt.
+- Mouse Tweaks' controls and name are from the original mod by Ivan Molodetskikh (YaLTeR).

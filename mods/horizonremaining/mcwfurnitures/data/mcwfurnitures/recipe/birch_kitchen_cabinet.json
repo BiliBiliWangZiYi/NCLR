@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "group": "cabinet",
+  "pattern": [
+    "AA",
+    "AC",
+    "AA"
+  ],
+  "key": {
+    "A": "minecraft:birch_log",
+    "C": "mcwfurnitures:cabinet_door"
+  },
+  "result": {
+    "count": 4,
+    "id": "mcwfurnitures:birch_kitchen_cabinet"
+  }
+}

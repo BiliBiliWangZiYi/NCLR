@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "PPP",
+    "L L",
+    "PPP"
+  ],
+  "key": {
+    "P": "minecraft:oak_planks",
+    "L": "minecraft:leather"
+  },
+  "result": {
+    "id": "supplementaries:bellows",
+    "count": 1
+  }
+}

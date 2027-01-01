@@ -1,0 +1,20 @@
+license = "CC0-1.0"
+# mcaccel: Minecraft Accelerated 1.0.0 (pumpkinsAccelerated, mari, CC0-1.0). One package with the
+# content (data/ and assets/: the content mod mods/mcaccel, carried with tools/carry_jars.py and
+# fixed up by tools/mcaccel_port.py; a content package can't use a compiled mod's id) and the rules:
+# - mixins `shears_use` (use_pumpkin: shears turn a carved face to the next) and `golem_head` (the
+#   mod's pumpkins head golems), with runtime.rs;
+# - the worn face's blur is data now: each carved face's block item has vanilla's `equippable`
+#   with its own `camera_overlay` (data/mcaccel/horizon/block/carved_pumpkin_*.json; the old
+#   bundle's mixin target `screen_quads` has a closure now, which mixins refuse);
+# - mixin `left_click` (LeftClickPumpkinEvent: shears turn a face back where the dig starts, only
+#   when the game's block_action_restricted allows it), with runtime.rs;
+# - src/lib.rs: `enderman_anger` (a worn carved face hides the stare), on the server.
+id = "mcaccel"
+name = "Minecraft Accelerated"
+version = "0.4.1"
+description = "Shears carve faces into pumpkins (Minecraft Accelerated 1.0.0 by mari, CC0-1.0)"
+authors = []
+api = "0.2"
+side = "both"
+capabilities = ["registries"]

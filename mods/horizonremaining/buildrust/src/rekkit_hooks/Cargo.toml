@@ -1,0 +1,15 @@
+# What every mod's hooks/ crate shares: the calls glue makes on the 26.4.1 engine (`Game`), item
+# stacks and block entities as the domain crates see them (`bridge`), components as text.
+[package]
+name = "rekkit_hooks_buildrust"
+version = "0.1.0"
+edition = "2024"
+license = "MIT"
+publish = false
+
+[dependencies]
+mod_api = { package = "horizon-mod-api", path = "../../../../../crates/horizon-mod-api" }
+rekkit_core = { package = "rekkit_core_buildrust", path = "../rekkit_core" }
+serde = { version = "1.0.230", features = ["derive"] }
+serde_json = "1.0.157"
+log = "0.4.35"

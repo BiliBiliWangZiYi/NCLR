@@ -1,0 +1,18 @@
+{
+  "placement": {
+    "type": "minecraft:random_spread",
+    "salt": 60431977,
+    "separation": 18,
+    "spacing": 32,
+    "exclusion_zone": {
+      "other_set": "minecraft:end_cities",
+      "chunk_count": 6
+    }
+  },
+  "structures": [
+    {
+      "structure": "papillon_end:errant_town",
+      "weight": 1
+    }
+  ]
+}

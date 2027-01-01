@@ -1,0 +1,12 @@
+{
+  "category": "misc",
+  "ingredients": [
+    "#theurgy:alchemical_salts",
+    "minecraft:lava_bucket"
+  ],
+  "result": {
+    "count": 1,
+    "id": "theurgy:crystallized_lava"
+  },
+  "type": "minecraft:crafting_shapeless"
+}

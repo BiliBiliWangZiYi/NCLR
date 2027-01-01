@@ -1,0 +1,13 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    "civilization:plant_fiber",
+    "civilization:plant_fiber",
+    "civilization:plant_fiber"
+  ],
+  "result": {
+    "id": "civilization:tinder_nest",
+    "count": 1
+  }
+}

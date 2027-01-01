@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "redstone",
+  "pattern": [
+    "SSS",
+    "SGS",
+    "SSS"
+  ],
+  "key": {
+    "S": "minecraft:stone",
+    "G": "minecraft:glass_pane"
+  },
+  "result": {
+    "id": "computercraft:monitor_normal",
+    "count": 1
+  }
+}

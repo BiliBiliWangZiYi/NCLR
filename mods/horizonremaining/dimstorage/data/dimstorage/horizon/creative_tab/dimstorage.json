@@ -1,0 +1,12 @@
+{
+  "title": "DimStorage",
+  "icon": "dimstorage:dimensional_chest",
+  "items": [
+    "dimstorage:dimensional_chest",
+    "dimstorage:dimensional_tank",
+    "dimstorage:dimensional_tablet",
+    "dimstorage:dim_core",
+    "dimstorage:dim_wall",
+    "dimstorage:solid_dim_core"
+  ]
+}

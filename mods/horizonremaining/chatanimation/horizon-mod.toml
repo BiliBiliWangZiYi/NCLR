@@ -1,0 +1,14 @@
+id = "chatanimation"
+name = "ChatAnimation"
+version = "1.3.5-horizon.5"
+authors = ["Ezzenix (original)", "ItsTheLemon (Horizon port)"]
+license = "MIT"
+api = "0.2"
+side = "client"
+capabilities = ["registries"]
+# EmLib's reset icon.
+namespaces = ["emlib"]
+ported_from = { id = "chatanimation", version = "1.3.5", license = "MIT", url = "https://github.com/Ezzenix/ChatAnimation" }
+description = "New chat messages slide and fade in, and the chat box slides into place. Unofficial Horizon port of ChatAnimation by Ezzenix, https://github.com/Ezzenix/ChatAnimation."
+credits = "Original mod: ChatAnimation by Ezzenix, https://modrinth.com/mod/chatanimation"
+homepage = "https://github.com/ItsTheLemon/horizon-chatanimation"

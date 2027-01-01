@@ -1,0 +1,9 @@
+{
+  "parent": "minecraft:block/block",
+  "elements": [
+    {"from":[6,0,6],"to":[10,16,10],"faces":{"north":{"texture":"#bark","uv":[6.0,0,10.0,16]},"east":{"texture":"#bark","uv":[6.0,0,10.0,16]},"south":{"texture":"#bark","uv":[6.0,0,10.0,16]},"west":{"texture":"#bark","uv":[6.0,0,10.0,16]},"up":{"texture":"#bark"},"down":{"texture":"#bark"}}},
+    {"from":[5,0,6.5],"to":[11,2,9.5],"faces":{"north":{"texture":"#bark","uv":[5.0,14,11.0,16]},"east":{"texture":"#bark","uv":[6.5,14,9.5,16]},"south":{"texture":"#bark","uv":[5.0,14,11.0,16]},"west":{"texture":"#bark","uv":[6.5,14,9.5,16]},"up":{"texture":"#bark"},"down":{"texture":"#bark"}}},
+    {"from":[6.5,0,5],"to":[9.5,3,11],"faces":{"north":{"texture":"#bark","uv":[6.5,13,9.5,16]},"east":{"texture":"#bark","uv":[5.0,13,11.0,16]},"south":{"texture":"#bark","uv":[6.5,13,9.5,16]},"west":{"texture":"#bark","uv":[5.0,13,11.0,16]},"up":{"texture":"#bark"},"down":{"texture":"#bark"}}},
+    {"from":[9,7,7],"to":[11,11,9],"faces":{"north":{"texture":"#bark","uv":[7.0,12,9.0,16]},"east":{"texture":"#bark","uv":[7.0,12,9.0,16]},"south":{"texture":"#bark","uv":[7.0,12,9.0,16]},"west":{"texture":"#bark","uv":[7.0,12,9.0,16]},"up":{"texture":"#bark"},"down":{"texture":"#bark"}},"rotation":{"axis":"z","angle":-45,"origin":[10,7,8]}}
+  ]
+}

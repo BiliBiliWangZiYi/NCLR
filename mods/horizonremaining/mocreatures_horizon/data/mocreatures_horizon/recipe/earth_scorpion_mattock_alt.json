@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "equipment",
+  "pattern": [
+    "SCC",
+    "CGP"
+  ],
+  "key": {
+    "S": "mocreatures_horizon:dirt_scorpion_sting",
+    "G": "minecraft:golden_hoe",
+    "P": "minecraft:golden_pickaxe",
+    "C": "mocreatures_horizon:dirt_scorpion_chitin"
+  },
+  "result": {
+    "id": "mocreatures_horizon:earth_scorpion_mattock",
+    "count": 1
+  }
+}

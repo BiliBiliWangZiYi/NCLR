@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    " a ",
+    "ana",
+    " a "
+  ],
+  "key": {
+    "a": "#c:ingots/platinum",
+    "n": "minecraft:iron_nugget"
+  },
+  "result": {
+    "id": "alltheores:platinum_gear",
+    "count": 1
+  }
+}

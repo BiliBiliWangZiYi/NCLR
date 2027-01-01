@@ -1,0 +1,13 @@
+{
+  "variants": {
+    "type=bottom": {
+      "model": "papillon_end:block/polished_end_stone_slab"
+    },
+    "type=double": {
+      "model": "papillon_end:block/polished_end_stone"
+    },
+    "type=top": {
+      "model": "papillon_end:block/polished_end_stone_slab_top"
+    }
+  }
+}

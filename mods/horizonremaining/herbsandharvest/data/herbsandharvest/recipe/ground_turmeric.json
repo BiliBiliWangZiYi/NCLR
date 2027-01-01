@@ -1,0 +1,12 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "group": "grounds",
+  "ingredients": [
+    "herbsandharvest:turmeric_root"
+  ],
+  "result": {
+    "id": "herbsandharvest:ground_turmeric",
+    "count": 4
+  }
+}

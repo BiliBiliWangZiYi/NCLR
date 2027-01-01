@@ -1,0 +1,10 @@
+{
+  "template": "minecraft:vex",
+  "width": 0.4,
+  "height": 0.8,
+  "attributes": {
+    "minecraft:max_health": 20.0,
+    "minecraft:attack_damage": 5.0
+  },
+  "allowed_in_peaceful": false
+}

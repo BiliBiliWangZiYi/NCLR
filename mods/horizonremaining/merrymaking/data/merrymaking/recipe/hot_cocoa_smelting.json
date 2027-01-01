@@ -1,0 +1,11 @@
+{
+  "type": "minecraft:smelting",
+  "category": "food",
+  "cookingtime": 300,
+  "experience": 0.6,
+  "ingredient": "merrymaking:mug_cocoa",
+  "result": {
+    "count": 1,
+    "id": "merrymaking:hot_cocoa"
+  }
+}

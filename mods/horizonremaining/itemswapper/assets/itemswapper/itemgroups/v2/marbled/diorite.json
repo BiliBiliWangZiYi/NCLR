@@ -1,0 +1,42 @@
+{
+    "type": "palette",
+    "priority": 45,
+    "displayName": "text.itemswapper.palette.marbled.diorite",
+    "icon": "minecraft:polished_diorite",
+    "items": [
+        "minecraft:calcite",
+        "minecraft:calcite_pillar",
+        "minecraft:calcite_slab",
+        "minecraft:calcite_stairs",
+        "minecraft:calcite_wall",
+        "minecraft:polished_calcite",
+        "minecraft:polished_calcite_brick_slab",
+        "minecraft:polished_calcite_brick_stairs",
+        "minecraft:polished_calcite_brick_wall",
+        "minecraft:polished_calcite_bricks",
+        "minecraft:polished_calcite_slab",
+        "minecraft:polished_calcite_stairs",
+        "minecraft:polished_calcite_wall",
+        "minecraft:diorite",
+        "minecraft:diorite_stairs",
+        "minecraft:diorite_slab",
+        "minecraft:diorite_wall",
+        "minecraft:polished_diorite",
+        "minecraft:polished_diorite_stairs",
+        "minecraft:polished_diorite_slab"
+    ],
+    "shortcuts": [
+        {
+            "type": "link",
+            "target": "itemswapper:v2/marbled/quartz"
+        },
+        {
+            "type": "link",
+            "target": "itemswapper:v2/marbled/diorite"
+        },
+        {
+            "type": "link",
+            "target": "itemswapper:v2/marbled/amethyst"
+        }
+    ]
+}

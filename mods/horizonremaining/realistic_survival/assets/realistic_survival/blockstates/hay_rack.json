@@ -1,0 +1,19 @@
+{
+  "variants": {
+    "niveau=0": {
+      "model": "realistic_survival:block/hay_rack_0"
+    },
+    "niveau=1": {
+      "model": "realistic_survival:block/hay_rack_1"
+    },
+    "niveau=2": {
+      "model": "realistic_survival:block/hay_rack_2"
+    },
+    "niveau=3": {
+      "model": "realistic_survival:block/hay_rack_3"
+    },
+    "niveau=4": {
+      "model": "realistic_survival:block/hay_rack_4"
+    }
+  }
+}

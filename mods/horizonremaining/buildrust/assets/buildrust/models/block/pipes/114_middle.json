@@ -1,0 +1,6 @@
+{
+  "parent": "buildrust:block/pipe_middle",
+  "textures": {
+    "pipe": "buildrust:block/blocks_114"
+  }
+}

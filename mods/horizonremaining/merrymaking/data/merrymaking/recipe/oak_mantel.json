@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "key": {
+    "P": "minecraft:oak_planks",
+    "S": "minecraft:oak_slab"
+  },
+  "pattern": [
+    "SSS",
+    "P P",
+    "P P"
+  ],
+  "result": {
+    "count": 1,
+    "id": "merrymaking:oak_mantel"
+  }
+}

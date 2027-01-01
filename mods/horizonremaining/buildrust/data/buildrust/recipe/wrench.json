@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "I I",
+    " G ",
+    " I "
+  ],
+  "key": {
+    "I": "minecraft:iron_ingot",
+    "G": "buildrust:stone_gear"
+  },
+  "result": {
+    "id": "buildrust:wrench",
+    "count": 1
+  }
+}

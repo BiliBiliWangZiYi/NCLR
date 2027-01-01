@@ -1,0 +1,10 @@
+{
+  "type": "neoforge:add_spawns",
+  "biomes": "#mocreatures_horizon:golem_habitat",
+  "spawners": {
+    "type": "mocreatures_horizon:big_golem",
+    "weight": 3,
+    "minCount": 1,
+    "maxCount": 1
+  }
+}

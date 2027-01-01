@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "key": {
+    "C": "minecraft:candle",
+    "I": "minecraft:iron_ingot"
+  },
+  "pattern": [
+    "CIC",
+    "III",
+    " I "
+  ],
+  "result": {
+    "count": 1,
+    "id": "merrymaking:mantel_deco_candles"
+  }
+}

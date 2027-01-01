@@ -1,0 +1,6 @@
+{
+  "parent": "minecraft:item/bow",
+  "textures": {
+    "layer0": "mocreatures_horizon:item/ancient_silver_bow"
+  }
+}

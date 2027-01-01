@@ -1,0 +1,13 @@
+{
+  "replace": false,
+  "values": [
+    {
+      "id": "realistic_survival:linen_shirt",
+      "required": false
+    },
+    {
+      "id": "realistic_survival:fur_coat",
+      "required": false
+    }
+  ]
+}

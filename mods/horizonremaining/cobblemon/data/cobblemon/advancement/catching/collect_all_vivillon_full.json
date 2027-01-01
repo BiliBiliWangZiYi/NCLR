@@ -1,0 +1,162 @@
+{
+  "display": {
+    "icon": {
+      "id": "cobblemon:pokemon_model"
+    },
+    "title": {
+      "translate": "advancements.cobblemon.collect_all_vivillon_full"
+    },
+    "description": {
+      "translate": "advancements.cobblemon.collect_all_vivillon_full.description"
+    },
+    "frame": "challenge",
+    "hidden": true
+  },
+  "parent": "cobblemon:catching/collect_all_vivillon",
+  "criteria": {
+    "archipelago": {
+      "trigger": "minecraft:impossible"
+    },
+    "continental": {
+      "trigger": "minecraft:impossible"
+    },
+    "elegant": {
+      "trigger": "minecraft:impossible"
+    },
+    "fancy": {
+      "trigger": "minecraft:impossible"
+    },
+    "garden": {
+      "trigger": "minecraft:impossible"
+    },
+    "high_plains": {
+      "trigger": "minecraft:impossible"
+    },
+    "icy_snow": {
+      "trigger": "minecraft:impossible"
+    },
+    "jungle": {
+      "trigger": "minecraft:impossible"
+    },
+    "marine": {
+      "trigger": "minecraft:impossible"
+    },
+    "meadow": {
+      "trigger": "minecraft:impossible"
+    },
+    "modern": {
+      "trigger": "minecraft:impossible"
+    },
+    "monsoon": {
+      "trigger": "minecraft:impossible"
+    },
+    "ocean": {
+      "trigger": "minecraft:impossible"
+    },
+    "polar": {
+      "trigger": "minecraft:impossible"
+    },
+    "river": {
+      "trigger": "minecraft:impossible"
+    },
+    "sandstorm": {
+      "trigger": "minecraft:impossible"
+    },
+    "savanna": {
+      "trigger": "minecraft:impossible"
+    },
+    "sun": {
+      "trigger": "minecraft:impossible"
+    },
+    "tundra": {
+      "trigger": "minecraft:impossible"
+    },
+    "inferno": {
+      "trigger": "minecraft:impossible"
+    },
+    "void": {
+      "trigger": "minecraft:impossible"
+    },
+    "forsaken": {
+      "trigger": "minecraft:impossible"
+    },
+    "poke_ball": {
+      "trigger": "minecraft:impossible"
+    }
+  },
+  "requirements": [
+    [
+      "archipelago"
+    ],
+    [
+      "continental"
+    ],
+    [
+      "elegant"
+    ],
+    [
+      "fancy"
+    ],
+    [
+      "garden"
+    ],
+    [
+      "high_plains"
+    ],
+    [
+      "icy_snow"
+    ],
+    [
+      "jungle"
+    ],
+    [
+      "marine"
+    ],
+    [
+      "meadow"
+    ],
+    [
+      "modern"
+    ],
+    [
+      "monsoon"
+    ],
+    [
+      "ocean"
+    ],
+    [
+      "polar"
+    ],
+    [
+      "river"
+    ],
+    [
+      "sandstorm"
+    ],
+    [
+      "savanna"
+    ],
+    [
+      "sun"
+    ],
+    [
+      "tundra"
+    ],
+    [
+      "inferno"
+    ],
+    [
+      "forsaken"
+    ],
+    [
+      "void"
+    ],
+    [
+      "poke_ball"
+    ]
+  ],
+  "rewards": {
+    "experience": 100
+  },
+  "sends_telemetry_event": false
+}

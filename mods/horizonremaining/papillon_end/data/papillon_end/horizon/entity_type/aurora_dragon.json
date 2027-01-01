@@ -1,0 +1,20 @@
+{
+  "template": "minecraft:ravager",
+  "width": 5.0,
+  "height": 2.8,
+  "attributes": {
+    "minecraft:max_health": 500.0,
+    "minecraft:attack_damage": 16.0,
+    "minecraft:armor": 10.0,
+    "minecraft:follow_range": 80.0,
+    "minecraft:knockback_resistance": 1.0
+  },
+  "allowed_in_peaceful": false,
+  "sounds": {
+    "ambient": "none",
+    "hurt": "papillon_end:boss.dragon.hurt",
+    "death": "papillon_end:boss.dragon.death",
+    "step": "none",
+    "volume": 3.0
+  }
+}

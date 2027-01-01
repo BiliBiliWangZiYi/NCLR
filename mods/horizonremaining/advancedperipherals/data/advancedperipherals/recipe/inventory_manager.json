@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "redstone",
+  "key": {
+    "A": "advancedperipherals:peripheral_casing",
+    "C": "#c:chests",
+    "I": "#c:ingots/iron"
+  },
+  "pattern": [
+    "ICI",
+    "CAC",
+    "ICI"
+  ],
+  "result": {
+    "count": 1,
+    "id": "advancedperipherals:inventory_manager"
+  }
+}

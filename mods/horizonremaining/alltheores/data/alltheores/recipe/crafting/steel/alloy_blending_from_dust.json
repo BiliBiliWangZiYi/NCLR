@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    "alltheores:iron_dust",
+    "minecraft:coal",
+    "minecraft:coal",
+    "minecraft:coal",
+    "minecraft:coal",
+    "#alltheores:ore_hammers"
+  ],
+  "result": {
+    "id": "alltheores:steel_dust",
+    "count": 1
+  }
+}

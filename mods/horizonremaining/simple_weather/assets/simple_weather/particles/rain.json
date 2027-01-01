@@ -1,0 +1,18 @@
+{
+  "textures": [
+    "simple_weather:rain"
+  ],
+  "horizon:behaviour": {
+    "lifetime": 70,
+    "gravity": 0.0125,
+    "friction": 1.0,
+    "size": [
+      0.165,
+      0.1485
+    ],
+    "alpha": [
+      0.8,
+      0.8
+    ]
+  }
+}

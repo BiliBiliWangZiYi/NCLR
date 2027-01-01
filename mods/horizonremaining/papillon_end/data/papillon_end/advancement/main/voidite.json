@@ -1,0 +1,32 @@
+{
+  "criteria": {
+    "voidite": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": {
+        "items": [
+          {
+            "items": "papillon_end:voidite_fragment"
+          }
+        ]
+      }
+    }
+  },
+  "display": {
+    "icon": {
+      "id": "papillon_end:voidite_fragment"
+    },
+    "title": {
+      "translate": "advancements.papillon_end.voidite.title"
+    },
+    "description": {
+      "translate": "advancements.papillon_end.voidite.description"
+    },
+    "frame": "task"
+  },
+  "requirements": [
+    [
+      "voidite"
+    ]
+  ],
+  "parent": "papillon_end:main/aurorite"
+}

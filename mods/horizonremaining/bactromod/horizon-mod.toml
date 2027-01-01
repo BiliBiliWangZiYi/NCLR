@@ -1,0 +1,11 @@
+id = "bactromod"
+name = "BactroMod"
+version = "4.2.0-h1"
+authors = ["Bactrosaurus (original)", "ItsTheLemon (Horizon port)"]
+license = "LGPL-3.0-or-later"
+api = "0.2"
+side = "client"
+capabilities = ["registries"]
+description = "Small visual fixes: lower fire and shield, no pumpkin blur, item size, brightness and fog switches. Unofficial Horizon port of BactroMod by Bactrosaurus, https://github.com/Bactrosaurus/bactromod."
+credits = "Original mod: BactroMod by Bactrosaurus, https://modrinth.com/mod/bactromod"
+homepage = "https://github.com/ItsTheLemon/horizon-bactromod"

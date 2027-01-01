@@ -1,0 +1,12 @@
+{
+  "values": [
+    "seamlessores:granite_gold_ore",
+    "seamlessores:diorite_gold_ore",
+    "seamlessores:andesite_gold_ore",
+    "seamlessores:tuff_gold_ore",
+    "seamlessores:dripstone_gold_ore",
+    "seamlessores:cinnabar_gold_ore",
+    "seamlessores:basalt_nether_gold_ore",
+    "seamlessores:blackstone_nether_gold_ore"
+  ]
+}

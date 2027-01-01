@@ -1,0 +1,15 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "building",
+  "key": {
+    "E": "framedblocks:framed_slab_edge",
+    "S": "framedblocks:framed_stairs"
+  },
+  "pattern": [
+    "SE"
+  ],
+  "result": {
+    "count": 1,
+    "id": "framedblocks:framed_double_stairs"
+  }
+}

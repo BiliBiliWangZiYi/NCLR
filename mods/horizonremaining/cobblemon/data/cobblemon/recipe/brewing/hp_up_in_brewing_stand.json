@@ -1,0 +1,8 @@
+{
+  "type": "minecraft:brewing",
+  "input": "cobblemon:pp_up",
+  "reagent": "cobblemon:pomeg_berry",
+  "output": {
+    "id": "cobblemon:hp_up"
+  }
+}

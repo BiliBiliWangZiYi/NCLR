@@ -1,0 +1,9 @@
+{
+  "values": [
+    "enderrf:ender_battery",
+    {
+      "id": "enderrf:ender_flask",
+      "required": false
+    }
+  ]
+}

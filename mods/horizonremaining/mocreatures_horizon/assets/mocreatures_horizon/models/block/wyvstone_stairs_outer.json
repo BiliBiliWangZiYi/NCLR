@@ -1,0 +1,8 @@
+{
+  "parent": "minecraft:block/outer_stairs",
+  "textures": {
+    "bottom": "mocreatures_horizon:block/stone_wyvern",
+    "side": "mocreatures_horizon:block/stone_wyvern",
+    "top": "mocreatures_horizon:block/stone_wyvern"
+  }
+}

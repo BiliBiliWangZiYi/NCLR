@@ -1,0 +1,22 @@
+{
+  "type": "minecraft:block",
+  "pools": [
+    {
+      "rolls": 1,
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "herbsandharvest:peas"
+        }
+      ],
+      "condition": {
+        "type": "minecraft:match_block",
+        "blocks": "herbsandharvest:pea_crop_top",
+        "state": {
+          "age": "4"
+        }
+      }
+    }
+  ],
+  "random_sequence": "herbsandharvest:blocks/pea_crop_top"
+}

@@ -1,0 +1,8 @@
+{
+  "parent": "civilization:block/trees/small_canopy_birch",
+  "textures": {
+    "bark": "minecraft:block/birch_log",
+    "particle": "#bark",
+    "leaves": "minecraft:block/birch_leaves"
+  }
+}

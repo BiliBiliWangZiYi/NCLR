@@ -1,0 +1,6 @@
+{
+  "parent": "minecraft:block/cube_all",
+  "textures": {
+    "all": "draconicevolution:block/basic_wireless_crystal"
+  }
+}

@@ -1,0 +1,9 @@
+id = "freecam"
+name = "Freecam"
+version = "0.4.0"
+description = "Control your camera separately from your player: F4 detaches it, WASD and Space fly it through blocks, F4 plus a digit holds one of nine tripod spots."
+authors = ["hakergeniusz"]
+license = "MIT"
+api = "0.2"
+side = "client"
+capabilities = ["registries"]

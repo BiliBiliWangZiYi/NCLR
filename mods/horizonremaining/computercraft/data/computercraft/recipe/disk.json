@@ -1,0 +1,14 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "redstone",
+  "group": "computercraft:disk",
+  "ingredients": [
+    "minecraft:redstone",
+    "minecraft:paper",
+    "minecraft:black_dye"
+  ],
+  "result": {
+    "id": "computercraft:disk",
+    "count": 1
+  }
+}

@@ -1,0 +1,33 @@
+{
+    "type": "palette",
+    "priority": 45,
+    "displayName": "text.itemswapper.palette.copper.copper_chest",
+    "items": [
+        "minecraft:copper_chest",
+        "minecraft:exposed_copper_chest",
+        "minecraft:weathered_copper_chest",
+        "minecraft:oxidized_copper_chest",
+        "minecraft:waxed_copper_chest",
+        "minecraft:waxed_exposed_copper_chest",
+        "minecraft:waxed_weathered_copper_chest",
+        "minecraft:waxed_oxidized_copper_chest"
+    ],
+    "shortcuts": [
+        {
+            "type": "link",
+            "target": "itemswapper:v2/copper/copper_bulbs"
+        },
+        {
+            "type": "link",
+            "target": "itemswapper:v2/copper/copper_chest"
+        },
+        {
+            "type": "link",
+            "target": "itemswapper:v2/copper/copper_golem"
+        },
+        {
+            "type": "link",
+            "target": "itemswapper:v2/copper/honeycomb_type"
+        }
+    ]
+}

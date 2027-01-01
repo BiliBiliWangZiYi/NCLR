@@ -1,0 +1,32 @@
+{
+  "criteria": {
+    "shard": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": {
+        "items": [
+          {
+            "items": "papillon_end:ender_shard"
+          }
+        ]
+      }
+    }
+  },
+  "display": {
+    "icon": {
+      "id": "papillon_end:ender_shard"
+    },
+    "title": {
+      "translate": "advancements.papillon_end.ender_shard.title"
+    },
+    "description": {
+      "translate": "advancements.papillon_end.ender_shard.description"
+    },
+    "frame": "task"
+  },
+  "requirements": [
+    [
+      "shard"
+    ]
+  ],
+  "parent": "papillon_end:main/root"
+}

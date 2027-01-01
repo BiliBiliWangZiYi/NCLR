@@ -1,0 +1,15 @@
+{
+  "key": {
+    "X": "minecraft:gold_nugget",
+    "#": "minecraft:diamond"
+  },
+  "result": {
+    "id": "mocreatures_horizon:pet_amulet"
+  },
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "X X",
+    " # ",
+    "X X"
+  ]
+}

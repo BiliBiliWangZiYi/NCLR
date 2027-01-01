@@ -1,0 +1,25 @@
+{
+  "type": "minecraft:block",
+  "pools": [
+    {
+      "condition": {
+        "type": "minecraft:survives_explosion"
+      },
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "condition": {
+            "type": "minecraft:match_block",
+            "blocks": "merrymaking:iron_wreath_lights_multi_door",
+            "state": {
+              "half": "lower"
+            }
+          },
+          "name": "merrymaking:iron_wreath_lights_multi_door"
+        }
+      ],
+      "rolls": 1
+    }
+  ],
+  "random_sequence": "merrymaking:blocks/iron_wreath_lights_multi_door"
+}

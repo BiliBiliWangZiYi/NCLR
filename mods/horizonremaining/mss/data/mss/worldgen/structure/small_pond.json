@@ -1,0 +1,30 @@
+{
+  "biomes": "#mss:has_structure/overworld_biomes",
+  "horizon:enhanced_terrain_adaptation": {
+    "bottom": "none",
+    "kernel_distance": 0,
+    "kernel_size": 0,
+    "rigid_junctions": false,
+    "top": "none"
+  },
+  "horizon:piece_limited": {
+    "library": "moogs"
+  },
+  "liquid_settings": "ignore_waterlogging",
+  "project_start_to_heightmap": "WORLD_SURFACE_WG",
+  "size": 1,
+  "spawn_overrides": {},
+  "start_height": {
+    "max_inclusive": {
+      "absolute": 120
+    },
+    "min_inclusive": {
+      "absolute": 30
+    },
+    "type": "minecraft:uniform"
+  },
+  "start_pool": "mss:small_pond_start_pool",
+  "step": "surface_structures",
+  "terrain_adaptation": "none",
+  "type": "minecraft:jigsaw"
+}

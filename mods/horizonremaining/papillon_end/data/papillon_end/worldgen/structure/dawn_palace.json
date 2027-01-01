@@ -1,0 +1,12 @@
+{
+  "type": "papillon_end:builder_structure",
+  "layout": "dawn_palace",
+  "biomes": [
+    "papillon_end:dawn_meadows",
+    "papillon_end:opal_forest",
+    "papillon_end:golden_cliffs"
+  ],
+  "spawn_overrides": {},
+  "step": "surface_structures",
+  "terrain_adaptation": "none"
+}

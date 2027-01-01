@@ -1,0 +1,19 @@
+{
+  "elements": [
+    {
+      "element": {
+        "element_type": "minecraft:single_pool_element",
+        "location": "mss:1_21_4/mangrove",
+        "locations": {
+          "1.21-1.21.3": "mss:1_21_0/mangrove",
+          "1.21.4-26.3": "mss:1_21_4/mangrove"
+        },
+        "processors": "mss:spawners/mangrove",
+        "projection": "rigid"
+      },
+      "weight": 1
+    }
+  ],
+  "fallback": "minecraft:empty",
+  "name": "mangrove_start_pool"
+}

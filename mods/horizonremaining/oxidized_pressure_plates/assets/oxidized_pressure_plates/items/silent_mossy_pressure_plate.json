@@ -1,0 +1,6 @@
+{
+  "model": {
+    "type": "minecraft:model",
+    "model": "oxidized_pressure_plates:item/silent_mossy_pressure_plate"
+  }
+}

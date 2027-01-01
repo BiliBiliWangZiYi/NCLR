@@ -1,0 +1,24 @@
+{
+  "parent": "cobblemon:catching/first_evolution",
+  "display": {
+    "icon": {
+      "id": "cobblemon:pokemon_model"
+    },
+    "title": {
+      "translate": "advancements.cobblemon.max_level_baby"
+    },
+    "description": {
+      "translate": "advancements.cobblemon.max_level_baby.description"
+    },
+    "frame": "challenge"
+  },
+  "criteria": {
+    "level": {
+      "trigger": "minecraft:impossible"
+    }
+  },
+  "rewards": {
+    "experience": 100
+  },
+  "sends_telemetry_event": false
+}

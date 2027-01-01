@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    " R ",
+    "RCR",
+    " R "
+  ],
+  "key": {
+    "C": "minecraft:chiseled_stone_bricks",
+    "R": "minecraft:redstone"
+  },
+  "result": {
+    "id": "utilitarian:redstone_clock",
+    "count": 1
+  }
+}

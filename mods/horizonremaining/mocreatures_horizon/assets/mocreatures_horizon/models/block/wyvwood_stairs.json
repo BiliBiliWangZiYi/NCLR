@@ -1,0 +1,8 @@
+{
+  "parent": "minecraft:block/stairs",
+  "textures": {
+    "bottom": "mocreatures_horizon:block/wood_planks_wyvwood",
+    "side": "mocreatures_horizon:block/wood_planks_wyvwood",
+    "top": "mocreatures_horizon:block/wood_planks_wyvwood"
+  }
+}

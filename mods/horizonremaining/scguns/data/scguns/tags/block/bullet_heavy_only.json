@@ -1,0 +1,12 @@
+{
+  "values": [
+    {
+      "id": "#minecraft:beds",
+      "required": false
+    },
+    {
+      "id": "minecraft:composter",
+      "required": false
+    }
+  ]
+}

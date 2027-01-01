@@ -1,0 +1,8 @@
+{
+  "variants": {
+    "": {
+      "model": "civilization:block/shelter_roof",
+      "y": 0
+    }
+  }
+}

@@ -1,0 +1,7 @@
+{
+  "template": "minecraft:white_wall_banner",
+  "item": false,
+  "properties": {
+    "light": 8
+  }
+}

@@ -1,0 +1,12 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    "minecraft:polished_blackstone_brick_wall",
+    "merrymaking:garland_horizontal_multi"
+  ],
+  "result": {
+    "count": 1,
+    "id": "merrymaking:polished_blackstone_brick_garland_multi_wall"
+  }
+}

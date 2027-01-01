@@ -1,0 +1,11 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "ingredients": [
+    "buildrust:pipe_waterproof",
+    "buildrust:pipe_items_wood"
+  ],
+  "result": {
+    "id": "buildrust:pipe_liquids_wood",
+    "count": 1
+  }
+}

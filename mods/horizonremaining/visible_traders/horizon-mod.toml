@@ -1,0 +1,11 @@
+id = "visible_traders"
+name = "Visible Traders"
+version = "0.1.0"
+description = "Preview locked villager trades (levels 2-5) inside the normal trading screen, with independent per-villager rolls."
+homepage = "https://github.com/pyshicDev/visible_traders"
+issues = "https://github.com/pyshicDev/visible_traders/issues"
+authors = ["pyshic"]
+license = "MIT"
+api = "0.2"
+side = "both"
+capabilities = ["registries"]

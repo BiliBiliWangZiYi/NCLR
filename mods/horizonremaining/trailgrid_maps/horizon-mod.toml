@@ -1,0 +1,11 @@
+id = "trailgrid_maps"
+name = "Kadir's Map"
+version = "0.1.27"
+description = "Explore with a configurable minimap, a persistent world map, waypoint groups, and entity radar."
+authors = ["Kadir (maintainer)"]
+license = "GPL-3.0-only"
+# A native mod: Rust in src/, compiled by the launcher against the game build [native] pins, beside data/ and assets/.
+api = "0.2"
+side = "client"
+# registries: "May add blocks, items, mob effects and entity types to your worlds".
+capabilities = ["registries"]

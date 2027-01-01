@@ -1,0 +1,10 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "ingredients": [
+    "mocreatures_horizon:cobbled_wyvstone",
+    "mocreatures_horizon:tall_wyvgrass"
+  ],
+  "result": {
+    "id": "mocreatures_horizon:mossy_cobbled_wyvstone"
+  }
+}

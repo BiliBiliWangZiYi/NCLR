@@ -1,0 +1,103 @@
+{
+  "textures": {
+    "wheel": "createconnected:block/large_crank_wheel"
+  },
+  "elements": [
+    {
+      "from": [
+        7,
+        0,
+        7
+      ],
+      "to": [
+        9,
+        16,
+        9
+      ],
+      "faces": {
+        "down": {
+          "texture": "wheel"
+        },
+        "up": {
+          "texture": "wheel"
+        },
+        "north": {
+          "texture": "wheel"
+        },
+        "south": {
+          "texture": "wheel"
+        },
+        "west": {
+          "texture": "wheel"
+        },
+        "east": {
+          "texture": "wheel"
+        }
+      }
+    },
+    {
+      "from": [
+        1,
+        7,
+        1
+      ],
+      "to": [
+        15,
+        9,
+        15
+      ],
+      "faces": {
+        "down": {
+          "texture": "wheel"
+        },
+        "up": {
+          "texture": "wheel"
+        },
+        "north": {
+          "texture": "wheel"
+        },
+        "south": {
+          "texture": "wheel"
+        },
+        "west": {
+          "texture": "wheel"
+        },
+        "east": {
+          "texture": "wheel"
+        }
+      }
+    },
+    {
+      "from": [
+        13,
+        9,
+        7
+      ],
+      "to": [
+        15,
+        12,
+        9
+      ],
+      "faces": {
+        "down": {
+          "texture": "wheel"
+        },
+        "up": {
+          "texture": "wheel"
+        },
+        "north": {
+          "texture": "wheel"
+        },
+        "south": {
+          "texture": "wheel"
+        },
+        "west": {
+          "texture": "wheel"
+        },
+        "east": {
+          "texture": "wheel"
+        }
+      }
+    }
+  ]
+}

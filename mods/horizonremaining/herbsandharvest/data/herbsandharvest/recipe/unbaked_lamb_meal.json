@@ -1,0 +1,19 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    "herbsandharvest:pan",
+    "minecraft:mutton",
+    "minecraft:potato",
+    "herbsandharvest:fresh_mint",
+    "minecraft:sugar",
+    "herbsandharvest:minced_garlic",
+    "herbsandharvest:chopped_rosemary",
+    "herbsandharvest:salt",
+    "herbsandharvest:ground_peppercorn"
+  ],
+  "result": {
+    "id": "herbsandharvest:unbaked_lamb_meal",
+    "count": 1
+  }
+}

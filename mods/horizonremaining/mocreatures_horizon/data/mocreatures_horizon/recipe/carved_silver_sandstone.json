@@ -1,0 +1,13 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "S",
+    "S"
+  ],
+  "key": {
+    "S": "mocreatures_horizon:silver_sandstone_slab"
+  },
+  "result": {
+    "id": "mocreatures_horizon:carved_silver_sandstone"
+  }
+}

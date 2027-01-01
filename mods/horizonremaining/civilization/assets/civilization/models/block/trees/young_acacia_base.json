@@ -1,0 +1,7 @@
+{
+  "parent": "civilization:block/trees/young_base",
+  "textures": {
+    "bark": "minecraft:block/acacia_log",
+    "particle": "#bark"
+  }
+}

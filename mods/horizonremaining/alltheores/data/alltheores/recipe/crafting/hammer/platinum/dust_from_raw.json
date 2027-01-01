@@ -1,0 +1,12 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    "#alltheores:ore_hammers",
+    "#c:raw_materials/platinum"
+  ],
+  "result": {
+    "id": "alltheores:platinum_dust",
+    "count": 2
+  }
+}

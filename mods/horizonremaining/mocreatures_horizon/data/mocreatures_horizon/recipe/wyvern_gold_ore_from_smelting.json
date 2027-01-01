@@ -1,0 +1,10 @@
+{
+  "type": "minecraft:smelting",
+  "category": "blocks",
+  "ingredient": "mocreatures_horizon:wyvern_gold_ore",
+  "result": {
+    "id": "minecraft:gold_ingot"
+  },
+  "cookingtime": 200,
+  "experience": 1.0
+}

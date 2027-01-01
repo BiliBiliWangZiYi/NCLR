@@ -1,0 +1,13 @@
+{
+  "type": "neoforge:add_features",
+  "biomes": "minecraft:sulfur_caves",
+  "features": [
+    "seamlessores:cinnabar_iron_middle",
+    "seamlessores:cinnabar_iron_small",
+    "seamlessores:cinnabar_gold",
+    "seamlessores:cinnabar_gold_lower",
+    "seamlessores:cinnabar_redstone",
+    "seamlessores:cinnabar_redstone_lower"
+  ],
+  "step": "strongholds"
+}

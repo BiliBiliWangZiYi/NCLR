@@ -1,0 +1,20 @@
+{
+  "elements": [
+    {
+      "element": {
+        "element_type": "minecraft:single_pool_element",
+        "location": "mss:1_21_9/taiga",
+        "locations": {
+          "1.21-1.21.3": "mss:1_21_0/taiga",
+          "1.21.4-1.21.8": "mss:1_21_4/taiga",
+          "1.21.9-26.3": "mss:1_21_9/taiga"
+        },
+        "processors": "mss:spawners/taiga",
+        "projection": "rigid"
+      },
+      "weight": 1
+    }
+  ],
+  "fallback": "minecraft:empty",
+  "name": "taiga_start_pool"
+}

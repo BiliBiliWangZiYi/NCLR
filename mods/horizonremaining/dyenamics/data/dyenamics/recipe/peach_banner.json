@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "group": "banner",
+  "pattern": [
+    "###",
+    "###",
+    " | "
+  ],
+  "key": {
+    "#": "dyenamics:peach_wool",
+    "|": "minecraft:stick"
+  },
+  "result": {
+    "id": "dyenamics:peach_banner",
+    "count": 1
+  }
+}

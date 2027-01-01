@@ -1,0 +1,12 @@
+[package]
+name = "port-tweakermore"
+version = "3.34.0"
+edition = "2024"
+
+[dependencies]
+horizon-mod-api = { path = "../../../crates/horizon-mod-api" }
+
+litematica = { path = '../litematica', package = 'port-litematica' }
+tweakeroo = { path = '../tweakeroo', package = 'port-tweakeroo' }
+[package.metadata.horizon]
+sdk = "0342a42bd8279d6d5ba4b06ef6f3271b797f5667"

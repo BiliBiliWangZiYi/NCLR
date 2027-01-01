@@ -1,0 +1,14 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "BB",
+    "BB"
+  ],
+  "key": {
+    "B": "minecraft:polished_blackstone_bricks"
+  },
+  "result": {
+    "id": "supplementaries:blackstone_tile",
+    "count": 4
+  }
+}

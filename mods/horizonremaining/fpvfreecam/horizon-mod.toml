@@ -1,0 +1,13 @@
+id = "fpvfreecam"
+name = "FPV Freecam"
+version = "0.5.263-h1"
+authors = ["Kieran Beals (original)", "ItsTheLemon (Horizon port)"]
+license = "MPL-2.0"
+api = "0.2"
+side = "client"
+capabilities = ["registries"]
+# YACL's textures and font (LGPL-3.0, src/yacl).
+namespaces = ["fpvfreecam_yacl"]
+description = "Fly a simulated FPV drone as a free camera, with a gamepad or a real radio controller. Unofficial Horizon port of FPV Freecam by Kieran Beals, https://modrinth.com/mod/fpv-freecam."
+credits = "Original mod: FPV Freecam by Kieran Beals, https://modrinth.com/mod/fpv-freecam"
+homepage = "https://github.com/ItsTheLemon/horizon-fpv-freecam"

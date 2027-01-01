@@ -1,0 +1,13 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "building",
+  "group": "wool",
+  "ingredients": [
+    "dyenamics:persimmon_dye",
+    "#minecraft:wool"
+  ],
+  "result": {
+    "id": "dyenamics:persimmon_wool",
+    "count": 1
+  }
+}

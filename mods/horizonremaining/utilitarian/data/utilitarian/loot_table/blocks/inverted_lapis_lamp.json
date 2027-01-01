@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:block",
+  "pools": [
+    {
+      "rolls": 1,
+      "condition": {
+        "type": "minecraft:survives_explosion"
+      },
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "utilitarian:inverted_lapis_lamp"
+        }
+      ]
+    }
+  ],
+  "random_sequence": "utilitarian:blocks/inverted_lapis_lamp"
+}

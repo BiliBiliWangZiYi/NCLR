@@ -1,0 +1,12 @@
+[package]
+name = "port-gui_tween"
+version = "0.1.2"
+edition = "2024"
+license = "MIT"
+publish = false
+
+[lib]
+path = "src/native_lib.rs"
+
+[dependencies]
+mod_api = { package = "horizon-mod-api", path = "../../../crates/horizon-mod-api" }

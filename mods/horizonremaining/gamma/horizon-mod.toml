@@ -1,0 +1,8 @@
+id = "gamma"
+name = "Gamma"
+version = "1.0.2"
+description = "Ultra-lightweight Gamma boost toggle (1500%) that respects server limits and preserves options.txt."
+license = "MIT"
+api = "0.2"
+side = "client"
+capabilities = ["registries"]

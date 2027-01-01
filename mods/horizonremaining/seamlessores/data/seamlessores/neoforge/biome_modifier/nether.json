@@ -1,0 +1,18 @@
+{
+  "type": "neoforge:add_features",
+  "biomes": {
+    "type": "neoforge:and",
+    "values": [
+      "#minecraft:is_nether",
+      {
+        "type": "neoforge:not",
+        "value": "minecraft:basalt_deltas"
+      }
+    ]
+  },
+  "features": [
+    "seamlessores:nether_gold",
+    "seamlessores:nether_quartz"
+  ],
+  "step": "lakes"
+}

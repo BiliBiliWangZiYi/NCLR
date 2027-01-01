@@ -1,0 +1,8 @@
+{
+  "comparator_output": 15,
+  "description": {
+    "translate": "item.merrymaking.christmas_music_disc_2.desc"
+  },
+  "length_in_seconds": 660.0,
+  "sound_event": "merrymaking:christmas_disc_2"
+}

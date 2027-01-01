@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "FFF",
+    "FBF",
+    "FFF"
+  ],
+  "key": {
+    "F": "minecraft:flint",
+    "B": "sophisticatedbackpacks:upgrade_base"
+  },
+  "result": {
+    "id": "sophisticatedbackpacks:stack_downgrade_tier_1",
+    "count": 1
+  }
+}

@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "SSS",
+    "SCS",
+    "SSS"
+  ],
+  "key": {
+    "S": "minecraft:stick",
+    "C": "minecraft:black_wool"
+  },
+  "result": {
+    "id": "supplementaries:blackboard",
+    "count": 1
+  }
+}

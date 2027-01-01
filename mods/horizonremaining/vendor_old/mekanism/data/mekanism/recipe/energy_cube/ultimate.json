@@ -1,0 +1,19 @@
+{
+  "category": "misc",
+  "key": {
+    "A": "mekanism:alloy_atomic",
+    "E": "mekanism:energy_tablet",
+    "I": "minecraft:diamond",
+    "P": "mekanism:elite_energy_cube"
+  },
+  "pattern": [
+    "AEA",
+    "IPI",
+    "AEA"
+  ],
+  "result": {
+    "count": 1,
+    "id": "mekanism:ultimate_energy_cube"
+  },
+  "type": "minecraft:crafting_shaped"
+}

@@ -1,0 +1,11 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "ingredients": [
+    "minecraft:name_tag",
+    "minecraft:white_dye"
+  ],
+  "result": {
+    "id": "utilitarian:unname_tag",
+    "count": 1
+  }
+}

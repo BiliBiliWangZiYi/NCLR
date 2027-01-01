@@ -1,0 +1,12 @@
+{
+  "values": [
+    {
+      "id": "realistic_survival:sea_water",
+      "required": false
+    },
+    {
+      "id": "realistic_survival:flowing_sea_water",
+      "required": false
+    }
+  ]
+}

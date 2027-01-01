@@ -1,0 +1,39 @@
+[package]
+name = "port-pluto_lib_pack"
+version = "1.0.1"
+edition = "2024"
+license = "MIT"
+description = "PlutoLib native pack for the Horizon new mod API: the build-locked native-route add-on to the portable core (step 2)"
+publish = false
+
+# The pack is a separate native mod (id `pluto_lib_pack`) from the core
+# (id `pluto_lib`): every [[native.*]] row and internals declaration lives
+# here so the core package keeps its uses.json cross-build portability.
+# The SDK dependency below names the pinned SDK the one way the
+# launcher takes an SDK package in a shipped manifest: the copy
+# `cargo horizon-mod` fetches into this project's `.horizon/sdk/` (any
+# other spelling is refused with E_SDK_SOURCE; this package originally
+# named a local probe copy, `../../horizon-sdk-probe/...`, and was
+# re-spelled 2026-12-12, registry PR #2003 — the same fix the core
+# took in PR #2002). On a re-pin the fetched build changes, not this
+# path.
+[dependencies]
+horizon-mod-api = { path = "../../../crates/horizon-mod-api" }
+# No core entry here, on purpose: the requirement on the core is
+# declared in horizon-mod.toml's [dependencies] (floor ">=1.0.0") and
+# nowhere else. The launcher adds the physical Cargo edge itself at
+# staging time (`pluto_lib = { path = "../pluto_lib", ... }`); a
+# pre-existing entry for a declared dependency is refused as a
+# CargoConflict (book, "Dependencies between mods": "Do not define
+# these dependencies or features yourself in Cargo.toml"). Until
+# 2026-12-12 this manifest carried a path entry to the core tree
+# itself; it was removed with the SDK re-spelling above. (The pack's
+# own code names no core crate items; the link is the launcher's.)
+
+# No [workspace] table: the launcher refuses one in a shipped native
+# mod's manifest (its staged-manifest validation rejects the section
+# by name), and no parent workspace exists above this tree for it to
+# join, so the crate stands alone without it. (Until 2026-12-12 an
+# empty [workspace] table stood here to detach the crate from the
+# SDK's own workspace.)
+pluto_lib = { path = '../pluto_lib', package = 'port-pluto_lib' }

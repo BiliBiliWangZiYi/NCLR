@@ -1,0 +1,27 @@
+{
+  "template": "minecraft:leather_boots",
+  "max_stack_size": 1,
+  "components": {
+    "minecraft:max_damage": 78,
+    "minecraft:equippable": {
+      "slot": "feet",
+      "equip_sound": "minecraft:item.armor.equip_leather",
+      "asset_id": "realistic_survival:fur_boots"
+    },
+    "minecraft:enchantable": {
+      "value": 15
+    },
+    "minecraft:repairable": {
+      "items": "realistic_survival:fur"
+    },
+    "minecraft:attribute_modifiers": [
+      {
+        "type": "minecraft:armor",
+        "amount": 1,
+        "id": "realistic_survival:armure_feet",
+        "operation": "add_value",
+        "slot": "feet"
+      }
+    ]
+  }
+}

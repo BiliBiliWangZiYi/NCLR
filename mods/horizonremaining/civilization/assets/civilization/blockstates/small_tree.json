@@ -1,0 +1,460 @@
+{
+  "variants": {
+    "form=oak,part=base": {
+      "model": "civilization:block/trees/small_oak_base"
+    },
+    "form=oak,part=stem": {
+      "model": "civilization:block/trees/small_oak_stem"
+    },
+    "form=oak,part=crown": [
+      {
+        "model": "civilization:block/trees/small_oak_crown",
+        "y": 0
+      },
+      {
+        "model": "civilization:block/trees/small_oak_crown",
+        "y": 90
+      },
+      {
+        "model": "civilization:block/trees/small_oak_crown",
+        "y": 180
+      },
+      {
+        "model": "civilization:block/trees/small_oak_crown",
+        "y": 270
+      }
+    ],
+    "form=fancy_oak,part=base": {
+      "model": "civilization:block/trees/small_oak_base"
+    },
+    "form=fancy_oak,part=stem": {
+      "model": "civilization:block/trees/small_oak_stem"
+    },
+    "form=fancy_oak,part=crown": [
+      {
+        "model": "civilization:block/trees/small_oak_crown",
+        "y": 0
+      },
+      {
+        "model": "civilization:block/trees/small_oak_crown",
+        "y": 90
+      },
+      {
+        "model": "civilization:block/trees/small_oak_crown",
+        "y": 180
+      },
+      {
+        "model": "civilization:block/trees/small_oak_crown",
+        "y": 270
+      }
+    ],
+    "form=oak_bees_005,part=base": {
+      "model": "civilization:block/trees/small_oak_base"
+    },
+    "form=oak_bees_005,part=stem": {
+      "model": "civilization:block/trees/small_oak_stem"
+    },
+    "form=oak_bees_005,part=crown": [
+      {
+        "model": "civilization:block/trees/small_oak_crown",
+        "y": 0
+      },
+      {
+        "model": "civilization:block/trees/small_oak_crown",
+        "y": 90
+      },
+      {
+        "model": "civilization:block/trees/small_oak_crown",
+        "y": 180
+      },
+      {
+        "model": "civilization:block/trees/small_oak_crown",
+        "y": 270
+      }
+    ],
+    "form=fancy_oak_bees_005,part=base": {
+      "model": "civilization:block/trees/small_oak_base"
+    },
+    "form=fancy_oak_bees_005,part=stem": {
+      "model": "civilization:block/trees/small_oak_stem"
+    },
+    "form=fancy_oak_bees_005,part=crown": [
+      {
+        "model": "civilization:block/trees/small_oak_crown",
+        "y": 0
+      },
+      {
+        "model": "civilization:block/trees/small_oak_crown",
+        "y": 90
+      },
+      {
+        "model": "civilization:block/trees/small_oak_crown",
+        "y": 180
+      },
+      {
+        "model": "civilization:block/trees/small_oak_crown",
+        "y": 270
+      }
+    ],
+    "form=birch,part=base": {
+      "model": "civilization:block/trees/small_birch_base"
+    },
+    "form=birch,part=stem": {
+      "model": "civilization:block/trees/small_birch_stem"
+    },
+    "form=birch,part=crown": [
+      {
+        "model": "civilization:block/trees/small_birch_crown",
+        "y": 0
+      },
+      {
+        "model": "civilization:block/trees/small_birch_crown",
+        "y": 90
+      },
+      {
+        "model": "civilization:block/trees/small_birch_crown",
+        "y": 180
+      },
+      {
+        "model": "civilization:block/trees/small_birch_crown",
+        "y": 270
+      }
+    ],
+    "form=birch_bees_005,part=base": {
+      "model": "civilization:block/trees/small_birch_base"
+    },
+    "form=birch_bees_005,part=stem": {
+      "model": "civilization:block/trees/small_birch_stem"
+    },
+    "form=birch_bees_005,part=crown": [
+      {
+        "model": "civilization:block/trees/small_birch_crown",
+        "y": 0
+      },
+      {
+        "model": "civilization:block/trees/small_birch_crown",
+        "y": 90
+      },
+      {
+        "model": "civilization:block/trees/small_birch_crown",
+        "y": 180
+      },
+      {
+        "model": "civilization:block/trees/small_birch_crown",
+        "y": 270
+      }
+    ],
+    "form=spruce,part=base": {
+      "model": "civilization:block/trees/small_spruce_base"
+    },
+    "form=spruce,part=stem": {
+      "model": "civilization:block/trees/small_spruce_stem"
+    },
+    "form=spruce,part=crown": [
+      {
+        "model": "civilization:block/trees/small_spruce_crown",
+        "y": 0
+      },
+      {
+        "model": "civilization:block/trees/small_spruce_crown",
+        "y": 90
+      },
+      {
+        "model": "civilization:block/trees/small_spruce_crown",
+        "y": 180
+      },
+      {
+        "model": "civilization:block/trees/small_spruce_crown",
+        "y": 270
+      }
+    ],
+    "form=mega_spruce,part=base": {
+      "model": "civilization:block/trees/small_spruce_base"
+    },
+    "form=mega_spruce,part=stem": {
+      "model": "civilization:block/trees/small_spruce_stem"
+    },
+    "form=mega_spruce,part=crown": [
+      {
+        "model": "civilization:block/trees/small_spruce_crown",
+        "y": 0
+      },
+      {
+        "model": "civilization:block/trees/small_spruce_crown",
+        "y": 90
+      },
+      {
+        "model": "civilization:block/trees/small_spruce_crown",
+        "y": 180
+      },
+      {
+        "model": "civilization:block/trees/small_spruce_crown",
+        "y": 270
+      }
+    ],
+    "form=mega_pine,part=base": {
+      "model": "civilization:block/trees/small_spruce_base"
+    },
+    "form=mega_pine,part=stem": {
+      "model": "civilization:block/trees/small_spruce_stem"
+    },
+    "form=mega_pine,part=crown": [
+      {
+        "model": "civilization:block/trees/small_spruce_crown",
+        "y": 0
+      },
+      {
+        "model": "civilization:block/trees/small_spruce_crown",
+        "y": 90
+      },
+      {
+        "model": "civilization:block/trees/small_spruce_crown",
+        "y": 180
+      },
+      {
+        "model": "civilization:block/trees/small_spruce_crown",
+        "y": 270
+      }
+    ],
+    "form=jungle_tree_no_vine,part=base": {
+      "model": "civilization:block/trees/small_jungle_base"
+    },
+    "form=jungle_tree_no_vine,part=stem": {
+      "model": "civilization:block/trees/small_jungle_stem"
+    },
+    "form=jungle_tree_no_vine,part=crown": [
+      {
+        "model": "civilization:block/trees/small_jungle_crown",
+        "y": 0
+      },
+      {
+        "model": "civilization:block/trees/small_jungle_crown",
+        "y": 90
+      },
+      {
+        "model": "civilization:block/trees/small_jungle_crown",
+        "y": 180
+      },
+      {
+        "model": "civilization:block/trees/small_jungle_crown",
+        "y": 270
+      }
+    ],
+    "form=mega_jungle_tree,part=base": {
+      "model": "civilization:block/trees/small_jungle_base"
+    },
+    "form=mega_jungle_tree,part=stem": {
+      "model": "civilization:block/trees/small_jungle_stem"
+    },
+    "form=mega_jungle_tree,part=crown": [
+      {
+        "model": "civilization:block/trees/small_jungle_crown",
+        "y": 0
+      },
+      {
+        "model": "civilization:block/trees/small_jungle_crown",
+        "y": 90
+      },
+      {
+        "model": "civilization:block/trees/small_jungle_crown",
+        "y": 180
+      },
+      {
+        "model": "civilization:block/trees/small_jungle_crown",
+        "y": 270
+      }
+    ],
+    "form=cherry,part=base": {
+      "model": "civilization:block/trees/small_cherry_base"
+    },
+    "form=cherry,part=stem": {
+      "model": "civilization:block/trees/small_cherry_stem"
+    },
+    "form=cherry,part=crown": [
+      {
+        "model": "civilization:block/trees/small_cherry_crown",
+        "y": 0
+      },
+      {
+        "model": "civilization:block/trees/small_cherry_crown",
+        "y": 90
+      },
+      {
+        "model": "civilization:block/trees/small_cherry_crown",
+        "y": 180
+      },
+      {
+        "model": "civilization:block/trees/small_cherry_crown",
+        "y": 270
+      }
+    ],
+    "form=cherry_bees_005,part=base": {
+      "model": "civilization:block/trees/small_cherry_base"
+    },
+    "form=cherry_bees_005,part=stem": {
+      "model": "civilization:block/trees/small_cherry_stem"
+    },
+    "form=cherry_bees_005,part=crown": [
+      {
+        "model": "civilization:block/trees/small_cherry_crown",
+        "y": 0
+      },
+      {
+        "model": "civilization:block/trees/small_cherry_crown",
+        "y": 90
+      },
+      {
+        "model": "civilization:block/trees/small_cherry_crown",
+        "y": 180
+      },
+      {
+        "model": "civilization:block/trees/small_cherry_crown",
+        "y": 270
+      }
+    ],
+    "form=acacia,part=base": {
+      "model": "civilization:block/trees/small_acacia_base"
+    },
+    "form=acacia,part=stem": {
+      "model": "civilization:block/trees/small_acacia_stem"
+    },
+    "form=acacia,part=crown": [
+      {
+        "model": "civilization:block/trees/small_acacia_crown",
+        "y": 0
+      },
+      {
+        "model": "civilization:block/trees/small_acacia_crown",
+        "y": 90
+      },
+      {
+        "model": "civilization:block/trees/small_acacia_crown",
+        "y": 180
+      },
+      {
+        "model": "civilization:block/trees/small_acacia_crown",
+        "y": 270
+      }
+    ],
+    "form=dark_oak,part=base": {
+      "model": "civilization:block/trees/small_dark_oak_base"
+    },
+    "form=dark_oak,part=stem": {
+      "model": "civilization:block/trees/small_dark_oak_stem"
+    },
+    "form=dark_oak,part=crown": [
+      {
+        "model": "civilization:block/trees/small_dark_oak_crown",
+        "y": 0
+      },
+      {
+        "model": "civilization:block/trees/small_dark_oak_crown",
+        "y": 90
+      },
+      {
+        "model": "civilization:block/trees/small_dark_oak_crown",
+        "y": 180
+      },
+      {
+        "model": "civilization:block/trees/small_dark_oak_crown",
+        "y": 270
+      }
+    ],
+    "form=pale_oak_bonemeal,part=base": {
+      "model": "civilization:block/trees/small_pale_oak_base"
+    },
+    "form=pale_oak_bonemeal,part=stem": {
+      "model": "civilization:block/trees/small_pale_oak_stem"
+    },
+    "form=pale_oak_bonemeal,part=crown": [
+      {
+        "model": "civilization:block/trees/small_pale_oak_crown",
+        "y": 0
+      },
+      {
+        "model": "civilization:block/trees/small_pale_oak_crown",
+        "y": 90
+      },
+      {
+        "model": "civilization:block/trees/small_pale_oak_crown",
+        "y": 180
+      },
+      {
+        "model": "civilization:block/trees/small_pale_oak_crown",
+        "y": 270
+      }
+    ],
+    "form=red_poplar,part=base": {
+      "model": "civilization:block/trees/small_poplar_base"
+    },
+    "form=red_poplar,part=stem": {
+      "model": "civilization:block/trees/small_poplar_stem"
+    },
+    "form=red_poplar,part=crown": [
+      {
+        "model": "civilization:block/trees/small_red_poplar_crown",
+        "y": 0
+      },
+      {
+        "model": "civilization:block/trees/small_red_poplar_crown",
+        "y": 90
+      },
+      {
+        "model": "civilization:block/trees/small_red_poplar_crown",
+        "y": 180
+      },
+      {
+        "model": "civilization:block/trees/small_red_poplar_crown",
+        "y": 270
+      }
+    ],
+    "form=orange_poplar,part=base": {
+      "model": "civilization:block/trees/small_poplar_base"
+    },
+    "form=orange_poplar,part=stem": {
+      "model": "civilization:block/trees/small_poplar_stem"
+    },
+    "form=orange_poplar,part=crown": [
+      {
+        "model": "civilization:block/trees/small_orange_poplar_crown",
+        "y": 0
+      },
+      {
+        "model": "civilization:block/trees/small_orange_poplar_crown",
+        "y": 90
+      },
+      {
+        "model": "civilization:block/trees/small_orange_poplar_crown",
+        "y": 180
+      },
+      {
+        "model": "civilization:block/trees/small_orange_poplar_crown",
+        "y": 270
+      }
+    ],
+    "form=yellow_poplar,part=base": {
+      "model": "civilization:block/trees/small_poplar_base"
+    },
+    "form=yellow_poplar,part=stem": {
+      "model": "civilization:block/trees/small_poplar_stem"
+    },
+    "form=yellow_poplar,part=crown": [
+      {
+        "model": "civilization:block/trees/small_yellow_poplar_crown",
+        "y": 0
+      },
+      {
+        "model": "civilization:block/trees/small_yellow_poplar_crown",
+        "y": 90
+      },
+      {
+        "model": "civilization:block/trees/small_yellow_poplar_crown",
+        "y": 180
+      },
+      {
+        "model": "civilization:block/trees/small_yellow_poplar_crown",
+        "y": 270
+      }
+    ]
+  }
+}

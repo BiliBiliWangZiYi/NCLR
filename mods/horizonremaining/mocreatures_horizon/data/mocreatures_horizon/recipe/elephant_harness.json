@@ -1,0 +1,16 @@
+{
+  "pattern": [
+    "X#X",
+    "RXR",
+    "#X#"
+  ],
+  "result": {
+    "id": "mocreatures_horizon:elephant_harness"
+  },
+  "key": {
+    "X": "mocreatures_horizon:hide",
+    "#": "#minecraft:wool",
+    "R": "minecraft:iron_ingot"
+  },
+  "type": "minecraft:crafting_shaped"
+}

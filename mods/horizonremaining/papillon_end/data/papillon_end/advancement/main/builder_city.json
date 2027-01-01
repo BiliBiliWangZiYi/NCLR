@@ -1,0 +1,36 @@
+{
+  "criteria": {
+    "city": {
+      "trigger": "minecraft:location",
+      "conditions": {
+        "player": {
+          "type": "minecraft:entity_properties",
+          "entity": "this",
+          "predicate": {
+            "minecraft:location": {
+              "structures": "papillon_end:builder_city"
+            }
+          }
+        }
+      }
+    }
+  },
+  "display": {
+    "icon": {
+      "id": "minecraft:purpur_block"
+    },
+    "title": {
+      "translate": "advancements.papillon_end.builder_city.title"
+    },
+    "description": {
+      "translate": "advancements.papillon_end.builder_city.description"
+    },
+    "frame": "task"
+  },
+  "requirements": [
+    [
+      "city"
+    ]
+  ],
+  "parent": "papillon_end:main/root"
+}

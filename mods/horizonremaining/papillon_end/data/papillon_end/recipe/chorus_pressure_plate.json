@@ -1,0 +1,14 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "redstone",
+  "group": "wooden_pressure_plate",
+  "key": {
+    "#": "papillon_end:chorus_planks"
+  },
+  "pattern": [
+    "##"
+  ],
+  "result": {
+    "id": "papillon_end:chorus_pressure_plate"
+  }
+}

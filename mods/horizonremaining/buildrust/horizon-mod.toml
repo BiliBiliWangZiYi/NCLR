@@ -1,0 +1,12 @@
+license = "MMPL-1.0.1"
+# Horizon Content Mod Manifest (API 0.2)
+# scripts/package_hooks.py adds [native] when it assembles the 26.4.1 package.
+
+id = "buildrust"
+name = "BuildRust"
+version = "0.1.3"
+description = "BuildRust's engines, pipes, machines, gates and builders."
+authors = ["Rekkit Contributors"]
+api = "0.2"
+side = "both"
+capabilities = ["registries"]

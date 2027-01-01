@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    "herbsandharvest:spice_jar_item",
+    "herbsandharvest:tomato",
+    "herbsandharvest:salt",
+    "minecraft:sugar",
+    "herbsandharvest:minced_garlic",
+    "herbsandharvest:minced_onion"
+  ],
+  "result": {
+    "id": "herbsandharvest:ketchup",
+    "count": 1
+  }
+}

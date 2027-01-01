@@ -1,0 +1,36 @@
+{
+  "parent": "minecraft:recipes/root",
+  "criteria": {
+    "has_chest": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": {
+        "items": [
+          {
+            "items": "minecraft:chest"
+          }
+        ]
+      }
+    },
+    "has_conector": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": {
+        "items": [
+          {
+            "items": "terminal_baus:conector"
+          }
+        ]
+      }
+    }
+  },
+  "requirements": [
+    [
+      "has_chest",
+      "has_conector"
+    ]
+  ],
+  "rewards": {
+    "recipes": [
+      "terminal_baus:terminal"
+    ]
+  }
+}

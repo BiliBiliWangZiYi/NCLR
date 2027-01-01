@@ -1,0 +1,14 @@
+{
+  "model": {
+    "on_false": {
+      "model": "mekanismtools:item/shield/refined_obsidian_shield",
+      "type": "minecraft:model"
+    },
+    "on_true": {
+      "model": "mekanismtools:item/shield/refined_obsidian_shield_blocking",
+      "type": "minecraft:model"
+    },
+    "property": "minecraft:using_item",
+    "type": "minecraft:condition"
+  }
+}

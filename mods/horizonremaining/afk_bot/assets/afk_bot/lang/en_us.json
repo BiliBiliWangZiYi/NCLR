@@ -1,0 +1,16 @@
+{
+  "afk_bot.setting.max_bots_per_player": "Max bots per player",
+  "afk_bot.setting.max_bots_per_player.tooltip": "How many AFK bots one non-operator player may own at the same time (same as /bot config maxPerPlayer). Default 2.",
+  "afk_bot.setting.max_bots_total": "Max total bots",
+  "afk_bot.setting.max_bots_total.tooltip": "How many AFK bots may exist on the server at the same time (same as /bot config maxTotal). Default 10.",
+  "afk_bot.setting.load_radius": "Farm chunk radius",
+  "afk_bot.setting.load_radius.tooltip": "Circular chunk radius kept loaded and ticking around each bot for mob spawning and farm machines (same as /bot config loadRadius). Default 5 (~80 blocks, 81 chunks). Max 8 covers the full 128-block spawning sphere.",
+  "afk_bot.setting.auto_cleanup": "Auto-cleanup",
+  "afk_bot.setting.auto_cleanup.tooltip": "When enabled, all AFK bots are removed after 5 minutes with no real players online (same as /bot config autoCleanup on/off).",
+  "afk_bot.setting.show_statue": "Show bot statue",
+  "afk_bot.setting.show_statue.tooltip": "Spawns a frozen, invulnerable mannequin figure showing where each AFK bot stands (same as /bot config showStatue on/off). Shortcuts (Add/Remove/List) can be rebound in Options > Controls > AFK Bot Mod.",
+  "key.categories.afk_bot": "AFK Bot Mod",
+  "key.afk_bot.add": "Add AFK Bot (here)",
+  "key.afk_bot.remove": "Remove nearest AFK Bot",
+  "key.afk_bot.list": "Show AFK Bots"
+}

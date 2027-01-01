@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "key": {
+    "B": "minecraft:birch_pressure_plate",
+    "D": "minecraft:red_dye"
+  },
+  "pattern": [
+    "BBB",
+    "DDD"
+  ],
+  "result": {
+    "count": 1,
+    "id": "merrymaking:mantel_deco_joy"
+  }
+}

@@ -1,0 +1,6 @@
+{
+  "parent": "minecraft:block/template_trapdoor_top",
+  "textures": {
+    "texture": "mocreatures_horizon:block/trapdoor_wyvwood"
+  }
+}

@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "key": {
+    "I": "minecraft:iron_ingot",
+    "O": "minecraft:oxeye_daisy",
+    "P": "minecraft:poppy",
+    "T": "minecraft:candle"
+  },
+  "pattern": [
+    "TIT",
+    "PIO"
+  ],
+  "result": {
+    "count": 1,
+    "id": "merrymaking:mantel_deco_lantern"
+  }
+}

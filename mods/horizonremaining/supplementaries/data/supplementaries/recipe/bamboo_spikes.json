@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "B B",
+    "B B",
+    "PPP"
+  ],
+  "key": {
+    "B": "minecraft:bamboo",
+    "P": "minecraft:oak_planks"
+  },
+  "result": {
+    "id": "supplementaries:bamboo_spikes",
+    "count": 2
+  }
+}

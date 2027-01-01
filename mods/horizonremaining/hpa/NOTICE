@@ -1,0 +1,10 @@
+HypixelPackAdaptable - (HPA) is based on Catharsis 1.0.0-beta.23, adapted for Horizon.
+
+Original authors: meowdding and contributors
+Original project: https://modrinth.com/mod/catharsis, https://github.com/meowdding/catharsis
+Original licence: MIT, reproduced in LICENSE
+
+Taken from the original: its behaviour, the format of its packs, and its menu and item definitions (assets/hpa/repo).
+New here: the code, written in Rust, the name and the icon.
+
+The original authors did not make this mod and do not support it. Report its problems in the repository of this mod.

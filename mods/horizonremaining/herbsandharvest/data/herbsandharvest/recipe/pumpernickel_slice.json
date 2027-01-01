@@ -1,0 +1,11 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    "herbsandharvest:pumpernickel_loaf"
+  ],
+  "result": {
+    "id": "herbsandharvest:pumpernickel_slice",
+    "count": 8
+  }
+}

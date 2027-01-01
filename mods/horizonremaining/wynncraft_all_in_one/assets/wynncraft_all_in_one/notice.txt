@@ -1,0 +1,72 @@
+Wynncraft All in One (unofficial) - notices
+
+Not made or supported by the Wynntils, WynnExtras, Voices of Wynn or WynnVista teams. Licensed under the GPL-3.0-only.
+
+Wynntils, Copyright (c) Wynntils and contributors, LGPL-3.0
+https://github.com/Wynntils/Wynntils (commit 97106f9e4fb45785cbb4884a4b3d903540cef072)
+Used here, changed 2026-12-25: the behaviour of the map, minimap, waypoint, marker, party,
+inventory and tooltip code, rewritten in Rust; the icons, pointers and map borders in textures/, packed into
+sheets; the lock, star and some gear pictures in textures/, and the bars in
+textures/bars.png, renamed; the experience each level needs. The emerald
+box and the helmet, chestplate, leggings, boots, book and powder pictures are drawn for this mod.
+Licence text: https://www.gnu.org/licenses/lgpl-3.0.txt
+
+WynnExtras, Copyright (c) JulianH06 and contributors, GPL-3.0-only
+https://github.com/JulianH06/WynnExtras (commit c8c9dd288cd760c332e3bf5ebd7dca672f2433a2)
+Used here, changed 2026-12-25: the raid timing, alert, bank memory, war, curse, warning, chat
+channel, crafting preview, trade total, profession, word list, player hiding,
+look up and item weight behaviour, rewritten in Rust. None of its pictures.
+Licence text: https://www.gnu.org/licenses/gpl-3.0.txt
+
+Wynntils Static-Storage, MIT, text below
+https://github.com/Wynntils/Static-Storage
+Used here: the map pictures, places, services, combat locations, caves and gathering nodes.
+
+Quests, territories, items, ingredients and recipes: Wynncraft's public API; item weights: Wynnpool; https://docs.wynncraft.com
+
+MIT License
+
+Copyright (c) 2026 Wynntils Team
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+----------------------------------------------------------------------------
+Voices of Wynn
+src/voice.rs and src/table_voices.rs (hashes of dialogue lines with the names
+of their recordings) are made after and from the Voices of Wynn project,
+https://github.com/Team-VoW/WynncraftVoiceProject, Copyright (c) Team-VoW
+2024-2026, GNU Affero General Public License version 3:
+https://www.gnu.org/licenses/agpl-3.0.html. These two files stay under that
+licence. The recordings are not part of this mod.
+
+Sound decoding: lewton (MIT or Apache-2.0), ogg (BSD-3-Clause),
+tinyvec (Zlib, Apache-2.0 or MIT), byteorder (Unlicense or MIT).
+
+----------------------------------------------------------------------------
+WynnVista
+The outline in src/table_mist.rs and the places in src/scenery.rs come from
+WynnVista, https://github.com/bob10234/WynnVista, commit eddb8d2,
+Copyright (c) 2024 DrBiznes, MIT License (its text is given above).
+
+----------------------------------------------------------------------------
+Wynntils' item encoding
+src/share.rs follows Wynntils' published encoding standard for shared items
+and uses the stat ids of its Static-Storage (MIT, text given above).
+Speech bubbles take the idea of WynnBubbles (LGPL-3.0), regional weather that
+of Dynamic Weather for Wynncraft (LGPL-3.0-or-later); both are written anew.

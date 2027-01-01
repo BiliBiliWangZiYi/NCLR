@@ -1,0 +1,9 @@
+{
+  "values": [
+    "scguns:bullet_killed",
+    "scguns:bullet_eliminated",
+    "scguns:bullet_executed",
+    "scguns:bullet_annihilated",
+    "scguns:bullet_decimated"
+  ]
+}

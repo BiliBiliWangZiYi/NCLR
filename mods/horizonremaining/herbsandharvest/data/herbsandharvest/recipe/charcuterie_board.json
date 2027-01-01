@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    "herbsandharvest:pepperoni",
+    "herbsandharvest:salami",
+    "herbsandharvest:grapes",
+    "herbsandharvest:cheddar_wedge",
+    "herbsandharvest:caravane_wedge",
+    "herbsandharvest:board"
+  ],
+  "result": {
+    "id": "herbsandharvest:charcuterie_board",
+    "count": 1
+  }
+}

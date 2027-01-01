@@ -1,0 +1,10 @@
+{
+  "type": "neoforge:add_spawns",
+  "biomes": "#mocreatures_horizon:fire_manticore_habitat",
+  "spawners": {
+    "type": "mocreatures_horizon:fire_manticore",
+    "weight": 8,
+    "minCount": 1,
+    "maxCount": 3
+  }
+}

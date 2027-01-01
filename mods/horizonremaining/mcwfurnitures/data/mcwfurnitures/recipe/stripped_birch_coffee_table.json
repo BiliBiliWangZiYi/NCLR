@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "group": "coffee_table",
+  "pattern": [
+    "A",
+    "B"
+  ],
+  "key": {
+    "A": "minecraft:stripped_birch_log",
+    "B": "minecraft:birch_fence"
+  },
+  "result": {
+    "count": 1,
+    "id": "mcwfurnitures:stripped_birch_coffee_table"
+  }
+}

@@ -1,0 +1,12 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "group": "dyed_bed",
+  "ingredients": [
+    "#minecraft:beds",
+    "dyenamics:ultramarine_dye"
+  ],
+  "result": {
+    "id": "dyenamics:ultramarine_bed",
+    "count": 1
+  }
+}

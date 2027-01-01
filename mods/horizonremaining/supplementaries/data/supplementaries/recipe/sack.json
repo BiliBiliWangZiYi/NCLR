@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "SFS",
+    "F F",
+    "FFF"
+  ],
+  "key": {
+    "S": "minecraft:string",
+    "F": "supplementaries:flax"
+  },
+  "result": {
+    "id": "supplementaries:sack",
+    "count": 1
+  }
+}

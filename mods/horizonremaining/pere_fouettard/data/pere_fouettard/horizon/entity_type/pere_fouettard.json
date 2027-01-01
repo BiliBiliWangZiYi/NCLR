@@ -1,0 +1,20 @@
+{
+  "template": "minecraft:zombie",
+  "attributes": {
+    "minecraft:max_health": 300.0,
+    "minecraft:attack_damage": 8.0,
+    "minecraft:attack_knockback": 1.5,
+    "minecraft:movement_speed": 0.3,
+    "minecraft:follow_range": 48.0,
+    "minecraft:knockback_resistance": 0.6,
+    "minecraft:burning_time": 0.0
+  },
+  "sounds": {
+    "ambient": "minecraft:block.chain.step",
+    "hurt": "minecraft:entity.ravager.hurt",
+    "death": "minecraft:entity.ravager.death",
+    "step": "minecraft:entity.iron_golem.step"
+  },
+  "width": 0.8,
+  "height": 2.6
+}

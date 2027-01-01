@@ -1,0 +1,18 @@
+{
+  "elements": [
+    {
+      "element": {
+        "element_type": "minecraft:single_pool_element",
+        "location": "mss:1_21_0/muddy_water_hole",
+        "locations": {
+          "1.21-26.3": "mss:1_21_0/muddy_water_hole"
+        },
+        "processors": "mss:spawners/muddy_water_hole",
+        "projection": "rigid"
+      },
+      "weight": 1
+    }
+  ],
+  "fallback": "minecraft:empty",
+  "name": "start_pool"
+}

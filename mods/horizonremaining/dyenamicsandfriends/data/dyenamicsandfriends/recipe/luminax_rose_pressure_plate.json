@@ -1,0 +1,13 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "aa"
+  ],
+  "key": {
+    "a": "dyenamicsandfriends:luminax_rose_luminax_block"
+  },
+  "result": {
+    "id": "dyenamicsandfriends:luminax_rose_luminax_pressure_plate"
+  },
+  "category": "misc"
+}

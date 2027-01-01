@@ -1,0 +1,15 @@
+{
+  "processors": [
+    {
+      "mobs": [
+        {
+          "entity": {
+            "id": "minecraft:cave_spider"
+          },
+          "weight": 1.0
+        }
+      ],
+      "processor_type": "horizon:spawner_mobs"
+    }
+  ]
+}

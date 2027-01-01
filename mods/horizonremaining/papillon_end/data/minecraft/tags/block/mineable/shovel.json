@@ -1,0 +1,12 @@
+{
+  "replace": false,
+  "values": [
+    "papillon_end:star_snow",
+    "papillon_end:ember_ash",
+    "papillon_end:dawn_soil",
+    "papillon_end:dawn_grass",
+    "papillon_end:end_sand",
+    "papillon_end:void_goo",
+    "papillon_end:void_soil"
+  ]
+}

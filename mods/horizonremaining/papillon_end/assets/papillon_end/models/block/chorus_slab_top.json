@@ -1,0 +1,8 @@
+{
+  "parent": "minecraft:block/slab_top",
+  "textures": {
+    "bottom": "papillon_end:block/chorus_planks",
+    "side": "papillon_end:block/chorus_planks",
+    "top": "papillon_end:block/chorus_planks"
+  }
+}

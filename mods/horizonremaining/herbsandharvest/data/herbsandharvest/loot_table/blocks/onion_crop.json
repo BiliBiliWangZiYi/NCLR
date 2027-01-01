@@ -1,0 +1,56 @@
+{
+  "type": "minecraft:block",
+  "pools": [
+    {
+      "rolls": 1,
+      "entries": [
+        {
+          "type": "minecraft:alternatives",
+          "children": [
+            {
+              "type": "minecraft:item",
+              "name": "herbsandharvest:onion",
+              "condition": {
+                "type": "minecraft:match_block",
+                "blocks": "herbsandharvest:onion_crop",
+                "state": {
+                  "age": "7"
+                }
+              }
+            },
+            {
+              "type": "minecraft:item",
+              "name": "herbsandharvest:onion"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "rolls": 1,
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "herbsandharvest:onion",
+          "modifier": {
+            "type": "minecraft:apply_bonus",
+            "enchantment": "minecraft:fortune",
+            "formula": "minecraft:binomial_with_bonus_count",
+            "parameters": {
+              "extra": 3,
+              "probability": 0.5714286
+            }
+          }
+        }
+      ],
+      "condition": {
+        "type": "minecraft:match_block",
+        "blocks": "herbsandharvest:onion_crop",
+        "state": {
+          "age": "7"
+        }
+      }
+    }
+  ],
+  "random_sequence": "herbsandharvest:blocks/onion_crop"
+}

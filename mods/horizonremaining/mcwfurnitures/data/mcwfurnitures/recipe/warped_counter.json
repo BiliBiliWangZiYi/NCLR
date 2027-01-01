@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "group": "counter",
+  "pattern": [
+    "A",
+    "B"
+  ],
+  "key": {
+    "A": "minecraft:warped_slab",
+    "B": "minecraft:warped_stem"
+  },
+  "result": {
+    "count": 1,
+    "id": "mcwfurnitures:warped_counter"
+  }
+}

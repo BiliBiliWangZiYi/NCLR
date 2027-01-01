@@ -1,0 +1,18 @@
+{
+  "category": "misc",
+  "key": {
+    "l": "powah:capacitor_nitro",
+    "r": "powah:reactor_spirited",
+    "u": "powah:uraninite"
+  },
+  "pattern": [
+    "rlr",
+    "lul",
+    "rlr"
+  ],
+  "result": {
+    "count": 4,
+    "id": "powah:reactor_nitro"
+  },
+  "type": "minecraft:crafting_shaped"
+}

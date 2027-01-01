@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "key": {
+    "#": "minecraft:diamond",
+    "S": "papillon_end:voidite_upgrade_smithing_template",
+    "C": "papillon_end:veiled_obsidian"
+  },
+  "pattern": [
+    "#S#",
+    "#C#",
+    "###"
+  ],
+  "result": {
+    "id": "papillon_end:voidite_upgrade_smithing_template",
+    "count": 2
+  }
+}

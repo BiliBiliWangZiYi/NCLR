@@ -1,0 +1,6 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "equipment",
+  "ingredients": ["minecraft:stick", "minecraft:stick", "civilization:fiber_cord"],
+  "result": {"id": "civilization:fire_bow", "count": 1}
+}

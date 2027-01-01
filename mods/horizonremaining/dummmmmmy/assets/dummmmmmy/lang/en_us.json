@@ -1,0 +1,10 @@
+{
+  "item.dummmmmmy.target_dummy": "Target Dummy",
+  "entity.dummmmmmy.target_dummy": "Target Dummy",
+  "death.attack.dummmmmmy.critical": "%1$s was struck critically",
+  "death.attack.dummmmmmy.true": "%1$s took true damage",
+  "tag.item.dummmmmmy.aquatic_mob_heads": "Aquatic Mob Heads",
+  "tag.item.dummmmmmy.arthropod_heads": "Arthropod Heads",
+  "tag.item.dummmmmmy.nether_mob_heads": "Nether Mob Heads",
+  "tag.item.dummmmmmy.undead_heads": "Undead Heads"
+}

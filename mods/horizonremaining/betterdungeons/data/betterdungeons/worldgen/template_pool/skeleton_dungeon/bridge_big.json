@@ -1,0 +1,72 @@
+{
+  "elements": [
+    {
+      "element": {
+        "element_type": "yungsapi:yung_single_element",
+        "location": "betterdungeons:skeleton_dungeon/bridges/bridge_stone",
+        "max_count": 1,
+        "name": "bridge_stone",
+        "processors": "betterdungeons:skeleton_dungeon/skeleton_dungeon",
+        "projection": "rigid"
+      },
+      "weight": 1
+    },
+    {
+      "element": {
+        "element_type": "yungsapi:yung_single_element",
+        "location": "betterdungeons:skeleton_dungeon/bridges/bridge_wood",
+        "max_count": 1,
+        "name": "bridge_wood",
+        "processors": "betterdungeons:skeleton_dungeon/skeleton_dungeon",
+        "projection": "rigid"
+      },
+      "weight": 1
+    },
+    {
+      "element": {
+        "element_type": "yungsapi:yung_single_element",
+        "location": "betterdungeons:skeleton_dungeon/bridges/bridge_big_0",
+        "max_count": 1,
+        "name": "bridge_big_0",
+        "processors": "betterdungeons:skeleton_dungeon/skeleton_dungeon",
+        "projection": "rigid"
+      },
+      "weight": 2
+    },
+    {
+      "element": {
+        "element_type": "yungsapi:yung_single_element",
+        "location": "betterdungeons:skeleton_dungeon/bridges/bridge_big_1",
+        "max_count": 1,
+        "name": "bridge_big_1",
+        "processors": "betterdungeons:skeleton_dungeon/skeleton_dungeon",
+        "projection": "rigid"
+      },
+      "weight": 2
+    },
+    {
+      "element": {
+        "element_type": "yungsapi:yung_single_element",
+        "location": "betterdungeons:skeleton_dungeon/bridges/bridge_big_2",
+        "max_count": 1,
+        "name": "bridge_big_2",
+        "processors": "betterdungeons:skeleton_dungeon/skeleton_dungeon",
+        "projection": "rigid"
+      },
+      "weight": 2
+    },
+    {
+      "element": {
+        "element_type": "yungsapi:yung_single_element",
+        "location": "betterdungeons:skeleton_dungeon/bridges/bridge_big_3",
+        "max_count": 1,
+        "name": "bridge_big_3",
+        "processors": "betterdungeons:skeleton_dungeon/skeleton_dungeon",
+        "projection": "rigid"
+      },
+      "weight": 6
+    }
+  ],
+  "fallback": "minecraft:empty",
+  "name": "betterdungeons:bridge_big"
+}

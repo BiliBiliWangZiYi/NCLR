@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    " A ",
+    "IBI",
+    "   "
+  ],
+  "key": {
+    "A": "minecraft:anvil",
+    "I": "minecraft:iron_ingot",
+    "B": "sophisticatedbackpacks:upgrade_base"
+  },
+  "result": {
+    "id": "sophisticatedbackpacks:anvil_upgrade",
+    "count": 1
+  }
+}

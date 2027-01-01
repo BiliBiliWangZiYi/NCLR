@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:block",
+  "pools": [
+    {
+      "rolls": 1,
+      "condition": {
+        "type": "minecraft:survives_explosion"
+      },
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "utilitarian:green_trapped_soliciting_carpet"
+        }
+      ]
+    }
+  ],
+  "random_sequence": "utilitarian:blocks/green_trapped_soliciting_carpet"
+}

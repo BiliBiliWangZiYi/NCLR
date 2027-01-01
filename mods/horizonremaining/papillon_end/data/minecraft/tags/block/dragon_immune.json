@@ -1,0 +1,17 @@
+{
+  "replace": false,
+  "values": [
+    "papillon_end:builder_altar",
+    "papillon_end:veiled_obsidian",
+    "papillon_end:voidite_ore",
+    "papillon_end:voidite_block",
+    "papillon_end:dragon_scale_block",
+    "papillon_end:polished_veiled_obsidian",
+    "papillon_end:builder_bricks",
+    "papillon_end:builder_brick_stairs",
+    "papillon_end:builder_brick_slab",
+    "papillon_end:builder_brick_wall",
+    "papillon_end:cracked_builder_bricks",
+    "papillon_end:chiseled_builder_bricks"
+  ]
+}

@@ -1,0 +1,10 @@
+[package]
+name = "port-bobby"
+version = "5.2.17"
+license = "LGPL-3.0-or-later"
+edition = "2024"
+
+[dependencies]
+horizon-mod-api = { path = "../../../crates/horizon-mod-api" }
+# Cloth Config for Horizon (LGPL-3.0): the settings screen.
+cloth = { package = "bobby_cloth", path = "src/cloth" }

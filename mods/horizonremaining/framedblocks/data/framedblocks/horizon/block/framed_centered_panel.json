@@ -1,0 +1,50 @@
+{
+  "template": "minecraft:stone",
+  "state_properties": {
+    "facing": {
+      "type": "enum",
+      "values": [
+        "north",
+        "east"
+      ]
+    }
+  },
+  "default_state": {
+    "facing": "north"
+  },
+  "properties": {
+    "hardness": 2.0,
+    "explosion_resistance": 3.0,
+    "sounds": "minecraft:oak_planks",
+    "requires_tool": false,
+    "occludes": false
+  },
+  "shapes": {
+    "properties": [
+      "facing"
+    ],
+    "values": {
+      "north": [
+        [
+          0.0,
+          0.0,
+          0.25,
+          1.0,
+          1.0,
+          0.75
+        ]
+      ],
+      "east": [
+        [
+          0.25,
+          0.0,
+          0.0,
+          0.75,
+          1.0,
+          1.0
+        ]
+      ]
+    }
+  },
+  "item": true
+}

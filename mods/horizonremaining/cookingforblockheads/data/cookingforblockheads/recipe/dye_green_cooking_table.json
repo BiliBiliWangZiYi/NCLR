@@ -1,0 +1,11 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "building",
+  "ingredients": [
+    "#cookingforblockheads:cooking_tables",
+    "minecraft:green_dye"
+  ],
+  "result": {
+    "id": "cookingforblockheads:green_cooking_table"
+  }
+}

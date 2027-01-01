@@ -1,0 +1,8 @@
+{
+  "parent": "minecraft:block/cube_bottom_top",
+  "textures": {
+    "top": "draconicevolution:block/chaotic_crafting_injector_top",
+    "bottom": "draconicevolution:block/chaotic_crafting_injector_bottom",
+    "side": "draconicevolution:block/chaotic_crafting_injector"
+  }
+}

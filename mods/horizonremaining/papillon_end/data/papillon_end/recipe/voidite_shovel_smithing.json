@@ -1,0 +1,9 @@
+{
+  "type": "minecraft:smithing_transform",
+  "addition": "#papillon_end:voidite_tool_materials",
+  "base": "minecraft:netherite_shovel",
+  "result": {
+    "id": "papillon_end:voidite_shovel"
+  },
+  "template": "papillon_end:voidite_upgrade_smithing_template"
+}

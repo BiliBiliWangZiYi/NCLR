@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "key": {
+    "B": "merrymaking:bow",
+    "L": "minecraft:spruce_leaves"
+  },
+  "pattern": [
+    "LLL",
+    "L L",
+    "LBL"
+  ],
+  "result": {
+    "count": 1,
+    "id": "merrymaking:christmas_wreath"
+  }
+}

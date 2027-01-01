@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    " as",
+    " sa",
+    "s  "
+  ],
+  "key": {
+    "a": "#c:storage_blocks/iron",
+    "s": "minecraft:stick"
+  },
+  "result": {
+    "id": "alltheores:iron_ore_hammer",
+    "count": 1
+  }
+}

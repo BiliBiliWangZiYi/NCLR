@@ -1,0 +1,9 @@
+license = "AFL-3.0"
+id = "illagerwarship"
+name = "Illager-Warship"
+version = "0.1.0-alpha.1"
+description = "Unofficial Horizon port of Illager-Warship (Academic Free License v3.0). Adds the ocean Illager Warship jigsaw structure (25x48x48 warship with illager crew and loot)."
+authors = ["Wario", "Dawnforger (Horizon port)"]
+api = "0.2"
+side = "both"
+capabilities = ["registries"]

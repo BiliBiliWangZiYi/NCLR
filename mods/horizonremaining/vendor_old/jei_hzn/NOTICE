@@ -1,0 +1,9 @@
+Just Enough Items for Horizon
+
+JEI reference and GUI textures: mezz, JustEnoughItems, commit b2e7d0859b90421feba1e8fc34674d4a1590c009.
+https://github.com/mezz/JustEnoughItems
+
+The Rust search and recipe model derives in part from DeportedToHell's MIT-licensed Just Enough Items for Horizon 1.1.2.
+https://github.com/horizon-rust/horizon-mods/releases/tag/justenoughitems-1.1.2
+
+Both copyright notices are included in LICENSE.

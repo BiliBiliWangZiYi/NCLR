@@ -1,0 +1,6 @@
+{
+  "parent": "buildrust:block/pipe_held",
+  "textures": {
+    "pipe": "buildrust:block/blocks_112"
+  }
+}

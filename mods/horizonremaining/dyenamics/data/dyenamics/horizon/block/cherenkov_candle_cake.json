@@ -1,0 +1,7 @@
+{
+  "template": "minecraft:white_candle_cake",
+  "item": false,
+  "properties": {
+    "light": 8
+  }
+}

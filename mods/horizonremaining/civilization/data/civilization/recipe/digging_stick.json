@@ -1,0 +1,12 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "equipment",
+  "ingredients": [
+    "minecraft:stick",
+    "#civilization:cutting_tools"
+  ],
+  "result": {
+    "id": "civilization:digging_stick",
+    "count": 1
+  }
+}

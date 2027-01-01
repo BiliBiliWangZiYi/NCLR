@@ -1,0 +1,76 @@
+{
+  "sources": [
+    {
+      "type": "minecraft:single",
+      "resource": "interdimensionalwirelesstransmitter:block/interdimensional_wireless_transmitter/base"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "interdimensionalwirelesstransmitter:block/interdimensional_wireless_transmitter/cutouts/inactive"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "interdimensionalwirelesstransmitter:block/interdimensional_wireless_transmitter/cutouts/light_blue"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "interdimensionalwirelesstransmitter:block/interdimensional_wireless_transmitter/cutouts/white"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "interdimensionalwirelesstransmitter:block/interdimensional_wireless_transmitter/cutouts/orange"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "interdimensionalwirelesstransmitter:block/interdimensional_wireless_transmitter/cutouts/magenta"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "interdimensionalwirelesstransmitter:block/interdimensional_wireless_transmitter/cutouts/yellow"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "interdimensionalwirelesstransmitter:block/interdimensional_wireless_transmitter/cutouts/lime"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "interdimensionalwirelesstransmitter:block/interdimensional_wireless_transmitter/cutouts/pink"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "interdimensionalwirelesstransmitter:block/interdimensional_wireless_transmitter/cutouts/gray"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "interdimensionalwirelesstransmitter:block/interdimensional_wireless_transmitter/cutouts/light_gray"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "interdimensionalwirelesstransmitter:block/interdimensional_wireless_transmitter/cutouts/cyan"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "interdimensionalwirelesstransmitter:block/interdimensional_wireless_transmitter/cutouts/purple"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "interdimensionalwirelesstransmitter:block/interdimensional_wireless_transmitter/cutouts/blue"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "interdimensionalwirelesstransmitter:block/interdimensional_wireless_transmitter/cutouts/brown"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "interdimensionalwirelesstransmitter:block/interdimensional_wireless_transmitter/cutouts/green"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "interdimensionalwirelesstransmitter:block/interdimensional_wireless_transmitter/cutouts/red"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "interdimensionalwirelesstransmitter:block/interdimensional_wireless_transmitter/cutouts/black"
+    }
+  ]
+}

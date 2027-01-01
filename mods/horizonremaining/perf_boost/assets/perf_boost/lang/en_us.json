@@ -1,0 +1,15 @@
+{
+  "perf_boost.setting.level": "Boost",
+  "perf_boost.setting.level.tooltip": "Switches the costly video settings to fast values. Off puts your own back.",
+  "perf_boost.level.off": "Off",
+  "perf_boost.level.balanced": "Balanced",
+  "perf_boost.level.max": "Max",
+  "perf_boost.setting.cap_distance": "Cap render distance",
+  "perf_boost.setting.cap_distance.tooltip": "Lets the boost lower the render and simulation distance.",
+  "perf_boost.setting.dynamic_resolution": "Dynamic resolution",
+  "perf_boost.setting.dynamic_resolution.tooltip": "Lowers the world's resolution while the GPU keeps the frame rate under the target. The HUD and menus stay sharp.",
+  "perf_boost.setting.target_fps": "Target FPS",
+  "perf_boost.setting.target_fps.tooltip": "The frame rate dynamic resolution aims for.",
+  "perf_boost.setting.min_scale": "Lowest resolution (%)",
+  "perf_boost.setting.min_scale.tooltip": "The lowest world resolution, in percent of your own Resolution Scale."
+}

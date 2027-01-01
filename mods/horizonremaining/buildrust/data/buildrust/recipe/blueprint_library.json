@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "bbb",
+    "bBb",
+    "bbb"
+  ],
+  "key": {
+    "b": "buildrust:blueprint",
+    "B": "minecraft:bookshelf"
+  },
+  "result": {
+    "id": "buildrust:blueprint_library",
+    "count": 1
+  }
+}

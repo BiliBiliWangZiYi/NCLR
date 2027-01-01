@@ -1,0 +1,21 @@
+{
+  "processors": [
+    {
+      "mobs": [
+        {
+          "entity": {
+            "id": "minecraft:zombie"
+          },
+          "weight": 5.0
+        },
+        {
+          "entity": {
+            "id": "minecraft:husk"
+          },
+          "weight": 5.0
+        }
+      ],
+      "processor_type": "horizon:spawner_mobs"
+    }
+  ]
+}

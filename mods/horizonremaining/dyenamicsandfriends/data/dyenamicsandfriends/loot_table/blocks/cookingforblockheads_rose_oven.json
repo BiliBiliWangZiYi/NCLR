@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:block",
+  "pools": [
+    {
+      "rolls": 1,
+      "condition": {
+        "type": "minecraft:survives_explosion"
+      },
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "dyenamicsandfriends:cookingforblockheads_rose_oven"
+        }
+      ]
+    }
+  ],
+  "random_sequence": "dyenamicsandfriends:blocks/cookingforblockheads_rose_oven"
+}

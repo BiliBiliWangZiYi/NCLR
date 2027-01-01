@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "redstone",
+  "key": {
+    "Q": "minecraft:quartz",
+    "G": "minecraft:glowstone_dust",
+    "P": "oxidized_pressure_plates:silent_obsidian_pressure_plate"
+  },
+  "pattern": [
+    "QGQ",
+    "GPG",
+    "QGQ"
+  ],
+  "result": {
+    "count": 1,
+    "id": "oxidized_pressure_plates:shrouded_silent_obsidian_pressure_plate"
+  }
+}

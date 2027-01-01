@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "equipment",
+  "pattern": [
+    "X*X",
+    "XXX",
+    "XXX"
+  ],
+  "key": {
+    "X": "mocreatures_horizon:cave_scorpion_chitin",
+    "*": "minecraft:golden_chestplate"
+  },
+  "result": {
+    "id": "mocreatures_horizon:dark_scorpion_chestplate",
+    "count": 1
+  }
+}

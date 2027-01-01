@@ -1,0 +1,12 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    "herbsandharvest:guacamole",
+    "herbsandharvest:chips"
+  ],
+  "result": {
+    "id": "herbsandharvest:guacamole_chips",
+    "count": 1
+  }
+}

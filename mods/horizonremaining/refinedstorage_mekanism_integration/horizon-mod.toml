@@ -1,0 +1,9 @@
+license = "MIT"
+id = "refinedstorage_mekanism_integration"
+name = "Refined Storage - Mekanism Integration"
+version = "1.2.0"
+description = "Unofficial Horizon port of Refined Storage - Mekanism Integration (MIT). Clean-room Rust rewrite matching ATM10 Aeronautics behavior."
+authors = ["Refined Mods", "Dawnforger (Horizon port)"]
+api = "0.2"
+side = "both"
+capabilities = ["registries"]

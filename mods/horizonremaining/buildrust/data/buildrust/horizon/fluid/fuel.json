@@ -1,0 +1,6 @@
+{
+  "sprite": "buildrust:block/fuel_still",
+  "world": {
+    "bucket": false
+  }
+}

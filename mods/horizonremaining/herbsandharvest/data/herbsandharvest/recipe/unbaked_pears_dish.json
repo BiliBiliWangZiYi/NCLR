@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    "herbsandharvest:pan",
+    "herbsandharvest:pear",
+    "herbsandharvest:pear",
+    "herbsandharvest:lemon",
+    "herbsandharvest:cinnamon",
+    "minecraft:honey_bottle",
+    "minecraft:sugar",
+    "herbsandharvest:ground_peppercorn"
+  ],
+  "result": {
+    "id": "herbsandharvest:unbaked_pears_dish",
+    "count": 1
+  }
+}

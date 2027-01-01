@@ -1,0 +1,11 @@
+{
+  "template": "minecraft:terracotta",
+  "item": true,
+  "properties": {
+    "hardness": 0.6,
+    "explosion_resistance": 0.6,
+    "sounds": "minecraft:decorated_pot",
+    "requires_tool": false,
+    "occludes": false
+  }
+}

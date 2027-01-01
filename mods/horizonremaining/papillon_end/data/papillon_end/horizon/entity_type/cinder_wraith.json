@@ -1,0 +1,13 @@
+{
+  "template": "minecraft:blaze",
+  "width": 0.6,
+  "height": 1.8,
+  "attributes": {
+    "minecraft:max_health": 30.0,
+    "minecraft:attack_damage": 7.0,
+    "minecraft:movement_speed": 0.25,
+    "minecraft:follow_range": 48.0,
+    "minecraft:armor": 4.0
+  },
+  "allowed_in_peaceful": false
+}

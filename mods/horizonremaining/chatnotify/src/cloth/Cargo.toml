@@ -1,0 +1,10 @@
+[package]
+name = "chatnotify_cloth"
+version = "26.3.161"
+edition = "2024"
+license = "LGPL-3.0-or-later"
+description = "Unofficial Horizon port of Cloth Config 26.3.161 by shedaniel, https://github.com/shedaniel/cloth-config"
+
+# Native mods vendor a copy under `src/cloth/` (no `[dependencies]
+[dependencies]
+horizon-mod-api = { path = "../../../../../crates/horizon-mod-api" }

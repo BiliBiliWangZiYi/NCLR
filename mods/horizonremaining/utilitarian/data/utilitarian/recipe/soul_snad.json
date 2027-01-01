@@ -1,0 +1,11 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "ingredients": [
+    "minecraft:soul_sand",
+    "minecraft:soul_sand"
+  ],
+  "result": {
+    "id": "utilitarian:soul_snad",
+    "count": 1
+  }
+}

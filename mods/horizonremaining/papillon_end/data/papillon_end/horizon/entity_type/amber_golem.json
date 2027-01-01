@@ -1,0 +1,19 @@
+{
+  "template": "minecraft:wolf",
+  "width": 1.19,
+  "height": 2.3,
+  "attributes": {
+    "minecraft:max_health": 80.0,
+    "minecraft:attack_damage": 15.0,
+    "minecraft:movement_speed": 0.27,
+    "minecraft:knockback_resistance": 1.0,
+    "minecraft:step_height": 1.0
+  },
+  "allowed_in_peaceful": true,
+  "sounds": {
+    "ambient": "none",
+    "hurt": "minecraft:entity.iron_golem.hurt",
+    "death": "minecraft:entity.iron_golem.death",
+    "step": "minecraft:entity.iron_golem.step"
+  }
+}

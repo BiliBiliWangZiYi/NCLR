@@ -1,0 +1,29 @@
+{
+  "type": "minecraft:sequence",
+  "features": [
+    {
+      "feature": {
+        "type": "seamlessores:share",
+        "setting": "cinnabar"
+      },
+      "placement": []
+    },
+    {
+      "feature": {
+        "type": "minecraft:ore",
+        "size": 9,
+        "discard_chance_on_air_exposure": 0,
+        "targets": [
+          {
+            "state": "seamlessores:cinnabar_iron_ore",
+            "target": {
+              "predicate_type": "minecraft:block_match",
+              "block": "minecraft:cinnabar"
+            }
+          }
+        ]
+      },
+      "placement": []
+    }
+  ]
+}

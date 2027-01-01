@@ -1,0 +1,15 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    "minecraft:polished_blackstone_brick_stairs",
+    "minecraft:polished_blackstone_brick_stairs",
+    "minecraft:polished_blackstone_brick_stairs",
+    "minecraft:polished_blackstone_brick_stairs",
+    "merrymaking:roof_tiles"
+  ],
+  "result": {
+    "count": 4,
+    "id": "merrymaking:roof_polished_blackstone_brick_stairs"
+  }
+}

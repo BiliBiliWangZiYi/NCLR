@@ -1,0 +1,100 @@
+{
+  "criteria": {
+    "star_spyglass": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": {
+        "items": [
+          {
+            "items": "papillon_end:star_spyglass"
+          }
+        ]
+      }
+    },
+    "void_amulet": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": {
+        "items": [
+          {
+            "items": "papillon_end:void_amulet"
+          }
+        ]
+      }
+    },
+    "runic_hammer": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": {
+        "items": [
+          {
+            "items": "papillon_end:runic_hammer"
+          }
+        ]
+      }
+    },
+    "ember_heart": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": {
+        "items": [
+          {
+            "items": "papillon_end:ember_heart"
+          }
+        ]
+      }
+    },
+    "ray_feather": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": {
+        "items": [
+          {
+            "items": "papillon_end:ray_feather"
+          }
+        ]
+      }
+    },
+    "builders_scepter": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": {
+        "items": [
+          {
+            "items": "papillon_end:builders_scepter"
+          }
+        ]
+      }
+    }
+  },
+  "display": {
+    "icon": {
+      "id": "papillon_end:void_amulet"
+    },
+    "title": {
+      "translate": "advancements.papillon_end.relics.title"
+    },
+    "description": {
+      "translate": "advancements.papillon_end.relics.description"
+    },
+    "frame": "challenge"
+  },
+  "requirements": [
+    [
+      "star_spyglass"
+    ],
+    [
+      "void_amulet"
+    ],
+    [
+      "runic_hammer"
+    ],
+    [
+      "ember_heart"
+    ],
+    [
+      "ray_feather"
+    ],
+    [
+      "builders_scepter"
+    ]
+  ],
+  "parent": "papillon_end:main/builder_city",
+  "rewards": {
+    "experience": 300
+  }
+}

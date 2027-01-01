@@ -1,0 +1,9 @@
+id = "baconutil"
+name = "baconutil"
+version = "0.6.2"
+description = "Auto Clicker, AntiPause, freecam, maps and a bunch of other stuff"
+authors = ["BaconCat1"]
+license = "GPL-3.0-only"
+api = "0.2"
+side = "client"
+capabilities = ["registries"]

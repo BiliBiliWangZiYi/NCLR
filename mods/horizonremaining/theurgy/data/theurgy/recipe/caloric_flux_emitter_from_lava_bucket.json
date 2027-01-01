@@ -1,0 +1,19 @@
+{
+  "category": "misc",
+  "key": {
+    "g": "#c:ingots/gold",
+    "h": "minecraft:lava_bucket",
+    "m": "#theurgy:alchemical_mercuries",
+    "s": "#c:stones"
+  },
+  "pattern": [
+    " h ",
+    "gmg",
+    "sss"
+  ],
+  "result": {
+    "count": 1,
+    "id": "theurgy:caloric_flux_emitter"
+  },
+  "type": "minecraft:crafting_shaped"
+}

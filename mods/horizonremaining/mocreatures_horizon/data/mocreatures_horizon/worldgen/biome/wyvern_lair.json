@@ -1,0 +1,41 @@
+{
+  "temperature": 0.78,
+  "downfall": 0.7,
+  "has_precipitation": false,
+  "carvers": [],
+  "attributes": {
+    "minecraft:gameplay/natural_mob_spawns": {
+      "argument": {
+        "spawn_costs": {},
+        "spawns_by_category": {}
+      },
+      "modifier": "overlay"
+    }
+  },
+  "effects": {
+    "water_color": "#45aeb1"
+  },
+  "features": [
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [
+      "mocreatures_horizon:wyvern_iron_ore",
+      "mocreatures_horizon:wyvern_gold_ore",
+      "mocreatures_horizon:wyvern_diamond_ore",
+      "mocreatures_horizon:wyvern_lapis_ore",
+      "mocreatures_horizon:wyvern_emerald_ore"
+    ],
+    [],
+    [],
+    [
+      "mocreatures_horizon:wyvwood_growth",
+      "minecraft:brown_mushroom_normal",
+      "minecraft:red_mushroom_normal"
+    ],
+    []
+  ]
+}

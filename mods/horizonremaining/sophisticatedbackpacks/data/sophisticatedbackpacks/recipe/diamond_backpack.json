@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "DDD",
+    "DBD",
+    "DDD"
+  ],
+  "key": {
+    "D": "minecraft:diamond",
+    "B": "sophisticatedbackpacks:gold_backpack"
+  },
+  "result": {
+    "id": "sophisticatedbackpacks:diamond_backpack",
+    "count": 1
+  }
+}

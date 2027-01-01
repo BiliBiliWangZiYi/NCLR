@@ -1,0 +1,7 @@
+{
+  "template": "minecraft:white_concrete",
+  "item": true,
+  "properties": {
+    "light": 8
+  }
+}

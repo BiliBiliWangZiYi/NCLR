@@ -1,0 +1,20 @@
+{
+  "elements": [
+    {
+      "element": {
+        "element_type": "minecraft:single_pool_element",
+        "location": "mss:1_21_9/castle_tower",
+        "locations": {
+          "1.21-1.21.4": "mss:1_21_0/castle_tower",
+          "1.21.5-1.21.8": "mss:1_21_5/castle_tower",
+          "1.21.9-26.3": "mss:1_21_9/castle_tower"
+        },
+        "processors": "minecraft:empty",
+        "projection": "rigid"
+      },
+      "weight": 1
+    }
+  ],
+  "fallback": "minecraft:empty",
+  "name": "castle_tower_start_pool"
+}

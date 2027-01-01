@@ -1,0 +1,14 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    "minecraft:sugar",
+    "minecraft:milk_bucket",
+    "minecraft:egg",
+    "merrymaking:mug"
+  ],
+  "result": {
+    "count": 1,
+    "id": "merrymaking:egg_nog"
+  }
+}

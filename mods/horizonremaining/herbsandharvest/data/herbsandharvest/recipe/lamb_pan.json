@@ -1,0 +1,10 @@
+{
+  "type": "minecraft:smelting",
+  "category": "blocks",
+  "ingredient": "herbsandharvest:unbaked_lamb_meal",
+  "result": {
+    "id": "herbsandharvest:lamb_pan"
+  },
+  "experience": 0.6,
+  "cookingtime": 300
+}

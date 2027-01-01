@@ -1,0 +1,10 @@
+{
+  "type": "minecraft:smithing_transform",
+  "addition": "minecraft:netherite_ingot",
+  "base": "merrymaking:striped_pajama_pants",
+  "result": {
+    "count": 1,
+    "id": "merrymaking:reinforced_striped_pajama_pants"
+  },
+  "template": "minecraft:netherite_upgrade_smithing_template"
+}

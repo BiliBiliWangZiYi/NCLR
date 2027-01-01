@@ -1,0 +1,9 @@
+license = "MIT"
+id = "mcwfurnitures"
+name = "Macaw's Furniture"
+version = "0.1.0-alpha.1"
+description = "Unofficial Horizon port of Macaw's Furniture (All Rights Reserved). Clean-room Rust rewrite matching ATM10 Aeronautics behavior."
+authors = ["Sketch Macaw", "Dawnforger (Horizon port)"]
+api = "0.2"
+side = "both"
+capabilities = ["registries"]

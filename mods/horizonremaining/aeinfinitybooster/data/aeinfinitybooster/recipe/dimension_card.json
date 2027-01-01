@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "key": {
+    "E": "minecraft:ender_eye",
+    "N": "minecraft:nether_star",
+    "R": "aeinfinitybooster:infinity_card"
+  },
+  "pattern": [
+    "RNR",
+    "NEN",
+    "RNR"
+  ],
+  "result": {
+    "count": 1,
+    "id": "aeinfinitybooster:dimension_card"
+  }
+}

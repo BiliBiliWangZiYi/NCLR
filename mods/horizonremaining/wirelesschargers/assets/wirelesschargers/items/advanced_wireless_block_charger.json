@@ -1,0 +1,6 @@
+{
+  "model": {
+    "type": "minecraft:model",
+    "model": "wirelesschargers:item/advanced_wireless_block_charger"
+  }
+}

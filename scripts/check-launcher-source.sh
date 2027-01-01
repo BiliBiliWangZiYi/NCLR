@@ -49,7 +49,8 @@ fi
 
 if grep -Eq '^[[:space:]]*#[[:space:]]*import[[:space:]]*[<"]NCLRDownloadCenter[.]h[>"]' "$MAIN_SOURCE"; then
     test -s "$ROOT/ios/NCLRDownloadCenter.swift"
-    for unit in NCLRCommunitySession NCLRCommunityViews NCLRProjectConversation; do
+    test -s "$ROOT/ios/NCLRLauncherCache.swift"
+    for unit in NCLRCommunitySession NCLRCommunityInbox NCLRCommunityViews NCLRProjectConversation; do
         test -s "$ROOT/ios/$unit.swift"
     done
     test -s "$ROOT/ios/NCLRDownloadCenter.h"
@@ -58,13 +59,18 @@ if grep -Eq '^[[:space:]]*#[[:space:]]*import[[:space:]]*[<"]NCLRDownloadCenter[
     grep -Fq 'preferredScreenEdgesDeferringSystemGestures: UIRectEdge { .bottom }' "$ROOT/ios/NCLRDownloadCenter.swift"
     grep -Fq 'arrow.down.circle.fill' "$ROOT/ios/NCLRSidebar.swift"
     grep -Fq 'NCLRCommunityValidateResourceArchive' "$ROOT/ios/NCLRDownloadCenter.swift"
+    grep -Fq 'NCLRLauncherCache.shared.responseCache' "$ROOT/ios/NCLRDownloadCenter.swift"
 fi
 
 if grep -Eq '^[[:space:]]*#[[:space:]]*import[[:space:]]*[<"]NCLRModCommunity[.]h[>"]' "$MAIN_SOURCE"; then
     test -s "$ROOT/ios/NCLRModCommunity.h"
     test -s "$ROOT/ios/NCLRModCommunity.m"
+    test -s "$ROOT/ios/NCLRCommunityTransfer.h"
+    test -s "$ROOT/ios/NCLRCommunityTransfer.m"
     grep -Fq 'NCLRCommunityNavigationController' "$ROOT/ios/NCLRModCommunity.m"
     grep -Fq 'preferredScreenEdgesDeferringSystemGestures' "$ROOT/ios/NCLRModCommunity.m"
+    grep -Fq 'NCLRCommunityRegistryTransferTimeout = 90' "$ROOT/ios/NCLRCommunityTransfer.m"
+    ! grep -Fq 'forHTTPHeaderField:@"Accept-Encoding"' "$ROOT/ios/NCLRCommunityTransfer.m"
 fi
 
 if grep -Eq '^[[:space:]]*#[[:space:]]*import[[:space:]]*[<"]NCLRMultiplayerRooms[.]h[>"]' "$MAIN_SOURCE"; then
@@ -91,10 +97,12 @@ if nclr_uses_swift_page_content "$MAIN_SOURCE"; then
     test -s "$ROOT/ios/NCLRLauncherPageContent.swift"
     test -s "$ROOT/ios/NCLRHomeAppearance.swift"
     test -s "$ROOT/ios/NCLRLauncherNotices.swift"
+    test -s "$ROOT/ios/NCLRLauncherCache.swift"
     for unit in NCLRSemanticCore NCLRModelSettings NCLRSemanticProgress NCLRConversionActivity NCLRSemanticReview; do
         test -s "$ROOT/ios/$unit.swift"
     done
     grep -Fq 'nclr.settings.model' "$ROOT/ios/NCLRLauncherPageContent.swift"
+    grep -Fq 'nclr.settings.clearCache' "$ROOT/ios/NCLRLauncherPageContent.swift"
     grep -Fq 'fabric.model.fetch' "$ROOT/ios/NCLRModelSettings.swift"
     grep -Fq 'model.action("semantic"' "$ROOT/ios/NCLRLauncherPageContent.swift"
     grep -Fq 'horizon_ios_fabric_semantic' "$ROOT/ios/NCLRResourceCenter-Bridging.h"
@@ -198,6 +206,9 @@ if [ "$COMPILE" = 1 ]; then
         grep -Fq 'NCLRCommunityCoreRequest' "$OBJECT_DIR/community-symbols.txt"
         grep -Fq 'NCLRCommunityInstallStaged' "$OBJECT_DIR/community-symbols.txt"
         grep -Fq 'NCLRCommunityValidateResourceArchive' "$OBJECT_DIR/community-symbols.txt"
+        xcrun nm -U "$OBJECT_DIR/NCLRCommunityTransfer.o" > "$OBJECT_DIR/community-transfer-symbols.txt"
+        grep -Fq 'NCLRCommunityRegistryTransferTimeout' "$OBJECT_DIR/community-transfer-symbols.txt"
+        grep -Fq 'OBJC_CLASS_$_NCLRCommunityTransfer' "$OBJECT_DIR/community-transfer-symbols.txt"
     fi
     printf 'UI object compilation passed: %s\n' "$IOS_TARGET"
 fi

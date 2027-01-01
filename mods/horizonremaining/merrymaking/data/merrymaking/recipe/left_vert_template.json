@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "key": {
+    "G": "minecraft:green_dye",
+    "P": "minecraft:paper"
+  },
+  "pattern": [
+    "GP ",
+    "G  ",
+    "G  "
+  ],
+  "result": {
+    "count": 1,
+    "id": "merrymaking:left_vert_template"
+  }
+}

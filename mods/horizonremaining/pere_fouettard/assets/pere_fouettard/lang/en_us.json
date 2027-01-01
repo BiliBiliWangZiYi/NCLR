@@ -1,0 +1,21 @@
+{
+  "entity.pere_fouettard.pere_fouettard": "Whip Father",
+  "item.pere_fouettard.grelot": "Whip Father's Bell",
+  "item.pere_fouettard.sac": "Whip Father's Sack",
+  "noel.pere_fouettard.indisponible": "§cThe Advent calendar is unavailable, please try again.",
+  "noel.pere_fouettard.hors_decembre": "§7The Advent calendar is open from December 1 to 31.",
+  "noel.pere_fouettard.derniere": "§7You have opened the last door of the year. Happy holidays!",
+  "noel.pere_fouettard.deja_ouvert": "§7You have already opened today's door. Come back tomorrow!",
+  "noel.pere_fouettard.ouverte": "§6December %s door opened, happy holidays!",
+  "noel.pere_fouettard.rattrapes": "§eMissed days recovered: %s.",
+  "noel.pere_fouettard.reste": "§7Missed doors left: %s. Come back tomorrow.",
+  "noel.pere_fouettard.par_terre": "§7Some gifts are on the ground at your feet.",
+  "noel.pere_fouettard.pluie": "§6Sleigh bells ring: gifts are falling near you!",
+  "noel.pere_fouettard.veille": "§6Only a few minutes until the new year: go outside and watch the sky at midnight!",
+  "noel.pere_fouettard.bonne_annee": "§6§lHappy New Year %s!",
+  "noel.pere_fouettard.bouquet": "§6§lHappy New Year %s! §eLook up.",
+  "noel.pere_fouettard.rappel": "§6The December %s door is waiting for you: §f/avent",
+  "noel.pere_fouettard.essai_cadeaux": "§7Test: gift rain.",
+  "noel.pere_fouettard.essai_feux": "§7Test: fireworks for 15 seconds.",
+  "noel.pere_fouettard.joueurs": "§7Only a player can open the Advent calendar."
+}

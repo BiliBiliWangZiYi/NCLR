@@ -1,0 +1,21 @@
+{
+  "values": [
+    "alltheores:nether_aluminum_ore",
+    "alltheores:nether_cinnabar_ore",
+    "alltheores:nether_fluorite_ore",
+    "alltheores:nether_iridium_ore",
+    "alltheores:nether_lead_ore",
+    "alltheores:nether_nickel_ore",
+    "alltheores:nether_osmium_ore",
+    "alltheores:nether_peridot_ore",
+    "alltheores:nether_platinum_ore",
+    "alltheores:nether_ruby_ore",
+    "alltheores:nether_salt_ore",
+    "alltheores:nether_sapphire_ore",
+    "alltheores:nether_silver_ore",
+    "alltheores:nether_sulfur_ore",
+    "alltheores:nether_tin_ore",
+    "alltheores:nether_uranium_ore",
+    "alltheores:nether_zinc_ore"
+  ]
+}

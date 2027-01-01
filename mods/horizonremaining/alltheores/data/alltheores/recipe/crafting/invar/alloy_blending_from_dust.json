@@ -1,0 +1,13 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    "alltheores:iron_dust",
+    "alltheores:iron_dust",
+    "#c:dusts/nickel"
+  ],
+  "result": {
+    "id": "alltheores:invar_dust",
+    "count": 3
+  }
+}

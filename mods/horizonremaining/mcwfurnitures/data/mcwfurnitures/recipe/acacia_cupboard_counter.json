@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "group": "cupboard_counter",
+  "pattern": [
+    "A",
+    "B"
+  ],
+  "key": {
+    "A": "minecraft:acacia_slab",
+    "B": "mcwfurnitures:acacia_wardrobe"
+  },
+  "result": {
+    "count": 1,
+    "id": "mcwfurnitures:acacia_cupboard_counter"
+  }
+}

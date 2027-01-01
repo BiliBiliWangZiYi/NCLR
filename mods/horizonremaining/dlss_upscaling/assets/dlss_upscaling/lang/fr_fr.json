@@ -1,0 +1,8 @@
+{
+  "dlss_upscaling.name": "NVIDIA DLSS",
+  "dlss_upscaling.setting.enabled": "NVIDIA DLSS",
+  "dlss_upscaling.setting.enabled.tooltip": "Agrandit l'image avec NVIDIA DLSS. Il faut Windows, Vulkan et une carte graphique NVIDIA RTX.\n\nLa première fois, le fichier nvngx_dlss.dll de NVIDIA (56 Mio) est téléchargé depuis la page de NVIDIA sur github.com. En l'activant, vous acceptez la licence RTX SDKs de NVIDIA : github.com/NVIDIA/DLSS",
+  "dlss_upscaling.notice.downloading": "Téléchargement du fichier de NVIDIA (56 Mio)...",
+  "dlss_upscaling.notice.downloaded": "DLSS est prêt",
+  "dlss_upscaling.notice.failed": "DLSS est coupé, le jeu utilise son propre agrandissement : %s"
+}

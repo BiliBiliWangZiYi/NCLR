@@ -1,0 +1,19 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    "herbsandharvest:pan",
+    "herbsandharvest:chicken_cutlet",
+    "herbsandharvest:lemon",
+    "herbsandharvest:broccoli",
+    "herbsandharvest:butter",
+    "herbsandharvest:minced_garlic",
+    "herbsandharvest:chopped_oregano",
+    "herbsandharvest:salt",
+    "herbsandharvest:chopped_basil"
+  ],
+  "result": {
+    "id": "herbsandharvest:unbaked_chicken_meal",
+    "count": 1
+  }
+}

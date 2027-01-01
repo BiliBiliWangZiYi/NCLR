@@ -1,0 +1,20 @@
+[package]
+# Port of EvilCraft 1.21.1-1.2.100 (CyclopsMC/EvilCraft; the release's README grants
+# CC BY 4.0 to all code and images, its build metadata MIT), Minecraft Java 1.21.1
+# NeoForge; the port targets Horizon 26.3 at the pins in horizon-mod.toml.
+# Clean-room Rust rewrite from the mod's behaviour (FINDINGS.md); local-only until
+# publishing is approved, publishable under CC BY 4.0 with this source and attribution.
+#
+# Cargo's name and version are not the mod's identity: horizon-mod.toml is.
+name = "port-evilcraft"
+version = "0.2.34"
+edition = "2024"
+license = "CC-BY-4.0"
+description = "EvilCraft for Horizon: the blood loop (extractor, infuser, blood chest) and the two Environmental Accumulators"
+publish = false
+
+[dependencies]
+# The pinned SDK's API crate, fetched into .horizon/sdk/ by any `cargo horizon-mod` command
+# (the launcher builds against its own copy of the same build). Any other registry dependency
+# must be pinned with `horizon-launcher native-lock .` before building.
+horizon-mod-api = { path = "../../../crates/horizon-mod-api" }

@@ -1,0 +1,14 @@
+id = "reacharound"
+name = "Reacharound"
+version = "1.4.2-h1"
+authors = ["spAnser (original)", "ItsTheLemon (Horizon port)"]
+license = "CC-BY-NC-SA-3.0"
+# A native mod: Rust in src/, compiled by the launcher against the game build [native] pins.
+# Cloth Config's textures and language files (LGPL-3.0, src/cloth).
+namespaces = ["reacharound_cloth"]
+api = "0.2"
+side = "client"
+capabilities = ["registries"]
+description = "Place blocks past the edge you stand on, like in Bedrock Edition. Unofficial Horizon port of Reacharound by spAnser, https://github.com/spAnser/reacharound."
+credits = "Original mod: Reacharound by spAnser, https://modrinth.com/mod/reacharound"
+homepage = "https://github.com/ItsTheLemon/horizon-reacharound"

@@ -1,0 +1,41 @@
+{
+  "template": "minecraft:netherite_leggings",
+  "rarity": "epic",
+  "components": {
+    "minecraft:max_damage": 750,
+    "minecraft:enchantable": {
+      "value": 22
+    },
+    "minecraft:repairable": {
+      "items": "#papillon_end:repairs_dragon_scale_armor"
+    },
+    "minecraft:equippable": {
+      "slot": "legs",
+      "asset_id": "papillon_end:dragon_scale",
+      "equip_sound": "minecraft:item.armor.equip_netherite"
+    },
+    "minecraft:attribute_modifiers": [
+      {
+        "type": "minecraft:armor",
+        "amount": 8,
+        "operation": "add_value",
+        "slot": "legs",
+        "id": "minecraft:armor.leggings"
+      },
+      {
+        "type": "minecraft:armor_toughness",
+        "amount": 4.5,
+        "operation": "add_value",
+        "slot": "legs",
+        "id": "minecraft:armor.leggings"
+      },
+      {
+        "type": "minecraft:knockback_resistance",
+        "amount": 0.2,
+        "operation": "add_value",
+        "slot": "legs",
+        "id": "minecraft:armor.leggings"
+      }
+    ]
+  }
+}

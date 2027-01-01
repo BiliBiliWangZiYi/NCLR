@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:block",
+  "pools": [
+    {
+      "rolls": 1,
+      "condition": "minecraft:tool/can_silk_touch",
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "dyenamics:maroon_stained_glass_pane"
+        }
+      ]
+    }
+  ],
+  "random_sequence": "dyenamics:blocks/maroon_stained_glass_pane"
+}

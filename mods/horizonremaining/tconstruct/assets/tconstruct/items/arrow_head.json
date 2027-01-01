@@ -1,0 +1,188 @@
+{
+  "model": {
+    "type": "minecraft:select",
+    "property": "minecraft:custom_model_data",
+    "index": 0,
+    "cases": [
+      {
+        "when": "amethyst",
+        "model": {
+          "type": "minecraft:model",
+          "model": "tconstruct:item/part/arrow_head/ammo/arrow_head_tconstruct_amethyst"
+        }
+      },
+      {
+        "when": "chorus",
+        "model": {
+          "type": "minecraft:model",
+          "model": "tconstruct:item/part/arrow_head/ammo/arrow_head_tconstruct_chorus"
+        }
+      },
+      {
+        "when": "dragon_scale",
+        "model": {
+          "type": "minecraft:model",
+          "model": "tconstruct:item/part/arrow_head/ammo/arrow_head_tconstruct_dragon_scale"
+        }
+      },
+      {
+        "when": "earthslime",
+        "model": {
+          "type": "minecraft:model",
+          "model": "tconstruct:item/part/arrow_head/ammo/arrow_head_tconstruct_earthslime"
+        }
+      },
+      {
+        "when": "ender_pearl",
+        "model": {
+          "type": "minecraft:model",
+          "model": "tconstruct:item/part/arrow_head/ammo/arrow_head_tconstruct_ender_pearl"
+        }
+      },
+      {
+        "when": "enderslime",
+        "model": {
+          "type": "minecraft:model",
+          "model": "tconstruct:item/part/arrow_head/ammo/arrow_head_tconstruct_enderslime"
+        }
+      },
+      {
+        "when": "feather",
+        "model": {
+          "type": "minecraft:model",
+          "model": "tconstruct:item/part/arrow_head/ammo/arrow_head_tconstruct_wool_white"
+        }
+      },
+      {
+        "when": "flint",
+        "model": {
+          "type": "minecraft:model",
+          "model": "tconstruct:item/part/arrow_head/ammo/arrow_head_tconstruct_flint"
+        }
+      },
+      {
+        "when": "glass",
+        "model": {
+          "type": "minecraft:model",
+          "model": "tconstruct:item/part/arrow_head/ammo/arrow_head_tconstruct_glass"
+        }
+      },
+      {
+        "when": "glowstone",
+        "model": {
+          "type": "minecraft:model",
+          "model": "tconstruct:item/part/arrow_head/ammo/arrow_head_tconstruct_glowstone"
+        }
+      },
+      {
+        "when": "gunpowder",
+        "model": {
+          "type": "minecraft:model",
+          "model": "tconstruct:item/part/arrow_head/ammo/arrow_head_tconstruct_gunpowder"
+        }
+      },
+      {
+        "when": "ice",
+        "model": {
+          "type": "minecraft:model",
+          "model": "tconstruct:item/part/arrow_head/ammo/arrow_head_tconstruct_ice"
+        }
+      },
+      {
+        "when": "ichor",
+        "model": {
+          "type": "minecraft:model",
+          "model": "tconstruct:item/part/arrow_head/ammo/arrow_head_tconstruct_ichor"
+        }
+      },
+      {
+        "when": "knightly",
+        "model": {
+          "type": "minecraft:model",
+          "model": "tconstruct:item/part/arrow_head/ammo/arrow_head_tconstruct_knightmetal"
+        }
+      },
+      {
+        "when": "knightmetal",
+        "model": {
+          "type": "minecraft:model",
+          "model": "tconstruct:item/part/arrow_head/ammo/arrow_head_tconstruct_knightmetal"
+        }
+      },
+      {
+        "when": "magnetite",
+        "model": {
+          "type": "minecraft:model",
+          "model": "tconstruct:item/part/arrow_head/ammo/arrow_head_tconstruct_steel"
+        }
+      },
+      {
+        "when": "prismarine",
+        "model": {
+          "type": "minecraft:model",
+          "model": "tconstruct:item/part/arrow_head/ammo/arrow_head_tconstruct_prismarine"
+        }
+      },
+      {
+        "when": "quartz",
+        "model": {
+          "type": "minecraft:model",
+          "model": "tconstruct:item/part/arrow_head/ammo/arrow_head_tconstruct_quartz"
+        }
+      },
+      {
+        "when": "redstone",
+        "model": {
+          "type": "minecraft:model",
+          "model": "tconstruct:item/part/arrow_head/ammo/arrow_head_tconstruct_redstone"
+        }
+      },
+      {
+        "when": "shulker",
+        "model": {
+          "type": "minecraft:model",
+          "model": "tconstruct:item/part/arrow_head/ammo/arrow_head_tconstruct_chorus"
+        }
+      },
+      {
+        "when": "skyslime",
+        "model": {
+          "type": "minecraft:model",
+          "model": "tconstruct:item/part/arrow_head/ammo/arrow_head_tconstruct_skyslime"
+        }
+      },
+      {
+        "when": "slimeball",
+        "model": {
+          "type": "minecraft:model",
+          "model": "tconstruct:item/part/arrow_head/ammo/arrow_head_tconstruct_earthslime"
+        }
+      },
+      {
+        "when": "steel",
+        "model": {
+          "type": "minecraft:model",
+          "model": "tconstruct:item/part/arrow_head/ammo/arrow_head_tconstruct_steel"
+        }
+      },
+      {
+        "when": "steeleaf",
+        "model": {
+          "type": "minecraft:model",
+          "model": "tconstruct:item/part/arrow_head/ammo/arrow_head_tconstruct_steeleaf"
+        }
+      },
+      {
+        "when": "wool",
+        "model": {
+          "type": "minecraft:model",
+          "model": "tconstruct:item/part/arrow_head/ammo/arrow_head_tconstruct_wool_white"
+        }
+      }
+    ],
+    "fallback": {
+      "type": "minecraft:model",
+      "model": "tconstruct:item/part/arrow_head/ammo/arrow_head"
+    }
+  }
+}

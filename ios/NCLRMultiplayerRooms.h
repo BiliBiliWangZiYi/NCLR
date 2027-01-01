@@ -6,6 +6,8 @@ NS_ASSUME_NONNULL_BEGIN
 @class NCLRAccountPalette;
 
 @interface NCLRMultiplayerRoomsController : UIViewController
++ (void)verifyLaunch:(void (^)(NSString * _Nullable problem))completion;
++ (void)finishRoom;
 - (instancetype)initWithGameHome:(NSString *)gameHome
                       instanceID:(NSString *)instanceID
                     instanceName:(NSString *)instanceName

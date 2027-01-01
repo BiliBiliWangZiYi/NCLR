@@ -1,0 +1,21 @@
+{
+  "type": "minecraft:ore",
+  "discard_chance_on_air_exposure": 0.0,
+  "size": 7,
+  "targets": [
+    {
+      "state": "mocreatures_horizon:wyvern_diamond_ore",
+      "target": {
+        "predicate_type": "minecraft:block_match",
+        "block": "mocreatures_horizon:wyvstone"
+      }
+    },
+    {
+      "state": "mocreatures_horizon:wyvern_diamond_ore",
+      "target": {
+        "predicate_type": "minecraft:block_match",
+        "block": "mocreatures_horizon:deep_wyvstone"
+      }
+    }
+  ]
+}

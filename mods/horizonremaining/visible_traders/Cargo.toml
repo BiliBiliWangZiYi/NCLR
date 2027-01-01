@@ -1,0 +1,10 @@
+[package]
+name = "port-visible_traders"
+version = "0.1.0"
+edition = "2024"
+license = "MIT"
+description = "Preview a villager's future trade levels, locked, inside the normal trading screen."
+
+[dependencies]
+horizon-mod-api = { path = "../../../crates/horizon-mod-api" }
+vt-preview = { path = "src/preview" }

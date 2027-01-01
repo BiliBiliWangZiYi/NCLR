@@ -1,0 +1,15 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    "minecraft:oak_stairs",
+    "minecraft:oak_stairs",
+    "minecraft:oak_stairs",
+    "minecraft:oak_stairs",
+    "merrymaking:roof_tiles"
+  ],
+  "result": {
+    "count": 4,
+    "id": "merrymaking:roof_oak_stairs"
+  }
+}

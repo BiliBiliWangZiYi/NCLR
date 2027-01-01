@@ -1,0 +1,9 @@
+{
+  "type": "papillon_end:spire",
+  "body": "papillon_end:amber_block",
+  "alt": "papillon_end:amber_stone",
+  "tip": "papillon_end:amber_block",
+  "min_height": 3,
+  "max_height": 8,
+  "radius": 1.5
+}

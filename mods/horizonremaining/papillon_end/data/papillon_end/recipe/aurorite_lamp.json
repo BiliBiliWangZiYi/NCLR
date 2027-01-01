@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "building",
+  "key": {
+    "S": "papillon_end:aurorite_shard",
+    "G": "minecraft:glowstone"
+  },
+  "pattern": [
+    " S ",
+    "SGS",
+    " S "
+  ],
+  "result": {
+    "id": "papillon_end:aurorite_lamp",
+    "count": 1
+  }
+}

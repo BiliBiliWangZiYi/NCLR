@@ -1,0 +1,14 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "AA",
+    "AA"
+  ],
+  "key": {
+    "A": "supplementaries:ash"
+  },
+  "result": {
+    "id": "supplementaries:ash_bricks",
+    "count": 2
+  }
+}

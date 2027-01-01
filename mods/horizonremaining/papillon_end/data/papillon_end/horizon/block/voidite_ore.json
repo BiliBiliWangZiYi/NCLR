@@ -1,0 +1,12 @@
+{
+  "template": "minecraft:ancient_debris",
+  "properties": {
+    "hardness": 40.0,
+    "explosion_resistance": 1200.0
+  },
+  "components": {
+    "minecraft:damage_resistant": {
+      "types": "#minecraft:is_fire"
+    }
+  }
+}

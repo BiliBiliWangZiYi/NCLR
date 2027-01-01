@@ -1,0 +1,54 @@
+{
+    "type": "palette",
+    "priority": 50,
+    "displayName": "text.itemswapper.palette.nature.flowers",
+    "items": [
+        "minecraft:oxeye_daisy",
+        "minecraft:azure_bluet",
+        "minecraft:lily_of_the_valley",
+        "minecraft:dandelion",
+        "minecraft:poppy",
+        "minecraft:red_tulip",
+        "minecraft:orange_tulip",
+        "minecraft:white_tulip",
+        "minecraft:pink_tulip",
+        "minecraft:allium",
+        "minecraft:cornflower",
+        "minecraft:blue_orchid",
+        "minecraft:rose_bush",
+        "minecraft:lilac",
+        "minecraft:peony",
+        "minecraft:sunflower",
+        "minecraft:pitcher_plant",
+        "minecraft:torchflower",
+        "minecraft:closed_eyeblossom",
+        "minecraft:open_eyeblossom",
+        "minecraft:wither_rose",
+        "minecraft:pink_petals",
+        "minecraft:wildflowers",
+        "minecraft:spore_blossom",
+        "minecraft:cactus_flower",
+        "minecraft:golden_dandelion",
+        "minecraft:decorated_pot",
+        "minecraft:flower_pot",
+        "minecraft:bone_meal"
+    ],
+    "shortcuts": [
+        {
+            "type": "link",
+            "target": "itemswapper:v2/nature/natural"
+        },
+        {
+            "type": "link",
+            "target": "itemswapper:v2/nature/leaves"
+        },
+        {
+            "type": "link",
+            "target": "itemswapper:v2/nature/lush"
+        },
+        {
+            "type": "link",
+            "target": "itemswapper:v2/nature/flowers"
+        }
+    ]
+}

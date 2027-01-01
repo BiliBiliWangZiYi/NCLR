@@ -1,0 +1,12 @@
+{
+  "category": "misc",
+  "ingredients": [
+    "#theurgy:alchemical_salts",
+    "minecraft:water_bucket"
+  ],
+  "result": {
+    "count": 1,
+    "id": "theurgy:crystallized_water"
+  },
+  "type": "minecraft:crafting_shapeless"
+}

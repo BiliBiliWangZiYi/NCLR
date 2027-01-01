@@ -1,0 +1,12 @@
+id = "minihud"
+name = "MiniHUD"
+version = "0.41.3-h3"
+authors = ["masa (original)", "sakura-ryoko (original)", "ItsTheLemon (Horizon port)"]
+license = "LGPL-3.0"
+api = "0.2"
+side = "client"
+namespaces = ["minihud_malilib"]
+capabilities = ["registries"]
+description = "Shows the info lines you choose and draws overlays such as light levels and ranges in the world. Unofficial Horizon port of MiniHUD by masa and sakura-ryoko, https://github.com/sakura-ryoko/minihud."
+credits = "Original mod: MiniHUD by masa and sakura-ryoko, https://modrinth.com/mod/minihud"
+homepage = "https://github.com/ItsTheLemon/horizon-minihud"

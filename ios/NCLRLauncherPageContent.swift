@@ -50,6 +50,10 @@ final class NCLRLauncherPageContent: NSObject {
 
     @objc static func virtualCursorPoints() -> Int { VirtualCursor.points }
 
+    @objc static func setHomeRefreshPaused(_ paused: Bool) {
+        LauncherNoticeStore.shared.setHomeRefreshPaused(paused)
+    }
+
     @objc static func resetHomeAppearance() {
         UserDefaults.standard.removeObject(forKey: HomePlacement.key)
         try? HomeBackground.write(nil)
@@ -1197,6 +1201,8 @@ private struct LauncherPage: View {
     @State private var showingModelSettings = false
     @State private var modelTitle = FabricModelSettings().title
     @State private var selectingMods = false
+    @State private var confirmingCacheClear = false
+    @ObservedObject private var launcherCache = NCLRLauncherCache.shared
     @AppStorage("nclr.shader.clearNextLaunch") private var clearShaderCache = false
     @AppStorage("nclr.shader.metal") private var metalArchive = true
     @AppStorage("nclr.shader.volume") private var volumeOptimization = true
@@ -1338,7 +1344,10 @@ private struct LauncherPage: View {
                         }
                         .frame(width: cardWidth * 2 + 8)
                         if !model.flag("appearancePreview") {
-                            HomeNoticeButton(store: .shared, colorScheme: interfaceColorScheme)
+                            HomeNoticeButton(store: .shared, colorScheme: interfaceColorScheme,
+                                context: InboxContext(gameHome: model.text("gameHome"),
+                                    resourceHome: model.text("resourceHome"), version: model.text("gameVersion"),
+                                    colors: model.colors))
                                 .frame(height: compactStats ? 46 : 56)
                         } else {
                             Color.clear.frame(width: 44, height: 44)
@@ -1823,9 +1832,10 @@ private struct LauncherPage: View {
                 control("scene", height: 44)
             }
             if let preview = model.values["preview"] as? UIView {
+                let aspect = (model.values["previewAspect"] as? NSNumber).map { CGFloat($0.doubleValue) } ?? 16.0 / 9.0
                 ExistingPageView(view: preview)
-                    .aspectRatio(16.0 / 9.0, contentMode: .fit)
-                    .frame(maxWidth: 240 * 16.0 / 9.0, maxHeight: 240)
+                    .aspectRatio(aspect, contentMode: .fit)
+                    .frame(maxWidth: 240 * aspect, maxHeight: 240)
                     .frame(maxWidth: .infinity)
             }
             if model.flag("touchpad") {
@@ -1860,6 +1870,52 @@ private struct LauncherPage: View {
             Divider()
             Toggle("下次启动游戏时清理光影缓存", isOn: $clearShaderCache)
             text("下次启动游戏生效。清理只执行一次，保留光影包、画质设置和存档。首次重新编译会更久。", 11, .regular, "subdued")
+        }
+    }
+
+    private var launcherCacheSettings: some View {
+        settingsCard(spacing: 10) {
+            HStack(spacing: 12) {
+                Image(systemName: "internaldrive")
+                    .font(.system(size: 22, weight: .medium))
+                    .foregroundColor(model.color("accent"))
+                    .frame(width: 28)
+                    .accessibilityHidden(true)
+                VStack(alignment: .leading, spacing: 3) {
+                    eyebrow("启动器缓存")
+                    text("社区图片缓存", 12, .regular, "body")
+                }
+                Spacer(minLength: 8)
+                VStack(alignment: .trailing, spacing: 2) {
+                    text(NCLRLauncherCache.formatByteCount(launcherCache.usedBytes),
+                         16, .semibold, "accent")
+                        .monospacedDigit()
+                        .accessibilityIdentifier("nclr.settings.cacheSize")
+                        .accessibilityLabel("当前缓存占用 \(NCLRLauncherCache.formatByteCount(launcherCache.usedBytes))")
+                    text("当前占用", 10, .regular, "subdued")
+                }
+            }
+            Divider()
+            Button { confirmingCacheClear = true } label: {
+                Label("清理启动器缓存", systemImage: "trash")
+                    .font(.system(size: 15, weight: .semibold))
+                    .frame(maxWidth: .infinity, minHeight: 42)
+            }
+            .buttonStyle(LauncherButtonStyle(ink: model.color("ink"), fill: model.color("raised")))
+            .accessibilityIdentifier("nclr.settings.clearCache")
+            text("社区图片按内容更新自动替换；清理同时删除下载中心网络响应缓存，不影响账号、设置、存档、已安装内容或正在下载的文件。",
+                 11, .regular, "subdued")
+        }
+        .onAppear { Task { await launcherCache.refreshUsage() } }
+        .confirmationDialog("清理启动器缓存？", isPresented: $confirmingCacheClear,
+                            titleVisibility: .visible) {
+            Button("清理缓存", role: .destructive) {
+                Task { await launcherCache.clear() }
+            }
+            .accessibilityIdentifier("nclr.settings.confirmClearCache")
+            Button("取消", role: .cancel) {}
+        } message: {
+            Text("将删除社区图片和下载中心网络响应缓存。账号、设置、存档、已安装内容及正在下载的文件都会保留。")
         }
     }
 
@@ -1899,6 +1955,7 @@ private struct LauncherPage: View {
                 FabricModelSettingsPage()
             }
             shaderCacheSettings
+            launcherCacheSettings
             settingsCard(spacing: 7) {
                 eyebrow("资源下载")
                 control("source", height: 44)

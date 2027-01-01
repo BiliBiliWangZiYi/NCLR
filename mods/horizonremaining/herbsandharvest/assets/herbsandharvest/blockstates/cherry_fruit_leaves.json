@@ -1,0 +1,9 @@
+{
+  "multipart": [
+    {
+      "apply": {
+        "model": "herbsandharvest:block/cherry_fruit_leaves_age_2"
+      }
+    }
+  ]
+}

@@ -1,0 +1,1 @@
+{"parent":"minecraft:recipes/root","criteria":{"tem":{"trigger":"minecraft:inventory_changed","conditions":{"items":[{"items":"minecraft:gold_nugget"}]}}},"requirements":[["tem"]],"rewards":{"recipes":["modern_house:wall_sconce"]}}

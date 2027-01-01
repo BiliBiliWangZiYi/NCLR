@@ -1,0 +1,10 @@
+{
+  "type": "minecraft:smithing_transform",
+  "addition": "minecraft:diamond_helmet",
+  "base": "merrymaking:red_santa_hat_iron",
+  "result": {
+    "count": 1,
+    "id": "merrymaking:red_santa_hat"
+  },
+  "template": "merrymaking:diamond_upgrade_smithing_template"
+}

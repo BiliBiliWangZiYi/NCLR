@@ -1,0 +1,19 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    "herbsandharvest:empty_pot",
+    "minecraft:potato",
+    "minecraft:carrot",
+    "herbsandharvest:onion",
+    "herbsandharvest:green_bean",
+    "herbsandharvest:celery",
+    "herbsandharvest:peas",
+    "herbsandharvest:chopped_thyme",
+    "herbsandharvest:chopped_parsley"
+  ],
+  "result": {
+    "id": "herbsandharvest:vegetable_soup_pot",
+    "count": 1
+  }
+}

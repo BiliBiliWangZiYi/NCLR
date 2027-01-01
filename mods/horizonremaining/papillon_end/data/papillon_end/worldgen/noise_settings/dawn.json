@@ -1,0 +1,29 @@
+{
+  "aquifers": {
+    "barrier": 0.0,
+    "exclusion": 0.0,
+    "fluid_level_floodedness": -1.0,
+    "fluid_level_spread": 0.0,
+    "lava": 0.0,
+    "surface_level": "minecraft:overworld/preliminary_surface_level"
+  },
+  "default_fluid": "minecraft:water",
+  "disable_mob_generation": false,
+  "legacy_random_source": false,
+  "material_rule": "minecraft:end",
+  "noise": {
+    "height": 384,
+    "min_y": -64
+  },
+  "noise_router": {
+    "chunk_surface_level": "minecraft:overworld/chunk_surface_level",
+    "continents": "minecraft:overworld/continents",
+    "depth": "minecraft:overworld/depth",
+    "erosion": "minecraft:overworld/erosion",
+    "final_density": "minecraft:overworld/final_density",
+    "ridges": "minecraft:overworld/ridges",
+    "temperature": "minecraft:overworld/temperature",
+    "vegetation": "minecraft:overworld/vegetation"
+  },
+  "sea_level": 63
+}

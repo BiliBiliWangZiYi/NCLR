@@ -1,0 +1,5 @@
+{
+  "template": "minecraft:white_banner",
+  "item": true,
+  "wall_block": "dyenamics:icy_blue_wall_banner"
+}

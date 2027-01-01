@@ -1,0 +1,15 @@
+[package]
+name = "port-first_person_model"
+version = "1.0.0"
+edition = "2021"
+license = "MIT"
+publish = false
+description = "First-person Model, a native mod: renders your body in first person."
+
+[lib]
+path = "src/lib.rs"
+
+[dependencies]
+horizon-mod-api = { path = "../../../crates/horizon-mod-api" }
+serde = { version = "1", features = ["derive"] }
+serde_json = { version = "1", features = ["preserve_order"] }

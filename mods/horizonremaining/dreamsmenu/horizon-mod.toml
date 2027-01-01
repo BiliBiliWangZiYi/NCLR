@@ -1,0 +1,13 @@
+id = "dreamsmenu"
+name = "Dreams Menu for Horizon (unofficial port)"
+version = "1.3.7-update2"
+description = "For Nightly 2026-12-30 (66610a2). A living 3D main menu with you in it. Unofficial port of Dreams Menu by MrDmCreeepeR, made with the author's permission. Report problems with the port to kwent: https://github.com/kwent1/dreams-menu-horizon"
+authors = ["kwent (Horizon port)", "MrDmCreeepeR (original mod)"]
+license = "All Rights Reserved"
+credits = "Original mod by MrDmCreeepeR. Music and sounds by the authors named in NOTICE.md."
+homepage = "https://modrinth.com/mod/dreams-menu"
+ported_from = { id = "dreamsmenu", version = "1.3.7+26.4.1", license = "LicenseRef-DreamsMenu", url = "https://modrinth.com/mod/dreams-menu" }
+# A native mod: Rust in src/, compiled by the launcher against the game build [native] pins, beside data/ and assets/.
+api = "0.2"
+side = "client"
+capabilities = ["registries"]

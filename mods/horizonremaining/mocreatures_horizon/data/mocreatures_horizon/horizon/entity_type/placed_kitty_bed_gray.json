@@ -1,0 +1,13 @@
+{
+  "template": "minecraft:cat",
+  "shadow_radius": 0.0,
+  "attributes": {
+    "minecraft:max_health": 1,
+    "minecraft:scale": 0.2
+  },
+  "sounds": {
+    "ambient": "minecraft:intentionally_empty",
+    "hurt": "minecraft:intentionally_empty",
+    "death": "minecraft:intentionally_empty"
+  }
+}

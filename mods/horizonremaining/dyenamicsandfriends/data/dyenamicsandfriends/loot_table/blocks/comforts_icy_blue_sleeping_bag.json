@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:block",
+  "pools": [
+    {
+      "rolls": 1,
+      "condition": {
+        "type": "minecraft:survives_explosion"
+      },
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "dyenamicsandfriends:comforts_icy_blue_sleeping_bag"
+        }
+      ]
+    }
+  ],
+  "random_sequence": "dyenamicsandfriends:blocks/comforts_icy_blue_sleeping_bag"
+}

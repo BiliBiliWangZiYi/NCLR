@@ -1,0 +1,10 @@
+{
+  "template": "minecraft:fern",
+  "item": true,
+  "properties": {
+    "hardness": 0.5,
+    "sounds": "minecraft:grass_block",
+    "occludes": false,
+    "random_ticks": true
+  }
+}

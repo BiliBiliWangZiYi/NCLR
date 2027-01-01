@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "DDD",
+    "DBD",
+    "DDD"
+  ],
+  "key": {
+    "D": "minecraft:dirt",
+    "B": "minecraft:bone"
+  },
+  "result": {
+    "id": "utilitarian:drit",
+    "count": 1
+  }
+}

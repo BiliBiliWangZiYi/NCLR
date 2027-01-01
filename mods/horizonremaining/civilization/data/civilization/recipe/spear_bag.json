@@ -1,0 +1,14 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "equipment",
+  "ingredients": [
+    "civilization:tanned_hide",
+    "civilization:rawhide_strip",
+    "civilization:bone_needle",
+    "civilization:sinew"
+  ],
+  "result": {
+    "id": "civilization:spear_bag",
+    "count": 1
+  }
+}

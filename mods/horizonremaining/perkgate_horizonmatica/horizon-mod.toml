@@ -1,0 +1,10 @@
+id = "perkgate_horizonmatica"
+name = "Замок принтера Horizonmatica за перком"
+version = "0.2.1"
+description = "The Horizonmatica printer switches on with the progression perk Printer (registry horizonmatica unchanged)."
+authors = ["roman25565"]
+license = "MIT"
+api = "0.2"
+# Both sides: the server lists it, so every client that joins must have it (the gate can't be left out).
+side = "both"
+capabilities = ["registries"]

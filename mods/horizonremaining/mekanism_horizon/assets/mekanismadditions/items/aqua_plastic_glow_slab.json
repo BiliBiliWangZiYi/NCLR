@@ -1,0 +1,12 @@
+{
+  "model": {
+    "model": "mekanismadditions:block/plastic/glow_slab",
+    "tints": [
+      {
+        "type": "minecraft:constant",
+        "value": -13565959
+      }
+    ],
+    "type": "minecraft:model"
+  }
+}

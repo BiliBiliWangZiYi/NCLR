@@ -1,0 +1,36 @@
+Iron Furnaces for Horizon
+
+Adapted from Iron Furnaces by Astryxion.
+Original source copyright 2026 Astryxion.
+Original credits: Astryxion, pizzatime, XenoMustache.
+https://github.com/astryxion/Iron-Furnaces
+Upstream revision: e1fabfe21abf5b11de1efb2b2f773d5561539d4c
+Source variant: Fabric 26.3.
+
+This distribution contains modified resource definitions and a Rust
+reimplementation for Horizon. It is an unofficial port and is not endorsed
+by the original authors. Original textures and models retain their original
+attribution. Original work and these adaptations are distributed under the
+Apache License, Version 2.0; see LICENSE.
+
+Horizon is a separate project. The original pinned 0.2 build used its MIT
+release; the new API revision uses LGPL-3.0-or-later. Horizon's own license
+and notices apply to any separately distributed Horizon code or binaries:
+https://github.com/horizon-rust/horizon
+No Minecraft game files or prepared resources are redistributed.
+
+Integration references (no third-party code or assets copied):
+- JEI machine-category API: Hippeds Just Enough Items for Horizon by
+  HippedPainter68 and the Horizon JEI contributors, based on mezz's JEI (MIT).
+  https://github.com/HippedPainter68/hippeds-jei
+- Java JEI feature reference: Iron Furnaces NeoForge 4.4.2 by pizzaatime
+  (Qelifern) and XenoMustache (Apache-2.0).
+  https://github.com/Qelifern/IronFurnacesNeoForge/tree/4.4.2
+- Existing Horizon integration behaviour: IronFurnaces-Horizon by voltzz900
+  (Apache-2.0). Its legacy JEI kit and AE2 hooks are not included here.
+  https://github.com/voltzz900/IronFurnaces-Horizon
+Automation reference (no code or assets copied): voltzz900's
+IronFurnaces-Horizon and Joeypc6's Applied Energistics 2 for Horizon,
+with credit to AlgorithmX2 and TeamAppliedEnergistics for the original AE2.
+https://github.com/voltzz900/IronFurnaces-Horizon
+https://github.com/Joeypc6/AE2-Horizon

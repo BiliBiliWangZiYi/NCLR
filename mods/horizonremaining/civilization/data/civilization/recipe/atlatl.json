@@ -1,0 +1,12 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "equipment",
+  "ingredients": [
+    "#civilization:hooks",
+    "minecraft:stick"
+  ],
+  "result": {
+    "id": "civilization:atlatl",
+    "count": 1
+  }
+}

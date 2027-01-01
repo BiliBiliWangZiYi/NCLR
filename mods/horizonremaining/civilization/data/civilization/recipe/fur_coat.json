@@ -1,0 +1,14 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "equipment",
+  "ingredients": [
+    "civilization:thick_fur",
+    "civilization:thick_fur",
+    "civilization:bone_needle",
+    "civilization:sinew"
+  ],
+  "result": {
+    "id": "civilization:fur_coat",
+    "count": 1
+  }
+}

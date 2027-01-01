@@ -1,0 +1,19 @@
+id = "learnordie"
+name = "Learn or Die (Horizon port)"
+version = "0.1.0"
+description = "Learn or Die, ported to Horizon: a German teacher narrates what you do and quizzes you on it."
+authors = ["Laren (original Learn or Die)", "y0sif (Horizon port)"]
+# Laren's terms, which the port keeps (LICENSE): the Mods screen shows them and credits Laren.
+license = "All Rights Reserved"
+license_url = "https://github.com/Larenlearn/learn-or-die"
+credits = "Learn or Die is made by Laren: learnordie.me and github.com/Larenlearn/learn-or-die. Ported with Laren's permission."
+homepage = "https://learnordie.me"
+# A native mod: Rust in src/, compiled by the launcher against the game build [native] pins, beside data/ and assets/.
+api = "0.2"
+side = "both"
+# Required: the field has no default, and a content mod must list exactly "registries". The mod registers
+# nothing in the game's registries (no blocks, items, mob effects or entity types).
+capabilities = ["registries"]
+# The German pack (phrases, lipsync, voices, portrait) keeps the original's namespace; its files come from
+# the original jar's layer, not this package. `learnordie` holds the port's own UI strings.
+namespaces = ["zhnarrator_de"]

@@ -1,0 +1,19 @@
+{
+  "category": "misc",
+  "key": {
+    "C": "#c:storage_blocks/copper",
+    "b": "#c:barrels/wooden",
+    "c": "#c:ingots/copper",
+    "s": "#theurgy:alchemical_sulfurs"
+  },
+  "pattern": [
+    "csc",
+    "cbc",
+    "cCc"
+  ],
+  "result": {
+    "count": 1,
+    "id": "theurgy:fermentation_vat"
+  },
+  "type": "minecraft:crafting_shaped"
+}

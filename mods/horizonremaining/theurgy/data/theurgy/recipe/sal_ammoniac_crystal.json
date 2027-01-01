@@ -1,0 +1,11 @@
+{
+  "category": "misc",
+  "ingredients": [
+    "theurgy:sal_ammoniac_bucket"
+  ],
+  "result": {
+    "count": 1,
+    "id": "theurgy:sal_ammoniac_crystal"
+  },
+  "type": "minecraft:crafting_shapeless"
+}

@@ -1,0 +1,39 @@
+{
+  "criteria": {
+    "city": {
+      "trigger": "minecraft:location",
+      "conditions": {
+        "player": {
+          "type": "minecraft:entity_properties",
+          "entity": "this",
+          "predicate": {
+            "minecraft:location": {
+              "structures": "papillon_end:great_city"
+            }
+          }
+        }
+      }
+    }
+  },
+  "display": {
+    "icon": {
+      "id": "papillon_end:chiseled_builder_bricks"
+    },
+    "title": {
+      "translate": "advancements.papillon_end.great_city.title"
+    },
+    "description": {
+      "translate": "advancements.papillon_end.great_city.description"
+    },
+    "frame": "goal"
+  },
+  "requirements": [
+    [
+      "city"
+    ]
+  ],
+  "parent": "papillon_end:main/builder_city",
+  "rewards": {
+    "experience": 50
+  }
+}

@@ -1,0 +1,24 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    "minecraft:cooked_porkchop",
+    [
+      "herbsandharvest:barley",
+      "herbsandharvest:oats_item",
+      "herbsandharvest:rice_item",
+      "herbsandharvest:rye"
+    ],
+    "herbsandharvest:onion",
+    "minecraft:potato",
+    "herbsandharvest:minced_garlic",
+    "herbsandharvest:chopped_sage",
+    "herbsandharvest:chopped_thyme",
+    "herbsandharvest:salt",
+    "herbsandharvest:ground_peppercorn"
+  ],
+  "result": {
+    "id": "herbsandharvest:pork_pie",
+    "count": 1
+  }
+}

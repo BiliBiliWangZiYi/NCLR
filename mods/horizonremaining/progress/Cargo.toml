@@ -1,0 +1,20 @@
+[package]
+name = "port-progress"
+version = "1.0.0"
+edition = "2024"
+publish = false
+license = "MIT"
+
+[lib]
+path = "src/lib.rs"
+
+[dependencies]
+horizon-mod-api = { path = "../../../crates/horizon-mod-api" }
+hub_authme = { path = '../hub_authme', package = 'port-hub_authme' }
+serverkeys = { path = '../vendor_old/serverkeys', package = 'port-serverkeys' }
+stackoptimized = { path = '../vendor_old/stackoptimized', package = 'port-stackoptimized' }
+hub_effortless = { path = '../hub_effortless', package = 'port-hub_effortless' }
+horizonmatica = { path = '../horizonmatica', package = 'port-horizonmatica' }
+perkgate_horizonmatica = { path = '../perkgate_horizonmatica', package = 'port-perkgate_horizonmatica' }
+hub_atlas = { path = '../vendor_old/hub_atlas', package = 'port-hub_atlas' }
+create_rs = { path = '../create_rs', package = 'port-create_rs' }

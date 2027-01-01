@@ -1,0 +1,316 @@
+{
+  "sources": [
+    {
+      "type": "minecraft:single",
+      "resource": "supplementaries:block/ash"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "supplementaries:block/ash_bricks"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "supplementaries:block/bamboo_spikes"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "supplementaries:block/bellows"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "supplementaries:block/blackboard"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "supplementaries:block/blackstone_tile"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "supplementaries:block/bubble_block"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "supplementaries:block/cage"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "supplementaries:block/checker_block"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "supplementaries:block/clock_block"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "supplementaries:block/cog_block"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "supplementaries:block/crank"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "supplementaries:block/daub"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "supplementaries:block/doormat"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "supplementaries:block/enderman_head"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "supplementaries:block/feather_block"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "supplementaries:block/fine_wood"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "supplementaries:block/flax_block"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "supplementaries:block/flower_box"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "supplementaries:block/fodder"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "supplementaries:block/globe"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "supplementaries:block/globe_sepia"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "supplementaries:block/gold_bars"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "supplementaries:block/gold_door"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "supplementaries:block/gold_gate"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "supplementaries:block/gold_trapdoor"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "supplementaries:block/hourglass"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "supplementaries:block/iron_gate"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "supplementaries:block/item_shelf"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "supplementaries:block/jar"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "supplementaries:block/lapis_bricks"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "supplementaries:block/lock_block"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "supplementaries:block/netherite_door"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "supplementaries:block/netherite_trapdoor"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "supplementaries:block/notice_board"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "supplementaries:block/pancake"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "supplementaries:block/pedestal"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "supplementaries:block/planter"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "supplementaries:block/present"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "supplementaries:block/pulley_block"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "supplementaries:block/redstone_illuminator"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "supplementaries:block/relayer"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "supplementaries:block/rope"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "supplementaries:block/sack"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "supplementaries:block/safe"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "supplementaries:block/sconce"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "supplementaries:block/sconce_ender"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "supplementaries:block/sconce_glow"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "supplementaries:block/sconce_green"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "supplementaries:block/sconce_lever"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "supplementaries:block/sconce_soul"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "supplementaries:block/soap_block"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "supplementaries:block/speaker_block"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "supplementaries:block/spring_launcher"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "supplementaries:block/stone_tile"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "supplementaries:block/sugar_cube"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "supplementaries:block/timber_frame"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "supplementaries:block/turn_table"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "supplementaries:block/urn"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "supplementaries:block/wind_vane"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "supplementaries:item/altimeter"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "supplementaries:item/antique_ink"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "supplementaries:item/bomb"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "supplementaries:item/bomb_blue"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "supplementaries:item/bubble_blower"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "supplementaries:item/candy"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "supplementaries:item/confetti_popper"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "supplementaries:item/flax"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "supplementaries:item/flax_seeds"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "supplementaries:item/flint_shard"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "supplementaries:item/flute"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "supplementaries:item/key"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "supplementaries:item/quiver"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "supplementaries:item/rope_arrow"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "supplementaries:item/slingshot"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "supplementaries:item/soap"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "supplementaries:item/speedometer"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "supplementaries:item/wrench"
+    }
+  ]
+}

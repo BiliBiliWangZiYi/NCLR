@@ -1,0 +1,9 @@
+id = "animal_feeding_trough"
+name = "Animal Feeding Trough (Horizon)"
+version = "1.3.1"
+description = "Troughs that feed the animals around them, so they breed on their own. An unofficial port of Animal Feeding Trough."
+license = "CC0-1.0"
+api = "0.2"
+side = "both"
+capabilities = ["registries"]
+ported_from = { id = "animal_feeding_trough", version = "1.2.2", license = "CC0-1.0", url = "https://modrinth.com/mod/animal_feeding_trough" }

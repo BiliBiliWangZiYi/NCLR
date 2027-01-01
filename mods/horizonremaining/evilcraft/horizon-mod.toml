@@ -1,0 +1,69 @@
+license = "CC-BY-4.0"
+id = "evilcraft"
+name = "EvilCraft"
+version = "0.2.34"
+description = """A port of EvilCraft's blood economy for Horizon: the Blood Extractor fills with
+the blood of a mob its carrier kills (floor(hp x 5) to floor(hp x 40) mB), a mob that dies from
+fall damage leaves a Blood Stain holding 20 mB for each point of its max health, a crouching
+right-click drains a Blood Stain's five buckets into it or pours a filled extractor into a Dark
+Tank's sixteen, the Blood Infuser spends that blood infusing an item into another (a bone into a
+blaze rod, a book into a Blook, and the mod's own recipes as data), and the Blood Chest spends it
+to repair the ten damaged items in its slots, one damage point every two ticks for 5 mB, with a
+broken anvil stepping back to a whole one for 125 mB. The Colossal Blood Chest is the same
+machine at the size of a hollow 3x3x3 shell of Reinforced Undead Planks: 45 repair slots, and no
+repair while the shell is open. The Purifier is its three-bucket counterpart for tools: a click
+puts an item in its purge slot, and sixty ticks and one bucket of blood strip a curse from it —
+except from the Vengeance Pickaxe, whose own curse is immune to that action. All five blocks keep
+their blood when broken: the dropped item carries the tank, and placing it again fills the block
+back, clamped to its own capacity. The Undead Wood set — logs and wood (both stripped),
+planks, stairs, slab, fence, fence gate, leaves and sapling — is carried with the jar's own
+seven crafting recipes; Undead Planks are crafted four at a time from an undead log, and the
+same Blood Infuser makes an Undead Sapling from a dead bush for 800 mB and Reinforced Undead
+Planks from Undead Planks for 1,000 mB. Its thirteen carried infusion recipes also turn a Spider
+Eye into a Fermented Spider Eye for 1,500 mB over 500 ticks at tier two. Dark Ore and
+Deepslate Dark Ore generate in stone and deepslate across the Overworld, and a mined ore
+drops four or five Dark Gems (Crushed Dark Gems beside them under Fortune). A Dark Gem
+infused with 250 mB of blood becomes a Dark Power Gem. The bowl chain follows it: three
+Dark Power Gems craft an empty Bowl of Promises, two Crushed Dark Gems dust it, and the
+Blood Infuser turns a dusted bowl into the bowl of its machine's tier for 5,000 mB over
+1,000 ticks. Nine Dark Gems pack into a Dark Block (nine Dark Power Gems into a Dark Power Gem
+Block), each block crafts back into its nine gems, and the Blood Infuser turns a Dark Block
+into a Dark Power Gem Block for 2,250 mB over 1,800 ticks. Four stone bricks around a
+Dark Block make four Dark Bricks, six bricks make four stairs, and the Blood Infuser turns
+a Dark Brick into a Dark Blood Brick for 1,000 mB over 250 ticks; the Dark Blood Brick's
+stairs are its own. The Entangled Chalice is one tank shared by every chalice carrying the
+same id: its two crafting files mint a fresh id or copy a chalice's, and the contents live
+in world data, so a chalice placed across the world reads what another one holds.
+A carried chalice tops up the blood containers in its bearer's inventory from that shared
+tank, a hundred millibuckets a tick each, once a crouching right-click has activated it. The item itself is a fluid container over the
+same shared tank, so a tank click moves its blood as any container's would. A placed chalice draws its mirrored tank in
+its bowl, the fluid surface rising with the fill ratio (the jar's block entity renderer).
+The Environmental Accumulator is the jar's weather beam: a dropped item whose recipe
+matches the level's weather is carried a hundred ticks, then dropped back transformed
+while the weather flips to the recipe's output, and a comparator reads its state. A
+Weather Container captures the weather it was accumulated in - CLEAR, RAIN or LIGHTNING -
+and the three carried recipes leave rain, clear or rain behind. The Sanguinary
+Environmental Accumulator is the same weather machine running on blood: its virtual tank
+is drawn from the eight blood tanks placed around it (the smallest one, times eight), one
+accumulation costs 1,200 x 50 mB and leaves the assembled container in its second slot,
+and its six-slot menu is the player's way in. The Spirit Furnace is the controller of a
+hollow cube of Dark Blood Bricks: a spirit captured in a Box of Eternal Closure is cooked
+there for (health + armor) x 10 ticks at 25 mB a tick, its mob's loot table rolled into
+the furnace's four drop slots, and the cube's inner air must fit the mob. The Spirit
+Reanimator is the egg machine beside it: a boxed spirit and one egg become that mob's
+spawn egg for exactly 2,500 mB of blood over 500 ticks, the egg carrying the mob type in
+its entity data so using it spawns the mob. The Vengeance Spirit is a general entity
+carrying an inner mob type and a frost; a placed Box of Eternal Closure draws in the
+nearest frozen one within ten blocks and captures it, and the box's item carries the
+spirit into both machines."""
+authors = ["rubensworks (kroeser)", "AdLf0208"]
+# A native mod: Rust in src/, compiled by the launcher against the game build [native] pins,
+# beside data/ and assets/. The id is the resource namespace and the only identity.
+api = "0.2"
+# An integrated server belongs to the client installation, so a LAN host and single
+# player need both sides; the two machines' screens are the client half.
+side = "both"
+# "May add blocks, items, mob effects and entity types to your worlds": the chest and infuser
+# blocks, the extractor and the tier promises, their block entities and menu types, the two
+# machines' recipe type and the creative tab.
+capabilities = ["registries"]

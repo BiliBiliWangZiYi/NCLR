@@ -1,0 +1,8 @@
+{
+  "type": "civilization:wild_tinder",
+  "habitat": "tinder_fungus",
+  "biomes": "#civilization:has_structure/tinder_fungus",
+  "spawn_overrides": {},
+  "step": "surface_structures",
+  "terrain_adaptation": "none"
+}

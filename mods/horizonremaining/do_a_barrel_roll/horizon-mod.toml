@@ -1,0 +1,13 @@
+id = "do_a_barrel_roll"
+name = "Do a Barrel Roll"
+version = "3.8.5-h2"
+authors = ["enjarai (original)", "ItsTheLemon (Horizon port)"]
+license = "GPL-3.0-only"
+api = "0.2"
+side = "client"
+capabilities = ["registries"]
+# YACL's textures and font (LGPL-3.0, src/yacl).
+namespaces = ["do_a_barrel_roll_yacl"]
+description = "Fly the elytra like a plane: the mouse rolls and pitches, and the view tilts with you. Unofficial Horizon port of Do a Barrel Roll by enjarai, https://codeberg.org/enjarai/do-a-barrel-roll."
+credits = "Original mod: Do a Barrel Roll by enjarai, https://modrinth.com/mod/do-a-barrel-roll"
+homepage = "https://github.com/ItsTheLemon/horizon-do-a-barrel-roll"

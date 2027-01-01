@@ -1,0 +1,16 @@
+[package]
+name = "port-chesttracker"
+version = "2.8.4"
+license = "LGPL-3.0-only"
+edition = "2024"
+
+[dependencies]
+horizon-mod-api = { path = "../../../crates/horizon-mod-api" }
+log = "0.4"
+regex = "1"
+png = "0.18.1"
+flate2 = "1"
+
+# Searchables and YetAnotherConfigLib for Horizon, copies of the ports of those libraries.
+searchables = { package = "chesttracker_searchables", path = "src/searchables" }
+yacl = { package = "chesttracker_yacl", path = "src/yacl" }

@@ -1,0 +1,9 @@
+id = "luminax"
+name = "Luminax"
+version = "0.1.0-alpha.1"
+description = "Unofficial Horizon port of Luminax (LGPLv3). Clean-room Rust rewrite matching ATM10 Aeronautics behavior."
+authors = ["Satherov", "Dawnforger (Horizon port)"]
+license = "LGPL-3.0-only"
+api = "0.2"
+side = "both"
+capabilities = ["registries"]

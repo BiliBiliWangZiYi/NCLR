@@ -1,0 +1,7 @@
+{
+  "template": "minecraft:white_shulker_box",
+  "item": true,
+  "properties": {
+    "light": 8
+  }
+}

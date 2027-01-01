@@ -1,0 +1,58 @@
+{
+  "parent": "minecraft:block/block",
+  "loader": "civilization:hoof_fungus",
+  "textures": {
+    "particle": "civilization:block/tinder_shell",
+    "cap": "civilization:block/tinder_shell",
+    "cut": "civilization:block/tinder_cut",
+    "pores": "civilization:block/tinder_pores"
+  },
+  "display": {
+    "gui": {
+      "rotation": [
+        20,
+        155,
+        0
+      ],
+      "scale": [
+        0.96,
+        0.96,
+        0.96
+      ]
+    },
+    "firstperson_righthand": {
+      "rotation": [
+        12,
+        208,
+        0
+      ],
+      "translation": [
+        0,
+        3.6,
+        0
+      ],
+      "scale": [
+        0.41,
+        0.41,
+        0.41
+      ]
+    },
+    "firstperson_lefthand": {
+      "rotation": [
+        12,
+        208,
+        0
+      ],
+      "translation": [
+        0,
+        3.6,
+        0
+      ],
+      "scale": [
+        0.41,
+        0.41,
+        0.41
+      ]
+    }
+  }
+}

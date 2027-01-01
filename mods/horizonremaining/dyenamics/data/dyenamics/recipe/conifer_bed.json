@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "group": "bed",
+  "pattern": [
+    "###",
+    "XXX"
+  ],
+  "key": {
+    "#": "dyenamics:conifer_wool",
+    "X": "#minecraft:planks"
+  },
+  "result": {
+    "id": "dyenamics:conifer_bed",
+    "count": 1
+  }
+}

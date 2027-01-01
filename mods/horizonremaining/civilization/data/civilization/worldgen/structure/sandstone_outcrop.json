@@ -1,0 +1,8 @@
+{
+  "type": "civilization:rubble_outcrop",
+  "rock": "sandstone",
+  "biomes": "#civilization:has_structure/sandstone_outcrop",
+  "spawn_overrides": {},
+  "step": "surface_structures",
+  "terrain_adaptation": "none"
+}

@@ -1,0 +1,12 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "group": "rose_dye",
+  "ingredients": [
+    "dyenamics:bubblegum_dye",
+    "dyenamics:maroon_dye"
+  ],
+  "result": {
+    "id": "dyenamics:rose_dye",
+    "count": 3
+  }
+}

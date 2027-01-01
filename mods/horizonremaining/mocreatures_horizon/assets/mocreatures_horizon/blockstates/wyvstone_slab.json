@@ -1,0 +1,13 @@
+{
+  "variants": {
+    "type=bottom": {
+      "model": "mocreatures_horizon:block/wyvstone_slab"
+    },
+    "type=double": {
+      "model": "mocreatures_horizon:block/wyvstone"
+    },
+    "type=top": {
+      "model": "mocreatures_horizon:block/wyvstone_slab_top"
+    }
+  }
+}

@@ -1,0 +1,9 @@
+id = "stackoptimized"
+name = "StackOptimized"
+version = "2.2.0"
+description = "Per-item max stack size (config/stackoptimized.toml, /stackgui, /setmaxstacksize), with item-safety rules. Changes apply at the next start. Install on the server and the clients."
+authors = ["roman25565"]
+license = "MIT"
+api = "0.2"
+side = "both"
+capabilities = ["registries"]

@@ -1,0 +1,9 @@
+{
+  "parent": "minecraft:block/template_bed_head",
+  "textures": {
+    "particle": "dyenamics:block/fluorescent_wool",
+    "east": "dyenamics:block/fluorescent_wool",
+    "west": "dyenamics:block/fluorescent_wool",
+    "up": "dyenamics:block/fluorescent_wool"
+  }
+}

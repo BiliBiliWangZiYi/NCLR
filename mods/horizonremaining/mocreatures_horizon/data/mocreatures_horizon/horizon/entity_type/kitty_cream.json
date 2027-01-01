@@ -1,0 +1,10 @@
+{
+  "template": "minecraft:cat",
+  "shadow_radius": 0.32,
+  "attributes": {
+    "minecraft:max_health": 10,
+    "minecraft:movement_speed": 0.25,
+    "minecraft:scale": 1.142857142857143
+  },
+  "sounds": {}
+}

@@ -1,0 +1,12 @@
+id = "oniricraft"
+name = "Oniricraft"
+version = "0.1.0"
+description = "Sleep and enter a distorted dream of the place around your bed, full of anomalies to find."
+authors = ["gutirodrii"]
+license = "MIT"
+homepage = "https://github.com/gutirodrii/horizon-mods-src/tree/main/oniricraft"
+# A native mod: Rust in src/, compiled by the launcher against the game build [native] pins, beside data/ and assets/.
+api = "0.2"
+side = "both"
+# registries: "May add blocks, items, mob effects and entity types to your worlds".
+capabilities = ["registries"]

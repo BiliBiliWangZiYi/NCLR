@@ -1,0 +1,33 @@
+license = "LGPL-3.0-only"
+# Ars Nouveau for Horizon — migration slice: the source loop, one flat native `.hmod`.
+#
+# Migrated 2026-12-13 from the retired `.hnmod` bundle at pin `1d63e0a` to the
+# SDK layout at pin `11cd4438f756aa5ed1fb90802dfde0cf7a9e38be`. This manifest is
+# the only identity. `src/runtime.rs` is slice 1's pure logic plus slice 2's
+# mycelial food rules and slice 3's volcanic fuel rules; `src/lib.rs` is the
+# glue (five block-entity Parts).
+#
+# Licence (dispatch-gate 2026-12-13, exit 0): code LGPL-3.0-only; assets
+# All Rights Reserved -> assets-ARR split (2026-11-21 ruling): port the
+# mechanics and regenerate EVERY asset. `tools/gen_assets.py` writes all of
+# `assets/`, `data/` and `icon.png` from this port's own generator; jar-derived
+# asset bytes are 0 (measured in notes.md). Not yet published: first
+# publication is the orchestrator/publisher's step.
+id = "ars_nouveau"
+name = "Ars Nouveau"
+version = "0.2.3"
+description = """Ars Nouveau for Horizon: a crop-fed agronomic sourcelink earns 20 source per grown
+crop in its 15-block sphere and pushes it every 100 ticks into a source jar within
+Manhattan 5; a mycelial sourcelink consumes dropped food beside it every 40 ticks
+(bread = 91 source) and a volcanic sourcelink consumes one dropped fuel beside it
+every 20 ticks (burn time / 12; coal = 133 source), both pushing on the same cycle;
+an alchemical sourcelink drains 100 units every 20 ticks from a potion jar below
+it (75 plus each stored effect's duration/50 + amplifier*250 + 150, multiplied by
+2.1^distinct past one effect) and pushes on the same cycle, and a potion bottle
+right-clicked on the potion jar fills it by 100; the jar stores 10,000 source and
+shows its fill 0..11; a basic spell turret pays 25 source a cast (Projectile + Harm),
+drawn from jars within Manhattan 10, and Harm takes 5.0 health within reach 8."""
+authors = ["baileyholl", "AdLf0208"]
+api = "0.2"
+side = "both"
+capabilities = ["registries"]

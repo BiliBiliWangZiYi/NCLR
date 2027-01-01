@@ -1,0 +1,47 @@
+{
+  "parent": "minecraft:block/cube",
+  "ambientocclusion": false,
+  "textures": {
+    "up": "minecraft:block/obsidian",
+    "down": "minecraft:block/obsidian",
+    "north": "minecraft:block/obsidian",
+    "east": "minecraft:block/obsidian",
+    "south": "minecraft:block/obsidian",
+    "west": "minecraft:block/obsidian",
+    "particle": "minecraft:block/obsidian"
+  },
+  "elements": [
+    {
+      "from": [
+        0,
+        6,
+        0
+      ],
+      "to": [
+        16,
+        10,
+        16
+      ],
+      "faces": {
+        "north": {
+          "texture": "#north"
+        },
+        "east": {
+          "texture": "#east"
+        },
+        "south": {
+          "texture": "#south"
+        },
+        "west": {
+          "texture": "#west"
+        },
+        "up": {
+          "texture": "#up"
+        },
+        "down": {
+          "texture": "#down"
+        }
+      }
+    }
+  ]
+}

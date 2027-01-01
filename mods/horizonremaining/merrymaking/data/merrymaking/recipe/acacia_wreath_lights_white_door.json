@@ -1,0 +1,12 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    "minecraft:acacia_door",
+    "merrymaking:christmas_wreath_white_lights"
+  ],
+  "result": {
+    "count": 1,
+    "id": "merrymaking:acacia_wreath_lights_white_door"
+  }
+}

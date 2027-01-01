@@ -1,0 +1,15 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "key": {
+    "n": "minecraft:gold_nugget"
+  },
+  "pattern": [
+    "nnn",
+    "n n",
+    "nnn"
+  ],
+  "result": {
+    "id": "kotost_skilltree:simple_necklace"
+  }
+}

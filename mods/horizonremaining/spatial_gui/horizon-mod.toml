@@ -1,0 +1,12 @@
+id = "spatial_gui"
+name = "Spatial GUI"
+version = "0.1.2"
+description = "Renders inventory and container screens as a 3D plane in the world with smooth third-person over-the-shoulder camera transitions. Horizon Rust port of Spatial GUI (MIT)."
+authors = ["liqttt"]
+license = "MIT"
+credits = "Original concept and Java mod by tastytrash (https://github.com/tastytrash/Spatial-GUI, MIT License)"
+homepage = "https://github.com/liqttt/horizon-spatial-gui"
+issues = "https://github.com/liqttt/horizon-spatial-gui/issues"
+api = "0.2"
+side = "client"
+capabilities = ["registries"]

@@ -1,0 +1,21 @@
+{
+  "values": [
+    "seamlessores:granite_coal_ore",
+    "seamlessores:granite_iron_ore",
+    "seamlessores:granite_copper_ore",
+    "seamlessores:granite_emerald_ore",
+    "seamlessores:diorite_coal_ore",
+    "seamlessores:diorite_iron_ore",
+    "seamlessores:diorite_copper_ore",
+    "seamlessores:diorite_emerald_ore",
+    "seamlessores:andesite_coal_ore",
+    "seamlessores:andesite_iron_ore",
+    "seamlessores:andesite_copper_ore",
+    "seamlessores:andesite_emerald_ore",
+    "seamlessores:dripstone_coal_ore",
+    "seamlessores:dripstone_iron_ore",
+    "seamlessores:dripstone_copper_ore",
+    "seamlessores:dripstone_emerald_ore",
+    "seamlessores:cinnabar_iron_ore"
+  ]
+}

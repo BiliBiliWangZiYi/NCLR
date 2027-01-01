@@ -1,0 +1,7 @@
+[package]
+name = "controlling_searchables"
+version = "1.0.3"
+edition = "2024"
+license = "MIT"
+
+[dependencies]

@@ -1,0 +1,32 @@
+{
+  "criteria": {
+    "has_solar_core_leadstone": {
+      "conditions": {
+        "items": [
+          {
+            "items": "solargeneration:solar_core_leadstone"
+          }
+        ]
+      },
+      "trigger": "minecraft:inventory_changed"
+    },
+    "has_the_recipe": {
+      "conditions": {
+        "recipes": "solargeneration:solar_core_hardened"
+      },
+      "trigger": "minecraft:recipe_unlocked"
+    }
+  },
+  "parent": "minecraft:recipes/root",
+  "requirements": [
+    [
+      "has_the_recipe",
+      "has_solar_core_leadstone"
+    ]
+  ],
+  "rewards": {
+    "recipes": [
+      "solargeneration:solar_core_hardened"
+    ]
+  }
+}

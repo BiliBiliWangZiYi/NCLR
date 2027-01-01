@@ -1,0 +1,12 @@
+{
+  "replace": false,
+  "values": [
+    "papillon_end:amber_leaves",
+    "papillon_end:opal_leaves",
+    "papillon_end:chorus_bloom",
+    "papillon_end:azure_chorus_bloom",
+    "papillon_end:golden_chorus_bloom",
+    "papillon_end:crimson_chorus_bloom",
+    "papillon_end:white_chorus_bloom"
+  ]
+}

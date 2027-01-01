@@ -1,0 +1,12 @@
+{
+  "parent": "minecraft:block/block",
+  "textures": {
+    "gravel": "minecraft:block/gravel",
+    "magma": "minecraft:block/magma",
+    "particle": "minecraft:block/gravel"
+  },
+  "elements": [
+    {"from": [2, 0, 2], "to": [14, 2, 14], "faces": {"up": {"texture": "#gravel"}, "down": {"texture": "#gravel"}, "north": {"texture": "#gravel"}, "south": {"texture": "#gravel"}, "east": {"texture": "#gravel"}, "west": {"texture": "#gravel"}}},
+    {"from": [5, 2, 5], "to": [11, 3, 11], "faces": {"up": {"texture": "#magma"}, "down": {"texture": "#magma"}, "north": {"texture": "#magma"}, "south": {"texture": "#magma"}, "east": {"texture": "#magma"}, "west": {"texture": "#magma"}}}
+  ]
+}

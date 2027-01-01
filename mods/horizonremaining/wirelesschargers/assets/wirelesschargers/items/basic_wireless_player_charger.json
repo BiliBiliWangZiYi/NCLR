@@ -1,0 +1,6 @@
+{
+  "model": {
+    "type": "minecraft:model",
+    "model": "wirelesschargers:item/basic_wireless_player_charger"
+  }
+}

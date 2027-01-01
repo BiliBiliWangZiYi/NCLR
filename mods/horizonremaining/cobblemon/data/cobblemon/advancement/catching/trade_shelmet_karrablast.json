@@ -1,0 +1,29 @@
+{
+  "display": {
+    "icon": {
+      "id": "cobblemon:shell_helmet"
+    },
+    "title": {
+      "translate": "advancements.cobblemon.trade_shelmet_karrablast"
+    },
+    "description": {
+      "translate": "advancements.cobblemon.trade_shelmet_karrablast.description"
+    }
+  },
+  "parent": "cobblemon:catching/trade_pokemon",
+  "criteria": {
+    "trade_sk": {
+      "trigger": "minecraft:impossible"
+    },
+    "trade_ks": {
+      "trigger": "minecraft:impossible"
+    }
+  },
+  "requirements": [
+    [
+      "trade_sk",
+      "trade_ks"
+    ]
+  ],
+  "sends_telemetry_event": false
+}

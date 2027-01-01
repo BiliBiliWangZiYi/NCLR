@@ -1,0 +1,19 @@
+{
+  "display": {
+    "icon": {
+      "id": "cobblemon:pc"
+    },
+    "title": {
+      "translate": "advancements.cobblemon.full_party"
+    },
+    "description": {
+      "translate": "advancements.cobblemon.full_party.description"
+    }
+  },
+  "parent": "cobblemon:catching/first_catch",
+  "criteria": {
+    "full_party": {
+      "trigger": "minecraft:impossible"
+    }
+  }
+}

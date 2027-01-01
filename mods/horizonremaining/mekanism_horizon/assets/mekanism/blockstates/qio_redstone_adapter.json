@@ -1,0 +1,108 @@
+{
+  "variants": {
+    "active=false,emitting=false,facing=down": {
+      "model": "mekanism:block/qio_redstone_adapter_offline",
+      "x": 180
+    },
+    "active=false,emitting=false,facing=east": {
+      "model": "mekanism:block/qio_redstone_adapter_offline",
+      "x": 270,
+      "y": 270
+    },
+    "active=false,emitting=false,facing=north": {
+      "model": "mekanism:block/qio_redstone_adapter_offline",
+      "x": 270,
+      "y": 180
+    },
+    "active=false,emitting=false,facing=south": {
+      "model": "mekanism:block/qio_redstone_adapter_offline",
+      "x": 270
+    },
+    "active=false,emitting=false,facing=up": {
+      "model": "mekanism:block/qio_redstone_adapter_offline"
+    },
+    "active=false,emitting=false,facing=west": {
+      "model": "mekanism:block/qio_redstone_adapter_offline",
+      "x": 270,
+      "y": 90
+    },
+    "active=false,emitting=true,facing=down": {
+      "model": "mekanism:block/qio_redstone_adapter_offline",
+      "x": 180
+    },
+    "active=false,emitting=true,facing=east": {
+      "model": "mekanism:block/qio_redstone_adapter_offline",
+      "x": 270,
+      "y": 270
+    },
+    "active=false,emitting=true,facing=north": {
+      "model": "mekanism:block/qio_redstone_adapter_offline",
+      "x": 270,
+      "y": 180
+    },
+    "active=false,emitting=true,facing=south": {
+      "model": "mekanism:block/qio_redstone_adapter_offline",
+      "x": 270
+    },
+    "active=false,emitting=true,facing=up": {
+      "model": "mekanism:block/qio_redstone_adapter_offline"
+    },
+    "active=false,emitting=true,facing=west": {
+      "model": "mekanism:block/qio_redstone_adapter_offline",
+      "x": 270,
+      "y": 90
+    },
+    "active=true,emitting=false,facing=down": {
+      "model": "mekanism:block/qio_redstone_adapter_unlit",
+      "x": 180
+    },
+    "active=true,emitting=false,facing=east": {
+      "model": "mekanism:block/qio_redstone_adapter_unlit",
+      "x": 270,
+      "y": 270
+    },
+    "active=true,emitting=false,facing=north": {
+      "model": "mekanism:block/qio_redstone_adapter_unlit",
+      "x": 270,
+      "y": 180
+    },
+    "active=true,emitting=false,facing=south": {
+      "model": "mekanism:block/qio_redstone_adapter_unlit",
+      "x": 270
+    },
+    "active=true,emitting=false,facing=up": {
+      "model": "mekanism:block/qio_redstone_adapter_unlit"
+    },
+    "active=true,emitting=false,facing=west": {
+      "model": "mekanism:block/qio_redstone_adapter_unlit",
+      "x": 270,
+      "y": 90
+    },
+    "active=true,emitting=true,facing=down": {
+      "model": "mekanism:block/qio_redstone_adapter_lit",
+      "x": 180
+    },
+    "active=true,emitting=true,facing=east": {
+      "model": "mekanism:block/qio_redstone_adapter_lit",
+      "x": 270,
+      "y": 270
+    },
+    "active=true,emitting=true,facing=north": {
+      "model": "mekanism:block/qio_redstone_adapter_lit",
+      "x": 270,
+      "y": 180
+    },
+    "active=true,emitting=true,facing=south": {
+      "model": "mekanism:block/qio_redstone_adapter_lit",
+      "x": 270
+    },
+    "active=true,emitting=true,facing=up": {
+      "model": "mekanism:block/qio_redstone_adapter_lit"
+    },
+    "active=true,emitting=true,facing=west": {
+      "model": "mekanism:block/qio_redstone_adapter_lit",
+      "x": 270,
+      "y": 90
+    }
+  }
+}

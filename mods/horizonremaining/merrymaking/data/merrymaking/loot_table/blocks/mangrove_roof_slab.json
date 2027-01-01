@@ -1,0 +1,31 @@
+{
+  "type": "minecraft:block",
+  "pools": [
+    {
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "modifier": [
+            {
+              "condition": {
+                "type": "minecraft:match_block",
+                "blocks": "merrymaking:mangrove_roof_slab",
+                "state": {
+                  "type": "double"
+                }
+              },
+              "count": 2,
+              "type": "minecraft:set_count"
+            },
+            {
+              "type": "minecraft:explosion_decay"
+            }
+          ],
+          "name": "merrymaking:mangrove_roof_slab"
+        }
+      ],
+      "rolls": 1
+    }
+  ],
+  "random_sequence": "merrymaking:blocks/mangrove_roof_slab"
+}

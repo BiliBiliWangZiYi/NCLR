@@ -1,0 +1,101 @@
+{
+  "entity.elephant.ambient": {
+    "sounds": [
+      "mocreatures_horizon:entity/elephant/idle1",
+      "mocreatures_horizon:entity/elephant/idle2",
+      "mocreatures_horizon:entity/elephant/idle3",
+      "mocreatures_horizon:entity/elephant/idle4",
+      "mocreatures_horizon:entity/elephant/idle5",
+      "mocreatures_horizon:entity/elephant/idle6",
+      "mocreatures_horizon:entity/elephant/idle7",
+      "mocreatures_horizon:entity/elephant/idle8"
+    ]
+  },
+  "entity.elephant.ambient_baby": {
+    "sounds": [
+      "mocreatures_horizon:entity/elephant/idle_baby1",
+      "mocreatures_horizon:entity/elephant/idle_baby2"
+    ]
+  },
+  "entity.elephant.hurt": {
+    "sounds": [
+      "mocreatures_horizon:entity/elephant/hurt1",
+      "mocreatures_horizon:entity/elephant/hurt2"
+    ]
+  },
+  "entity.elephant.death": {
+    "sounds": [
+      "mocreatures_horizon:entity/elephant/death"
+    ]
+  },
+  "entity.generic.armor_off": {
+    "sounds": [
+      "mocreatures_horizon:random/armor_off"
+    ]
+  },
+  "entity.generic.clang": {
+    "sounds": [
+      "mocreatures_horizon:random/clang"
+    ]
+  },
+  "entity.generic.eat": {
+    "sounds": [
+      "mocreatures_horizon:random/eat"
+    ]
+  },
+  "entity.generic.roping": {
+    "sounds": [
+      "mocreatures_horizon:random/roping"
+    ]
+  },
+  "entity.generic.whip": {
+    "sounds": [
+      "mocreatures_horizon:random/whip"
+    ]
+  },
+  "entity.snake.death": {
+    "category": "neutral",
+    "sounds": [
+      "mocreatures_horizon:entity/snake/death"
+    ]
+  },
+  "entity.snake.ambient": {
+    "category": "neutral",
+    "sounds": [
+      "mocreatures_horizon:entity/snake/idle1",
+      "mocreatures_horizon:entity/snake/idle2"
+    ]
+  },
+  "entity.snake.hurt": {
+    "category": "neutral",
+    "sounds": [
+      "mocreatures_horizon:entity/snake/hurt"
+    ]
+  },
+  "entity.snake.rattle": {
+    "category": "neutral",
+    "sounds": [
+      "mocreatures_horizon:entity/snake/rattle1",
+      "mocreatures_horizon:entity/snake/rattle2"
+    ]
+  },
+  "entity.snake.attack": {
+    "category": "neutral",
+    "sounds": [
+      "mocreatures_horizon:entity/snake/attack"
+    ]
+  },
+  "entity.snake.swim": {
+    "category": "neutral",
+    "sounds": [
+      "mocreatures_horizon:entity/snake/swim"
+    ]
+  },
+  "entity.snake.angry": {
+    "category": "neutral",
+    "sounds": [
+      "mocreatures_horizon:entity/snake/angry1",
+      "mocreatures_horizon:entity/snake/angry2"
+    ]
+  }
+}

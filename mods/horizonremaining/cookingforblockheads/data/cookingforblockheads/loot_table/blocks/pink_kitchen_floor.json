@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:block",
+  "pools": [
+    {
+      "rolls": 1,
+      "condition": {
+        "type": "minecraft:survives_explosion"
+      },
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "cookingforblockheads:pink_kitchen_floor"
+        }
+      ]
+    }
+  ],
+  "random_sequence": "cookingforblockheads:blocks/pink_kitchen_floor"
+}

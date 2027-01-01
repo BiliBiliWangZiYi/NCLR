@@ -1,0 +1,10 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "ingredients": [
+    "mocreatures_horizon:undead_scorpion_sting"
+  ],
+  "result": {
+    "id": "mocreatures_horizon:undead_scorpion_chitin",
+    "count": 1
+  }
+}

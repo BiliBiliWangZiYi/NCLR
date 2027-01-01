@@ -1,0 +1,12 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    "#alltheores:ore_hammers",
+    "#c:ingots/uranium"
+  ],
+  "result": {
+    "id": "alltheores:uranium_dust",
+    "count": 1
+  }
+}

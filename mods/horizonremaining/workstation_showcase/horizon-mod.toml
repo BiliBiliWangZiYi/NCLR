@@ -1,0 +1,23 @@
+# workstation_showcase: Workstation Showcase ("工作站陈列").
+# Merged behavior of Visual Workbench + Easy Magic + Easy Anvils on the vanilla
+# blocks themselves (no custom block or item):
+# - a vanilla crafting table keeps its 3x3 grid, an anvil keeps its two inputs,
+#   an enchanting table keeps its item and lapis, when the screen closes;
+# - opening the block again restores them and recomputes the result/offers;
+# - the kept items are rendered on top of the block in the world;
+# - when the block is broken or replaced, the kept items drop at its position;
+# - data lives in a per-chunk level attachment (saved with the chunk, synced to
+#   clients seeing that chunk).
+id = "workstation_showcase"
+name = "Workstation Showcase"
+version = "0.4.0"
+description = "Keeps items in the vanilla crafting table, anvil and enchanting table: close the screen and they stay in the block; reopen and they return; they are displayed on the block, drop when it breaks, and survive a reload. Adds the Easy Magic re-roll and lenient/chiseled bookshelves and the Easy Anvils cost, rename and repair rules."
+authors = ["Awin-G", "Fuzs", "lavoide"]
+license = "MPL-2.0"
+license_url = "https://www.mozilla.org/en-US/MPL/2.0/"
+credits = "Behaviour modelled on Visual Workbench, Easy Magic and Easy Anvils by Fuzs (MPL-2.0). The enchanting-table client code, the re-roll button, the lenient/chiseled bookshelf rules and their mixins are adapted from lavoide's Easy Magic 0.4.2 Horizon port (MPL-2.0); the remaining code was written for this project."
+homepage = "https://github.com/Awin-G/horizon-workstation-showcase"
+issues = "https://github.com/Awin-G/horizon-workstation-showcase/issues"
+api = "0.2"
+side = "both"
+capabilities = ["registries"]

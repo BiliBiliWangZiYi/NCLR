@@ -1,0 +1,37 @@
+{
+  "template": "minecraft:honeycomb_block",
+  "state_properties": {
+    "carving": {
+      "type": "enum",
+      "values": [
+        "bricks",
+        "chains",
+        "chiseled",
+        "diamond",
+        "flower",
+        "grate",
+        "music",
+        "uncarved",
+        "wavy"
+      ]
+    },
+    "facing": {
+      "type": "enum",
+      "values": [
+        "down",
+        "east",
+        "north",
+        "south",
+        "up",
+        "west"
+      ]
+    }
+  },
+  "default_state": {
+    "carving": "uncarved",
+    "facing": "north"
+  },
+  "properties": {
+    "render_shape": "INVISIBLE"
+  }
+}

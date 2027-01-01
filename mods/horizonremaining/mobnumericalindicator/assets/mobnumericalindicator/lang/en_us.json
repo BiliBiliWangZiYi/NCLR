@@ -1,0 +1,36 @@
+{
+	"mobnumericalindicator.config.title": "Mob Numerical Indicator",
+
+	"mobnumericalindicator.config.category.display": "Display",
+	"mobnumericalindicator.config.category.appearance": "Appearance",
+
+	"mobnumericalindicator.config.show_always": "Show Always",
+	"mobnumericalindicator.config.show_always.tooltip": "Always show indicators on all mobs. Disables the three conditional options below.",
+
+	"mobnumericalindicator.config.show_when_aggressive": "Show When Aggressive",
+	"mobnumericalindicator.config.show_when_aggressive.tooltip": "Show indicators when a mob is actively targeting a player or entity.",
+
+	"mobnumericalindicator.config.show_when_damaged": "Show When Damaged",
+	"mobnumericalindicator.config.show_when_damaged.tooltip": "Show indicators when a mob is below 100% health.",
+
+	"mobnumericalindicator.config.show_when_looked_at": "Show When Looked At",
+	"mobnumericalindicator.config.show_when_looked_at.tooltip": "Show indicators when the player's crosshair is hovering over the mob.",
+
+	"mobnumericalindicator.config.show_when_invisible": "Show When Invisible",
+	"mobnumericalindicator.config.show_when_invisible.tooltip": "Show indicators even if the mob has the Invisibility status effect.",
+
+	"mobnumericalindicator.config.show_armor_at_zero": "Show Armor At Zero",
+	"mobnumericalindicator.config.show_armor_at_zero.tooltip": "Show the armor indicator on applicable mobs even when they are not wearing any armor.",
+
+	"mobnumericalindicator.config.show_text_shadow": "Show Text Shadow",
+	"mobnumericalindicator.config.show_text_shadow.tooltip": "Show a shadow behind all indicator text.",
+
+	"mobnumericalindicator.config.y_offset": "Y Offset",
+	"mobnumericalindicator.config.y_offset.tooltip": "Move the indicators up or down.",
+
+	"mobnumericalindicator.config.scale": "Scale",
+	"mobnumericalindicator.config.scale.tooltip": "Adjust the baseline size of icons and text.",
+
+	"mobnumericalindicator.config.max_distance": "Max Distance",
+	"mobnumericalindicator.config.max_distance.tooltip": "Maximum distance in blocks at which indicators remain visible."
+}

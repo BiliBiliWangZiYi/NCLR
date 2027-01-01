@@ -1,0 +1,17 @@
+{
+  "category": "misc",
+  "key": {
+    "a": "#c:nuggets/enderium",
+    "b": "solargeneration:solar_core_signalum"
+  },
+  "pattern": [
+    " a ",
+    "aba",
+    " a "
+  ],
+  "result": {
+    "count": 1,
+    "id": "solargeneration:solar_core_resonant"
+  },
+  "type": "minecraft:crafting_shaped"
+}

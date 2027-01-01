@@ -1,0 +1,10 @@
+license = "MIT AND LGPL-3.0-or-later"
+id = "more_chat_history"
+name = "Chat Memory and History"
+version = "0.5.3"
+description = "Keeps up to 16384 chat messages, saves them between sessions, plays a keyboard click on chat messages and has a settings page."
+authors = ["ZiQu-dev"]
+api = "0.2"
+side = "client"
+# The manifest format requires a value; the mod registers only settings.
+capabilities = ["registries"]

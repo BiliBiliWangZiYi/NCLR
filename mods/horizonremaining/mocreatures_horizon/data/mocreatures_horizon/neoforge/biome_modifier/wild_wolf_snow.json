@@ -1,0 +1,10 @@
+{
+  "type": "neoforge:add_spawns",
+  "biomes": "#mocreatures_horizon:wild_wolf_snow_habitat",
+  "spawners": {
+    "type": "mocreatures_horizon:wild_wolf_snow",
+    "weight": 8,
+    "minCount": 1,
+    "maxCount": 3
+  }
+}

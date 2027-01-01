@@ -1,0 +1,50 @@
+{
+  "elements": [
+    {
+      "element": {
+        "element_type": "yungsapi:yung_single_element",
+        "location": "betterdungeons:zombie_dungeon/floor2/room/floor2_room_0",
+        "max_count": 6,
+        "name": "floor2_room_0",
+        "processors": "betterdungeons:zombie_dungeon/zombie_dungeon",
+        "projection": "rigid"
+      },
+      "weight": 3
+    },
+    {
+      "element": {
+        "element_type": "yungsapi:yung_single_element",
+        "location": "betterdungeons:zombie_dungeon/floor2/room/floor2_room_1",
+        "max_count": 6,
+        "name": "floor2_room_1",
+        "processors": "betterdungeons:zombie_dungeon/zombie_dungeon",
+        "projection": "rigid"
+      },
+      "weight": 3
+    },
+    {
+      "element": {
+        "element_type": "yungsapi:yung_single_element",
+        "location": "betterdungeons:zombie_dungeon/floor2/room/floor2_room_2",
+        "max_count": 6,
+        "name": "floor2_room_2",
+        "processors": "betterdungeons:zombie_dungeon/zombie_dungeon",
+        "projection": "rigid"
+      },
+      "weight": 3
+    },
+    {
+      "element": {
+        "element_type": "yungsapi:yung_single_element",
+        "location": "betterdungeons:zombie_dungeon/floor2/room/floor2_room_3",
+        "max_count": 6,
+        "name": "floor2_room_3",
+        "processors": "betterdungeons:zombie_dungeon/zombie_dungeon",
+        "projection": "rigid"
+      },
+      "weight": 1
+    }
+  ],
+  "fallback": "betterdungeons:zombie_dungeon/terminators/floor2_hall_terminators",
+  "name": "betterdungeons:floor2_hall"
+}

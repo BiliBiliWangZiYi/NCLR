@@ -1,0 +1,20 @@
+{
+  "variants": {
+    "facing=north": {
+      "model": "civilization:block/tinder_fungus",
+      "y": 0
+    },
+    "facing=east": {
+      "model": "civilization:block/tinder_fungus",
+      "y": 90
+    },
+    "facing=south": {
+      "model": "civilization:block/tinder_fungus",
+      "y": 180
+    },
+    "facing=west": {
+      "model": "civilization:block/tinder_fungus",
+      "y": 270
+    }
+  }
+}

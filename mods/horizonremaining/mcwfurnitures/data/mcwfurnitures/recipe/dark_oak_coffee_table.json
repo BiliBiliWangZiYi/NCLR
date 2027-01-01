@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "group": "coffee_table",
+  "pattern": [
+    "A",
+    "B"
+  ],
+  "key": {
+    "A": "minecraft:dark_oak_log",
+    "B": "minecraft:dark_oak_fence"
+  },
+  "result": {
+    "count": 1,
+    "id": "mcwfurnitures:dark_oak_coffee_table"
+  }
+}

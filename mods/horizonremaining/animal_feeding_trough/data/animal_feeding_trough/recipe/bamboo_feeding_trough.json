@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "group": "feeding_trough",
+  "pattern": [
+    "# #",
+    "###"
+  ],
+  "key": {
+    "#": "minecraft:bamboo_slab"
+  },
+  "result": {
+    "count": 1,
+    "id": "animal_feeding_trough:bamboo_feeding_trough"
+  }
+}

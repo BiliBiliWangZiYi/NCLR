@@ -1,0 +1,50 @@
+[package]
+name = "port-tconstruct"
+version = "1.0.1"
+edition = "2024"
+publish = false
+license = "MIT"
+
+[lib]
+path = "src/lib.rs"
+
+# Cargo surgery vs the production (old-route) crate, following the
+# prep drafts and the validated PlutoLib package forms:
+# 1. The `horizon-client` git dependency (rev 441f49d5) is REMOVED. It
+#    was loader metadata only — Tinkers code uses PlutoLib, never
+#    Horizon APIs (verified: zero `horizon_client`/`horizon_mod_api`
+#    references in the production sources). Under the new mod API the
+#    loader metadata lives in horizon-mod.toml.
+# 2. The platform mod API crate is added as a path dependency naming
+#    the pinned SDK (build f1bb66f) the one way the launcher takes an
+#    SDK package in a shipped manifest: the copy `cargo horizon-mod`
+#    fetches into this project's `.horizon/sdk/` — the converted
+#    lib.rs entry names `mod_api` (the `#[mod_api::horizon_mod]`
+#    entry). On a re-pin the fetched build changes, not this path.
+#    (Until 2026-12-12 the path named a local probe copy,
+#    `../../horizon-sdk-probe/...`, which the launcher refuses with
+#    E_SDK_SOURCE; re-spelled 2026-12-12, registry PR #2005 — the
+#    same fix the PlutoLib core took in PR #2002.)
+# 3. `pluto_lib` is named ONLY by horizon-mod.toml's [dependencies]
+#    (floor ">=1.0.0"). There is no Cargo.toml entry for it: the
+#    launcher adds the physical path edge itself at staging time
+#    ("the launcher adds a path dependency using the mod ID as the
+#    Cargo alias"), and a pre-existing entry for a declared
+#    dependency is refused as a CargoConflict (book, "Dependencies
+#    between mods": "Do not define these dependencies or features
+#    yourself in Cargo.toml"). Until 2026-12-12 this manifest
+#    carried that path entry itself; it was removed with the SDK
+#    re-spelling above.
+# 4. serde_json / toml pins are carried over unchanged from production.
+[dependencies]
+horizon-mod-api = { path = "../../../crates/horizon-mod-api" }
+serde_json = "1.0.154"
+toml = "0.8.23"
+
+# No [workspace] table: the launcher refuses one in a shipped native
+# mod's manifest (its staged-manifest validation rejects the section
+# by name), and no parent workspace exists above this tree for it to
+# join, so the crate stands alone without it. (Until 2026-12-12 an
+# empty [workspace] table stood here to detach the crate from any
+# enclosing workspace.)
+pluto_lib = { path = '../pluto_lib', package = 'port-pluto_lib' }

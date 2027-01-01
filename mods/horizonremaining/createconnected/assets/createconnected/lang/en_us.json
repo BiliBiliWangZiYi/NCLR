@@ -1,0 +1,15 @@
+{
+  "block.createconnected.shear_pin": "Shear Pin",
+  "block.createconnected.crank_wheel": "Crank Wheel",
+  "block.createconnected.large_crank_wheel": "Large Crank Wheel",
+  "block.createconnected.cross_connector": "Cross Connector",
+  "block.createconnected.andesite_encased_cross_connector": "Andesite Encased Cross Connector",
+  "block.createconnected.brass_encased_cross_connector": "Brass Encased Cross Connector",
+  "block.createconnected.parallel_gearbox": "Parallel Gearbox",
+  "block.createconnected.six_way_gearbox": "Six-Way Gearbox",
+  "block.createconnected.kinetic_bridge": "Kinetic Bridge",
+  "block.createconnected.kinetic_bridge_destination": "Kinetic Bridge Destination",
+  "item.createconnected.vertical_parallel_gearbox": "Vertical Parallel Gearbox",
+  "item.createconnected.vertical_six_way_gearbox": "Vertical Six-Way Gearbox",
+  "itemGroup.createconnected.main": "Create: Connected"
+}

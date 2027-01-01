@@ -1,0 +1,12 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "ingredients": [
+    "minecraft:blaze_powder",
+    "mocreatures_horizon:heart_of_fire",
+    "minecraft:glass_bottle"
+  ],
+  "result": {
+    "id": "mocreatures_horizon:essence_of_fire",
+    "count": 1
+  }
+}

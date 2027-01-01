@@ -1,0 +1,12 @@
+{
+  "type": "neoforge:add_spawns",
+  "biomes": "#mocreatures_horizon:butterfly_habitats",
+  "spawners": [
+    {
+      "type": "mocreatures_horizon:butterfly_red_admiral",
+      "weight": 1,
+      "minCount": 1,
+      "maxCount": 4
+    }
+  ]
+}

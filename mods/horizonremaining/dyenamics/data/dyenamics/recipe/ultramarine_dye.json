@@ -1,0 +1,10 @@
+{
+  "type": "minecraft:smelting",
+  "ingredient": "minecraft:blue_dye",
+  "experience": 1.0,
+  "cookingtime": 200,
+  "result": {
+    "id": "dyenamics:ultramarine_dye",
+    "count": 1
+  }
+}

@@ -1,0 +1,9 @@
+license = "MIT"
+id = "pere_fouettard"
+name = "Whip Father"
+version = "1.0.0"
+description = "A night-stalking winter boss for the far snowy lands: ring his bell and he hunts you down. Also an Advent calendar, Christmas gifts and New Year fireworks."
+authors = ["AoiShidaStr"]
+api = "0.2"
+side = "both"
+capabilities = ["registries"]

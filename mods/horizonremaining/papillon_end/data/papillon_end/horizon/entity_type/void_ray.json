@@ -1,0 +1,11 @@
+{
+  "template": "minecraft:phantom",
+  "width": 0.9,
+  "height": 0.5,
+  "attributes": {
+    "minecraft:max_health": 26.0,
+    "minecraft:attack_damage": 5.0,
+    "minecraft:follow_range": 48.0
+  },
+  "allowed_in_peaceful": false
+}

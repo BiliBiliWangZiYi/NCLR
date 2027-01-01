@@ -1,0 +1,1 @@
+{"type":"minecraft:crafting_shaped","category":"misc","pattern":["B","R","I"],"key":{"B":"minecraft:stone_button","R":"minecraft:redstone","I":"minecraft:iron_ingot"},"result":{"id":"modern_house:remote_control"}}

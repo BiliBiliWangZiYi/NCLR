@@ -1,0 +1,7 @@
+{
+  "parent": "mcwfurnitures:block/tpl_desk",
+  "textures": {
+    "mat": "mcwfurnitures:block/mat_oak",
+    "particle": "mcwfurnitures:block/mat_oak"
+  }
+}

@@ -1,0 +1,9 @@
+id = "hub_effortless"
+name = "Effortless Building"
+version = "0.4.1"
+description = "Build modes (line, wall, floor, cube, circle, sphere...), mirror, array and radial mirror, a radial menu and undo. Blocks come from the inventory in survival; the server opens the modes (`effortless modes <player> <list>`)."
+authors = ["Requios (original)", "roman25565"]
+license = "LGPL-3.0-only"
+api = "0.2"
+side = "both"
+capabilities = ["registries"]

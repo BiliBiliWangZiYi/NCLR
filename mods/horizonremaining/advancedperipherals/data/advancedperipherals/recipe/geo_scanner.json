@@ -1,0 +1,20 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "redstone",
+  "key": {
+    "C": "advancedperipherals:peripheral_casing",
+    "D": "#c:gems/diamond",
+    "M": "mainframe:wireless_modem",
+    "O": "minecraft:observer",
+    "R": "#c:storage_blocks/redstone"
+  },
+  "pattern": [
+    "DMD",
+    "DCD",
+    "ROR"
+  ],
+  "result": {
+    "count": 1,
+    "id": "advancedperipherals:geo_scanner"
+  }
+}

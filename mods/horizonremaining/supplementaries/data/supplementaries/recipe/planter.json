@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "B B",
+    "BDB",
+    "BBB"
+  ],
+  "key": {
+    "B": "minecraft:brick",
+    "D": "minecraft:dirt"
+  },
+  "result": {
+    "id": "supplementaries:planter",
+    "count": 1
+  }
+}

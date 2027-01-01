@@ -9,11 +9,6 @@ NS_ASSUME_NONNULL_BEGIN
                          accent:(UIColor *)accent foreground:(UIColor *)foreground secondary:(UIColor *)secondary;
 @end
 
-@interface NCLRCommunitySession : NSObject
-+ (void)selectPlayer:(nullable NSString *)key;
-+ (void)forgetPlayer:(NSString *)key;
-@end
-
 @interface NCLRAccountWardrobeController : UIViewController
 - (instancetype)initWithPalette:(NCLRAccountPalette *)palette
                   actionHandler:(void (^)(NSString *action, NSDictionary *values))handler;

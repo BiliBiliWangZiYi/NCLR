@@ -1,0 +1,12 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "equipment",
+  "ingredients": [
+    "civilization:resin",
+    "civilization:wood_ash"
+  ],
+  "result": {
+    "id": "civilization:resin_glue",
+    "count": 1
+  }
+}

@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "equipment",
+  "pattern": [
+    "F F",
+    "C C"
+  ],
+  "key": {
+    "F": "realistic_survival:fur",
+    "C": "minecraft:leather"
+  },
+  "result": {
+    "id": "realistic_survival:fur_boots",
+    "count": 1
+  }
+}

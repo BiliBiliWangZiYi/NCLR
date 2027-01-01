@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "building",
+  "group": "stained_terracotta",
+  "pattern": [
+    "###",
+    "#D#",
+    "###"
+  ],
+  "key": {
+    "#": "minecraft:terracotta",
+    "D": "dyenamics:peach_dye"
+  },
+  "result": {
+    "id": "dyenamics:peach_terracotta",
+    "count": 8
+  }
+}

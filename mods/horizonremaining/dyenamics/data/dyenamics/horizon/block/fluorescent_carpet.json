@@ -1,0 +1,7 @@
+{
+  "template": "minecraft:white_carpet",
+  "item": true,
+  "properties": {
+    "light": 15
+  }
+}

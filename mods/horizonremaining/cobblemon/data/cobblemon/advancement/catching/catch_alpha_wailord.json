@@ -1,0 +1,27 @@
+{
+  "display": {
+    "icon": {
+      "id": "cobblemon:pokemon_model"
+    },
+    "title": {
+      "translate": "advancements.cobblemon.catch_alpha_wailord"
+    },
+    "description": {
+      "translate": "advancements.cobblemon.catch_alpha_wailord.description"
+    },
+    "frame": "challenge",
+    "hidden": true
+  },
+  "parent": "cobblemon:catching/first_alpha_catch",
+  "criteria": {
+    "alpha": {
+      "trigger": "minecraft:impossible"
+    }
+  },
+  "requirements": [
+    [
+      "alpha"
+    ]
+  ],
+  "sends_telemetry_event": false
+}

@@ -1,0 +1,7 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "redstone",
+  "key": { "O": "minecraft:obsidian", "G": "minecraft:gold_ingot", "E": "minecraft:ender_pearl" },
+  "pattern": ["OGO", "GEG", "OGO"],
+  "result": { "count": 1, "id": "mainframe:chunk_anchor" }
+}

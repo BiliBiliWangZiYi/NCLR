@@ -1,0 +1,21 @@
+{
+  "pack": {
+    "description": {
+      "translate": "pack.realistic_survival.astres.description",
+      "fallback": "Realistic Survival: hides the game's sun and moon (drawn by the mod)"
+    },
+    "pack_format": 34,
+    "supported_formats": [
+      15,
+      999
+    ],
+    "min_format": [
+      15,
+      0
+    ],
+    "max_format": [
+      999,
+      0
+    ]
+  }
+}

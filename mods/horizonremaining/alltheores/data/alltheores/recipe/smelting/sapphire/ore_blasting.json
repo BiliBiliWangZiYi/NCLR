@@ -1,0 +1,11 @@
+{
+  "type": "minecraft:blasting",
+  "category": "misc",
+  "ingredient": "#c:ores/sapphire",
+  "result": {
+    "id": "alltheores:sapphire",
+    "count": 1
+  },
+  "experience": 0.7,
+  "cookingtime": 100
+}

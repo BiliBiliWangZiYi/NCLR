@@ -1,0 +1,670 @@
+{
+  "sources": [
+    {
+      "type": "minecraft:directory",
+      "prefix": "block/",
+      "source": "block"
+    },
+    {
+      "type": "minecraft:directory",
+      "prefix": "entity/conduit/",
+      "source": "entity/conduit"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "minecraft:entity/bell/bell_body"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "minecraft:entity/enchantment/enchanting_table_book"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "dyenamics:block/peach_wool"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "dyenamics:block/peach_rockwool"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "dyenamics:block/peach_terracotta"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "dyenamics:block/peach_glazed_terracotta"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "dyenamics:block/peach_concrete"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "dyenamics:block/peach_concrete_powder"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "dyenamics:block/peach_stained_glass"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "dyenamics:block/peach_shulker_box"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "dyenamics:block/peach_candle"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "dyenamics:block/aquamarine_wool"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "dyenamics:block/aquamarine_rockwool"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "dyenamics:block/aquamarine_terracotta"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "dyenamics:block/aquamarine_glazed_terracotta"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "dyenamics:block/aquamarine_concrete"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "dyenamics:block/aquamarine_concrete_powder"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "dyenamics:block/aquamarine_stained_glass"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "dyenamics:block/aquamarine_shulker_box"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "dyenamics:block/aquamarine_candle"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "dyenamics:block/fluorescent_wool"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "dyenamics:block/fluorescent_rockwool"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "dyenamics:block/fluorescent_terracotta"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "dyenamics:block/fluorescent_glazed_terracotta"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "dyenamics:block/fluorescent_concrete"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "dyenamics:block/fluorescent_concrete_powder"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "dyenamics:block/fluorescent_stained_glass"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "dyenamics:block/fluorescent_shulker_box"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "dyenamics:block/fluorescent_candle"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "dyenamics:block/mint_wool"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "dyenamics:block/mint_rockwool"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "dyenamics:block/mint_terracotta"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "dyenamics:block/mint_glazed_terracotta"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "dyenamics:block/mint_concrete"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "dyenamics:block/mint_concrete_powder"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "dyenamics:block/mint_stained_glass"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "dyenamics:block/mint_shulker_box"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "dyenamics:block/mint_candle"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "dyenamics:block/maroon_wool"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "dyenamics:block/maroon_rockwool"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "dyenamics:block/maroon_terracotta"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "dyenamics:block/maroon_glazed_terracotta"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "dyenamics:block/maroon_concrete"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "dyenamics:block/maroon_concrete_powder"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "dyenamics:block/maroon_stained_glass"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "dyenamics:block/maroon_shulker_box"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "dyenamics:block/maroon_candle"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "dyenamics:block/bubblegum_wool"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "dyenamics:block/bubblegum_rockwool"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "dyenamics:block/bubblegum_terracotta"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "dyenamics:block/bubblegum_glazed_terracotta"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "dyenamics:block/bubblegum_concrete"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "dyenamics:block/bubblegum_concrete_powder"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "dyenamics:block/bubblegum_stained_glass"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "dyenamics:block/bubblegum_shulker_box"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "dyenamics:block/bubblegum_candle"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "dyenamics:block/lavender_wool"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "dyenamics:block/lavender_rockwool"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "dyenamics:block/lavender_terracotta"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "dyenamics:block/lavender_glazed_terracotta"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "dyenamics:block/lavender_concrete"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "dyenamics:block/lavender_concrete_powder"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "dyenamics:block/lavender_stained_glass"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "dyenamics:block/lavender_shulker_box"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "dyenamics:block/lavender_candle"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "dyenamics:block/persimmon_wool"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "dyenamics:block/persimmon_rockwool"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "dyenamics:block/persimmon_terracotta"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "dyenamics:block/persimmon_glazed_terracotta"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "dyenamics:block/persimmon_concrete"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "dyenamics:block/persimmon_concrete_powder"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "dyenamics:block/persimmon_stained_glass"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "dyenamics:block/persimmon_shulker_box"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "dyenamics:block/persimmon_candle"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "dyenamics:block/cherenkov_wool"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "dyenamics:block/cherenkov_rockwool"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "dyenamics:block/cherenkov_terracotta"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "dyenamics:block/cherenkov_glazed_terracotta"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "dyenamics:block/cherenkov_concrete"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "dyenamics:block/cherenkov_concrete_powder"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "dyenamics:block/cherenkov_stained_glass"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "dyenamics:block/cherenkov_shulker_box"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "dyenamics:block/cherenkov_candle"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "dyenamics:block/amber_wool"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "dyenamics:block/amber_rockwool"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "dyenamics:block/amber_terracotta"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "dyenamics:block/amber_glazed_terracotta"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "dyenamics:block/amber_concrete"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "dyenamics:block/amber_concrete_powder"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "dyenamics:block/amber_stained_glass"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "dyenamics:block/amber_shulker_box"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "dyenamics:block/amber_candle"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "dyenamics:block/honey_wool"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "dyenamics:block/honey_rockwool"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "dyenamics:block/honey_terracotta"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "dyenamics:block/honey_glazed_terracotta"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "dyenamics:block/honey_concrete"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "dyenamics:block/honey_concrete_powder"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "dyenamics:block/honey_stained_glass"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "dyenamics:block/honey_shulker_box"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "dyenamics:block/honey_candle"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "dyenamics:block/ultramarine_wool"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "dyenamics:block/ultramarine_rockwool"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "dyenamics:block/ultramarine_terracotta"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "dyenamics:block/ultramarine_glazed_terracotta"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "dyenamics:block/ultramarine_concrete"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "dyenamics:block/ultramarine_concrete_powder"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "dyenamics:block/ultramarine_stained_glass"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "dyenamics:block/ultramarine_shulker_box"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "dyenamics:block/ultramarine_candle"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "dyenamics:block/spring_green_wool"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "dyenamics:block/spring_green_rockwool"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "dyenamics:block/spring_green_terracotta"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "dyenamics:block/spring_green_glazed_terracotta"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "dyenamics:block/spring_green_concrete"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "dyenamics:block/spring_green_concrete_powder"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "dyenamics:block/spring_green_stained_glass"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "dyenamics:block/spring_green_shulker_box"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "dyenamics:block/spring_green_candle"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "dyenamics:block/rose_wool"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "dyenamics:block/rose_rockwool"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "dyenamics:block/rose_terracotta"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "dyenamics:block/rose_glazed_terracotta"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "dyenamics:block/rose_concrete"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "dyenamics:block/rose_concrete_powder"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "dyenamics:block/rose_stained_glass"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "dyenamics:block/rose_shulker_box"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "dyenamics:block/rose_candle"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "dyenamics:block/navy_wool"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "dyenamics:block/navy_rockwool"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "dyenamics:block/navy_terracotta"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "dyenamics:block/navy_glazed_terracotta"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "dyenamics:block/navy_concrete"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "dyenamics:block/navy_concrete_powder"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "dyenamics:block/navy_stained_glass"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "dyenamics:block/navy_shulker_box"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "dyenamics:block/navy_candle"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "dyenamics:block/icy_blue_wool"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "dyenamics:block/icy_blue_rockwool"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "dyenamics:block/icy_blue_terracotta"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "dyenamics:block/icy_blue_glazed_terracotta"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "dyenamics:block/icy_blue_concrete"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "dyenamics:block/icy_blue_concrete_powder"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "dyenamics:block/icy_blue_stained_glass"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "dyenamics:block/icy_blue_shulker_box"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "dyenamics:block/icy_blue_candle"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "dyenamics:block/wine_wool"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "dyenamics:block/wine_rockwool"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "dyenamics:block/wine_terracotta"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "dyenamics:block/wine_glazed_terracotta"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "dyenamics:block/wine_concrete"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "dyenamics:block/wine_concrete_powder"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "dyenamics:block/wine_stained_glass"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "dyenamics:block/wine_shulker_box"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "dyenamics:block/wine_candle"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "dyenamics:block/conifer_wool"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "dyenamics:block/conifer_rockwool"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "dyenamics:block/conifer_terracotta"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "dyenamics:block/conifer_glazed_terracotta"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "dyenamics:block/conifer_concrete"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "dyenamics:block/conifer_concrete_powder"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "dyenamics:block/conifer_stained_glass"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "dyenamics:block/conifer_shulker_box"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "dyenamics:block/conifer_candle"
+    }
+  ]
+}

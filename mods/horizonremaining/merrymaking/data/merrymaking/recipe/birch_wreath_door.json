@@ -1,0 +1,12 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    "minecraft:birch_door",
+    "merrymaking:christmas_wreath"
+  ],
+  "result": {
+    "count": 1,
+    "id": "merrymaking:birch_wreath_door"
+  }
+}

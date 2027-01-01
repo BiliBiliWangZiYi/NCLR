@@ -1,0 +1,13 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "equipment",
+  "ingredients": [
+    "civilization:bone",
+    "civilization:bone",
+    "#civilization:cutting_tools"
+  ],
+  "result": {
+    "id": "civilization:bone_sleeve",
+    "count": 1
+  }
+}

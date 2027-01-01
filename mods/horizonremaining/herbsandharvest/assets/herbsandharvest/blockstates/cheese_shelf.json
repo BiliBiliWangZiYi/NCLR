@@ -1,0 +1,73 @@
+{
+  "multipart": [
+    {
+      "apply": {
+        "model": "herbsandharvest:block/cheese_shelf"
+      }
+    },
+    {
+      "when": {
+        "slot_0": "cheddar"
+      },
+      "apply": {
+        "model": "herbsandharvest:block/cheese/bottom/cheddar_0"
+      }
+    },
+    {
+      "when": {
+        "slot_1": "cheddar"
+      },
+      "apply": {
+        "model": "herbsandharvest:block/cheese/top/cheddar_1"
+      }
+    },
+    {
+      "when": {
+        "slot_0": "swiss"
+      },
+      "apply": {
+        "model": "herbsandharvest:block/cheese/bottom/swiss_0"
+      }
+    },
+    {
+      "when": {
+        "slot_1": "swiss"
+      },
+      "apply": {
+        "model": "herbsandharvest:block/cheese/top/swiss_1"
+      }
+    },
+    {
+      "when": {
+        "slot_0": "parmesan"
+      },
+      "apply": {
+        "model": "herbsandharvest:block/cheese/bottom/parmesan_0"
+      }
+    },
+    {
+      "when": {
+        "slot_1": "parmesan"
+      },
+      "apply": {
+        "model": "herbsandharvest:block/cheese/top/parmesan_1"
+      }
+    },
+    {
+      "when": {
+        "slot_0": "gouda"
+      },
+      "apply": {
+        "model": "herbsandharvest:block/cheese/bottom/gouda_0"
+      }
+    },
+    {
+      "when": {
+        "slot_1": "gouda"
+      },
+      "apply": {
+        "model": "herbsandharvest:block/cheese/top/gouda_1"
+      }
+    }
+  ]
+}

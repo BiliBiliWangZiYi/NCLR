@@ -1,0 +1,6 @@
+{
+  "template": "minecraft:zombie",
+  "attributes": {
+    "minecraft:movement_speed": 0.0
+  }
+}

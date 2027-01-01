@@ -1,0 +1,12 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    "minecraft:spruce_leaves",
+    "merrymaking:tree_lights_white"
+  ],
+  "result": {
+    "count": 1,
+    "id": "merrymaking:spruce_leaves_lights_white"
+  }
+}

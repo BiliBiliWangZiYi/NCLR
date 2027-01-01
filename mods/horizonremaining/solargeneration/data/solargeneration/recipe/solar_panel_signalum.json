@@ -1,0 +1,17 @@
+{
+  "category": "misc",
+  "key": {
+    "a": "solargeneration:solar_panel_redstone",
+    "b": "solargeneration:solar_core_signalum"
+  },
+  "pattern": [
+    "aaa",
+    "aba",
+    "aaa"
+  ],
+  "result": {
+    "count": 1,
+    "id": "solargeneration:solar_panel_signalum"
+  },
+  "type": "minecraft:crafting_shaped"
+}

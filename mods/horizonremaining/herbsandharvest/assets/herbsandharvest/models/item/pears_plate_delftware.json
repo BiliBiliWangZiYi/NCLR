@@ -1,0 +1,6 @@
+{
+  "parent": "minecraft:item/generated",
+  "textures": {
+    "layer0": "herbsandharvest:item/pears_plate_delftware"
+  }
+}

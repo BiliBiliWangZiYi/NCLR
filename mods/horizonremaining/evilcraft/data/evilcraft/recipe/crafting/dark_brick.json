@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    " B ",
+    "BDB",
+    " B "
+  ],
+  "key": {
+    "B": "minecraft:stone_bricks",
+    "D": "evilcraft:dark_block"
+  },
+  "result": {
+    "id": "evilcraft:dark_brick",
+    "count": 4
+  }
+}

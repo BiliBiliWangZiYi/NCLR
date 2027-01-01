@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    "herbsandharvest:spice_jar_item",
+    "herbsandharvest:raspberry",
+    "herbsandharvest:raspberry",
+    "herbsandharvest:raspberry",
+    "herbsandharvest:raspberry",
+    "minecraft:sugar"
+  ],
+  "result": {
+    "id": "herbsandharvest:raspberry_jam",
+    "count": 1
+  }
+}

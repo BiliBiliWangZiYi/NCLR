@@ -1,0 +1,8 @@
+[package]
+name = "port-litematica_printer"
+version = "7.2.3"
+edition = "2024"
+
+[dependencies]
+horizon-mod-api = { path = "../../../crates/horizon-mod-api" }
+litematica = { path = '../litematica', package = 'port-litematica' }

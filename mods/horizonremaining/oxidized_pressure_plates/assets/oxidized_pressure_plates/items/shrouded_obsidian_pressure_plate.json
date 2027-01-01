@@ -1,0 +1,6 @@
+{
+  "model": {
+    "type": "minecraft:model",
+    "model": "oxidized_pressure_plates:item/shrouded_obsidian_pressure_plate"
+  }
+}

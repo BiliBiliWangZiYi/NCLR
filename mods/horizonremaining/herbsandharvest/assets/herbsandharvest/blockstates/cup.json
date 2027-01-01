@@ -1,0 +1,9 @@
+{
+  "multipart": [
+    {
+      "apply": {
+        "model": "herbsandharvest:block/cup/cup_empty"
+      }
+    }
+  ]
+}

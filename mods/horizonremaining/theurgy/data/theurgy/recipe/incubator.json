@@ -1,0 +1,19 @@
+{
+  "category": "misc",
+  "key": {
+    "C": "#c:ingots/copper",
+    "G": "#c:ingots/gold",
+    "P": "#minecraft:planks",
+    "S": "#c:stones"
+  },
+  "pattern": [
+    "PSP",
+    "GGG",
+    "SCS"
+  ],
+  "result": {
+    "count": 1,
+    "id": "theurgy:incubator"
+  },
+  "type": "minecraft:crafting_shaped"
+}

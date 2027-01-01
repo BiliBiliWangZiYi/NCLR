@@ -1,0 +1,14 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "FFF"
+  ],
+  "key": {
+    "F": "realistic_survival:flour"
+  },
+  "result": {
+    "id": "minecraft:bread",
+    "count": 1
+  }
+}

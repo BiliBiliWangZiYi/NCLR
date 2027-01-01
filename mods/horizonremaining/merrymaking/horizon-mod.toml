@@ -1,0 +1,9 @@
+license = "MIT"
+id = "merrymaking"
+name = "Mama's MerryMaking"
+version = "0.1.0-alpha.1"
+description = "Unofficial Horizon port of Mama's MerryMaking (All Rights Reserved). Clean-room Rust rewrite matching ATM10 Aeronautics behavior."
+authors = ["MamaIles, textures by Burack", "Dawnforger (Horizon port)"]
+api = "0.2"
+side = "both"
+capabilities = ["registries"]

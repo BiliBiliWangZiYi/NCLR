@@ -1,0 +1,19 @@
+{
+  "layers": {
+    "humanoid": [
+      {
+        "texture": "papillon_end:dragon_scale"
+      }
+    ],
+    "humanoid_baby": [
+      {
+        "texture": "papillon_end:dragon_scale"
+      }
+    ],
+    "humanoid_leggings": [
+      {
+        "texture": "papillon_end:dragon_scale"
+      }
+    ]
+  }
+}

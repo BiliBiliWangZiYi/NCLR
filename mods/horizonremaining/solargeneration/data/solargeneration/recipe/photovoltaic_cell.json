@@ -1,0 +1,18 @@
+{
+  "category": "misc",
+  "key": {
+    "a": "minecraft:glass_pane",
+    "b": "solargeneration:lapis_shard",
+    "c": "#c:nuggets/iron"
+  },
+  "pattern": [
+    "aaa",
+    "bbb",
+    "ccc"
+  ],
+  "result": {
+    "count": 1,
+    "id": "solargeneration:photovoltaic_cell"
+  },
+  "type": "minecraft:crafting_shaped"
+}

@@ -1,0 +1,9 @@
+license = "MIT"
+id = "better_menu"
+name = "Better Menu"
+version = "1.3.2"
+description = "Turns the main menu into a living 3D winter camp: a frozen lake under northern lights that builds itself block by block. Almost everything can be clicked. English and German. F8 switches back to the normal menu."
+authors = ["GePanda"]
+api = "0.2"
+side = "client"
+capabilities = ["registries"]

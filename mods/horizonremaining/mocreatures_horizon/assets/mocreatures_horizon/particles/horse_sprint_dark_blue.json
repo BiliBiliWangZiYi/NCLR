@@ -1,0 +1,8 @@
+{
+  "textures": ["mocreatures_horizon:sprint_star"],
+  "horizon:behaviour": {
+    "animation": "first",
+    "lifetime": 320,
+    "size": [0.06, 0.06]
+  }
+}

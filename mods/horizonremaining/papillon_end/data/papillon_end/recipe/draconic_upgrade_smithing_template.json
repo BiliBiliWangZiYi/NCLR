@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "DSD",
+    "STS",
+    "DSD"
+  ],
+  "key": {
+    "D": "minecraft:diamond",
+    "S": "papillon_end:dragon_scale",
+    "T": "papillon_end:draconic_upgrade_smithing_template"
+  },
+  "result": {
+    "id": "papillon_end:draconic_upgrade_smithing_template",
+    "count": 2
+  }
+}

@@ -1,0 +1,6 @@
+{
+  "parent": "buildrust:block/pipe_arm",
+  "textures": {
+    "pipe": "buildrust:block/blocks_109"
+  }
+}

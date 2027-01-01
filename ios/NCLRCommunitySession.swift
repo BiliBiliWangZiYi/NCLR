@@ -1,5 +1,4 @@
 import Combine
-import CryptoKit
 import Foundation
 import Security
 import Network
@@ -84,14 +83,20 @@ enum CommunityError: LocalizedError {
         case .expired: return "社区登录已过期，请重新登录。"
         case .storage: return "无法访问系统钥匙串，请解锁设备后重试。"
         case .offline: return "无法连接社区，请检查网络后重试。"
-        case .changed: return "当前账号已切换。"
+        case .changed: return "当前社区账户状态已变化。"
         case let .http(status, code):
             if code == "invalid_credentials" { return "用户名或密码不正确。" }
             if code == "feature_disabled" { return "社区暂时关闭了这项功能。" }
             if code == "report_exists" { return "已有待处理的举报。" }
             if code == "invalid_media" { return "头像不可用，请重新选择图片。" }
             switch code {
-            case "room_not_ready": return "房主还在启动游戏，请稍后再加入。"
+            case "room_not_ready": return "房主尚未打开世界，请在房间大厅等待。"
+            case "room_kicked": return "你已被房主移出房间，本场无法再次加入。"
+            case "room_membership_lost": return "房间席位已失效，请重新加入。"
+            case "room_host_required": return "只有房主可以移出成员。"
+            case "room_kick_self": return "房主请使用解散房间。"
+            case "room_member_gone": return "该成员已离开房间。"
+            case "room_update_required": return "请更新启动器后加入房间大厅。"
             case "room_closed": return "房间已关闭。"
             case "room_failed": return "房主启动联机房间失败，请稍后重试。"
             case "room_owner": return "这是你创建的房间，无需加入。"
@@ -120,12 +125,15 @@ enum CommunityError: LocalizedError {
 protocol CommunityVault {
     func read(_ key: String) throws -> Data?
     func store(_ data: Data?, for key: String) throws
+    func keys() throws -> [String]
 }
 
 private struct CommunityKeychain: CommunityVault {
+    private static let service = "top.nclauncher.community.app.v1"
+
     func query(_ key: String) -> CommunityJSON {
         [kSecClass as String: kSecClassGenericPassword,
-         kSecAttrService as String: "top.nclauncher.community.app.v1",
+         kSecAttrService as String: Self.service,
          kSecAttrAccount as String: key]
     }
 
@@ -153,6 +161,20 @@ private struct CommunityKeychain: CommunityVault {
             status = SecItemAdd(request.merging(values) { _, new in new } as CFDictionary, nil)
         }
         guard status == errSecSuccess else { throw CommunityError.storage }
+    }
+
+    func keys() throws -> [String] {
+        let request: CommunityJSON = [
+            kSecClass as String: kSecClassGenericPassword,
+            kSecAttrService as String: Self.service,
+            kSecReturnAttributes as String: true,
+            kSecMatchLimit as String: kSecMatchLimitAll
+        ]
+        var result: CFTypeRef?
+        let status = SecItemCopyMatching(request as CFDictionary, &result)
+        if status == errSecItemNotFound { return [] }
+        guard status == errSecSuccess, let items = result as? [CommunityJSON] else { throw CommunityError.storage }
+        return items.compactMap { $0[kSecAttrAccount as String] as? String }
     }
 }
 
@@ -196,23 +218,32 @@ private struct CommunityCredentials: Codable {
 @MainActor
 @objc(NCLRCommunitySession)
 final class NCLRCommunitySession: NSObject, ObservableObject {
-    static let shared = NCLRCommunitySession(vault: CommunityKeychain(), configuration: .ephemeral)
+    static let shared = NCLRCommunitySession(vault: CommunityKeychain(), configuration: .ephemeral,
+        inboxDirectory: FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask).first)
+    private static let accountKey = "launcher-account-v1"
+    private static let migrationKey = "launcher-account-migration-v1"
+
     @Published private(set) var user: CommunityUser?
     @Published private(set) var generation = UUID()
     @Published private(set) var offline = false
     @Published private(set) var favorites = Set<String>()
     @Published private(set) var following = Set<String>()
+    // The same ID can identify a post, project and comment. Key both state and totals by reaction path.
     @Published private(set) var likes = Set<String>()
+    @Published private(set) var likeCounts = [String: Int]()
+    private(set) var reactionRevision = 0
     @Published private(set) var interactionsReady = false
     @Published private(set) var busy = Set<String>()
     @Published private(set) var authMessage: String?
 
     private let vault: CommunityVault
     private let http: URLSession
-    private var slot = ""
+    private let inboxDirectory: URL?
+    private let cache: NCLRLauncherCache
     private var credentials: CommunityCredentials?
     private var pending = [String: Task<CommunityCredentials, Error>]()
     private var profileTasks = [String: Task<CommunityResult, Error>]()
+    private var imageTasks = [URL: Task<Data, Error>]()
     private var interactionsTask: Task<Void, Never>?
     private var interactionError: Error?
     private var updated = Date.distantPast
@@ -221,9 +252,13 @@ final class NCLRCommunitySession: NSObject, ObservableObject {
     private let media = NSCache<NSURL, NSData>()
     private var pathMonitor: NWPathMonitor?
     private var unavailable = false
+    private var cacheObserver: NSObjectProtocol?
 
-    init(vault: CommunityVault, configuration: URLSessionConfiguration, monitor: Bool = true) {
+    init(vault: CommunityVault, configuration: URLSessionConfiguration, monitor: Bool = true,
+         inboxDirectory: URL? = nil, cache: NCLRLauncherCache = .shared) {
+        self.inboxDirectory = inboxDirectory
         self.vault = vault
+        self.cache = cache
         configuration.urlCache = nil
         configuration.httpCookieStorage = nil
         configuration.httpShouldSetCookies = false
@@ -238,6 +273,14 @@ final class NCLRCommunitySession: NSObject, ObservableObject {
         pages.countLimit = 140
         media.totalCostLimit = 8 * 1024 * 1024
         media.countLimit = 100
+        cacheObserver = NotificationCenter.default.addObserver(
+            forName: .nclrLauncherCacheCleared, object: cache, queue: .main
+        ) { [weak self] _ in
+            Task { @MainActor in
+                self?.media.removeAllObjects()
+                self?.pages.removeAllObjects()
+            }
+        }
         if monitor {
             let monitor = NWPathMonitor()
             pathMonitor = monitor
@@ -249,39 +292,105 @@ final class NCLRCommunitySession: NSObject, ObservableObject {
             }
             monitor.start(queue: DispatchQueue(label: "top.nclauncher.community.network"))
         }
+        restoreAccount()
     }
 
-    deinit { pathMonitor?.cancel(); http.invalidateAndCancel() }
-
-    private static func key(_ player: String?) -> String {
-        guard let player, !player.isEmpty else { return "guest" }
-        return SHA256.hash(data: Data(player.utf8)).map { String(format: "%02x", $0) }.joined()
+    deinit {
+        pathMonitor?.cancel()
+        if let cacheObserver { NotificationCenter.default.removeObserver(cacheObserver) }
+        http.invalidateAndCancel()
     }
 
-    @objc(selectPlayer:) static func selectPlayer(_ player: String?) { shared.select(player) }
-    @objc(forgetPlayer:) static func forgetPlayer(_ player: String) { shared.forget(player) }
+    private static func isLegacyKey(_ key: String) -> Bool {
+        key == "guest" || (key.count == 64 && key.allSatisfy(\.isHexDigit))
+    }
 
-    func select(_ player: String?) {
-        let next = Self.key(player)
-        guard slot != next || (credentials == nil && authMessage != nil) else { return }
-        slot = next
-        reset()
+    private func restoreAccount() {
         do {
-            if let data = try vault.read(slot) {
+            if let data = try vault.read(Self.accountKey) {
                 let stored = try JSONDecoder().decode(CommunityCredentials.self, from: data)
                 credentials = stored
                 user = stored.user
             }
-        } catch { authMessage = CommunityError.storage.localizedDescription }
+            let legacy = try vault.keys().filter(Self.isLegacyKey)
+            if try vault.read(Self.migrationKey) == nil {
+                if credentials == nil {
+                    var best: (String, Data, CommunityCredentials)?
+                    for key in legacy {
+                        guard let data = try vault.read(key),
+                              let stored = try? JSONDecoder().decode(CommunityCredentials.self, from: data) else { continue }
+                        if best == nil || stored.expires > best!.2.expires { best = (key, data, stored) }
+                    }
+                    if let best {
+                        try vault.store(best.1, for: Self.accountKey)
+                        adoptLegacyInbox(best.0)
+                        credentials = best.2
+                        user = best.2.user
+                    }
+                }
+                try vault.store(Data([1]), for: Self.migrationKey)
+            }
+            for key in legacy {
+                try? vault.store(nil, for: key)
+                clearInboxFile(key)
+            }
+        } catch {
+            authMessage = CommunityError.storage.localizedDescription
+        }
     }
 
-    func forget(_ player: String) {
-        let key = Self.key(player)
-        if key == slot { reset() }
-        try? vault.store(nil, for: key)
+    private func adoptLegacyInbox(_ key: String) {
+        guard let old = inboxFile(key), let current = inboxFile(Self.accountKey),
+              FileManager.default.fileExists(atPath: old.path) else { return }
+        try? FileManager.default.removeItem(at: current)
+        do { try FileManager.default.moveItem(at: old, to: current) }
+        catch { try? FileManager.default.copyItem(at: old, to: current) }
+    }
+
+    // Use the launcher-level account key, never the user's name or bearer token,
+    // for the file name.
+    private func inboxFile(_ key: String) -> URL? {
+        inboxDirectory?.appendingPathComponent("nclr-inbox-v1-\(key).json")
+    }
+
+    var currentInboxFile: URL? { credentials == nil ? nil : inboxFile(Self.accountKey) }
+
+    private func clearInboxFile(_ key: String) {
+        if let url = inboxFile(key) { try? FileManager.default.removeItem(at: url) }
+    }
+
+    // The inbox owns its private cache. Acknowledgements must not evict public
+    // project details or fall back to an old, unread copy in the generic GET cache.
+    func notifications(page: Int, owner: UUID) async throws -> CommunityJSON {
+        try check(owner)
+        if unavailable { throw CommunityError.offline }
+        return try await authorized("v1/notifications", page: page)
+    }
+
+    func acknowledgeNotification(_ id: String?, owner: UUID) async throws {
+        try check(owner)
+        if unavailable { throw CommunityError.offline }
+        let body: CommunityJSON = id.map { ["id": $0] } ?? ["all": true]
+        _ = try await authorized("v1/notifications/read", method: "POST", body: body)
+    }
+
+    // Capture the previous account before replacing credentials. A delayed
+    // request is scoped to this exact admission, even after a rapid rejoin.
+    private func takeRoom() -> (String, String)? {
+        #if os(iOS)
+        guard let raw = NCLRRoomActiveContext(), let id = raw["roomID"] as? String,
+              let seat = raw["seat"] as? String, raw["accountOwner"] as? String == user?.username else { return nil }
+        NCLRRoomSessionReset()
+        return ("v1/launcher/rooms/\(id)/leave", seat)
+        #else
+        return nil
+        #endif
     }
 
     private func reset() {
+        if let (path, seat) = takeRoom(), let token = credentials?.access {
+            Task { _ = try? await request(path, method: "POST", token: token, body: ["seat": seat]) }
+        }
         generation = UUID()
         credentials = nil
         user = nil
@@ -291,7 +400,8 @@ final class NCLRCommunitySession: NSObject, ObservableObject {
         interactionsReady = false
         interactionError = nil
         updated = .distantPast
-        favorites = []; following = []; likes = []; busy = []
+        favorites = []; following = []; likes = []; likeCounts = [:]; busy = []
+        reactionRevision &+= 1
         for task in profileTasks.values { task.cancel() }
         profileTasks.removeAll()
         pages.removeAllObjects()
@@ -299,14 +409,15 @@ final class NCLRCommunitySession: NSObject, ObservableObject {
     }
 
     private func save(_ pair: CommunityCredentials) throws {
-        try vault.store(JSONEncoder().encode(pair), for: slot)
+        try vault.store(JSONEncoder().encode(pair), for: Self.accountKey)
         credentials = pair
         if user != pair.user { user = pair.user }
         authMessage = nil
     }
 
     private func expire() {
-        try? vault.store(nil, for: slot)
+        try? vault.store(nil, for: Self.accountKey)
+        clearInboxFile(Self.accountKey)
         reset()
         authMessage = CommunityError.expired.localizedDescription
     }
@@ -383,7 +494,7 @@ final class NCLRCommunitySession: NSObject, ObservableObject {
     func login(username: String, password: String) async throws {
         try Task.checkCancellation()
         let id = generation
-        guard credentials == nil, !slot.isEmpty else { throw CommunityError.changed }
+        guard credentials == nil else { throw CommunityError.changed }
         let (response, _) = try await request("auth/login", method: "POST",
             body: ["username": username.trimmingCharacters(in: .whitespacesAndNewlines),
                    "password": password, "kind": "app", "label": "NCLR · iOS"])
@@ -396,7 +507,8 @@ final class NCLRCommunitySession: NSObject, ObservableObject {
         }
         guard let identity else { throw CommunityError.invalid }
         let pair = try CommunityCredentials(response, user: identity)
-        try vault.store(JSONEncoder().encode(pair), for: slot)
+        try vault.store(JSONEncoder().encode(pair), for: Self.accountKey)
+        clearInboxFile(Self.accountKey)
         reset()
         credentials = pair
         user = pair.user
@@ -404,8 +516,15 @@ final class NCLRCommunitySession: NSObject, ObservableObject {
 
     func logout() throws {
         let old = credentials
-        let rotating = pending[slot]
-        try vault.store(nil, for: slot)
+        let rotating = pending[Self.accountKey]
+        try vault.store(nil, for: Self.accountKey)
+        clearInboxFile(Self.accountKey)
+        for key in (try? vault.keys())?.filter(Self.isLegacyKey) ?? [] {
+            try? vault.store(nil, for: key)
+            clearInboxFile(key)
+        }
+        try? vault.store(Data([1]), for: Self.migrationKey)
+        let room = takeRoom()
         reset()
         guard let old else { return }
         // Never hold the UI open for revocation. A pending refresh handles its
@@ -417,16 +536,19 @@ final class NCLRCommunitySession: NSObject, ObservableObject {
                let access = json["accessToken"] as? String {
                 token = access
             }
+            if let (path, seat) = room {
+                _ = try? await request(path, method: "POST", token: token, body: ["seat": seat])
+            }
             _ = try? await request("auth/logout", method: "POST", token: token)
         }
     }
 
     // The refresh token is single use. A shared, uncancelled task owns the rotation,
-    // even if the initiating view has disappeared or a different player is active.
+    // even if the initiating view disappeared or the community account changed.
     private func access(rejected: String? = nil) async throws -> String {
         guard let old = credentials else { throw CommunityError.expired }
         if old.access != rejected, old.expires.timeIntervalSinceNow > 45 { return old.access }
-        let key = slot, id = generation
+        let key = Self.accountKey, id = generation
         let task: Task<CommunityCredentials, Error>
         if let existing = pending[key] {
             task = existing
@@ -446,12 +568,12 @@ final class NCLRCommunitySession: NSObject, ObservableObject {
                     let pair = try CommunityCredentials(json, user: current.user)
                     do { try vault.store(JSONEncoder().encode(pair), for: key) }
                     catch { try? vault.store(nil, for: key); throw CommunityError.storage }
-                    if slot == key && credentials?.refresh == old.refresh { credentials = pair }
+                    if credentials?.refresh == old.refresh { credentials = pair }
                     return pair
                 } catch let error as CommunityError {
                     switch error {
                     case .http(401, _), .http(403, _), .invalid, .storage:
-                        if slot == key && credentials?.refresh == old.refresh { expire() }
+                        if credentials?.refresh == old.refresh { expire() }
                     default: break
                     }
                     throw error
@@ -484,6 +606,7 @@ final class NCLRCommunitySession: NSObject, ObservableObject {
 
     func read(_ path: String, authenticated: Bool = false, page: Int? = nil) async throws -> CommunityResult {
         let id = generation
+        let revision = reactionRevision
         let key = "\(authenticated):\(path):\(page ?? 0)" as NSString
         let cached = pages.object(forKey: key)
         let json: CommunityJSON
@@ -517,6 +640,13 @@ final class NCLRCommunitySession: NSObject, ObservableObject {
             guard json["favorites"] is [String], json["following"] is [String],
                   json["reactions"] is [CommunityJSON] else { throw CommunityError.invalid }
         }
+        if path == "feed" {
+            refreshCounts(.post, json["items"], since: revision)
+        } else if path.hasPrefix("users/") {
+            refreshCounts(.post, json["activity"], since: revision)
+        } else if path.hasSuffix("/comments") {
+            refreshCounts(.comment, json["items"], since: revision)
+        }
         let cost = (try? JSONSerialization.data(withJSONObject: json).count) ?? 1024
         pages.setObject(CachedCommunityPage(json, tag), forKey: key, cost: cost)
         return CommunityResult(json: json)
@@ -525,14 +655,38 @@ final class NCLRCommunitySession: NSObject, ObservableObject {
     // Only public content-addressed images. Do not use website cookies or
     // carry an authenticated header to an image URL.
     func publicImage(_ url: URL) async throws -> Data {
-        guard url.pathExtension == "webp",
-              CommunityUser.image(url.deletingPathExtension().lastPathComponent) == url else { throw CommunityError.invalid }
+        guard NCLRLauncherCache.isCommunityImageURL(url) else { throw CommunityError.invalid }
         if let bytes = media.object(forKey: url as NSURL) { return bytes as Data }
-        let id = generation
-        let (bytes, response) = try await http.data(from: url)
-        try check(id)
-        guard (response as? HTTPURLResponse)?.statusCode == 200, !bytes.isEmpty,
-              bytes.count <= 5 * 1024 * 1024 else { throw CommunityError.invalid }
+        if let pending = imageTasks[url] {
+            let bytes = try await pending.value
+            media.setObject(bytes as NSData, forKey: url as NSURL, cost: bytes.count)
+            return bytes
+        }
+        let cache = self.cache
+        let http = self.http
+        let task = Task { () throws -> Data in
+            if let saved = await cache.communityImage(for: url) {
+                try Task.checkCancellation()
+                return saved
+            }
+            var request = URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 15)
+            request.setValue("image/webp", forHTTPHeaderField: "Accept")
+            let bytes: Data
+            let response: URLResponse
+            do {
+                (bytes, response) = try await http.data(for: request)
+            } catch is URLError {
+                throw CommunityError.offline
+            }
+            guard (response as? HTTPURLResponse)?.statusCode == 200, !bytes.isEmpty,
+                  bytes.count <= NCLRLauncherCache.maximumImageBytes else { throw CommunityError.invalid }
+            try Task.checkCancellation()
+            await cache.storeCommunityImage(bytes, for: url)
+            return bytes
+        }
+        imageTasks[url] = task
+        defer { imageTasks[url] = nil }
+        let bytes = try await task.value
         media.setObject(bytes as NSData, forKey: url as NSURL, cost: bytes.count)
         return bytes
     }
@@ -569,10 +723,22 @@ final class NCLRCommunitySession: NSObject, ObservableObject {
         try save(pair)
     }
 
-    // Community rooms are live and short-lived: never serve them from the
-    // public catalogue cache, and always authenticate with the player's
-    // community account.
-    func roomRequest(_ path: String, method: String = "GET", body: CommunityJSON? = nil) async throws -> CommunityJSON {
+    // A community session may have a cached profile long after it was revoked.
+    // Only expose the rooms UI after the server confirms this exact account.
+    func verifyRoomAccount() async throws -> UUID {
+        guard user != nil, credentials != nil else { throw CommunityError.expired }
+        if unavailable { throw CommunityError.offline }
+        let owner = generation
+        try await syncProfile()
+        try check(owner)
+        return owner
+    }
+
+    // Bind queued actions to the account that opened the UI. Never serve rooms
+    // from the catalogue cache or retry an old action in a later community session.
+    func roomRequest(_ path: String, for owner: UUID, method: String = "GET",
+                     body: CommunityJSON? = nil) async throws -> CommunityJSON {
+        try check(owner)
         guard user != nil else { throw CommunityError.expired }
         if unavailable { throw CommunityError.offline }
         return try await authorized("v1/launcher/" + path, method: method, body: body)
@@ -620,7 +786,11 @@ final class NCLRCommunitySession: NSObject, ObservableObject {
                 try check(id)
                 favorites = Set(projects)
                 following = Set(people)
-                likes = Set(reactions.compactMap { ($0["kind"] as? String) == "comment" ? $0["target"] as? String : nil })
+                likes = Set(reactions.compactMap { row in
+                    guard let raw = row["kind"] as? String, let kind = ReactionKind(rawValue: raw),
+                          let key = row["target"] as? String, CommunityUser.validID(key) else { return nil }
+                    return Interaction.like(kind, key).path
+                })
                 interactionsReady = !result.cached
                 interactionError = result.cached ? CommunityError.offline : nil
                 if !result.cached { updated = Date() }
@@ -632,17 +802,38 @@ final class NCLRCommunitySession: NSObject, ObservableObject {
         await task.value
     }
 
+    enum ReactionKind: String { case comment, post, project }
+
     enum Interaction {
-        case favorite(String, String), follow(String), like(String)
+        case favorite(String, String), follow(String), like(ReactionKind, String)
         var path: String {
             switch self {
             case let .favorite(slug, _): "projects/\(slug)/favorite"
             case let .follow(username): "users/\(username)/follow"
-            case let .like(key): "reactions/comment/\(key)"
+            case let .like(kind, key): "reactions/\(kind.rawValue)/\(key)"
             }
         }
     }
-    func toggle(_ action: Interaction) async throws {
+
+    // Keep multiple visible copies (feed and author profile) in sync. A GET started
+    // before a successful PUT must not replace the server's newer total.
+    private func refreshCounts(_ kind: ReactionKind, _ rows: Any?, since revision: Int) {
+        guard revision == reactionRevision, !likeCounts.isEmpty, let rows = rows as? [CommunityJSON] else { return }
+        for row in rows {
+            guard let key = row["id"] as? String, let count = row["likes"] as? Int else { continue }
+            let path = Interaction.like(kind, key).path
+            if let previous = likeCounts[path], previous != count, count >= 0 { likeCounts[path] = count }
+        }
+    }
+
+    func refreshProjectCount(_ key: String, total: Int, since revision: Int, onlyIfTracked: Bool = false) {
+        let path = Interaction.like(.project, key).path
+        guard revision == reactionRevision, total >= 0, !onlyIfTracked || likeCounts[path] != nil else { return }
+        if likeCounts[path] != total { likeCounts[path] = total }
+    }
+
+    @discardableResult
+    func toggle(_ action: Interaction, count: Int? = nil) async throws -> Bool? {
         let id = generation
         await loadInteractions()
         try check(id)
@@ -652,14 +843,25 @@ final class NCLRCommunitySession: NSObject, ObservableObject {
         switch action {
         case let .favorite(_, key): value = key; list = \.favorites
         case let .follow(username): value = username; list = \.following
-        case let .like(key): value = key; list = \.likes
+        case .like: value = path; list = \.likes
         }
-        guard busy.insert(path).inserted else { return }
+        guard busy.insert(path).inserted else { return nil }
         defer { if id == generation { busy.remove(path) } }
         let enabled = !self[keyPath: list].contains(value)
-        try await write(path, "PUT", ["enabled": enabled])
+        let response = try await write(path, "PUT", ["enabled": enabled])
         try check(id)
+        if case .like = action {
+            guard response["enabled"] as? Bool == enabled else { throw CommunityError.invalid }
+            reactionRevision &+= 1
+            if let total = response["likes"] as? Int, total >= 0 {
+                likeCounts[path] = total
+            } else if let previous = likeCounts[path] ?? count, previous >= 0 {
+                // Older servers only return the enabled flag for comments and posts.
+                likeCounts[path] = max(0, min(previous, Int.max - 1) + (enabled ? 1 : -1))
+            }
+        }
         if enabled { self[keyPath: list].insert(value) } else { self[keyPath: list].remove(value) }
+        return enabled
     }
 }
 
@@ -727,6 +929,18 @@ final class CommunityPages<Row: Identifiable>: ObservableObject {
             if case CommunityError.http(401...404, _) = error { clear() }
             failedPage = page == 0 ? 1 : number
             self.error = error.localizedDescription
+        }
+    }
+
+    // The website has paged lists but no single-comment, single-post or
+    // feedback-header lookup. Bound automatic work and leave paging available.
+    func locate(_ id: Row.ID) async {
+        await load()
+        while !Task.isCancelled, error == nil, !cached, hasMore, page < 3,
+              !items.contains(where: { $0.id == id }) {
+            let before = page
+            await next()
+            if page == before { break }
         }
     }
 

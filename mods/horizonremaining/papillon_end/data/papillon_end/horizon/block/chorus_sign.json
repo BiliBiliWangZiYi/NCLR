@@ -1,0 +1,9 @@
+{
+  "template": "minecraft:crimson_sign",
+  "wood_type": "papillon_end:chorus",
+  "wall_block": "papillon_end:chorus_wall_sign",
+  "attachment_direction": "down",
+  "components": {
+    "minecraft:max_stack_size": 16
+  }
+}

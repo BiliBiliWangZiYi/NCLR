@@ -1,0 +1,27 @@
+{
+  "processors": [
+    {
+      "mobs": [
+        {
+          "entity": {
+            "id": "minecraft:zombie"
+          },
+          "weight": 3.0
+        },
+        {
+          "entity": {
+            "id": "minecraft:spider"
+          },
+          "weight": 3.0
+        },
+        {
+          "entity": {
+            "id": "minecraft:skeleton"
+          },
+          "weight": 2.0
+        }
+      ],
+      "processor_type": "horizon:spawner_mobs"
+    }
+  ]
+}

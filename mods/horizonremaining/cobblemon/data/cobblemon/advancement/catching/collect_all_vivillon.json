@@ -1,0 +1,137 @@
+{
+  "display": {
+    "icon": {
+      "id": "cobblemon:pokemon_model"
+    },
+    "title": {
+      "translate": "advancements.cobblemon.collect_all_vivillon"
+    },
+    "description": {
+      "translate": "advancements.cobblemon.collect_all_vivillon.description"
+    },
+    "frame": "challenge"
+  },
+  "parent": "cobblemon:catching/craft_pokedex",
+  "criteria": {
+    "archipelago": {
+      "trigger": "minecraft:impossible"
+    },
+    "continental": {
+      "trigger": "minecraft:impossible"
+    },
+    "elegant": {
+      "trigger": "minecraft:impossible"
+    },
+    "fancy": {
+      "trigger": "minecraft:impossible"
+    },
+    "garden": {
+      "trigger": "minecraft:impossible"
+    },
+    "high_plains": {
+      "trigger": "minecraft:impossible"
+    },
+    "icy_snow": {
+      "trigger": "minecraft:impossible"
+    },
+    "jungle": {
+      "trigger": "minecraft:impossible"
+    },
+    "marine": {
+      "trigger": "minecraft:impossible"
+    },
+    "meadow": {
+      "trigger": "minecraft:impossible"
+    },
+    "modern": {
+      "trigger": "minecraft:impossible"
+    },
+    "monsoon": {
+      "trigger": "minecraft:impossible"
+    },
+    "ocean": {
+      "trigger": "minecraft:impossible"
+    },
+    "polar": {
+      "trigger": "minecraft:impossible"
+    },
+    "river": {
+      "trigger": "minecraft:impossible"
+    },
+    "sandstorm": {
+      "trigger": "minecraft:impossible"
+    },
+    "savanna": {
+      "trigger": "minecraft:impossible"
+    },
+    "sun": {
+      "trigger": "minecraft:impossible"
+    },
+    "tundra": {
+      "trigger": "minecraft:impossible"
+    }
+  },
+  "requirements": [
+    [
+      "archipelago"
+    ],
+    [
+      "continental"
+    ],
+    [
+      "elegant"
+    ],
+    [
+      "fancy"
+    ],
+    [
+      "garden"
+    ],
+    [
+      "high_plains"
+    ],
+    [
+      "icy_snow"
+    ],
+    [
+      "jungle"
+    ],
+    [
+      "marine"
+    ],
+    [
+      "meadow"
+    ],
+    [
+      "modern"
+    ],
+    [
+      "monsoon"
+    ],
+    [
+      "ocean"
+    ],
+    [
+      "polar"
+    ],
+    [
+      "river"
+    ],
+    [
+      "sandstorm"
+    ],
+    [
+      "savanna"
+    ],
+    [
+      "sun"
+    ],
+    [
+      "tundra"
+    ]
+  ],
+  "rewards": {
+    "experience": 100
+  },
+  "sends_telemetry_event": false
+}

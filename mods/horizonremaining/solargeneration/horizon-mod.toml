@@ -1,0 +1,9 @@
+license = "AGPL-3.0-only"
+id = "solargeneration"
+name = "SolarGeneration"
+version = "0.1.0-alpha.1"
+description = "Unofficial Horizon port of SolarGeneration (GNU AGPLv3). Clean-room Rust rewrite matching ATM10 Aeronautics behavior."
+authors = ["Edivad99", "Dawnforger (Horizon port)"]
+api = "0.2"
+side = "both"
+capabilities = ["registries"]

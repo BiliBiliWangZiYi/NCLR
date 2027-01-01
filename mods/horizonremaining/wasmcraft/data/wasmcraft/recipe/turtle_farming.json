@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "redstone",
+  "ingredients": [
+    "wasmcraft:turtle",
+    "minecraft:diamond_hoe"
+  ],
+  "result": {
+    "id": "wasmcraft:turtle",
+    "count": 1,
+    "components": {
+      "minecraft:custom_data": {
+        "Left": "minecraft:diamond_hoe"
+      },
+      "minecraft:item_name": "Farming Turtle"
+    }
+  }
+}

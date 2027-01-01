@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "group": "banner",
+  "pattern": [
+    "###",
+    "###",
+    " | "
+  ],
+  "key": {
+    "#": "dyenamics:maroon_wool",
+    "|": "minecraft:stick"
+  },
+  "result": {
+    "id": "dyenamics:maroon_banner",
+    "count": 1
+  }
+}

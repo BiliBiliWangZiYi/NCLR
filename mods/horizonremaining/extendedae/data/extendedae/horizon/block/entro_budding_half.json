@@ -1,0 +1,10 @@
+{
+  "template": "minecraft:budding_amethyst",
+  "properties": {
+    "hardness": 3.0,
+    "explosion_resistance": 8.0,
+    "sounds": "minecraft:amethyst_block",
+    "random_ticks": true,
+    "push_reaction": "POPPED"
+  }
+}

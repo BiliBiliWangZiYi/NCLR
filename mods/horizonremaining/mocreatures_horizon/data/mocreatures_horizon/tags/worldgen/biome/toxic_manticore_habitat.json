@@ -1,0 +1,17 @@
+{
+  "values": [
+    "minecraft:badlands",
+    "minecraft:eroded_badlands",
+    "minecraft:wooded_badlands",
+    "minecraft:dark_forest",
+    "minecraft:pale_garden",
+    {
+      "id": "regions_unexplored:outback",
+      "required": false
+    },
+    {
+      "id": "sanrio:kuromi_moonwood",
+      "required": false
+    }
+  ]
+}

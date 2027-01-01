@@ -1,0 +1,2597 @@
+{
+  "replace": false,
+  "values": [
+    {
+      "id": "dyenamicsandfriends:botanypots_amber_concrete_botany_pot",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:botanypots_amber_concrete_hopper_botany_pot",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:botanypots_amber_concrete_waxed_botany_pot",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:botanypots_amber_glazed_terracotta_botany_pot",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:botanypots_amber_glazed_terracotta_hopper_botany_pot",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:botanypots_amber_glazed_terracotta_waxed_botany_pot",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:botanypots_amber_terracotta_botany_pot",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:botanypots_amber_terracotta_hopper_botany_pot",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:botanypots_amber_terracotta_waxed_botany_pot",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:botanypots_aquamarine_concrete_botany_pot",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:botanypots_aquamarine_concrete_hopper_botany_pot",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:botanypots_aquamarine_concrete_waxed_botany_pot",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:botanypots_aquamarine_glazed_terracotta_botany_pot",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:botanypots_aquamarine_glazed_terracotta_hopper_botany_pot",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:botanypots_aquamarine_glazed_terracotta_waxed_botany_pot",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:botanypots_aquamarine_terracotta_botany_pot",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:botanypots_aquamarine_terracotta_hopper_botany_pot",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:botanypots_aquamarine_terracotta_waxed_botany_pot",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:botanypots_bubblegum_concrete_botany_pot",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:botanypots_bubblegum_concrete_hopper_botany_pot",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:botanypots_bubblegum_concrete_waxed_botany_pot",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:botanypots_bubblegum_glazed_terracotta_botany_pot",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:botanypots_bubblegum_glazed_terracotta_hopper_botany_pot",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:botanypots_bubblegum_glazed_terracotta_waxed_botany_pot",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:botanypots_bubblegum_terracotta_botany_pot",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:botanypots_bubblegum_terracotta_hopper_botany_pot",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:botanypots_bubblegum_terracotta_waxed_botany_pot",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:botanypots_cherenkov_concrete_botany_pot",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:botanypots_cherenkov_concrete_hopper_botany_pot",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:botanypots_cherenkov_concrete_waxed_botany_pot",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:botanypots_cherenkov_glazed_terracotta_botany_pot",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:botanypots_cherenkov_glazed_terracotta_hopper_botany_pot",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:botanypots_cherenkov_glazed_terracotta_waxed_botany_pot",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:botanypots_cherenkov_terracotta_botany_pot",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:botanypots_cherenkov_terracotta_hopper_botany_pot",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:botanypots_cherenkov_terracotta_waxed_botany_pot",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:botanypots_conifer_concrete_botany_pot",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:botanypots_conifer_concrete_hopper_botany_pot",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:botanypots_conifer_concrete_waxed_botany_pot",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:botanypots_conifer_glazed_terracotta_botany_pot",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:botanypots_conifer_glazed_terracotta_hopper_botany_pot",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:botanypots_conifer_glazed_terracotta_waxed_botany_pot",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:botanypots_conifer_terracotta_botany_pot",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:botanypots_conifer_terracotta_hopper_botany_pot",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:botanypots_conifer_terracotta_waxed_botany_pot",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:botanypots_fluorescent_concrete_botany_pot",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:botanypots_fluorescent_concrete_hopper_botany_pot",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:botanypots_fluorescent_concrete_waxed_botany_pot",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:botanypots_fluorescent_glazed_terracotta_botany_pot",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:botanypots_fluorescent_glazed_terracotta_hopper_botany_pot",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:botanypots_fluorescent_glazed_terracotta_waxed_botany_pot",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:botanypots_fluorescent_terracotta_botany_pot",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:botanypots_fluorescent_terracotta_hopper_botany_pot",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:botanypots_fluorescent_terracotta_waxed_botany_pot",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:botanypots_honey_concrete_botany_pot",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:botanypots_honey_concrete_hopper_botany_pot",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:botanypots_honey_concrete_waxed_botany_pot",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:botanypots_honey_glazed_terracotta_botany_pot",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:botanypots_honey_glazed_terracotta_hopper_botany_pot",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:botanypots_honey_glazed_terracotta_waxed_botany_pot",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:botanypots_honey_terracotta_botany_pot",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:botanypots_honey_terracotta_hopper_botany_pot",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:botanypots_honey_terracotta_waxed_botany_pot",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:botanypots_icy_blue_concrete_botany_pot",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:botanypots_icy_blue_concrete_hopper_botany_pot",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:botanypots_icy_blue_concrete_waxed_botany_pot",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:botanypots_icy_blue_glazed_terracotta_botany_pot",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:botanypots_icy_blue_glazed_terracotta_hopper_botany_pot",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:botanypots_icy_blue_glazed_terracotta_waxed_botany_pot",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:botanypots_icy_blue_terracotta_botany_pot",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:botanypots_icy_blue_terracotta_hopper_botany_pot",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:botanypots_icy_blue_terracotta_waxed_botany_pot",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:botanypots_lavender_concrete_botany_pot",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:botanypots_lavender_concrete_hopper_botany_pot",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:botanypots_lavender_concrete_waxed_botany_pot",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:botanypots_lavender_glazed_terracotta_botany_pot",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:botanypots_lavender_glazed_terracotta_hopper_botany_pot",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:botanypots_lavender_glazed_terracotta_waxed_botany_pot",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:botanypots_lavender_terracotta_botany_pot",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:botanypots_lavender_terracotta_hopper_botany_pot",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:botanypots_lavender_terracotta_waxed_botany_pot",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:botanypots_maroon_concrete_botany_pot",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:botanypots_maroon_concrete_hopper_botany_pot",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:botanypots_maroon_concrete_waxed_botany_pot",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:botanypots_maroon_glazed_terracotta_botany_pot",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:botanypots_maroon_glazed_terracotta_hopper_botany_pot",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:botanypots_maroon_glazed_terracotta_waxed_botany_pot",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:botanypots_maroon_terracotta_botany_pot",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:botanypots_maroon_terracotta_hopper_botany_pot",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:botanypots_maroon_terracotta_waxed_botany_pot",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:botanypots_mint_concrete_botany_pot",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:botanypots_mint_concrete_hopper_botany_pot",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:botanypots_mint_concrete_waxed_botany_pot",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:botanypots_mint_glazed_terracotta_botany_pot",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:botanypots_mint_glazed_terracotta_hopper_botany_pot",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:botanypots_mint_glazed_terracotta_waxed_botany_pot",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:botanypots_mint_terracotta_botany_pot",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:botanypots_mint_terracotta_hopper_botany_pot",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:botanypots_mint_terracotta_waxed_botany_pot",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:botanypots_navy_concrete_botany_pot",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:botanypots_navy_concrete_hopper_botany_pot",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:botanypots_navy_concrete_waxed_botany_pot",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:botanypots_navy_glazed_terracotta_botany_pot",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:botanypots_navy_glazed_terracotta_hopper_botany_pot",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:botanypots_navy_glazed_terracotta_waxed_botany_pot",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:botanypots_navy_terracotta_botany_pot",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:botanypots_navy_terracotta_hopper_botany_pot",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:botanypots_navy_terracotta_waxed_botany_pot",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:botanypots_peach_concrete_botany_pot",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:botanypots_peach_concrete_hopper_botany_pot",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:botanypots_peach_concrete_waxed_botany_pot",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:botanypots_peach_glazed_terracotta_botany_pot",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:botanypots_peach_glazed_terracotta_hopper_botany_pot",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:botanypots_peach_glazed_terracotta_waxed_botany_pot",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:botanypots_peach_terracotta_botany_pot",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:botanypots_peach_terracotta_hopper_botany_pot",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:botanypots_peach_terracotta_waxed_botany_pot",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:botanypots_persimmon_concrete_botany_pot",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:botanypots_persimmon_concrete_hopper_botany_pot",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:botanypots_persimmon_concrete_waxed_botany_pot",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:botanypots_persimmon_glazed_terracotta_botany_pot",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:botanypots_persimmon_glazed_terracotta_hopper_botany_pot",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:botanypots_persimmon_glazed_terracotta_waxed_botany_pot",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:botanypots_persimmon_terracotta_botany_pot",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:botanypots_persimmon_terracotta_hopper_botany_pot",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:botanypots_persimmon_terracotta_waxed_botany_pot",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:botanypots_rose_concrete_botany_pot",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:botanypots_rose_concrete_hopper_botany_pot",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:botanypots_rose_concrete_waxed_botany_pot",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:botanypots_rose_glazed_terracotta_botany_pot",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:botanypots_rose_glazed_terracotta_hopper_botany_pot",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:botanypots_rose_glazed_terracotta_waxed_botany_pot",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:botanypots_rose_terracotta_botany_pot",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:botanypots_rose_terracotta_hopper_botany_pot",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:botanypots_rose_terracotta_waxed_botany_pot",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:botanypots_spring_green_concrete_botany_pot",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:botanypots_spring_green_concrete_hopper_botany_pot",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:botanypots_spring_green_concrete_waxed_botany_pot",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:botanypots_spring_green_glazed_terracotta_botany_pot",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:botanypots_spring_green_glazed_terracotta_hopper_botany_pot",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:botanypots_spring_green_glazed_terracotta_waxed_botany_pot",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:botanypots_spring_green_terracotta_botany_pot",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:botanypots_spring_green_terracotta_hopper_botany_pot",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:botanypots_spring_green_terracotta_waxed_botany_pot",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:botanypots_ultramarine_concrete_botany_pot",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:botanypots_ultramarine_concrete_hopper_botany_pot",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:botanypots_ultramarine_concrete_waxed_botany_pot",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:botanypots_ultramarine_glazed_terracotta_botany_pot",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:botanypots_ultramarine_glazed_terracotta_hopper_botany_pot",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:botanypots_ultramarine_glazed_terracotta_waxed_botany_pot",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:botanypots_ultramarine_terracotta_botany_pot",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:botanypots_ultramarine_terracotta_hopper_botany_pot",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:botanypots_ultramarine_terracotta_waxed_botany_pot",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:botanypots_wine_concrete_botany_pot",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:botanypots_wine_concrete_hopper_botany_pot",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:botanypots_wine_concrete_waxed_botany_pot",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:botanypots_wine_glazed_terracotta_botany_pot",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:botanypots_wine_glazed_terracotta_hopper_botany_pot",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:botanypots_wine_glazed_terracotta_waxed_botany_pot",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:botanypots_wine_terracotta_botany_pot",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:botanypots_wine_terracotta_hopper_botany_pot",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:botanypots_wine_terracotta_waxed_botany_pot",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:cookingforblockheads_amber_cabinet",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:cookingforblockheads_amber_connector",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:cookingforblockheads_amber_cooking_table",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:cookingforblockheads_amber_counter",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:cookingforblockheads_amber_fridge",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:cookingforblockheads_amber_kitchen_floor",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:cookingforblockheads_amber_oven",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:cookingforblockheads_amber_sink",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:cookingforblockheads_aquamarine_cabinet",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:cookingforblockheads_aquamarine_connector",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:cookingforblockheads_aquamarine_cooking_table",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:cookingforblockheads_aquamarine_counter",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:cookingforblockheads_aquamarine_fridge",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:cookingforblockheads_aquamarine_kitchen_floor",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:cookingforblockheads_aquamarine_oven",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:cookingforblockheads_aquamarine_sink",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:cookingforblockheads_bubblegum_cabinet",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:cookingforblockheads_bubblegum_connector",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:cookingforblockheads_bubblegum_cooking_table",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:cookingforblockheads_bubblegum_counter",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:cookingforblockheads_bubblegum_fridge",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:cookingforblockheads_bubblegum_kitchen_floor",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:cookingforblockheads_bubblegum_oven",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:cookingforblockheads_bubblegum_sink",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:cookingforblockheads_cherenkov_cabinet",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:cookingforblockheads_cherenkov_connector",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:cookingforblockheads_cherenkov_cooking_table",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:cookingforblockheads_cherenkov_counter",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:cookingforblockheads_cherenkov_fridge",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:cookingforblockheads_cherenkov_kitchen_floor",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:cookingforblockheads_cherenkov_oven",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:cookingforblockheads_cherenkov_sink",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:cookingforblockheads_conifer_cabinet",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:cookingforblockheads_conifer_connector",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:cookingforblockheads_conifer_cooking_table",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:cookingforblockheads_conifer_counter",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:cookingforblockheads_conifer_fridge",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:cookingforblockheads_conifer_kitchen_floor",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:cookingforblockheads_conifer_oven",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:cookingforblockheads_conifer_sink",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:cookingforblockheads_fluorescent_cabinet",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:cookingforblockheads_fluorescent_connector",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:cookingforblockheads_fluorescent_cooking_table",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:cookingforblockheads_fluorescent_counter",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:cookingforblockheads_fluorescent_fridge",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:cookingforblockheads_fluorescent_kitchen_floor",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:cookingforblockheads_fluorescent_oven",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:cookingforblockheads_fluorescent_sink",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:cookingforblockheads_honey_cabinet",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:cookingforblockheads_honey_connector",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:cookingforblockheads_honey_cooking_table",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:cookingforblockheads_honey_counter",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:cookingforblockheads_honey_fridge",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:cookingforblockheads_honey_kitchen_floor",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:cookingforblockheads_honey_oven",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:cookingforblockheads_honey_sink",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:cookingforblockheads_icy_blue_cabinet",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:cookingforblockheads_icy_blue_connector",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:cookingforblockheads_icy_blue_cooking_table",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:cookingforblockheads_icy_blue_counter",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:cookingforblockheads_icy_blue_fridge",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:cookingforblockheads_icy_blue_kitchen_floor",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:cookingforblockheads_icy_blue_oven",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:cookingforblockheads_icy_blue_sink",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:cookingforblockheads_lavender_cabinet",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:cookingforblockheads_lavender_connector",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:cookingforblockheads_lavender_cooking_table",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:cookingforblockheads_lavender_counter",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:cookingforblockheads_lavender_fridge",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:cookingforblockheads_lavender_kitchen_floor",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:cookingforblockheads_lavender_oven",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:cookingforblockheads_lavender_sink",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:cookingforblockheads_maroon_cabinet",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:cookingforblockheads_maroon_connector",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:cookingforblockheads_maroon_cooking_table",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:cookingforblockheads_maroon_counter",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:cookingforblockheads_maroon_fridge",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:cookingforblockheads_maroon_kitchen_floor",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:cookingforblockheads_maroon_oven",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:cookingforblockheads_maroon_sink",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:cookingforblockheads_mint_cabinet",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:cookingforblockheads_mint_connector",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:cookingforblockheads_mint_cooking_table",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:cookingforblockheads_mint_counter",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:cookingforblockheads_mint_fridge",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:cookingforblockheads_mint_kitchen_floor",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:cookingforblockheads_mint_oven",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:cookingforblockheads_mint_sink",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:cookingforblockheads_navy_cabinet",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:cookingforblockheads_navy_connector",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:cookingforblockheads_navy_cooking_table",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:cookingforblockheads_navy_counter",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:cookingforblockheads_navy_fridge",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:cookingforblockheads_navy_kitchen_floor",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:cookingforblockheads_navy_oven",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:cookingforblockheads_navy_sink",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:cookingforblockheads_peach_cabinet",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:cookingforblockheads_peach_connector",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:cookingforblockheads_peach_cooking_table",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:cookingforblockheads_peach_counter",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:cookingforblockheads_peach_fridge",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:cookingforblockheads_peach_kitchen_floor",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:cookingforblockheads_peach_oven",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:cookingforblockheads_peach_sink",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:cookingforblockheads_persimmon_cabinet",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:cookingforblockheads_persimmon_connector",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:cookingforblockheads_persimmon_cooking_table",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:cookingforblockheads_persimmon_counter",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:cookingforblockheads_persimmon_fridge",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:cookingforblockheads_persimmon_kitchen_floor",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:cookingforblockheads_persimmon_oven",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:cookingforblockheads_persimmon_sink",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:cookingforblockheads_rose_cabinet",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:cookingforblockheads_rose_connector",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:cookingforblockheads_rose_cooking_table",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:cookingforblockheads_rose_counter",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:cookingforblockheads_rose_fridge",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:cookingforblockheads_rose_kitchen_floor",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:cookingforblockheads_rose_oven",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:cookingforblockheads_rose_sink",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:cookingforblockheads_spring_green_cabinet",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:cookingforblockheads_spring_green_connector",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:cookingforblockheads_spring_green_cooking_table",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:cookingforblockheads_spring_green_counter",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:cookingforblockheads_spring_green_fridge",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:cookingforblockheads_spring_green_kitchen_floor",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:cookingforblockheads_spring_green_oven",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:cookingforblockheads_spring_green_sink",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:cookingforblockheads_ultramarine_cabinet",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:cookingforblockheads_ultramarine_connector",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:cookingforblockheads_ultramarine_cooking_table",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:cookingforblockheads_ultramarine_counter",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:cookingforblockheads_ultramarine_fridge",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:cookingforblockheads_ultramarine_kitchen_floor",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:cookingforblockheads_ultramarine_oven",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:cookingforblockheads_ultramarine_sink",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:cookingforblockheads_wine_cabinet",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:cookingforblockheads_wine_connector",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:cookingforblockheads_wine_cooking_table",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:cookingforblockheads_wine_counter",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:cookingforblockheads_wine_fridge",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:cookingforblockheads_wine_kitchen_floor",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:cookingforblockheads_wine_oven",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:cookingforblockheads_wine_sink",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:luminax_amber_luminax_block",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:luminax_amber_luminax_button",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:luminax_amber_luminax_pressure_plate",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:luminax_amber_luminax_slab",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:luminax_amber_luminax_stairs",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:luminax_amber_luminax_wall",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:luminax_aquamarine_luminax_block",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:luminax_aquamarine_luminax_button",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:luminax_aquamarine_luminax_pressure_plate",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:luminax_aquamarine_luminax_slab",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:luminax_aquamarine_luminax_stairs",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:luminax_aquamarine_luminax_wall",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:luminax_bubblegum_luminax_block",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:luminax_bubblegum_luminax_button",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:luminax_bubblegum_luminax_pressure_plate",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:luminax_bubblegum_luminax_slab",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:luminax_bubblegum_luminax_stairs",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:luminax_bubblegum_luminax_wall",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:luminax_cherenkov_luminax_block",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:luminax_cherenkov_luminax_button",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:luminax_cherenkov_luminax_pressure_plate",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:luminax_cherenkov_luminax_slab",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:luminax_cherenkov_luminax_stairs",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:luminax_cherenkov_luminax_wall",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:luminax_conifer_luminax_block",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:luminax_conifer_luminax_button",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:luminax_conifer_luminax_pressure_plate",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:luminax_conifer_luminax_slab",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:luminax_conifer_luminax_stairs",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:luminax_conifer_luminax_wall",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:luminax_dim_amber_luminax_block",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:luminax_dim_amber_luminax_button",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:luminax_dim_amber_luminax_pressure_plate",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:luminax_dim_amber_luminax_slab",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:luminax_dim_amber_luminax_stairs",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:luminax_dim_amber_luminax_wall",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:luminax_dim_aquamarine_luminax_block",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:luminax_dim_aquamarine_luminax_button",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:luminax_dim_aquamarine_luminax_pressure_plate",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:luminax_dim_aquamarine_luminax_slab",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:luminax_dim_aquamarine_luminax_stairs",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:luminax_dim_aquamarine_luminax_wall",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:luminax_dim_bubblegum_luminax_block",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:luminax_dim_bubblegum_luminax_button",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:luminax_dim_bubblegum_luminax_pressure_plate",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:luminax_dim_bubblegum_luminax_slab",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:luminax_dim_bubblegum_luminax_stairs",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:luminax_dim_bubblegum_luminax_wall",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:luminax_dim_cherenkov_luminax_block",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:luminax_dim_cherenkov_luminax_button",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:luminax_dim_cherenkov_luminax_pressure_plate",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:luminax_dim_cherenkov_luminax_slab",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:luminax_dim_cherenkov_luminax_stairs",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:luminax_dim_cherenkov_luminax_wall",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:luminax_dim_conifer_luminax_block",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:luminax_dim_conifer_luminax_button",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:luminax_dim_conifer_luminax_pressure_plate",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:luminax_dim_conifer_luminax_slab",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:luminax_dim_conifer_luminax_stairs",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:luminax_dim_conifer_luminax_wall",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:luminax_dim_fluorescent_luminax_block",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:luminax_dim_fluorescent_luminax_button",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:luminax_dim_fluorescent_luminax_pressure_plate",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:luminax_dim_fluorescent_luminax_slab",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:luminax_dim_fluorescent_luminax_stairs",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:luminax_dim_fluorescent_luminax_wall",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:luminax_dim_honey_luminax_block",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:luminax_dim_honey_luminax_button",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:luminax_dim_honey_luminax_pressure_plate",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:luminax_dim_honey_luminax_slab",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:luminax_dim_honey_luminax_stairs",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:luminax_dim_honey_luminax_wall",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:luminax_dim_icy_blue_luminax_block",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:luminax_dim_icy_blue_luminax_button",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:luminax_dim_icy_blue_luminax_pressure_plate",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:luminax_dim_icy_blue_luminax_slab",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:luminax_dim_icy_blue_luminax_stairs",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:luminax_dim_icy_blue_luminax_wall",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:luminax_dim_lavender_luminax_block",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:luminax_dim_lavender_luminax_button",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:luminax_dim_lavender_luminax_pressure_plate",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:luminax_dim_lavender_luminax_slab",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:luminax_dim_lavender_luminax_stairs",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:luminax_dim_lavender_luminax_wall",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:luminax_dim_maroon_luminax_block",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:luminax_dim_maroon_luminax_button",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:luminax_dim_maroon_luminax_pressure_plate",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:luminax_dim_maroon_luminax_slab",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:luminax_dim_maroon_luminax_stairs",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:luminax_dim_maroon_luminax_wall",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:luminax_dim_mint_luminax_block",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:luminax_dim_mint_luminax_button",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:luminax_dim_mint_luminax_pressure_plate",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:luminax_dim_mint_luminax_slab",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:luminax_dim_mint_luminax_stairs",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:luminax_dim_mint_luminax_wall",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:luminax_dim_navy_luminax_block",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:luminax_dim_navy_luminax_button",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:luminax_dim_navy_luminax_pressure_plate",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:luminax_dim_navy_luminax_slab",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:luminax_dim_navy_luminax_stairs",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:luminax_dim_navy_luminax_wall",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:luminax_dim_peach_luminax_block",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:luminax_dim_peach_luminax_button",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:luminax_dim_peach_luminax_pressure_plate",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:luminax_dim_peach_luminax_slab",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:luminax_dim_peach_luminax_stairs",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:luminax_dim_peach_luminax_wall",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:luminax_dim_persimmon_luminax_block",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:luminax_dim_persimmon_luminax_button",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:luminax_dim_persimmon_luminax_pressure_plate",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:luminax_dim_persimmon_luminax_slab",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:luminax_dim_persimmon_luminax_stairs",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:luminax_dim_persimmon_luminax_wall",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:luminax_dim_rose_luminax_block",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:luminax_dim_rose_luminax_button",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:luminax_dim_rose_luminax_pressure_plate",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:luminax_dim_rose_luminax_slab",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:luminax_dim_rose_luminax_stairs",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:luminax_dim_rose_luminax_wall",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:luminax_dim_spring_green_luminax_block",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:luminax_dim_spring_green_luminax_button",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:luminax_dim_spring_green_luminax_pressure_plate",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:luminax_dim_spring_green_luminax_slab",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:luminax_dim_spring_green_luminax_stairs",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:luminax_dim_spring_green_luminax_wall",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:luminax_dim_ultramarine_luminax_block",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:luminax_dim_ultramarine_luminax_button",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:luminax_dim_ultramarine_luminax_pressure_plate",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:luminax_dim_ultramarine_luminax_slab",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:luminax_dim_ultramarine_luminax_stairs",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:luminax_dim_ultramarine_luminax_wall",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:luminax_dim_wine_luminax_block",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:luminax_dim_wine_luminax_button",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:luminax_dim_wine_luminax_pressure_plate",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:luminax_dim_wine_luminax_slab",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:luminax_dim_wine_luminax_stairs",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:luminax_dim_wine_luminax_wall",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:luminax_fluorescent_luminax_block",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:luminax_fluorescent_luminax_button",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:luminax_fluorescent_luminax_pressure_plate",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:luminax_fluorescent_luminax_slab",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:luminax_fluorescent_luminax_stairs",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:luminax_fluorescent_luminax_wall",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:luminax_honey_luminax_block",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:luminax_honey_luminax_button",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:luminax_honey_luminax_pressure_plate",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:luminax_honey_luminax_slab",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:luminax_honey_luminax_stairs",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:luminax_honey_luminax_wall",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:luminax_icy_blue_luminax_block",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:luminax_icy_blue_luminax_button",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:luminax_icy_blue_luminax_pressure_plate",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:luminax_icy_blue_luminax_slab",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:luminax_icy_blue_luminax_stairs",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:luminax_icy_blue_luminax_wall",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:luminax_lavender_luminax_block",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:luminax_lavender_luminax_button",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:luminax_lavender_luminax_pressure_plate",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:luminax_lavender_luminax_slab",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:luminax_lavender_luminax_stairs",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:luminax_lavender_luminax_wall",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:luminax_maroon_luminax_block",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:luminax_maroon_luminax_button",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:luminax_maroon_luminax_pressure_plate",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:luminax_maroon_luminax_slab",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:luminax_maroon_luminax_stairs",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:luminax_maroon_luminax_wall",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:luminax_mint_luminax_block",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:luminax_mint_luminax_button",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:luminax_mint_luminax_pressure_plate",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:luminax_mint_luminax_slab",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:luminax_mint_luminax_stairs",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:luminax_mint_luminax_wall",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:luminax_navy_luminax_block",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:luminax_navy_luminax_button",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:luminax_navy_luminax_pressure_plate",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:luminax_navy_luminax_slab",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:luminax_navy_luminax_stairs",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:luminax_navy_luminax_wall",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:luminax_peach_luminax_block",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:luminax_peach_luminax_button",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:luminax_peach_luminax_pressure_plate",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:luminax_peach_luminax_slab",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:luminax_peach_luminax_stairs",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:luminax_peach_luminax_wall",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:luminax_persimmon_luminax_block",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:luminax_persimmon_luminax_button",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:luminax_persimmon_luminax_pressure_plate",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:luminax_persimmon_luminax_slab",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:luminax_persimmon_luminax_stairs",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:luminax_persimmon_luminax_wall",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:luminax_rose_luminax_block",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:luminax_rose_luminax_button",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:luminax_rose_luminax_pressure_plate",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:luminax_rose_luminax_slab",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:luminax_rose_luminax_stairs",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:luminax_rose_luminax_wall",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:luminax_spring_green_luminax_block",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:luminax_spring_green_luminax_button",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:luminax_spring_green_luminax_pressure_plate",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:luminax_spring_green_luminax_slab",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:luminax_spring_green_luminax_stairs",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:luminax_spring_green_luminax_wall",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:luminax_ultramarine_luminax_block",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:luminax_ultramarine_luminax_button",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:luminax_ultramarine_luminax_pressure_plate",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:luminax_ultramarine_luminax_slab",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:luminax_ultramarine_luminax_stairs",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:luminax_ultramarine_luminax_wall",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:luminax_wine_luminax_block",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:luminax_wine_luminax_button",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:luminax_wine_luminax_pressure_plate",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:luminax_wine_luminax_slab",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:luminax_wine_luminax_stairs",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:luminax_wine_luminax_wall",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:productivebees_amber_petrified_honey",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:productivebees_aquamarine_petrified_honey",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:productivebees_bubblegum_petrified_honey",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:productivebees_cherenkov_petrified_honey",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:productivebees_conifer_petrified_honey",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:productivebees_fluorescent_petrified_honey",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:productivebees_honey_petrified_honey",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:productivebees_icy_blue_petrified_honey",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:productivebees_lavender_petrified_honey",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:productivebees_maroon_petrified_honey",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:productivebees_mint_petrified_honey",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:productivebees_navy_petrified_honey",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:productivebees_peach_petrified_honey",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:productivebees_persimmon_petrified_honey",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:productivebees_rose_petrified_honey",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:productivebees_spring_green_petrified_honey",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:productivebees_ultramarine_petrified_honey",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:productivebees_wine_petrified_honey",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:productivemetalworks_amber_fire_bricks",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:productivemetalworks_amber_foundry_capacitor",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:productivemetalworks_amber_foundry_controller",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:productivemetalworks_amber_foundry_drain",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:productivemetalworks_amber_foundry_tank",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:productivemetalworks_amber_foundry_window",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:productivemetalworks_aquamarine_fire_bricks",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:productivemetalworks_aquamarine_foundry_capacitor",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:productivemetalworks_aquamarine_foundry_controller",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:productivemetalworks_aquamarine_foundry_drain",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:productivemetalworks_aquamarine_foundry_tank",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:productivemetalworks_aquamarine_foundry_window",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:productivemetalworks_bubblegum_fire_bricks",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:productivemetalworks_bubblegum_foundry_capacitor",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:productivemetalworks_bubblegum_foundry_controller",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:productivemetalworks_bubblegum_foundry_drain",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:productivemetalworks_bubblegum_foundry_tank",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:productivemetalworks_bubblegum_foundry_window",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:productivemetalworks_cherenkov_fire_bricks",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:productivemetalworks_cherenkov_foundry_capacitor",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:productivemetalworks_cherenkov_foundry_controller",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:productivemetalworks_cherenkov_foundry_drain",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:productivemetalworks_cherenkov_foundry_tank",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:productivemetalworks_cherenkov_foundry_window",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:productivemetalworks_conifer_fire_bricks",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:productivemetalworks_conifer_foundry_capacitor",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:productivemetalworks_conifer_foundry_controller",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:productivemetalworks_conifer_foundry_drain",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:productivemetalworks_conifer_foundry_tank",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:productivemetalworks_conifer_foundry_window",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:productivemetalworks_fluorescent_fire_bricks",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:productivemetalworks_fluorescent_foundry_capacitor",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:productivemetalworks_fluorescent_foundry_controller",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:productivemetalworks_fluorescent_foundry_drain",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:productivemetalworks_fluorescent_foundry_tank",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:productivemetalworks_fluorescent_foundry_window",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:productivemetalworks_honey_fire_bricks",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:productivemetalworks_honey_foundry_capacitor",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:productivemetalworks_honey_foundry_controller",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:productivemetalworks_honey_foundry_drain",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:productivemetalworks_honey_foundry_tank",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:productivemetalworks_honey_foundry_window",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:productivemetalworks_icy_blue_fire_bricks",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:productivemetalworks_icy_blue_foundry_capacitor",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:productivemetalworks_icy_blue_foundry_controller",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:productivemetalworks_icy_blue_foundry_drain",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:productivemetalworks_icy_blue_foundry_tank",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:productivemetalworks_icy_blue_foundry_window",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:productivemetalworks_lavender_fire_bricks",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:productivemetalworks_lavender_foundry_capacitor",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:productivemetalworks_lavender_foundry_controller",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:productivemetalworks_lavender_foundry_drain",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:productivemetalworks_lavender_foundry_tank",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:productivemetalworks_lavender_foundry_window",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:productivemetalworks_maroon_fire_bricks",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:productivemetalworks_maroon_foundry_capacitor",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:productivemetalworks_maroon_foundry_controller",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:productivemetalworks_maroon_foundry_drain",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:productivemetalworks_maroon_foundry_tank",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:productivemetalworks_maroon_foundry_window",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:productivemetalworks_mint_fire_bricks",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:productivemetalworks_mint_foundry_capacitor",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:productivemetalworks_mint_foundry_controller",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:productivemetalworks_mint_foundry_drain",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:productivemetalworks_mint_foundry_tank",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:productivemetalworks_mint_foundry_window",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:productivemetalworks_navy_fire_bricks",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:productivemetalworks_navy_foundry_capacitor",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:productivemetalworks_navy_foundry_controller",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:productivemetalworks_navy_foundry_drain",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:productivemetalworks_navy_foundry_tank",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:productivemetalworks_navy_foundry_window",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:productivemetalworks_peach_fire_bricks",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:productivemetalworks_peach_foundry_capacitor",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:productivemetalworks_peach_foundry_controller",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:productivemetalworks_peach_foundry_drain",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:productivemetalworks_peach_foundry_tank",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:productivemetalworks_peach_foundry_window",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:productivemetalworks_persimmon_fire_bricks",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:productivemetalworks_persimmon_foundry_capacitor",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:productivemetalworks_persimmon_foundry_controller",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:productivemetalworks_persimmon_foundry_drain",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:productivemetalworks_persimmon_foundry_tank",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:productivemetalworks_persimmon_foundry_window",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:productivemetalworks_rose_fire_bricks",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:productivemetalworks_rose_foundry_capacitor",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:productivemetalworks_rose_foundry_controller",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:productivemetalworks_rose_foundry_drain",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:productivemetalworks_rose_foundry_tank",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:productivemetalworks_rose_foundry_window",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:productivemetalworks_spring_green_fire_bricks",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:productivemetalworks_spring_green_foundry_capacitor",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:productivemetalworks_spring_green_foundry_controller",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:productivemetalworks_spring_green_foundry_drain",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:productivemetalworks_spring_green_foundry_tank",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:productivemetalworks_spring_green_foundry_window",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:productivemetalworks_ultramarine_fire_bricks",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:productivemetalworks_ultramarine_foundry_capacitor",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:productivemetalworks_ultramarine_foundry_controller",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:productivemetalworks_ultramarine_foundry_drain",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:productivemetalworks_ultramarine_foundry_tank",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:productivemetalworks_ultramarine_foundry_window",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:productivemetalworks_wine_fire_bricks",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:productivemetalworks_wine_foundry_capacitor",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:productivemetalworks_wine_foundry_controller",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:productivemetalworks_wine_foundry_drain",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:productivemetalworks_wine_foundry_tank",
+      "required": false
+    },
+    {
+      "id": "dyenamicsandfriends:productivemetalworks_wine_foundry_window",
+      "required": false
+    }
+  ]
+}

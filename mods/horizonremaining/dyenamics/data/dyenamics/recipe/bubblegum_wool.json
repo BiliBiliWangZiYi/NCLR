@@ -1,0 +1,13 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "building",
+  "group": "wool",
+  "ingredients": [
+    "dyenamics:bubblegum_dye",
+    "#minecraft:wool"
+  ],
+  "result": {
+    "id": "dyenamics:bubblegum_wool",
+    "count": 1
+  }
+}

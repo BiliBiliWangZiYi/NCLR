@@ -1,0 +1,7 @@
+{
+  "parent": "minecraft:block/cube_column",
+  "textures": {
+    "end": "mocreatures_horizon:block/log_top_wyvwood",
+    "side": "mocreatures_horizon:block/log_side_wyvwood"
+  }
+}

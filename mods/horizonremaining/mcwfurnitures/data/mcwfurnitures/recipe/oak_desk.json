@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "group": "desk",
+  "pattern": [
+    "AAA",
+    "B B"
+  ],
+  "key": {
+    "A": "minecraft:oak_log",
+    "B": "minecraft:oak_fence"
+  },
+  "result": {
+    "count": 2,
+    "id": "mcwfurnitures:oak_desk"
+  }
+}

@@ -1,0 +1,9 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "ingredients": [
+    "entangled:block"
+  ],
+  "result": {
+    "id": "entangled:block"
+  }
+}

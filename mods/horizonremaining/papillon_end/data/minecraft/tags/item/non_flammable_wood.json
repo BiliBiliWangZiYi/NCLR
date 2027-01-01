@@ -1,0 +1,21 @@
+{
+  "replace": false,
+  "values": [
+    "papillon_end:chorus_log",
+    "papillon_end:stripped_chorus_log",
+    "papillon_end:chorus_wood",
+    "papillon_end:stripped_chorus_wood",
+    "papillon_end:chorus_planks",
+    "papillon_end:chorus_slab",
+    "papillon_end:chorus_pressure_plate",
+    "papillon_end:chorus_fence",
+    "papillon_end:chorus_trapdoor",
+    "papillon_end:chorus_fence_gate",
+    "papillon_end:chorus_stairs",
+    "papillon_end:chorus_button",
+    "papillon_end:chorus_door",
+    "papillon_end:chorus_sign",
+    "papillon_end:chorus_hanging_sign",
+    "papillon_end:chorus_shelf"
+  ]
+}

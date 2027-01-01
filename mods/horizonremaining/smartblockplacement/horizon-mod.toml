@@ -1,0 +1,13 @@
+id = "smartblockplacement"
+name = "Smart Block Placement"
+version = "2.1.0-h1"
+authors = ["Enderium (original)", "ItsTheLemon (Horizon port)"]
+license = "MIT"
+# Cloth Config's textures and language files (LGPL-3.0, src/cloth).
+namespaces = ["smartblockplacement_cloth"]
+api = "0.2"
+side = "client"
+capabilities = ["registries"]
+description = "Hold the use key to place clean lines of blocks, without stray blocks towards you. Unofficial Horizon port of Smart Block Placement by Enderium, https://github.com/Ender-Fake/SmartBlockPlacement."
+credits = "Original mod: Smart Block Placement by Enderium, https://modrinth.com/mod/smartblockplacement"
+homepage = "https://github.com/ItsTheLemon/horizon-smart-block-placement"

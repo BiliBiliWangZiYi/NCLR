@@ -1,0 +1,14 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "key": {
+    "Q": "minecraft:quartz"
+  },
+  "pattern": [
+    "QQ"
+  ],
+  "result": {
+    "count": 1,
+    "id": "merrymaking:quartz_platter"
+  }
+}

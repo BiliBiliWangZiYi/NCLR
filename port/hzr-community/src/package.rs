@@ -15,7 +15,10 @@ use std::{
 };
 use tempfile::NamedTempFile;
 
-const MAX_ENTRIES: usize = 8192;
+const MAX_INVENTORY_ENTRIES: usize = 8192;
+// Match resource-pack inspection so texture-heavy published mods do not fail
+// after a verified download. Byte, name, path and expanded-size caps still bound work.
+const MAX_HMOD_ENTRIES: usize = 65_536;
 const MAX_EXPANDED: u64 = 2 << 30;
 const MAX_MANIFEST: u64 = 1 << 20;
 const MAX_LOCAL_PACKAGE: u64 = 256 << 20;
@@ -39,7 +42,7 @@ impl Inventory {
     pub fn scan(home: &Path) -> Result<Self, String> {
         let profile = mod_list::java_native_profile();
         let mut items = Vec::new();
-        let mut remaining = MAX_ENTRIES;
+        let mut remaining = MAX_INVENTORY_ENTRIES;
         let normal = home.join(mod_list::DIR);
         let mut folders = vec![normal.clone()];
         if let Some(profile) = profile {
@@ -225,7 +228,7 @@ pub fn validate_resource_archive(path: &Path) -> Result<(), String> {
 fn archive_manifest(file: &mut File) -> Result<Manifest, String> {
     file.seek(SeekFrom::Start(0)).map_err(message)?;
     let mut archive = zip::ZipArchive::new(file).map_err(message)?;
-    if archive.is_empty() || archive.len() > MAX_ENTRIES {
+    if archive.is_empty() || archive.len() > MAX_HMOD_ENTRIES {
         return Err("The .hmod archive has an unsupported entry count.".into());
     }
     let mut names = HashSet::new();

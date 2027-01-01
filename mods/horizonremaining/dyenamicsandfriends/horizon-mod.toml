@@ -1,0 +1,9 @@
+license = "MIT"
+id = "dyenamicsandfriends"
+name = "Dyenamics and Friends"
+version = "0.1.0-alpha.1"
+description = "Unofficial standalone Horizon port of Dyenamics and Friends. Clean-room Rust rewrite matching ATM10 Aeronautics behavior with 100% clean-room original art."
+authors = ["LobsterJonn", "Dawnforger (Horizon port)"]
+api = "0.2"
+side = "both"
+capabilities = ["registries"]

@@ -1,0 +1,27 @@
+{
+  "template": "minecraft:leather_helmet",
+  "max_stack_size": 1,
+  "components": {
+    "minecraft:max_damage": 66,
+    "minecraft:equippable": {
+      "slot": "head",
+      "equip_sound": "minecraft:item.armor.equip_leather",
+      "asset_id": "realistic_survival:fur_hat"
+    },
+    "minecraft:enchantable": {
+      "value": 15
+    },
+    "minecraft:repairable": {
+      "items": "realistic_survival:fur"
+    },
+    "minecraft:attribute_modifiers": [
+      {
+        "type": "minecraft:armor",
+        "amount": 1,
+        "id": "realistic_survival:armure_head",
+        "operation": "add_value",
+        "slot": "head"
+      }
+    ]
+  }
+}

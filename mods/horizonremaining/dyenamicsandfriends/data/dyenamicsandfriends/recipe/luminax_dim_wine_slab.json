@@ -1,0 +1,14 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "aaa"
+  ],
+  "key": {
+    "a": "dyenamicsandfriends:luminax_dim_wine_luminax_block"
+  },
+  "result": {
+    "id": "dyenamicsandfriends:luminax_dim_wine_luminax_slab",
+    "count": 6
+  },
+  "category": "misc"
+}

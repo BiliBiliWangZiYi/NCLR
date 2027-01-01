@@ -1,0 +1,5 @@
+{
+  "template": "minecraft:white_banner",
+  "item": true,
+  "wall_block": "dyenamics:wine_wall_banner"
+}

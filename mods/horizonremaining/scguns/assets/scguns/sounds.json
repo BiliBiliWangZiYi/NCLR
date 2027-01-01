@@ -1,0 +1,57 @@
+{
+  "bullet.flyby": {
+    "sounds": [
+      {
+        "name": "scguns:bullet/flyby1"
+      }
+    ]
+  },
+  "item.blackpowder.fire": {
+    "subtitle": "subtitle.scguns.fire",
+    "sounds": [
+      {
+        "name": "scguns:item/blackpowder/fire"
+      }
+    ]
+  },
+  "item.gun_rustle.gun_rustle": {
+    "subtitle": "subtitle.scguns.gun_rustle",
+    "sounds": [
+      {
+        "name": "scguns:item/gun_rustle/gun_rustle"
+      }
+    ]
+  },
+  "item.slap.slap": {
+    "subtitle": "subtitle.scguns.slap",
+    "sounds": [
+      {
+        "name": "scguns:item/slap/slap"
+      }
+    ]
+  },
+  "item.rack.rack": {
+    "subtitle": "subtitle.scguns.rack",
+    "sounds": [
+      {
+        "name": "scguns:item/rack/rack"
+      }
+    ]
+  },
+  "item.rusty_gnat.copper_jam": {
+    "subtitle": "subtitle.scguns.jam",
+    "sounds": [
+      {
+        "name": "scguns:item/rusty_gnat/copper_jam"
+      }
+    ]
+  },
+  "item.gun_sounds.metal": {
+    "subtitle": "subtitle.scguns.mag_in",
+    "sounds": [
+      {
+        "name": "scguns:item/gun_sounds/metal"
+      }
+    ]
+  }
+}

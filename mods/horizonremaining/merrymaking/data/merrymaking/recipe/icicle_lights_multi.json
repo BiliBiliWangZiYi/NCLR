@@ -1,0 +1,14 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    "minecraft:iron_ingot",
+    "minecraft:glowstone_dust",
+    "merrymaking:white_wires",
+    "merrymaking:multi_bulbs"
+  ],
+  "result": {
+    "count": 4,
+    "id": "merrymaking:icicle_lights_multi"
+  }
+}

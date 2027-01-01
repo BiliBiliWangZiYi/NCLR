@@ -1,0 +1,19 @@
+{
+  "variants": {
+    "facing=north": {
+      "model": "buildrust:block/builder"
+    },
+    "facing=east": {
+      "model": "buildrust:block/builder",
+      "y": 90
+    },
+    "facing=south": {
+      "model": "buildrust:block/builder",
+      "y": 180
+    },
+    "facing=west": {
+      "model": "buildrust:block/builder",
+      "y": 270
+    }
+  }
+}

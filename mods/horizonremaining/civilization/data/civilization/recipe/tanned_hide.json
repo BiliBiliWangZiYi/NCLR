@@ -1,0 +1,13 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "equipment",
+  "ingredients": [
+    "civilization:raw_hide",
+    "civilization:animal_fat",
+    "#civilization:knives"
+  ],
+  "result": {
+    "id": "civilization:tanned_hide",
+    "count": 1
+  }
+}

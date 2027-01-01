@@ -1,0 +1,7 @@
+{
+  "replace": false,
+  "values": [
+    "buildrust:auto_workbench",
+    "buildrust:blueprint_library"
+  ]
+}

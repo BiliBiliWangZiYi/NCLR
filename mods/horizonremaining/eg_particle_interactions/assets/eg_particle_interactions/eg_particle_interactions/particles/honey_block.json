@@ -1,0 +1,21 @@
+{
+    "components": {
+        "gravity/initial": {
+            "values": [
+                0.7,
+                0.7,
+                0.5,
+                1.1
+            ]
+        },
+        "lifetime": {
+            "range": [
+                30,
+                60
+            ]
+        },
+        "physics/friction": 0.2,
+        "physics/collision_size": 1.5,
+        "appearance": "block_texture"
+    }
+}

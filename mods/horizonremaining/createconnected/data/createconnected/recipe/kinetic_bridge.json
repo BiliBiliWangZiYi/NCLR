@@ -1,0 +1,12 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [ " b ", "scs", " b " ],
+  "key": {
+    "b": "create_reborn:brass_casing",
+    "s": "create_reborn:shaft",
+    "c": "create_reborn:clutch"
+  },
+  "result": { "id": "createconnected:kinetic_bridge", "count": 1 },
+  "category": "misc",
+  "group": ""
+}

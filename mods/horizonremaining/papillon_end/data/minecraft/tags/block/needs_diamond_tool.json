@@ -1,0 +1,10 @@
+{
+  "replace": false,
+  "values": [
+    "papillon_end:veiled_obsidian",
+    "papillon_end:voidite_ore",
+    "papillon_end:voidite_block",
+    "papillon_end:dragon_scale_block",
+    "papillon_end:polished_veiled_obsidian"
+  ]
+}

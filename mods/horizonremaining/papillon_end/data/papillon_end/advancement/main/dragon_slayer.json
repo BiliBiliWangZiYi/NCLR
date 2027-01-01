@@ -1,0 +1,67 @@
+{
+  "criteria": {
+    "aurora_dragon": {
+      "trigger": "minecraft:player_killed_entity",
+      "conditions": {
+        "entity": {
+          "type": "minecraft:entity_properties",
+          "entity": "this",
+          "predicate": {
+            "minecraft:entity_type": "papillon_end:aurora_dragon"
+          }
+        }
+      }
+    },
+    "void_dragon": {
+      "trigger": "minecraft:player_killed_entity",
+      "conditions": {
+        "entity": {
+          "type": "minecraft:entity_properties",
+          "entity": "this",
+          "predicate": {
+            "minecraft:entity_type": "papillon_end:void_dragon"
+          }
+        }
+      }
+    },
+    "obsidian_dragon": {
+      "trigger": "minecraft:player_killed_entity",
+      "conditions": {
+        "entity": {
+          "type": "minecraft:entity_properties",
+          "entity": "this",
+          "predicate": {
+            "minecraft:entity_type": "papillon_end:obsidian_dragon"
+          }
+        }
+      }
+    }
+  },
+  "display": {
+    "icon": {
+      "id": "papillon_end:dragon_scale_block"
+    },
+    "title": {
+      "translate": "advancements.papillon_end.dragon_slayer.title"
+    },
+    "description": {
+      "translate": "advancements.papillon_end.dragon_slayer.description"
+    },
+    "frame": "challenge"
+  },
+  "requirements": [
+    [
+      "aurora_dragon"
+    ],
+    [
+      "void_dragon"
+    ],
+    [
+      "obsidian_dragon"
+    ]
+  ],
+  "parent": "papillon_end:main/kill_obsidian_dragon",
+  "rewards": {
+    "experience": 500
+  }
+}

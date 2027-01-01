@@ -1,0 +1,19 @@
+{
+  "layers": {
+    "humanoid": [
+      {
+        "texture": "mocreatures_horizon:undead_scorpion"
+      }
+    ],
+    "humanoid_leggings": [
+      {
+        "texture": "mocreatures_horizon:undead_scorpion"
+      }
+    ],
+    "humanoid_baby": [
+      {
+        "texture": "mocreatures_horizon:undead_scorpion"
+      }
+    ]
+  }
+}

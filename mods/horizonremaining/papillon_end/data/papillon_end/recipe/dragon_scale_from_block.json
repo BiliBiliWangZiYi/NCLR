@@ -1,0 +1,11 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    "papillon_end:dragon_scale_block"
+  ],
+  "result": {
+    "id": "papillon_end:dragon_scale",
+    "count": 9
+  }
+}

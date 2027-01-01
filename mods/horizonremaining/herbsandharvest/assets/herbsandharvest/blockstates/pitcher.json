@@ -1,0 +1,9 @@
+{
+  "multipart": [
+    {
+      "apply": {
+        "model": "herbsandharvest:block/pitcher/pitcher_empty"
+      }
+    }
+  ]
+}

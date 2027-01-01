@@ -1,0 +1,19 @@
+{
+  "template": "minecraft:leather_boots",
+  "max_stack_size": 1,
+  "components": {
+    "minecraft:max_damage": 52,
+    "minecraft:equippable": {
+      "slot": "feet",
+      "equip_sound": "minecraft:item.armor.equip_leather",
+      "asset_id": "realistic_survival:linen_boots"
+    },
+    "minecraft:enchantable": {
+      "value": 15
+    },
+    "minecraft:repairable": {
+      "items": "realistic_survival:flax"
+    },
+    "minecraft:attribute_modifiers": []
+  }
+}

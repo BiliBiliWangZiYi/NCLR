@@ -1,0 +1,12 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    "merrymaking:warped_picket_fence",
+    "merrymaking:garland_horizontal_lights"
+  ],
+  "result": {
+    "count": 1,
+    "id": "merrymaking:warped_wreath_lights_fence"
+  }
+}

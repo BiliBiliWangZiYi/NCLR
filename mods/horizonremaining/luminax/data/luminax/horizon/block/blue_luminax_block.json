@@ -1,0 +1,7 @@
+{
+  "template": "minecraft:stone",
+  "item": true,
+  "properties": {
+    "light": 15
+  }
+}

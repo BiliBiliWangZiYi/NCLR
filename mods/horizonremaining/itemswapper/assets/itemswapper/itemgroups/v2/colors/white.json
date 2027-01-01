@@ -1,0 +1,43 @@
+{
+    "type": "palette",
+    "priority": 50,
+    "displayName": "text.itemswapper.palette.color.white",
+    "items": [
+        "minecraft:white_dye",
+        "minecraft:white_concrete_powder",
+        "minecraft:white_concrete",
+        "minecraft:white_concrete_slab",
+        "minecraft:white_concrete_stairs",
+        "minecraft:white_terracotta",
+        "minecraft:white_glazed_terracotta",
+        "minecraft:white_wool",
+        "minecraft:white_wool_slab",
+        "minecraft:white_wool_stairs",
+        "minecraft:white_carpet",
+        "minecraft:white_stained_glass",
+        "minecraft:white_stained_glass_pane",
+        "minecraft:white_candle",
+        "minecraft:white_banner",
+        "minecraft:white_bed",
+        "minecraft:white_harness",
+        "minecraft:white_cushion"
+    ],
+    "shortcuts": [
+        {
+            "type": "link",
+            "target": "itemswapper:v2/colors/black"
+        },
+        {
+            "type": "link",
+            "target": "itemswapper:v2/colors/gray"
+        },
+        {
+            "type": "link",
+            "target": "itemswapper:v2/colors/light_gray"
+        },
+        {
+            "type": "link",
+            "target": "itemswapper:v2/colors/white"
+        }
+    ]
+}

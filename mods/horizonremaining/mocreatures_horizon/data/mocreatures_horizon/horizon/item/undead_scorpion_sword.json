@@ -1,0 +1,39 @@
+{
+  "template": "minecraft:iron_sword",
+  "max_stack_size": 1,
+  "components": {
+    "minecraft:max_damage": 371,
+    "minecraft:enchantable": {
+      "value": 16
+    },
+    "minecraft:attribute_modifiers": [
+      {
+        "type": "minecraft:attack_damage",
+        "amount": 5.5,
+        "id": "minecraft:base_attack_damage",
+        "operation": "add_value",
+        "slot": "mainhand"
+      },
+      {
+        "type": "minecraft:attack_speed",
+        "amount": -2.4,
+        "id": "minecraft:base_attack_speed",
+        "operation": "add_value",
+        "slot": "mainhand"
+      }
+    ],
+    "minecraft:repairable": {
+      "items": "mocreatures_horizon:undead_scorpion_chitin"
+    },
+    "minecraft:lore": [
+      {
+        "translate": "info.mocreatures_horizon.sting_weapon_undead",
+        "with": [
+          "8"
+        ],
+        "color": "blue",
+        "italic": false
+      }
+    ]
+  }
+}

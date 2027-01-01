@@ -1,0 +1,13 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    "minecraft:gravel",
+    "minecraft:coal",
+    "minecraft:clay_ball"
+  ],
+  "result": {
+    "count": 4,
+    "id": "merrymaking:roof_tiles"
+  }
+}

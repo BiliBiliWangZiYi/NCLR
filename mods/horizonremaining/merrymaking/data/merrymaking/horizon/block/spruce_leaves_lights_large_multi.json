@@ -1,0 +1,10 @@
+{
+  "template": "minecraft:spruce_leaves",
+  "item": true,
+  "properties": {
+    "hardness": 0.2,
+    "sounds": "minecraft:spruce_leaves",
+    "occludes": false,
+    "light": 7
+  }
+}

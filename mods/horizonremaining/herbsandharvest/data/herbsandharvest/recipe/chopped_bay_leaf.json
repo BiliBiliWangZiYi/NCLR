@@ -1,0 +1,12 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "group": "grounds",
+  "ingredients": [
+    "herbsandharvest:fresh_bay_leaf"
+  ],
+  "result": {
+    "id": "herbsandharvest:chopped_bay_leaf",
+    "count": 4
+  }
+}

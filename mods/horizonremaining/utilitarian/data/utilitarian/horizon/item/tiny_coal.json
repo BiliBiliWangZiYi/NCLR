@@ -1,0 +1,10 @@
+{
+  "template": "minecraft:coal",
+  "max_stack_size": 64,
+  "components": {
+    "minecraft:cooking_fuel": {
+      "burn_time": 200,
+      "speed_multiplier": 1.0
+    }
+  }
+}

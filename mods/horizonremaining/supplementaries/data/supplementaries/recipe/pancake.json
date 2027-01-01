@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    " S ",
+    "MEM",
+    "WWW"
+  ],
+  "key": {
+    "S": "minecraft:sugar",
+    "M": "minecraft:milk_bucket",
+    "E": "minecraft:egg",
+    "W": "minecraft:wheat"
+  },
+  "result": {
+    "id": "supplementaries:pancake",
+    "count": 4
+  }
+}

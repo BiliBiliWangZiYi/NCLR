@@ -1,0 +1,105 @@
+{
+  "display": {
+    "icon": {
+      "id": "cobblemon:serious_mint"
+    },
+    "title": {
+      "translate": "advancements.cobblemon.use_mint"
+    },
+    "description": {
+      "translate": "advancements.cobblemon.use_mint.description"
+    },
+    "frame": "goal"
+  },
+  "parent": "cobblemon:agriculture/root_agriculture",
+  "criteria": {
+    "use_serious_mint": {
+      "trigger": "minecraft:impossible"
+    },
+    "use_lonely_mint": {
+      "trigger": "minecraft:impossible"
+    },
+    "use_adamant_mint": {
+      "trigger": "minecraft:impossible"
+    },
+    "use_naughty_mint": {
+      "trigger": "minecraft:impossible"
+    },
+    "use_brave_mint": {
+      "trigger": "minecraft:impossible"
+    },
+    "use_bold_mint": {
+      "trigger": "minecraft:impossible"
+    },
+    "use_impish_mint": {
+      "trigger": "minecraft:impossible"
+    },
+    "use_lax_mint": {
+      "trigger": "minecraft:impossible"
+    },
+    "use_relaxed_mint": {
+      "trigger": "minecraft:impossible"
+    },
+    "use_modest_mint": {
+      "trigger": "minecraft:impossible"
+    },
+    "use_mild_mint": {
+      "trigger": "minecraft:impossible"
+    },
+    "use_rash_mint": {
+      "trigger": "minecraft:impossible"
+    },
+    "use_quiet_mint": {
+      "trigger": "minecraft:impossible"
+    },
+    "use_calm_mint": {
+      "trigger": "minecraft:impossible"
+    },
+    "use_gentle_mint": {
+      "trigger": "minecraft:impossible"
+    },
+    "use_careful_mint": {
+      "trigger": "minecraft:impossible"
+    },
+    "use_sassy_mint": {
+      "trigger": "minecraft:impossible"
+    },
+    "use_timid_mint": {
+      "trigger": "minecraft:impossible"
+    },
+    "use_hasty_mint": {
+      "trigger": "minecraft:impossible"
+    },
+    "use_jolly_mint": {
+      "trigger": "minecraft:impossible"
+    },
+    "use_naive_mint": {
+      "trigger": "minecraft:impossible"
+    }
+  },
+  "requirements": [
+    [
+      "use_serious_mint",
+      "use_lonely_mint",
+      "use_adamant_mint",
+      "use_naughty_mint",
+      "use_brave_mint",
+      "use_bold_mint",
+      "use_impish_mint",
+      "use_lax_mint",
+      "use_relaxed_mint",
+      "use_modest_mint",
+      "use_mild_mint",
+      "use_rash_mint",
+      "use_quiet_mint",
+      "use_calm_mint",
+      "use_gentle_mint",
+      "use_careful_mint",
+      "use_sassy_mint",
+      "use_timid_mint",
+      "use_hasty_mint",
+      "use_jolly_mint",
+      "use_naive_mint"
+    ]
+  ]
+}

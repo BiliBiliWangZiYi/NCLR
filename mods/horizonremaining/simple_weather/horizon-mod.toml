@@ -1,0 +1,9 @@
+license = "MIT"
+id = "simple_weather"
+name = "Simple Weather"
+version = "0.1.0-alpha.1"
+description = "Unofficial clean-room Horizon port of Simple Weather (All rights reserved). Particle-based rain and snow replacement with biome water tinting, turbulence, collision splashes, April Fools rainbow mode, and live /simpleweather configuration."
+authors = ["Soaryn", "Dawnforger (Horizon port)"]
+api = "0.2"
+side = "both"
+capabilities = ["registries"]

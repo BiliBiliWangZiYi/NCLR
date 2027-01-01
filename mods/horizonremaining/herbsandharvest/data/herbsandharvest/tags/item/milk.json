@@ -1,0 +1,9 @@
+{
+  "replace": false,
+  "values": [
+    "minecraft:milk_bucket",
+    "herbsandharvest:goat_milk_bucket",
+    "herbsandharvest:sheep_milk_bucket",
+    "herbsandharvest:camel_milk_bucket"
+  ]
+}

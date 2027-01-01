@@ -1,0 +1,13 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    "minecraft:charcoal",
+    "minecraft:paper",
+    "minecraft:string"
+  ],
+  "result": {
+    "id": "realistic_survival:charcoal_filter",
+    "count": 1
+  }
+}
