@@ -123,6 +123,7 @@ sources = [
     root / "ios/NCLRMultiplayerRooms.swift", root / "ios/NCLRMultiplayerRooms.h",
     root / "ios/NCLRMultiplayerRoomsBridge.h",
     root / "ios/NCLRModCommunity.m", root / "ios/NCLRModCommunity.h",
+    root / "ios/NCLRCommunityTransfer.m", root / "ios/NCLRCommunityTransfer.h",
     root / "ios/NCLRResourceCenter-Bridging.h", root / "ios/NCLRAnimatedCursor.h",
     root / "ios/NCLRResourceDownloader.m", root / "ios/NCLRResourceDownloader.h",
     root / "ios/Info-launcher.plist", root / "ios/NCLRG.icon/icon.json",

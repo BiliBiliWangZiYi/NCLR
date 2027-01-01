@@ -65,8 +65,12 @@ fi
 if grep -Eq '^[[:space:]]*#[[:space:]]*import[[:space:]]*[<"]NCLRModCommunity[.]h[>"]' "$MAIN_SOURCE"; then
     test -s "$ROOT/ios/NCLRModCommunity.h"
     test -s "$ROOT/ios/NCLRModCommunity.m"
+    test -s "$ROOT/ios/NCLRCommunityTransfer.h"
+    test -s "$ROOT/ios/NCLRCommunityTransfer.m"
     grep -Fq 'NCLRCommunityNavigationController' "$ROOT/ios/NCLRModCommunity.m"
     grep -Fq 'preferredScreenEdgesDeferringSystemGestures' "$ROOT/ios/NCLRModCommunity.m"
+    grep -Fq 'NCLRCommunityRegistryTransferTimeout = 90' "$ROOT/ios/NCLRCommunityTransfer.m"
+    ! grep -Fq 'forHTTPHeaderField:@"Accept-Encoding"' "$ROOT/ios/NCLRCommunityTransfer.m"
 fi
 
 if grep -Eq '^[[:space:]]*#[[:space:]]*import[[:space:]]*[<"]NCLRMultiplayerRooms[.]h[>"]' "$MAIN_SOURCE"; then
@@ -202,6 +206,9 @@ if [ "$COMPILE" = 1 ]; then
         grep -Fq 'NCLRCommunityCoreRequest' "$OBJECT_DIR/community-symbols.txt"
         grep -Fq 'NCLRCommunityInstallStaged' "$OBJECT_DIR/community-symbols.txt"
         grep -Fq 'NCLRCommunityValidateResourceArchive' "$OBJECT_DIR/community-symbols.txt"
+        xcrun nm -U "$OBJECT_DIR/NCLRCommunityTransfer.o" > "$OBJECT_DIR/community-transfer-symbols.txt"
+        grep -Fq 'NCLRCommunityRegistryTransferTimeout' "$OBJECT_DIR/community-transfer-symbols.txt"
+        grep -Fq 'OBJC_CLASS_$_NCLRCommunityTransfer' "$OBJECT_DIR/community-transfer-symbols.txt"
     fi
     printf 'UI object compilation passed: %s\n' "$IOS_TARGET"
 fi

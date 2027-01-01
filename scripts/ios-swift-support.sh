@@ -138,7 +138,11 @@ nclr_compile_ios_sources() {
             -target "$IOS_TARGET" -isysroot "$SDK" \
             -fobjc-arc -O2 -I "$ROOT/ios" \
             -c "$ROOT/ios/NCLRModCommunity.m" -o "$objects/NCLRModCommunity.o"
-        IOS_OBJECTS+=("$objects/NCLRModCommunity.o")
+        nclr_native_compile clang \
+            -target "$IOS_TARGET" -isysroot "$SDK" \
+            -fobjc-arc -O2 -I "$ROOT/ios" \
+            -c "$ROOT/ios/NCLRCommunityTransfer.m" -o "$objects/NCLRCommunityTransfer.o"
+        IOS_OBJECTS+=("$objects/NCLRModCommunity.o" "$objects/NCLRCommunityTransfer.o")
     fi
 
     if nclr_uses_touchpad_layout "$source"; then
