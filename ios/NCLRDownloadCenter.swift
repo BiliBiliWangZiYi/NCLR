@@ -57,6 +57,7 @@ private struct NCLRResource: Identifiable, Hashable {
     let updatedAt: String?
     let gameVersions: [String]
     var favorites: Int64?
+    var likes: Int?
     var isHorizonOfficial: Bool?
     var platforms: [String] = []
     var publisher: NCLRCommunityMember?
@@ -258,6 +259,7 @@ private enum NCLRResourceParsing {
             updatedAt: string(raw["updatedAt"]),
             gameVersions: [],
             favorites: (raw["favorites"] as? NSNumber)?.int64Value,
+            likes: raw["likes"] as? Int,
             isHorizonOfficial: raw["official"] as? Bool,
             platforms: strings(raw["platforms"]), publisher: NCLRCommunityMember(raw)
         )
@@ -459,8 +461,10 @@ private struct NCLRProfileActivity: Identifiable {
     let kind: String
     let date: String
     let body: String?
-    let slug: String?
-    var count = 1
+    let author: NCLRCommunityMember?
+    let project: NCLRResource?
+    let version: String?
+    let likes: Int
 
     var title: String {
         switch kind {
@@ -473,24 +477,25 @@ private struct NCLRProfileActivity: Identifiable {
         }
     }
 
-    static func parse(_ items: [[String: Any]]) -> [Self] {
-        var result: [Self] = []
-        for item in items {
-            guard let id = NCLRResourceParsing.string(item["id"]),
-                  let kind = NCLRResourceParsing.string(item["kind"]),
-                  let date = NCLRResourceParsing.string(item["createdAt"]) else { continue }
-            let body = NCLRResourceParsing.string(item["body"])
-            let slug = NCLRResourceParsing.string(item["slug"])
-            // Bulk releases can have identical timestamps and no public project link.
-            if body == nil, slug == nil, kind == "release" || kind == "version",
-               let last = result.last, last.kind == kind, last.body == nil, last.slug == nil,
-               last.date.prefix(10) == date.prefix(10) {
-                result[result.count - 1].count += 1
-            } else {
-                result.append(Self(id: id, kind: kind, date: date, body: body, slug: slug))
-            }
-        }
-        return result
+    // Each release is a separate post, even when bulk publication shares a timestamp.
+    init?(_ raw: CommunityJSON) {
+        guard let id = NCLRResourceParsing.string(raw["id"]), CommunityUser.validID(id),
+              let kind = NCLRResourceParsing.string(raw["kind"]),
+              let date = NCLRResourceParsing.string(raw["createdAt"]) else { return nil }
+        self.id = id
+        self.kind = kind
+        self.date = date
+        body = NCLRResourceParsing.string(raw["body"])
+        author = NCLRCommunityMember(raw)
+        version = NCLRResourceParsing.string(raw["version"])
+        likes = raw["likes"] as? Int ?? 0
+        if let slug = NCLRResourceParsing.string(raw["slug"]), CommunityUser.validID(slug) {
+            let key = NCLRResourceParsing.string(raw["projectId"]) ?? slug
+            project = NCLRResource(id: key, slug: slug, kind: .mods,
+                name: NCLRResourceParsing.string(raw["projectName"]) ?? slug, summary: "",
+                author: nil, iconURL: nil, projectURL: nil, categoryName: nil,
+                downloads: nil, updatedAt: nil, gameVersions: [])
+        } else { project = nil }
     }
 }
 
@@ -524,7 +529,7 @@ private struct NCLRCommunityProfile {
             NCLRResourceParsing.communityResource($0, kind: .mods)
         }
         collections = NCLRResourceParsing.objects(visible["collections"]).compactMap(NCLRPublicCollection.init)
-        activity = NCLRProfileActivity.parse(NCLRResourceParsing.objects(visible["activity"]))
+        activity = NCLRResourceParsing.objects(visible["activity"]).compactMap(NCLRProfileActivity.init)
     }
 
 }
@@ -574,6 +579,7 @@ private enum NCLRCommunityDirectory: Hashable {
 private enum NCLRDownloadRoute: Hashable {
     case resource(NCLRResource)
     case profile(NCLRCommunityMember)
+    case feed
     case directory(NCLRCommunityDirectory)
     case feedback(CommunityFeedback, String, UUID)
 }
@@ -643,6 +649,7 @@ private final class NCLRCommunityProvider: NCLRResourceProvider {
             downloads: (project["transfers"] as? NSNumber)?.int64Value ?? resource.downloads,
             updatedAt: NCLRResourceParsing.string(project["updatedAt"]) ?? resource.updatedAt,
             gameVersions: Array(Set(versions.flatMap(\.gameVersions))).sorted(),
+            likes: project["likes"] as? Int,
             publisher: NCLRCommunityMember(project) ?? resource.publisher
         )
         let license = NCLRResourceParsing.string(project["license"])
@@ -2031,6 +2038,8 @@ private final class NCLRDownloadCenterModel: ObservableObject {
         defer { if generation == searchGeneration { isLoading = false } }
         do {
             let provider: any NCLRResourceProvider = kind == .mods ? community : modrinth
+            let session = NCLRCommunitySession.shared
+            let revision = session.reactionRevision
             let response = try await provider.search(kind: kind, criteria: criteria, page: page)
             guard generation == searchGeneration else { return }
             // Keep the visible page intact until the requested page has arrived.
@@ -2040,6 +2049,13 @@ private final class NCLRDownloadCenterModel: ObservableObject {
             }
             let versions = Set(response.gameVersions + [gameVersion]).sorted {
                 $0.localizedStandardCompare($1) == .orderedDescending
+            }
+            if kind == .mods && !session.likeCounts.isEmpty {
+                for project in response.items {
+                    if let total = project.likes {
+                        session.refreshProjectCount(project.id, total: total, since: revision, onlyIfTracked: true)
+                    }
+                }
             }
             catalog = NCLRSearchCache(items: response.items, page: page, hasMore: response.hasMore,
                                       loaded: true, filters: response.filters, gameVersions: versions)
@@ -2629,6 +2645,8 @@ private struct NCLRDownloadDestination: View {
         switch route {
         case let .resource(resource):
             NCLRResourceDetailView(resource: resource, model: model, palette: palette)
+        case .feed:
+            NCLRCommunityFeed(model: model, palette: palette)
         case let .profile(member):
             NCLRProfileView(member: member, model: model, palette: palette).id(session.generation)
         case let .directory(directory):
@@ -2850,7 +2868,21 @@ private struct NCLRResourceCatalog: View {
                 if inlineTranslation {
                     NCLRTranslationControl(palette: palette, inline: true).fixedSize()
                 }
-                sortMenu(compact: compact)
+                if model.kind == .mods && !searching {
+                    Button { model.navigationPath.append(.feed) } label: {
+                        HStack(spacing: 5) {
+                            Image(systemName: "bubble.left.and.bubble.right")
+                            if width >= 550 && typeSize < .xxLarge {
+                                Text(width >= 720 ? "社区动态" : "动态").fontWeight(.medium)
+                            }
+                        }
+                        .padding(.horizontal, 10).frame(minWidth: 44, minHeight: 44)
+                        .foregroundStyle(palette.accent)
+                        .background(palette.surface, in: RoundedRectangle(cornerRadius: 14))
+                    }
+                    .fixedSize().accessibilityLabel("社区动态").accessibilityIdentifier("nclr.community.feed")
+                }
+                sortMenu(compact: compact || (model.kind == .mods && width < 710))
                 if canTile && !inlineTranslation && !searching && (model.catalog.page > 1 || model.catalog.hasMore) {
                     pager(compact: true)
                         .background(palette.surface, in: RoundedRectangle(cornerRadius: 14))
@@ -3231,11 +3263,33 @@ private struct NCLRResourceRow: View {
                 .accessibilityElement(children: .combine)
                 .accessibilityLabel(resource.kind == .mods ? "完整传输 \(count) 次" : "下载 \(count) 次")
         }
+        if resource.kind == .mods, let count = resource.likes {
+            NCLRProjectLikeStat(id: resource.id, count: count)
+        }
         if let count = resource.favorites {
             HStack(spacing: 3) { Image(systemName: "bookmark"); Text(downloadCount(count)) }
                 .accessibilityElement(children: .combine)
                 .accessibilityLabel("收藏 \(count) 次")
         }
+    }
+}
+
+private struct NCLRProjectLikeStat: View {
+    let id: String
+    let count: Int
+    @ObservedObject private var session = NCLRCommunitySession.shared
+
+    var body: some View {
+        let path = NCLRCommunitySession.Interaction.like(.project, id).path
+        let total = session.likeCounts[path] ?? count
+        HStack(spacing: 3) {
+            Image(systemName: session.likes.contains(path) ? "heart.fill" : "heart")
+                .foregroundStyle(session.likes.contains(path) ? Color.pink : Color.secondary)
+            Text(downloadCount(Int64(total)))
+        }
+        .accessibilityElement(children: .combine)
+        .accessibilityLabel("模组获赞 \(total) 次")
+        .task(id: session.generation) { await session.loadInteractions() }
     }
 }
 
@@ -3517,6 +3571,80 @@ private struct NCLRCommunityStatus: View {
     }
 }
 
+private struct NCLRCommunityFeed: View {
+    @ObservedObject var model: NCLRDownloadCenterModel
+    let palette: NCLRAccountPalette
+    @ObservedObject private var session = NCLRCommunitySession.shared
+    @StateObject private var posts = CommunityPages<NCLRProfileActivity>("feed", authenticated: false) { raw, _ in
+        NCLRProfileActivity(raw)
+    }
+
+    var body: some View {
+        List {
+            ForEach(posts.items) { item in
+                NCLRActivityCard(item: item, showAuthor: true, model: model, palette: palette).catalogRow()
+            }
+            CommunityPageFooter(pages: posts, empty: "暂无公开动态").catalogRow()
+        }
+        .listStyle(.plain).nclrLauncherScrollBackground()
+        .background { palette.canvas.ignoresSafeArea() }
+        .navigationBarHidden(false)
+        .navigationTitle("社区动态").navigationBarTitleDisplayMode(.inline)
+        .task { if posts.page == 0 { await posts.load() } }
+        .refreshable {
+            await posts.load()
+            await session.loadInteractions(force: true)
+        }
+    }
+}
+
+private struct NCLRActivityCard: View {
+    let item: NCLRProfileActivity
+    let showAuthor: Bool
+    @ObservedObject var model: NCLRDownloadCenterModel
+    let palette: NCLRAccountPalette
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack(spacing: 9) {
+                if showAuthor, let author = item.author {
+                    Button { model.navigationPath.append(.profile(author)) } label: {
+                        HStack(spacing: 9) {
+                            NCLRMemberAvatar(member: author, size: 34, palette: palette)
+                            Text(author.name).font(.subheadline.weight(.semibold)).lineLimit(1)
+                        }.frame(minHeight: 44).contentShape(Rectangle())
+                    }.buttonStyle(.plain).accessibilityIdentifier("nclr.community.feed.author." + item.id)
+                }
+                Text(item.title).font(.caption.weight(.medium)).foregroundStyle(palette.accent)
+                    .padding(.horizontal, 8).padding(.vertical, 4)
+                    .background(palette.accent.opacity(0.11), in: Capsule())
+                Spacer(minLength: 0)
+                Text(localizedDate(item.date, compact: true)).font(.caption).foregroundStyle(palette.secondary)
+            }
+            if let body = item.body { NCLRMarkdownText(body).font(.subheadline) }
+            HStack(spacing: 8) {
+                if let project = item.project {
+                    Button { model.openResource(project) } label: {
+                        HStack(spacing: 6) {
+                            Image(systemName: "shippingbox")
+                            Text(project.name).lineLimit(1)
+                            if let version = item.version { Text(version).font(.caption).lineLimit(1) }
+                            Image(systemName: "chevron.right").font(.caption2)
+                        }
+                        .font(.subheadline.weight(.medium)).foregroundStyle(palette.accent)
+                        .frame(minHeight: 44).contentShape(Rectangle())
+                    }.buttonStyle(.plain).accessibilityIdentifier("nclr.community.feed.project." + item.id)
+                }
+                Spacer(minLength: 0)
+                CommunityLikeButton(kind: .post, id: item.id, count: item.likes, palette: palette)
+            }
+        }
+        .foregroundStyle(palette.foreground)
+        .padding(.horizontal, 14).padding(.top, 10).padding(.bottom, 4)
+        .background(palette.surface, in: RoundedRectangle(cornerRadius: 16))
+    }
+}
+
 private struct NCLRProfileView: View {
     enum Tab { case projects, activity, collections, favorites }
     let member: NCLRCommunityMember
@@ -3575,7 +3703,10 @@ private struct NCLRProfileView: View {
                 }
                 .listStyle(.plain).nclrLauncherScrollBackground()
                 .onChange(of: page) { _ in proxy.scrollTo("profile-top", anchor: .top) }
-                .refreshable { attempt += 1 }
+                .refreshable {
+                    attempt += 1
+                    await session.loadInteractions(force: true)
+                }
             }
         }
         .background { palette.canvas.ignoresSafeArea() }
@@ -3688,21 +3819,7 @@ private struct NCLRProfileView: View {
             NCLRCommunityStatus(message: "暂无公开动态", symbol: "clock").catalogRow()
         }
         ForEach(profile.activity) { item in
-            VStack(alignment: .leading, spacing: 8) {
-                HStack {
-                    Image(systemName: item.kind == "release" ? "shippingbox" : "clock")
-                        .foregroundStyle(palette.accent).accessibilityHidden(true)
-                    Text(item.title).font(.subheadline.weight(.medium))
-                    if item.count > 1 { Text("× \(item.count)").font(.subheadline).foregroundStyle(palette.accent) }
-                    Spacer()
-                    Text(localizedDate(item.date, compact: true)).font(.caption).foregroundStyle(.secondary)
-                }
-                if let body = item.body { NCLRMarkdownText(body).font(.subheadline) }
-                if let slug = item.slug, let project = profile.projects.first(where: { $0.slug == slug }) {
-                    Button(project.name) { model.openResource(project) }.buttonStyle(.borderless)
-                }
-            }
-            .padding(14).background(palette.surface, in: RoundedRectangle(cornerRadius: 16)).catalogRow()
+            NCLRActivityCard(item: item, showAuthor: false, model: model, palette: palette).catalogRow()
         }
     }
 
@@ -3829,22 +3946,30 @@ private struct NCLRResourceDetailView: View {
     var body: some View {
         Group {
             if resource.kind == .mods {
-                VStack(spacing: 0) {
-                    projectHeader
-                    Picker("模组页面", selection: $tab) {
-                        Text("详情").tag(Tab.details)
-                        Text("讨论").tag(Tab.discussion)
-                        Text("反馈").tag(Tab.feedback)
-                    }.pickerStyle(.segmented).padding(.horizontal, 16).padding(.bottom, 10)
-                    switch tab {
-                    case .details: content
-                    case .discussion:
-                        CommunityDiscussion(slug: resource.slug, project: project.name, palette: palette, open: model.openProfile)
-                            .id(session.generation).padding(.horizontal, 16).padding(.bottom, 6)
-                    case .feedback:
-                        CommunityFeedbackList(slug: resource.slug, project: project.name, palette: palette) { item in
-                            model.navigationPath.append(.feedback(item, project.name, session.generation))
-                        }.id(session.generation).padding(.horizontal, 16).padding(.bottom, 6)
+                GeometryReader { geometry in
+                    VStack(spacing: 0) {
+                        let compact = geometry.size.width < 480
+                        projectHeader(compact: compact)
+                        HStack(spacing: 8) {
+                            Picker("模组页面", selection: $tab) {
+                                Text("详情").tag(Tab.details)
+                                Text("讨论").tag(Tab.discussion)
+                                Text("反馈").tag(Tab.feedback)
+                            }.pickerStyle(.segmented)
+                            if compact && tab == .details {
+                                NCLRTranslationControl(palette: palette, inline: true).fixedSize()
+                            }
+                        }.padding(.horizontal, 16).padding(.bottom, 10)
+                        switch tab {
+                        case .details: content
+                        case .discussion:
+                            CommunityDiscussion(slug: resource.slug, project: project.name, palette: palette, open: model.openProfile)
+                                .id(session.generation).padding(.horizontal, 16).padding(.bottom, 6)
+                        case .feedback:
+                            CommunityFeedbackList(slug: resource.slug, project: project.name, palette: palette) { item in
+                                model.navigationPath.append(.feedback(item, project.name, session.generation))
+                            }.id(session.generation).padding(.horizontal, 16).padding(.bottom, 6)
+                        }
                     }
                 }
                 .frame(maxWidth: 860).frame(maxWidth: .infinity).foregroundStyle(palette.foreground)
@@ -3855,7 +3980,22 @@ private struct NCLRResourceDetailView: View {
             }
         }
         .background { palette.canvas.ignoresSafeArea() }
-        .task { await model.loadDetails(for: resource) }
+        .task(id: session.generation) {
+            let cached = model.detail(for: resource) != nil
+            let revision = session.reactionRevision
+            await model.loadDetails(for: resource)
+            guard resource.kind == .mods, !Task.isCancelled else { return }
+            if cached, CommunityUser.validID(resource.slug) {
+                // A previously opened detail retains its versions. Only revalidate the project totals.
+                if let data = try? await session.read("projects/" + resource.slug), !data.cached,
+                   let raw = data.json["project"] as? CommunityJSON, raw["id"] as? String == project.id,
+                   let count = raw["likes"] as? Int {
+                    session.refreshProjectCount(project.id, total: count, since: revision)
+                }
+            } else if let count = project.likes {
+                session.refreshProjectCount(project.id, total: count, since: revision)
+            }
+        }
         .confirmationDialog("确认下载并安装？", isPresented: $showingConfirmation,
                             titleVisibility: .visible) {
             if let version = confirmationVersion {
@@ -3871,20 +4011,24 @@ private struct NCLRResourceDetailView: View {
         }
     }
 
-    private var projectHeader: some View {
-        HStack(spacing: 10) {
+    private func projectHeader(compact: Bool) -> some View {
+        HStack(spacing: compact ? 5 : 10) {
             Button { dismiss() } label: {
                 Image(systemName: "chevron.left").font(.headline).frame(width: 44, height: 44)
                     .background(palette.surface, in: Circle())
             }.accessibilityLabel("返回").accessibilityIdentifier("nclr.community.back")
-            NCLRResourceIcon(resource: project, size: 42)
+            if !compact { NCLRResourceIcon(resource: project, size: 42) }
             VStack(alignment: .leading, spacing: 2) {
-                Text(project.name).font(.headline).lineLimit(1).accessibilityAddTraits(.isHeader)
-                Text("NCLR 模组社区").font(.caption).foregroundStyle(palette.secondary).lineLimit(1)
+                Text(project.name).font(.headline).lineLimit(1).minimumScaleFactor(0.8)
+                    .accessibilityAddTraits(.isHeader)
+                if !compact { Text("NCLR 模组社区").font(.caption).foregroundStyle(palette.secondary).lineLimit(1) }
             }.layoutPriority(0.5)
             Spacer(minLength: 0)
-            if tab == .details { NCLRTranslationControl(palette: palette, inline: true).fixedSize() }
+            if !compact && tab == .details { NCLRTranslationControl(palette: palette, inline: true).fixedSize() }
             if UUID(uuidString: project.id) != nil {
+                if let count = project.likes {
+                    CommunityLikeButton(kind: .project, id: project.id, count: count, palette: palette)
+                }
                 CommunityInteractionButton(action: .favorite(resource.slug, project.id), palette: palette) { saved in
                     Image(systemName: saved ? "bookmark.fill" : "bookmark").font(.headline)
                         .foregroundStyle(saved ? palette.accent : palette.foreground)
@@ -3893,7 +4037,7 @@ private struct NCLRResourceDetailView: View {
                 }.accessibilityIdentifier("nclr.community.favorite")
             }
             tasks.frame(width: 44, height: 44).background(palette.surface, in: Circle())
-        }.buttonStyle(.plain).padding(.horizontal, 16).frame(minHeight: 64)
+        }.buttonStyle(.plain).padding(.horizontal, compact ? 10 : 16).frame(minHeight: 64)
     }
 
     private var tasks: some View {

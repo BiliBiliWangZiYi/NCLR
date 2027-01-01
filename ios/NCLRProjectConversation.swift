@@ -308,17 +308,7 @@ struct CommunityDiscussion: View {
                 }.accessibilityLabel("评论选项").accessibilityIdentifier("nclr.community.options." + post.id)
             }
             HStack(spacing: 10) {
-                CommunityInteractionButton(action: .like(post.id), palette: palette, changed: { liked in
-                    var updated = post
-                    updated.likes = max(0, post.likes + (liked ? 1 : -1))
-                    pages.update(updated)
-                }) { liked in
-                    HStack(spacing: 5) {
-                        Image(systemName: liked ? "heart.fill" : "heart")
-                        Text("\(post.likes)")
-                    }.frame(minWidth: 44, minHeight: 36, alignment: .leading)
-                        .foregroundStyle(liked ? Color.pink : palette.secondary).contentShape(Rectangle())
-                }.accessibilityIdentifier("nclr.community.like." + post.id).accessibilityValue("\(post.likes)")
+                CommunityLikeButton(kind: .comment, id: post.id, count: post.likes, palette: palette)
                 Button { compose(.reply(post)) } label: {
                     Label("回复", systemImage: "arrowshape.turn.up.left").frame(minHeight: 36).contentShape(Rectangle())
                 }.foregroundStyle(palette.secondary)

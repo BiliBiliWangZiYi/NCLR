@@ -208,7 +208,10 @@ final class NCLRCommunitySession: NSObject, ObservableObject {
     @Published private(set) var offline = false
     @Published private(set) var favorites = Set<String>()
     @Published private(set) var following = Set<String>()
+    // The same ID can identify a post, project and comment. Key both state and totals by reaction path.
     @Published private(set) var likes = Set<String>()
+    @Published private(set) var likeCounts = [String: Int]()
+    private(set) var reactionRevision = 0
     @Published private(set) var interactionsReady = false
     @Published private(set) var busy = Set<String>()
     @Published private(set) var authMessage: String?
@@ -313,7 +316,8 @@ final class NCLRCommunitySession: NSObject, ObservableObject {
         interactionsReady = false
         interactionError = nil
         updated = .distantPast
-        favorites = []; following = []; likes = []; busy = []
+        favorites = []; following = []; likes = []; likeCounts = [:]; busy = []
+        reactionRevision &+= 1
         for task in profileTasks.values { task.cancel() }
         profileTasks.removeAll()
         pages.removeAllObjects()
@@ -510,6 +514,7 @@ final class NCLRCommunitySession: NSObject, ObservableObject {
 
     func read(_ path: String, authenticated: Bool = false, page: Int? = nil) async throws -> CommunityResult {
         let id = generation
+        let revision = reactionRevision
         let key = "\(authenticated):\(path):\(page ?? 0)" as NSString
         let cached = pages.object(forKey: key)
         let json: CommunityJSON
@@ -542,6 +547,13 @@ final class NCLRCommunitySession: NSObject, ObservableObject {
         if path == "me/interactions" {
             guard json["favorites"] is [String], json["following"] is [String],
                   json["reactions"] is [CommunityJSON] else { throw CommunityError.invalid }
+        }
+        if path == "feed" {
+            refreshCounts(.post, json["items"], since: revision)
+        } else if path.hasPrefix("users/") {
+            refreshCounts(.post, json["activity"], since: revision)
+        } else if path.hasSuffix("/comments") {
+            refreshCounts(.comment, json["items"], since: revision)
         }
         let cost = (try? JSONSerialization.data(withJSONObject: json).count) ?? 1024
         pages.setObject(CachedCommunityPage(json, tag), forKey: key, cost: cost)
@@ -658,7 +670,11 @@ final class NCLRCommunitySession: NSObject, ObservableObject {
                 try check(id)
                 favorites = Set(projects)
                 following = Set(people)
-                likes = Set(reactions.compactMap { ($0["kind"] as? String) == "comment" ? $0["target"] as? String : nil })
+                likes = Set(reactions.compactMap { row in
+                    guard let raw = row["kind"] as? String, let kind = ReactionKind(rawValue: raw),
+                          let key = row["target"] as? String, CommunityUser.validID(key) else { return nil }
+                    return Interaction.like(kind, key).path
+                })
                 interactionsReady = !result.cached
                 interactionError = result.cached ? CommunityError.offline : nil
                 if !result.cached { updated = Date() }
@@ -670,17 +686,38 @@ final class NCLRCommunitySession: NSObject, ObservableObject {
         await task.value
     }
 
+    enum ReactionKind: String { case comment, post, project }
+
     enum Interaction {
-        case favorite(String, String), follow(String), like(String)
+        case favorite(String, String), follow(String), like(ReactionKind, String)
         var path: String {
             switch self {
             case let .favorite(slug, _): "projects/\(slug)/favorite"
             case let .follow(username): "users/\(username)/follow"
-            case let .like(key): "reactions/comment/\(key)"
+            case let .like(kind, key): "reactions/\(kind.rawValue)/\(key)"
             }
         }
     }
-    func toggle(_ action: Interaction) async throws {
+
+    // Keep multiple visible copies (feed and author profile) in sync. A GET started
+    // before a successful PUT must not replace the server's newer total.
+    private func refreshCounts(_ kind: ReactionKind, _ rows: Any?, since revision: Int) {
+        guard revision == reactionRevision, !likeCounts.isEmpty, let rows = rows as? [CommunityJSON] else { return }
+        for row in rows {
+            guard let key = row["id"] as? String, let count = row["likes"] as? Int else { continue }
+            let path = Interaction.like(kind, key).path
+            if let previous = likeCounts[path], previous != count, count >= 0 { likeCounts[path] = count }
+        }
+    }
+
+    func refreshProjectCount(_ key: String, total: Int, since revision: Int, onlyIfTracked: Bool = false) {
+        let path = Interaction.like(.project, key).path
+        guard revision == reactionRevision, total >= 0, !onlyIfTracked || likeCounts[path] != nil else { return }
+        if likeCounts[path] != total { likeCounts[path] = total }
+    }
+
+    @discardableResult
+    func toggle(_ action: Interaction, count: Int? = nil) async throws -> Bool? {
         let id = generation
         await loadInteractions()
         try check(id)
@@ -690,14 +727,25 @@ final class NCLRCommunitySession: NSObject, ObservableObject {
         switch action {
         case let .favorite(_, key): value = key; list = \.favorites
         case let .follow(username): value = username; list = \.following
-        case let .like(key): value = key; list = \.likes
+        case .like: value = path; list = \.likes
         }
-        guard busy.insert(path).inserted else { return }
+        guard busy.insert(path).inserted else { return nil }
         defer { if id == generation { busy.remove(path) } }
         let enabled = !self[keyPath: list].contains(value)
-        try await write(path, "PUT", ["enabled": enabled])
+        let response = try await write(path, "PUT", ["enabled": enabled])
         try check(id)
+        if case .like = action {
+            guard response["enabled"] as? Bool == enabled else { throw CommunityError.invalid }
+            reactionRevision &+= 1
+            if let total = response["likes"] as? Int, total >= 0 {
+                likeCounts[path] = total
+            } else if let previous = likeCounts[path] ?? count, previous >= 0 {
+                // Older servers only return the enabled flag for comments and posts.
+                likeCounts[path] = max(0, min(previous, Int.max - 1) + (enabled ? 1 : -1))
+            }
+        }
         if enabled { self[keyPath: list].insert(value) } else { self[keyPath: list].remove(value) }
+        return enabled
     }
 }
 

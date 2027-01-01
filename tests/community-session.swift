@@ -100,6 +100,48 @@ private final class Mock: URLProtocol {
         }
     }
 
+    @MainActor static func checkLikes(_ session: NCLRCommunitySession) async throws {
+        let project = NCLRCommunitySession.Interaction.like(.project, "shared")
+        let post = NCLRCommunitySession.Interaction.like(.post, "shared")
+        let comment = NCLRCommunitySession.Interaction.like(.comment, "shared")
+        Mock.enqueue("GET v1/me/interactions", .init(200, [
+            "favorites": ["shared"], "following": [],
+            "reactions": [["kind": "post", "target": "shared"], ["kind": "unknown", "target": "shared"]]
+        ]))
+        await session.loadInteractions(force: true)
+        precondition(session.likes == [post.path])
+        let projectRequest = "PUT v1/" + project.path
+        let postRequest = "PUT v1/" + post.path
+        let revision = session.reactionRevision
+        Mock.enqueue(projectRequest, .init(200, ["enabled": true, "likes": 17], delay: 0.12))
+        let pending = Task { try await session.toggle(project, count: 2) }
+        for _ in 0..<100 where Mock.calls(projectRequest).isEmpty { try await Task.sleep(nanoseconds: 5_000_000) }
+        let duplicate = try await session.toggle(project)
+        _ = try await pending.value
+        precondition(duplicate == nil && Mock.calls(projectRequest).count == 1)
+        precondition(Mock.calls(projectRequest)[0].1 != nil && Mock.calls(projectRequest)[0].2["enabled"] as? Bool == true)
+        session.refreshProjectCount("shared", total: 2, since: revision)
+        precondition(session.likeCounts[project.path] == 17 && session.likes == [post.path, project.path])
+        Mock.enqueue(postRequest, .init(200, ["enabled": false, "likes": 4]))
+        try await session.toggle(post)
+        precondition(session.likeCounts[post.path] == 4 && !session.likes.contains(post.path))
+        precondition(Mock.calls(postRequest)[0].2["enabled"] as? Bool == false)
+        Mock.enqueue("GET v1/feed", .init(200, ["page": 1, "items": [["id": "shared", "likes": 7]], "hasMore": false]))
+        _ = try await session.read("feed", page: 1)
+        precondition(session.likeCounts[post.path] == 7 && Mock.calls("GET v1/feed")[0].1 == nil)
+        Mock.enqueue("PUT v1/" + comment.path, .init(200, ["enabled": true]))
+        try await session.toggle(comment, count: 10)
+        precondition(session.likeCounts[comment.path] == 11)
+        Mock.enqueue(projectRequest, .init(503))
+        do { try await session.toggle(project); fatalError() } catch CommunityError.http(503, _) {}
+        precondition(Mock.calls(projectRequest).count == 2 && session.likes.contains(project.path))
+        Mock.enqueue(postRequest, .init(200, ["enabled": false, "likes": 19]))
+        do { try await session.toggle(post); fatalError() } catch CommunityError.invalid {}
+        precondition(session.likeCounts[post.path] == 7 && !session.likes.contains(post.path))
+        precondition(session.favorites == ["shared"] && session.likeCounts[project.path] == 17 && session.busy.isEmpty)
+        print("PASS reaction namespaces, authoritative totals, legacy response, double tap, stale GET and failed PUT")
+    }
+
     @MainActor static func main() async throws {
         let vault = MemoryVault()
         let configuration = URLSessionConfiguration.ephemeral
@@ -180,9 +222,11 @@ private final class Mock: URLProtocol {
         Mock.enqueue("PUT v1/users/bob/follow", .init(200, ["enabled": true]))
         try await session.toggle(.follow("bob"))
         Mock.enqueue("PUT v1/reactions/comment/xyz", .init(403))
-        do { try await session.toggle(.like("xyz")); fatalError() } catch CommunityError.http(403, _) {}
+        do { try await session.toggle(.like(.comment, "xyz")); fatalError() } catch CommunityError.http(403, _) {}
         precondition(session.likes.isEmpty && session.following == ["bob"] && session.busy.isEmpty)
         print("PASS avatar, preferences, hidden profile, canonical favorites, follow and denied like")
+
+        try await checkLikes(session)
 
         let sample: CommunityJSON = ["id": "one", "body": "text", "createdAt": "2026-01-01", "username": "alice"]
         var child = sample
@@ -247,6 +291,7 @@ private final class Mock: URLProtocol {
         try session.logout()
         _ = await rotating.result
         precondition(session.user == nil && session.following.isEmpty && vault.values.isEmpty)
+        precondition(session.likes.isEmpty && session.likeCounts.isEmpty)
         precondition(Mock.calls("POST auth/logout").contains { $0.1 == "Bearer late" })
         Mock.enqueue(login, .init(200, pair, delay: 0.1))
         let late = Task { try await session.login(username: "alice", password: "mock") }
