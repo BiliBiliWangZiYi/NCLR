@@ -294,7 +294,7 @@ sources = [
     root / "tools/keymouse-synth-preview/build-preview.sh",
     root / "patches/ios-gamemode-touchpad.patch",
     root / "patches/ios-workbench-right-click.patch",
-    root / "scripts/prepare-horizon.sh", root / "scripts/apply-nclrf.py",
+    root / "scripts/prepare-horizon.sh",
     root / "ios/NCLRResourceDownloader.m", root / "ios/NCLRResourceDownloader.h",
     root / "assets/bedrock-touch/custom_button.png",
     root / "assets/cursor/dot.png", root / "assets/cursor/arrow.png",
