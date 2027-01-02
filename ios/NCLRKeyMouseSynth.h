@@ -57,6 +57,9 @@ typedef NS_ENUM(NSInteger, NCLRKeyMouseTouchPhase) {
 @property (nonatomic, assign) CGSize viewport;
 @property (nonatomic, copy, readonly) NSString *movement;
 @property (nonatomic, copy, readonly) NSString *interaction;
+/// RML's forwardLock: two quick forward taps hold the sprint key until
+/// the forward direction is released. Used by the keypad/pixel relay.
+@property (nonatomic, assign) BOOL doubleTapSprintEnabled;
 
 - (instancetype)initWithControls:(NSArray<NSDictionary<NSString *, id> *> *)controls
                         movement:(NSString *)movement

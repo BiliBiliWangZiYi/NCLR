@@ -172,6 +172,7 @@ overlays=(
     nclr-touch-snapshot
     nclr-synth-source
     nclr-menu-open-callback
+    nclr-snapshot-on-demand
 )
 
 exec python3 "$ROOT/scripts/prepare_horizon.py" "$@" --pin "$PIN" \

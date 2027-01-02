@@ -231,6 +231,9 @@ typedef NS_ENUM(NSInteger, NCLRKeyMouseRole) {
     NSMutableDictionary<NSNumber *, NSNumber *> *_mouseCounts;
     BOOL _pinchActive;
     CGFloat _pinchDistance;
+    NSTimeInterval _lastForwardTapTime;
+    BOOL _hasForwardTap;
+    BOOL _sprintLatched;
     NSMutableSet<NSNumber *> *_joystickUsages;
     NSMutableDictionary<NSNumber *, NCLRKeyMouseBinding *> *_latched;
     NSNumber *_moveTouch;
@@ -526,6 +529,8 @@ typedef NS_ENUM(NSInteger, NCLRKeyMouseRole) {
 - (void)updateJoystickWithPoint:(CGPoint)point into:(NSMutableArray<NCLRKeyMouseEvent *> *)events {
     _movePoint = point;
     NSSet<NSNumber *> *wanted = [NSSet setWithArray:[self movementUsagesForPoint:point]];
+    NSNumber *forward = @(0x1A);
+    BOOL forwardNew = [wanted containsObject:forward] && ![_joystickUsages containsObject:forward];
     // Deterministic order: W, S, A, D was the order above, but set iteration
     // is not. Emit in a fixed HID order, releases first.
     NSArray<NSNumber *> *order = @[@(0x04), @(0x16), @(0x1A), @(0x07)];
@@ -541,6 +546,22 @@ typedef NS_ENUM(NSInteger, NCLRKeyMouseRole) {
             [self pressKeyUsage:usage.unsignedShortValue into:events];
         }
     }
+    // RML's forwardLock: a second forward tap within 0.26 s latches sprint
+    // (Left Control) for as long as the forward direction is held.
+    if (forwardNew && _doubleTapSprintEnabled) {
+        if (_hasForwardTap && _lastNow - _lastForwardTapTime <= 0.26) {
+            _sprintLatched = YES;
+            _hasForwardTap = NO;
+            [self pressKeyUsage:0xE0 into:events];
+        } else {
+            _hasForwardTap = YES;
+            _lastForwardTapTime = _lastNow;
+        }
+    }
+    if (![wanted containsObject:forward] && _sprintLatched) {
+        _sprintLatched = NO;
+        [self releaseKeyUsage:0xE0 into:events];
+    }
 }
 
 - (void)releaseJoystickInto:(NSMutableArray<NCLRKeyMouseEvent *> *)events {
@@ -550,6 +571,10 @@ typedef NS_ENUM(NSInteger, NCLRKeyMouseRole) {
             [_joystickUsages removeObject:usage];
             [self releaseKeyUsage:usage.unsignedShortValue into:events];
         }
+    }
+    if (_sprintLatched) {
+        _sprintLatched = NO;
+        [self releaseKeyUsage:0xE0 into:events];
     }
     _movePoint = CGPointMake(NAN, NAN);
 }

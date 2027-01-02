@@ -32,6 +32,9 @@ NS_ASSUME_NONNULL_BEGIN
 @property (nonatomic, assign, getter=isMenuMode) BOOL menuMode;
 /// The menu pointer core behind menu mode (viewport, pair places, cursor).
 @property (nonatomic, strong, readonly) NCLRMenuPointerSynth *menuSynth;
+/// Control ids the engine reports as latched (`pressed` in the snapshot):
+/// highlighted even when no finger of this view is down on them.
+@property (nonatomic, copy, nullable) NSSet<NSString *> *snapshotPressedIds;
 
 - (void)reloadWithControls:(NSArray<NSDictionary<NSString *, id> *> *)controls
                   movement:(NSString *)movement

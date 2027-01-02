@@ -23,6 +23,7 @@ extern void horizon_ios_set_native_menu_pointer(int enabled);
 /// screen-fraction rects and the keys each row presses. The caller owns the
 /// string and must free it; NULL when the game showed no touch HUD.
 extern char *horizon_ios_touch_controls_json(void);
+extern void horizon_ios_set_touch_snapshot_enabled(int enabled);
 
 /// The launcher's keymap, shared with the keypad editor: where the menu
 /// pointer's L and R sit and how large they are (`menuButtons` in
@@ -237,6 +238,7 @@ static NSValue *NCLRSynthMenuOffset(void) {
     _menuMode = NO;
     horizon_ios_set_native_menu_pointer(0);
     _synthView.menuMode = NO; // Releases the menu's held buttons.
+    _synthView.snapshotPressedIds = nil;
 }
 
 /// Engine callback on every menu/title state change: the overlay reacts on
@@ -290,6 +292,7 @@ static void NCLRSynthMenuOpenChanged(int open) {
     _sawMenu = NO;
     _suspended = NO;
     _menuOpen = horizon_ios_menu_open() != 0;
+    horizon_ios_set_touch_snapshot_enabled(NCLRSynthUsesSnapshot() ? 1 : 0);
     horizon_ios_register_menu_open_callback(&NCLRSynthMenuOpenChanged);
     _imeVisible = NO;
     _firstWindowSeen = 0;
@@ -305,6 +308,7 @@ static void NCLRSynthMenuOpenChanged(int open) {
 - (void)stop {
     if (!_running) return;
     _running = NO;
+    horizon_ios_set_touch_snapshot_enabled(0);
     horizon_ios_register_menu_open_callback(NULL);
     [_timer invalidate];
     _timer = nil;
@@ -445,6 +449,8 @@ static void NCLRSynthMenuOpenChanged(int open) {
         }
         records = shown;
     }
+    _synthView.snapshotPressedIds = nil;
+    _synthView.synth.doubleTapSprintEnabled = NO;
     [_synthView reloadWithControls:records movement:profile.movement interaction:profile.interaction];
     _synthView.debugHUD = _debugHUD;
 }
@@ -505,12 +511,14 @@ static NSDictionary<NSString *, id> *NCLRSynthSnapshotControl(NSDictionary<NSStr
         [snapshot isKindOfClass:NSDictionary.class] ? snapshot[@"rows"] : nil;
     if (![rows isKindOfClass:NSArray.class]) return;
     NSMutableString *signature = [NSMutableString string];
+    NSMutableSet<NSString *> *pressed = [NSMutableSet set];
     NSMutableArray<NSDictionary<NSString *, id> *> *controls =
         [NSMutableArray arrayWithCapacity:rows.count];
     for (NSDictionary<NSString *, id> *row in rows) {
         NSDictionary<NSString *, id> *control = NCLRSynthSnapshotControl(row, viewport);
         if (!control) continue;
         [controls addObject:control];
+        if ([row[@"pressed"] boolValue]) [pressed addObject:control[@"id"]];
         NSArray<NSNumber *> *rect = row[@"rect"];
         [signature appendFormat:@"%@|%.3f,%.3f,%.3f,%.3f|%@|%@|",
             control[@"id"],
@@ -518,10 +526,15 @@ static NSDictionary<NSString *, id> *NCLRSynthSnapshotControl(NSDictionary<NSStr
             [rect[2] doubleValue], [rect[3] doubleValue],
             control[@"keys"] ?: @[], control[@"trigger"] ?: @""];
     }
+    // The engine's latch state changes without moving a rect: refresh the
+    // highlight set on every poll, and only reload the controls on geometry.
+    _synthView.snapshotPressedIds = pressed;
+    [_synthView setNeedsDisplay];
     NSString *stamp = [NSString stringWithFormat:@"%@|%@", signature, NSStringFromCGSize(viewport)];
     if (!force && [_snapshotStamp isEqualToString:stamp]) return;
     _snapshotStamp = stamp;
     _layoutSize = viewport;
+    _synthView.synth.doubleTapSprintEnabled = YES;
     [_synthView reloadWithControls:controls
                           movement:@"dpad"
                        interaction:NCLRSynthSnapshotInteraction()];
@@ -573,6 +586,11 @@ static NSDictionary<NSString *, id> *NCLRSynthSnapshotControl(NSDictionary<NSStr
 
 - (void)refresh {
     if (!_running) return;
+    // The engine only builds the snapshot while the relay can consume it:
+    // keypad/pixel controller, mouse not attached (hardware mode hides the
+    // touch HUD).
+    horizon_ios_set_touch_snapshot_enabled(
+        NCLRSynthUsesSnapshot() && GCMouse.mice.count == 0 ? 1 : 0);
     if (_suspended || _imeVisible) {
         [self flushAndHide];
         return;

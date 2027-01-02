@@ -281,7 +281,8 @@ static NSUInteger NCLRTouchIdentifier(UITouch *touch) {
             (void)shortSide;
         }
     }
-    NSSet<NSString *> *pressed = self.synth.pressedControlIdentifiers;
+    NSMutableSet<NSString *> *pressed = [self.synth.pressedControlIdentifiers mutableCopy];
+    for (NSString *identifier in self.snapshotPressedIds ?: @[]) [pressed addObject:identifier];
     for (NSDictionary<NSString *, id> *control in self.synth.controls) {
         NSString *identifier = control[@"id"];
         NSValue *value = control[@"frame"];

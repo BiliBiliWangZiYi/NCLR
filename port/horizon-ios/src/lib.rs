@@ -594,6 +594,17 @@ pub extern "C" fn horizon_ios_set_native_menu_pointer(enabled: i32) {
     let _ = enabled;
 }
 
+/// Tells the game whether to build and publish the touch snapshot at all.
+/// Disabled while the shell's relay is off (a hardware mouse took over), so
+/// the game skips the per-frame JSON work.
+#[unsafe(no_mangle)]
+pub extern "C" fn horizon_ios_set_touch_snapshot_enabled(enabled: i32) {
+    #[cfg(target_os = "ios")]
+    horizon_client::entry::set_ios_touch_snapshot_enabled(enabled != 0);
+    #[cfg(not(target_os = "ios"))]
+    let _ = enabled;
+}
+
 /// Registers a callback the game invokes on the main thread whenever the
 /// menu/title state changes, replacing the shell's 80 ms menu poll.
 #[unsafe(no_mangle)]

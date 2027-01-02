@@ -316,6 +316,24 @@ static void testSecondFingerRightClickAndPinch(void) {
           "owner lift adds no left click");
 }
 
+static void testDoubleTapForwardSprint(void) {
+    NCLRKeyMouseSynth *s = crosshairSynth(worldControls());
+    s.doubleTapSprintEnabled = YES;
+    NSArray<NCLRKeyMouseEvent *> *e = touch(s, 1, NCLRKeyMouseTouchBegan, CGPointMake(120, 270), 0);
+    CHECK([keyDeltas(e) isEqualToArray:@[@(0x1A)]], "forward presses W: %@", e);
+    e = touch(s, 1, NCLRKeyMouseTouchEnded, CGPointMake(120, 270), 0.10);
+    CHECK([keyDeltas(e) isEqualToArray:@[@(-0x1A)]], "forward release: %@", e);
+    e = touch(s, 2, NCLRKeyMouseTouchBegan, CGPointMake(120, 270), 0.25);
+    NSSet *down = [NSSet setWithArray:keyDeltas(e)];
+    CHECK(([down isEqualToSet:[NSSet setWithArray:@[@(0x1A), @(0xE0)]]]),
+          "double tap forward holds W and sprint: %@", e);
+    e = touch(s, 2, NCLRKeyMouseTouchMoved, CGPointMake(120, 330), 0.30);
+    CHECK(([keyDeltas(e) isEqualToArray:@[@(-0x1A), @(-0xE0)]]),
+          "leaving forward releases sprint: %@", e);
+    e = touch(s, 2, NCLRKeyMouseTouchEnded, CGPointMake(120, 330), 0.35);
+    CHECK(e.count == 0, "the centre lift is silent: %@", e);
+}
+
 int main(void) {
     @autoreleasepool {
         testTapAttackAndJump();
@@ -331,6 +349,7 @@ int main(void) {
         testResetReplaceAndDuplicateJoystick();
         testKeyMapping();
         testSecondFingerRightClickAndPinch();
+        testDoubleTapForwardSprint();
         fprintf(stdout, "test_keymouse_synth: %s (%lu failures)\n",
                 gFailures ? "FAILED" : "PASSED", (unsigned long)gFailures);
         return gFailures ? 1 : 0;
