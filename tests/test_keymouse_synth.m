@@ -258,6 +258,62 @@ static void testKeyMapping(void) {
     CHECK([NCLRKeyMouseSynth usageForKeyName:@"left.control"] == 0xE0, "left control");
     CHECK([NCLRKeyMouseSynth usageForKeyName:@"F3"] == 0x3C, "F3");
     CHECK([NCLRKeyMouseSynth usageForKeyName:@"not a key"] == 0, "unknown");
+    // Aliases used by the launcher's keycap picker and third-party layouts.
+    NSDictionary<NSString *, NSNumber *> *aliases = @{
+        @"up": @0x52, @"down": @0x51, @"left": @0x50, @"right": @0x4F,
+        @"lshift": @0xE1, @"rshift": @0xE5, @"lctrl": @0xE0, @"rctrl": @0xE4,
+        @"lalt": @0xE2, @"ralt": @0xE6, @"lwin": @0xE3, @"rwin": @0xE7,
+        @"spacebar": @0x2C, @"backtick": @0x35, @"menu": @0x65,
+        @"keypadcomma": @0x85, @"keypadplus": @0x57, @"keypadminus": @0x56,
+        @"keypadstar": @0x55, @"f13": @0x68, @"f24": @0x73,
+        @"left.bracket": @0x2F, @"right.alt": @0xE6, @"num.lock": @0x53,
+    };
+    for (NSString *name in aliases) {
+        CHECK([NCLRKeyMouseSynth usageForKeyName:name] == aliases[name].unsignedShortValue,
+              "alias %@ -> 0x%02X", name, aliases[name].unsignedShortValue);
+    }
+}
+
+static void testSecondFingerRightClickAndPinch(void) {
+    NCLRKeyMouseSynth *s = crosshairSynth(worldControls());
+    // First finger on empty area turns the view; a tap left-clicks.
+    NSArray<NCLRKeyMouseEvent *> *e = touch(s, 1, NCLRKeyMouseTouchBegan, CGPointMake(200, 200), 0);
+    CHECK(e.count == 0, "first look finger is silent: %@", e);
+    e = touch(s, 1, NCLRKeyMouseTouchMoved, CGPointMake(210, 200), 0.02);
+    CHECK(e.count == 1 && e[0].type == NCLRKeyMouseEventLook, "single finger looks: %@", e);
+    // The second finger presses mouse-right and pinches instead of looking.
+    e = touch(s, 2, NCLRKeyMouseTouchBegan, CGPointMake(260, 200), 0.05);
+    CHECK(e.count == 1 && e[0].type == NCLRKeyMouseEventMouseButton &&
+          e[0].button == 1 && e[0].isDown, "second finger holds right button: %@", e);
+    e = touch(s, 2, NCLRKeyMouseTouchMoved, CGPointMake(300, 200), 0.08);
+    CHECK(e.count == 1 && e[0].type == NCLRKeyMouseEventScroll && e[0].dy > 0,
+          "spreading two fingers scrolls: %@", e);
+    e = touch(s, 1, NCLRKeyMouseTouchMoved, CGPointMake(190, 200), 0.09);
+    CHECK(e.count == 1 && e[0].type == NCLRKeyMouseEventScroll && e[0].dy > 0,
+          "both fingers contribute to the same pinch: %@", e);
+    // A third finger is swallowed.
+    CHECK(touch(s, 3, NCLRKeyMouseTouchBegan, CGPointMake(220, 200), 0.10).count == 0,
+          "third finger is swallowed");
+    e = touch(s, 2, NCLRKeyMouseTouchEnded, CGPointMake(300, 200), 0.12);
+    CHECK(e.count == 1 && e[0].type == NCLRKeyMouseEventMouseButton &&
+          e[0].button == 1 && !e[0].isDown, "lift releases right button: %@", e);
+    // With one finger left, look resumes.
+    e = touch(s, 1, NCLRKeyMouseTouchMoved, CGPointMake(180, 200), 0.14);
+    CHECK(e.count == 1 && e[0].type == NCLRKeyMouseEventLook, "look resumes: %@", e);
+    e = touch(s, 1, NCLRKeyMouseTouchEnded, CGPointMake(180, 200), 0.16);
+    CHECK(e.count == 0, "a moved look finger does not click: %@", e);
+
+    // A quick two-finger tap is one right click, not a camera turn.
+    e = touch(s, 4, NCLRKeyMouseTouchBegan, CGPointMake(200, 200), 1.0);
+    CHECK(e.count == 0, "first tap finger is silent");
+    e = touch(s, 5, NCLRKeyMouseTouchBegan, CGPointMake(240, 200), 1.02);
+    CHECK(e.count == 1 && e[0].type == NCLRKeyMouseEventMouseButton && e[0].button == 1,
+          "two-finger tap presses right: %@", e);
+    e = touch(s, 5, NCLRKeyMouseTouchEnded, CGPointMake(240, 200), 1.05);
+    CHECK(e.count == 1 && e[0].type == NCLRKeyMouseEventMouseButton &&
+          e[0].button == 1 && !e[0].isDown, "two-finger tap releases right: %@", e);
+    CHECK(touch(s, 4, NCLRKeyMouseTouchEnded, CGPointMake(200, 200), 1.06).count == 0,
+          "owner lift adds no left click");
 }
 
 int main(void) {
@@ -274,6 +330,7 @@ int main(void) {
         testDPad();
         testResetReplaceAndDuplicateJoystick();
         testKeyMapping();
+        testSecondFingerRightClickAndPinch();
         fprintf(stdout, "test_keymouse_synth: %s (%lu failures)\n",
                 gFailures ? "FAILED" : "PASSED", (unsigned long)gFailures);
         return gFailures ? 1 : 0;

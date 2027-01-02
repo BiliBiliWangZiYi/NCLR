@@ -110,13 +110,28 @@ static uint16_t NCLRUsageForNormalizedKey(NSString *key) {
             @"keypad4": @0x5C, @"keypad5": @0x5D, @"keypad6": @0x5E,
             @"keypad7": @0x5F, @"keypad8": @0x60, @"keypad9": @0x61,
             @"keypad0": @0x62, @"keypadperiod": @0x63,
+            // Common aliases from the launcher's keycap picker and RML layouts.
+            @"up": @0x52, @"down": @0x51, @"left": @0x50, @"right": @0x4F,
+            @"lshift": @0xE1, @"rshift": @0xE5,
+            @"lctrl": @0xE0, @"rctrl": @0xE4,
+            @"lalt": @0xE2, @"ralt": @0xE6,
+            @"lwin": @0xE3, @"rwin": @0xE7,
+            @"spacebar": @0x2C, @"backtick": @0x35,
+            @"menu": @0x65, @"apps": @0x65,
+            @"keypadcomma": @0x85,
+            @"keypadplus": @0x57, @"keypadminus": @0x56,
+            @"keypadstar": @0x55,
+            @"f13": @0x68, @"f14": @0x69, @"f15": @0x6A,
+            @"f16": @0x6B, @"f17": @0x6C, @"f18": @0x6D,
+            @"f19": @0x6E, @"f20": @0x6F, @"f21": @0x70,
+            @"f22": @0x71, @"f23": @0x72, @"f24": @0x73,
         };
     });
     NSNumber *usage = named[key];
     if (usage) return usage.unsignedShortValue;
     if ([key hasPrefix:@"f"]) {
         NSInteger number = [[key substringFromIndex:1] integerValue];
-        if (number >= 1 && number <= 12 && key.length <= 3) {
+        if (number >= 1 && number <= 24 && key.length <= 3) {
             return (uint16_t)(NCLRHIDF1 + number - 1);
         }
     }
@@ -199,6 +214,7 @@ typedef NS_ENUM(NSInteger, NCLRKeyMouseRole) {
 @property (nonatomic) NSTimeInterval nextRepeat;
 @property (nonatomic) BOOL moved;
 @property (nonatomic) BOOL holding;    // look-hold has sent mouse-left down
+@property (nonatomic) BOOL holdingRight; // second finger holds mouse-right
 @property (nonatomic) BOOL latchedHere;
 @property (nonatomic) BOOL directActive;
 @property (nonatomic) BOOL keyboardSent;
@@ -213,6 +229,8 @@ typedef NS_ENUM(NSInteger, NCLRKeyMouseRole) {
     NSMutableDictionary<NSNumber *, NCLRKeyMouseContact *> *_contacts;
     NSMutableDictionary<NSNumber *, NSNumber *> *_keyCounts;
     NSMutableDictionary<NSNumber *, NSNumber *> *_mouseCounts;
+    BOOL _pinchActive;
+    CGFloat _pinchDistance;
     NSMutableSet<NSNumber *> *_joystickUsages;
     NSMutableDictionary<NSNumber *, NCLRKeyMouseBinding *> *_latched;
     NSNumber *_moveTouch;
@@ -668,7 +686,33 @@ typedef NS_ENUM(NSInteger, NCLRKeyMouseRole) {
                 [self pressMouseButton:0 into:events];
             }
         } else {
-            contact.role = NCLRKeyMouseRoleLook;
+            // Look/empty area: the second finger right-clicks (RML's grab
+            // mode) and a pair of fingers pinches to scroll instead of
+            // turning the camera. A third finger is swallowed.
+            NSUInteger lookCount = 0;
+            NCLRKeyMouseContact *firstLook = nil;
+            for (NCLRKeyMouseContact *other in _contacts.allValues) {
+                if (other.role == NCLRKeyMouseRoleLook) {
+                    lookCount += 1;
+                    if (!firstLook) firstLook = other;
+                }
+            }
+            if (lookCount >= 2) {
+                contact.role = NCLRKeyMouseRoleControl;
+                contact.bindingIndex = -1;
+            } else {
+                contact.role = NCLRKeyMouseRoleLook;
+                if (lookCount == 1 && firstLook && ![_interaction isEqualToString:@"touch"]) {
+                    [self pressMouseButton:1 into:events];
+                    contact.holdingRight = YES;
+                    // A two-finger tap right-clicks: neither finger also
+                    // left-clicks on lift.
+                    firstLook.moved = YES;
+                    _pinchActive = YES;
+                    _pinchDistance = hypot(firstLook.current.x - point.x,
+                                           firstLook.current.y - point.y);
+                }
+            }
         }
         _contacts[key] = contact;
         return events;
@@ -691,12 +735,32 @@ typedef NS_ENUM(NSInteger, NCLRKeyMouseRole) {
         } else if (existing.role == NCLRKeyMouseRoleDirect) {
             if (existing.directActive) [events addObject:[NCLRKeyMouseEvent mouseMoveToPoint:point]];
         } else if (existing.role == NCLRKeyMouseRoleLook) {
-            if (!existing.moved &&
-                hypot(point.x - existing.start.x, point.y - existing.start.y) >= 6.0) {
-                existing.moved = YES;
+            NSUInteger lookCount = 0;
+            NCLRKeyMouseContact *otherLook = nil;
+            for (NCLRKeyMouseContact *other in _contacts.allValues) {
+                if (other.role == NCLRKeyMouseRoleLook && other != existing) {
+                    lookCount += 1;
+                    otherLook = other;
+                }
             }
-            if (delta.x != 0.0 || delta.y != 0.0) {
-                [events addObject:[NCLRKeyMouseEvent lookDX:delta.x dy:delta.y]];
+            if (lookCount == 1 && _pinchActive && otherLook) {
+                // Two fingers zoom (scroll) instead of turning the view.
+                CGFloat distance = hypot(point.x - otherLook.current.x,
+                                         point.y - otherLook.current.y);
+                CGFloat lines = (distance - _pinchDistance) / 12.0;
+                _pinchDistance = distance;
+                existing.moved = YES;
+                if (lines != 0.0) {
+                    [events addObject:[NCLRKeyMouseEvent scrollDX:0 dy:lines]];
+                }
+            } else {
+                if (!existing.moved &&
+                    hypot(point.x - existing.start.x, point.y - existing.start.y) >= 6.0) {
+                    existing.moved = YES;
+                }
+                if (delta.x != 0.0 || delta.y != 0.0) {
+                    [events addObject:[NCLRKeyMouseEvent lookDX:delta.x dy:delta.y]];
+                }
             }
         }
         return events;
@@ -706,7 +770,9 @@ typedef NS_ENUM(NSInteger, NCLRKeyMouseRole) {
         if (existing.role == NCLRKeyMouseRoleControl) {
             [self cancelControlContact:existing events:events];
         }
+        if (existing.holdingRight) [self releaseMouseButton:1 into:events];
         [self removeContact:existing events:events];
+        [self syncPinchState];
         return events;
     }
 
@@ -725,13 +791,37 @@ typedef NS_ENUM(NSInteger, NCLRKeyMouseRole) {
         if (existing.holding) {
             [self releaseMouseButton:0 into:events];
             existing.holding = NO;
-        } else if (!existing.moved && time - existing.startTime < 0.30) {
+        } else if (!existing.moved && !existing.holdingRight
+                   && time - existing.startTime < 0.30) {
             [events addObject:[NCLRKeyMouseEvent mouseButton:0 down:YES]];
             [events addObject:[NCLRKeyMouseEvent mouseButton:0 down:NO]];
         }
     }
+    if (existing.holdingRight) [self releaseMouseButton:1 into:events];
     [self removeContact:existing events:events];
+    [self syncPinchState];
     return events;
+}
+
+/// Keeps the pinch distance tied to the two look fingers; one finger left
+/// means the remaining finger turns the view again.
+- (void)syncPinchState {
+    NSUInteger lookCount = 0;
+    CGPoint a = CGPointZero, b = CGPointZero;
+    for (NCLRKeyMouseContact *contact in _contacts.allValues) {
+        if (contact.role == NCLRKeyMouseRoleLook) {
+            lookCount += 1;
+            if (lookCount == 1) a = contact.current;
+            else if (lookCount == 2) b = contact.current;
+        }
+    }
+    if (lookCount == 2) {
+        _pinchActive = YES;
+        _pinchDistance = hypot(a.x - b.x, a.y - b.y);
+    } else {
+        _pinchActive = NO;
+        _pinchDistance = 0;
+    }
 }
 
 - (NSArray<NCLRKeyMouseEvent *> *)tick:(NSTimeInterval)time {
@@ -807,6 +897,8 @@ typedef NS_ENUM(NSInteger, NCLRKeyMouseRole) {
     }
     [_contacts removeAllObjects];
     [_latched removeAllObjects];
+    _pinchActive = NO;
+    _pinchDistance = 0;
     [_joystickUsages removeAllObjects];
     _movePoint = CGPointMake(NAN, NAN);
     return events;
