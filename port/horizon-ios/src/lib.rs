@@ -582,6 +582,18 @@ pub extern "C" fn horizon_ios_set_virtual_mouse_speed(speed: f64) {
     let _ = speed;
 }
 
+/// The shell's native menu pointer owns the menu's raw touches: while the
+/// flag is on, the game stops drawing its own L/R pair (the shell's overlay
+/// draws one) and keeps its raw-touch routing as a fallback for overlays
+/// that never appear.
+#[unsafe(no_mangle)]
+pub extern "C" fn horizon_ios_set_native_menu_pointer(enabled: i32) {
+    #[cfg(target_os = "ios")]
+    horizon_client::entry::set_ios_native_menu_pointer(enabled != 0);
+    #[cfg(not(target_os = "ios"))]
+    let _ = enabled;
+}
+
 /// The shell reactivated the audio session after a call, keyboard dictation or a
 /// route change: open the output again, since the Core Audio unit may have stopped
 /// without an error cpal can see.

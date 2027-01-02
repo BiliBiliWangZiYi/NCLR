@@ -4,6 +4,7 @@
 #import <UIKit/UIKit.h>
 #import <GameController/GameController.h>
 #import <QuartzCore/QuartzCore.h>
+#import <math.h>
 
 extern void horizon_ios_synthetic_key(uint16_t usage, int pressed, int repeat);
 extern void horizon_ios_synthetic_mouse_button(int button, int pressed);
@@ -12,6 +13,20 @@ extern void horizon_ios_hardware_mouse_button(int button, int pressed);
 extern void horizon_ios_hardware_mouse_scroll(double dx, double dy);
 extern void horizon_ios_add_motion(double dx, double dy);
 extern int horizon_ios_menu_open(void);
+/// Tells the engine that the shell's native menu pointer owns the menu's raw
+/// touches now, so the engine stops drawing its own L/R pair (the native
+/// view draws one). The engine keeps its routing as a fallback for builds
+/// where the overlay never appears.
+extern void horizon_ios_set_native_menu_pointer(int enabled);
+
+/// The launcher's keymap, shared with the keypad editor: where the menu
+/// pointer's L and R sit and how large they are (`menuButtons` in
+/// keymap.json). The implementation lives in main_l1.m.
+@interface NCLRKeymap : NSObject
++ (instancetype)shared;
+- (CGPoint)menuButtonCentre:(NSInteger)index controller:(NSString *)controller;
+- (CGFloat)menuButtonScaleForController:(NSString *)controller;
+@end
 
 @interface NCLRKeyMouseSynthWindow : UIWindow
 @end
@@ -27,6 +42,7 @@ extern int horizon_ios_menu_open(void);
     BOOL _suspended;
     BOOL _imeVisible;
     BOOL _running;
+    BOOL _menuMode;
     NSString *_profileStamp;
     CGSize _layoutSize;
 }
@@ -118,6 +134,91 @@ static NSString *NCLRSynthProfileStamp(NCLRTouchpadProfile *profile) {
     NSNumber *size = attrs[NSFileSize];
     return [NSString stringWithFormat:@"%@|%@|%@|%@", profile.movement, profile.interaction,
             @(date.timeIntervalSince1970), size];
+}
+
+#pragma mark Menu pointer configuration
+
+/// The engine's game directory: where keymap.json, touch-controller.txt and
+/// the menu pointer's saved place live (HORIZON_HOME, set at launch).
+static NSString *NCLRSynthInstanceHome(void) {
+    const char *home = getenv("HORIZON_HOME");
+    if (home && *home) return [NSString stringWithUTF8String:home];
+    return NCLRSynthDocuments();
+}
+
+/// The controller in use, so the pair uses that controller's own places. The
+/// selector file is written when the player picks a controller; touchpad is
+/// the default (and the only one this synth runs under).
+static NSString *NCLRSynthControllerName(void) {
+    NSString *selected = [NSString stringWithContentsOfFile:
+        [NCLRSynthInstanceHome() stringByAppendingPathComponent:@"touch-controller.txt"]
+        encoding:NSUTF8StringEncoding error:nil];
+    selected = [selected stringByTrimmingCharactersInSet:NSCharacterSet.whitespaceAndNewlineCharacterSet];
+    return [selected isEqualToString:@"keypad"] ? @"keypad" : @"touchpad";
+}
+
+/// The pointer drag multiplier the in-game panel set (`virtualMouseSpeed` in
+/// keymap.json, falling back to `mouseSensitivity`), clamped like the engine.
+static CGFloat NCLRSynthVirtualSpeed(void) {
+    NSData *data = [NSData dataWithContentsOfFile:
+        [NCLRSynthInstanceHome() stringByAppendingPathComponent:@"keymap.json"]];
+    NSDictionary *json = data
+        ? [NSJSONSerialization JSONObjectWithData:data options:0 error:nil] : nil;
+    NSNumber *speed = json[@"virtualMouseSpeed"];
+    if (![speed isKindOfClass:NSNumber.class] || !isfinite(speed.doubleValue)) {
+        speed = json[@"mouseSensitivity"];
+    }
+    if (![speed isKindOfClass:NSNumber.class] || !isfinite(speed.doubleValue)) return 1.0;
+    return MAX(0.5, MIN(10.0, speed.doubleValue));
+}
+
+/// Where an older engine build left the pair: `{"x":..,"y":..}` fractions of
+/// the screen in `ios-menu-pointer.json`, beside the game's other files. The
+/// native pointer honours the same place; it cannot drag the pair (the
+/// engine's grip was removed there), so the file is only ever read.
+static NSValue *NCLRSynthMenuOffset(void) {
+    NSData *data = [NSData dataWithContentsOfFile:
+        [NCLRSynthInstanceHome() stringByAppendingPathComponent:@"ios-menu-pointer.json"]];
+    NSDictionary *json = data
+        ? [NSJSONSerialization JSONObjectWithData:data options:0 error:nil] : nil;
+    NSNumber *x = json[@"x"], *y = json[@"y"];
+    if (![x isKindOfClass:NSNumber.class] || ![y isKindOfClass:NSNumber.class]) return nil;
+    return [NSValue valueWithCGPoint:CGPointMake(x.doubleValue, y.doubleValue)];
+}
+
+#pragma mark Menu mode
+
+/// The game's menu or title is open: the overlay stays up and its touches
+/// drive the menu pointer instead of the world controls. The engine stops
+/// drawing its own L/R pair for the duration (the native view draws one) but
+/// keeps drawing the cursor, which the synthetic pointer events move.
+- (void)enterMenuMode {
+    if (_menuMode) return;
+    _menuMode = YES;
+    NCLRKeyMouseSynthView *view = _synthView;
+    if (!view) { _menuMode = NO; return; }
+    // The world's held keys must not leak into the menu.
+    [_synthView resetSynth];
+    NSString *controller = NCLRSynthControllerName();
+    NCLRMenuPointerSynth *menu = view.menuSynth;
+    menu.viewport = view.bounds.size;
+    menu.speed = NCLRSynthVirtualSpeed();
+    menu.pairScale = [NCLRKeymap.shared menuButtonScaleForController:controller];
+    CGPoint left = [NCLRKeymap.shared menuButtonCentre:0 controller:controller];
+    CGPoint right = [NCLRKeymap.shared menuButtonCentre:1 controller:controller];
+    menu.leftCentre = [NSValue valueWithCGPoint:left];
+    menu.rightCentre = [NSValue valueWithCGPoint:right];
+    menu.offset = NCLRSynthMenuOffset();
+    view.menuMode = YES;
+    horizon_ios_set_native_menu_pointer(1);
+    [view setNeedsDisplay];
+}
+
+- (void)leaveMenuMode {
+    if (!_menuMode) return;
+    _menuMode = NO;
+    horizon_ios_set_native_menu_pointer(0);
+    _synthView.menuMode = NO; // Releases the menu's held buttons.
 }
 
 @implementation NCLRKeyMouseSynthHost
@@ -268,6 +369,7 @@ static NSString *NCLRSynthProfileStamp(NCLRTouchpadProfile *profile) {
 }
 
 - (void)flushAndHide {
+    [self leaveMenuMode];
     if (_synthView) {
         // resetSynth emits every release through the delegate as it walks the
         // press bookkeeping.
@@ -360,9 +462,14 @@ static NSString *NCLRSynthProfileStamp(NCLRTouchpadProfile *profile) {
     BOOL menuOpen = horizon_ios_menu_open() != 0;
     if (menuOpen) {
         _sawMenu = YES;
-        [self flushAndHide];
+        // The native menu pointer owns the menu's raw touches now: keep the
+        // overlay up and let it drive the cursor, buttons and wheel, so the
+        // engine only draws the cursor and never its own L/R pair.
+        [self installOverlayForWindow:gameWindow];
+        [self enterMenuMode];
         return;
     }
+    [self leaveMenuMode];
     // NCLR normally opens the title first. If a build starts directly in a
     // world, still give the window a moment to settle before covering it.
     if (!_sawMenu && CACurrentMediaTime() - _firstWindowSeen < 2.5) {

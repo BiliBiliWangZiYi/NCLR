@@ -1,5 +1,6 @@
 #import <UIKit/UIKit.h>
 #import "NCLRKeyMouseSynth.h"
+#import "NCLRMenuPointerSynth.h"
 
 NS_ASSUME_NONNULL_BEGIN
 
@@ -25,6 +26,12 @@ NS_ASSUME_NONNULL_BEGIN
 /// the real controls underneath; the simulator preview turns this on so the
 /// same view can be inspected without the engine.
 @property (nonatomic, assign) BOOL drawsControlChrome;
+/// Menu mode: the game's menu/title is open, so touches drive the menu
+/// pointer (cursor drag, L/R pair, wheel) instead of the world controls.
+/// The world synth keeps its layout; its fingers are released on entry.
+@property (nonatomic, assign, getter=isMenuMode) BOOL menuMode;
+/// The menu pointer core behind menu mode (viewport, pair places, cursor).
+@property (nonatomic, strong, readonly) NCLRMenuPointerSynth *menuSynth;
 
 - (void)reloadWithControls:(NSArray<NSDictionary<NSString *, id> *> *)controls
                   movement:(NSString *)movement

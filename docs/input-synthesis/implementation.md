@@ -194,7 +194,7 @@
 
 ## 9. 已知限制与下一步
 
-1. **菜单/虚拟鼠标仍走引擎**（不是壳层）；overlay 在 `menu_open` 时隐藏。下一步：把 `ios_menu_pointer` + `NCLRMenuWheel` 也搬进原生视图，替换现有菜单 pointer 路径，避免两套滚轮/指针。
+1. ~~菜单/虚拟鼠标仍走引擎~~ **已完成（第二切片）**：菜单/标题打开时 overlay 不再隐藏，`NCLRMenuPointerSynth`（引擎 `ios_menu_pointer::Pointer` 的忠实移植，含 0.5s 长按右键、二指滚轮、拖拽斜率）在原生层驱动光标拖动、L/R 按钮和滚轮；引擎补丁 `0074-nclr-native-menu-pointer` 新增 `entry::ios_native_menu_pointer()`，原生接管期间引擎停画自己的 L/R 对（壳层画），光标仍由引擎绘制（合成 `CursorMoved` 驱动）。配对位置沿用 `keymap.json` 的 `menuButtons`（NCLRKeymap，按控制器分）、旧引擎保存位 `ios-menu-pointer.json`（只读，引擎的 grip 已被 `menu-pointer-no-grip` 移除，原生同样不可拖）与 `virtualMouseSpeed`。overlay 在菜单/IME/后台/实体键鼠下仍隐藏或回退；引擎自身路由保留为回退。
 2. **仅接管 `touchpad`**；`keypad` 与 pixel touch world 仍是引擎。TouchController hmod 的 `touch_input` 无法与原生 overlay 同时工作，因此检测到启用的 TouchController 模组时自动回退旧路径；完整兼容（把 claim 协议前移到原生层）留待后续。实体键盘/鼠标连接时同样自动回退旧路径。
 3. **键鼠 Source** 走 `Source::Keyboard`；实体键盘/鼠标连接时宿主自动回退旧路径，因此当前不会与原生合成器同时活动。若未来要并行，需新增独立的 `Source::Synth` 位（注意当前 8 个 Source 已把 u8 位占满）。另外，合成修饰键（Ctrl/Shift）会作为 `KeyCode` 进入 `physical_keys`，但没有 broadcast `WindowEvent::ModifiersChanged`：依赖 `self.modifiers` 的 Ctrl 组合（如 Ctrl+Q 整堆丢弃）在未接实体键盘时可能不生效；Shift 的 `has_shift_down` 会从 `physical_keys` 看到。此限制尚未真机验证/修复，是在 winit 增加 `ModifiersChanged` 或让引擎把 synthetic 键计入 modifier word 的后续项。
 4. **touch 交互**的空白直触走 CursorMoved + 左键，能否在真实引擎里达到 NCLR 原先的“点哪里打哪里”未验证；`crosshair` 交互预期较接近 RML。
