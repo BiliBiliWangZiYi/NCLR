@@ -594,6 +594,18 @@ pub extern "C" fn horizon_ios_set_native_menu_pointer(enabled: i32) {
     let _ = enabled;
 }
 
+/// Registers a callback the game invokes on the main thread whenever the
+/// menu/title state changes, replacing the shell's 80 ms menu poll.
+#[unsafe(no_mangle)]
+pub extern "C" fn horizon_ios_register_menu_open_callback(
+    callback: Option<unsafe extern "C" fn(i32)>,
+) {
+    #[cfg(target_os = "ios")]
+    horizon_client::entry::register_ios_menu_open_callback(callback);
+    #[cfg(not(target_os = "ios"))]
+    let _ = callback;
+}
+
 /// The world controls the game is showing this frame, as the JSON snapshot
 /// `TouchControls::ios_snapshot` built (rows with screen-fraction rects,
 /// pressed states and the keys each row presses). The shell's native relay

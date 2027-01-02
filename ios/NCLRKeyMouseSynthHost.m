@@ -13,6 +13,7 @@ extern void horizon_ios_hardware_mouse_button(int button, int pressed);
 extern void horizon_ios_hardware_mouse_scroll(double dx, double dy);
 extern void horizon_ios_add_motion(double dx, double dy);
 extern int horizon_ios_menu_open(void);
+extern void horizon_ios_register_menu_open_callback(void (*callback)(int));
 /// Tells the engine that the shell's native menu pointer owns the menu's raw
 /// touches now, so the engine stops drawing its own L/R pair (the native
 /// view draws one). The engine keeps its routing as a fallback for builds
@@ -47,6 +48,7 @@ extern char *horizon_ios_touch_controls_json(void);
     BOOL _imeVisible;
     BOOL _running;
     BOOL _menuMode;
+    BOOL _menuOpen;
     NSString *_profileStamp;
     NSString *_snapshotStamp;
     CGSize _layoutSize;
@@ -232,6 +234,16 @@ static NSValue *NCLRSynthMenuOffset(void) {
     _synthView.menuMode = NO; // Releases the menu's held buttons.
 }
 
+/// Engine callback on every menu/title state change: the overlay reacts on
+/// the next run-loop turn instead of racing a poll every 80 ms.
+static void NCLRSynthMenuOpenChanged(int open) {
+    NCLRKeyMouseSynthHost *host = NCLRKeyMouseSynthHost.shared;
+    [host setMenuOpen:open != 0];
+    dispatch_async(dispatch_get_main_queue(), ^{
+        [host refresh];
+    });
+}
+
 @implementation NCLRKeyMouseSynthHost
 
 + (instancetype)shared {
@@ -248,6 +260,10 @@ static NSValue *NCLRSynthMenuOffset(void) {
 }
 
 - (BOOL)isRunning { return _running; }
+
+- (void)setMenuOpen:(BOOL)open {
+    _menuOpen = open;
+}
 
 - (void)addObservers {
     NSNotificationCenter *center = NSNotificationCenter.defaultCenter;
@@ -268,6 +284,8 @@ static NSValue *NCLRSynthMenuOffset(void) {
     _running = YES;
     _sawMenu = NO;
     _suspended = NO;
+    _menuOpen = horizon_ios_menu_open() != 0;
+    horizon_ios_register_menu_open_callback(&NCLRSynthMenuOpenChanged);
     _imeVisible = NO;
     _firstWindowSeen = 0;
     _profileStamp = nil;
@@ -282,6 +300,7 @@ static NSValue *NCLRSynthMenuOffset(void) {
 - (void)stop {
     if (!_running) return;
     _running = NO;
+    horizon_ios_register_menu_open_callback(NULL);
     [_timer invalidate];
     _timer = nil;
     [self removeObservers];
@@ -559,7 +578,7 @@ static NSDictionary<NSString *, id> *NCLRSynthSnapshotControl(NSDictionary<NSStr
         return;
     }
     if (_firstWindowSeen == 0) _firstWindowSeen = CACurrentMediaTime();
-    BOOL menuOpen = horizon_ios_menu_open() != 0;
+    BOOL menuOpen = _menuOpen;
     if (menuOpen) {
         _sawMenu = YES;
         // The native menu pointer owns the menu's raw touches now: keep the
