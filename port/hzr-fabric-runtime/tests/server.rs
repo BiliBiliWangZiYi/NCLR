@@ -1025,3 +1025,181 @@ fn server_mixin_extended_injectors_apply_to_bound_methods() {
     let state = rt.vm.text(state).unwrap().to_owned();
     assert!(state.contains("mixinTicks=1"), "{state}");
 }
+
+#[test]
+fn server_mixin_new_event_targets_and_messaging_bindings() {
+    let Some(classes) = guest_classes() else {
+        eprintln!("skipping server guest test: NCLR_SERVER_GUEST_CLASSES unavailable");
+        return;
+    };
+    let mut classes = classes;
+    let mut mixin = hzr_java_runtime::mixin::ClassFile::new(
+        "test/ServerEventTargetsMixin",
+        "java/lang/Object",
+        0x0421,
+    )
+    .unwrap();
+    let mixin_tick = mixin
+        .methodref("ServerGuest", "mixinTick", "()V", false)
+        .unwrap();
+    let handlers = [
+        "onCustomPayloadStart",
+        "onCustomPayloadEnd",
+        "onLoginQueryStart",
+        "onLevelPlayerAdd",
+        "onLevelPlayerRemove",
+        "onGameModeTick",
+        "onLevelEntityTick",
+        "onBroadcast",
+        "onServerMessage",
+    ];
+    for handler in handlers {
+        mixin.add_method(
+            0x0009,
+            handler,
+            "()V",
+            Some(hzr_java_runtime::mixin::Code {
+                max_stack: 0,
+                max_locals: 0,
+                code: vec![0xb8, (mixin_tick >> 8) as u8, mixin_tick as u8, 0xb1],
+                handlers: Vec::new(),
+                attributes: Vec::new(),
+            }),
+        );
+    }
+    classes.insert(&mixin.to_bytes().unwrap()).unwrap();
+    let entry = |handler: &str, target: &str, method: &str, point: &str| {
+        serde_json::json!({
+            "class": "test/ServerEventTargetsMixin",
+            "handler": handler,
+            "descriptor": "()V",
+            "target": target,
+            "method": method,
+            "point": point,
+            "static": true
+        })
+    };
+    let mut resources = BTreeMap::new();
+    resources.insert(
+        "assets/serverguest/nclr/fabric_runtime/server_mixins.json".into(),
+        serde_json::to_vec(&serde_json::json!([
+            entry("onCustomPayloadStart", "net/minecraft/server/network/ServerCommonPacketListenerImpl", "handleCustomPayload", "HEAD"),
+            entry("onCustomPayloadEnd", "net/minecraft/server/network/ServerGamePacketListenerImpl", "handleCustomPayload", "RETURN"),
+            entry("onLoginQueryStart", "net/minecraft/server/network/ServerLoginPacketListenerImpl", "handleCustomQueryPacket", "HEAD"),
+            entry("onLevelPlayerAdd", "net/minecraft/server/level/ServerLevel", "addPlayer", "HEAD"),
+            entry("onLevelPlayerRemove", "net/minecraft/server/level/ServerLevel", "removePlayer", "HEAD"),
+            entry("onGameModeTick", "net/minecraft/server/level/ServerPlayerGameMode", "tick", "HEAD"),
+            entry("onLevelEntityTick", "net/minecraft/server/level/ServerLevel", "tickNonPassenger", "HEAD"),
+            entry("onBroadcast", "net/minecraft/server/players/PlayerList", "broadcastSystemMessage", "HEAD"),
+            entry("onServerMessage", "net/minecraft/server/MinecraftServer", "sendSystemMessage", "HEAD")
+        ]))
+        .unwrap(),
+    );
+    let entries = Entrypoints {
+        namespace: "serverguest".into(),
+        namespaces: ["serverguest".to_owned()].into_iter().collect(),
+        main: vec!["ServerGuest".into()],
+        client: Vec::new(),
+        server: vec!["ServerGuest".into()],
+        environment: None,
+    };
+    let mut rt = Runtime::load_server_with_resources(
+        classes,
+        &entries,
+        ["serverguest".to_owned()].into_iter().collect::<BTreeSet<_>>(),
+        VirtualFs::default(),
+        resources,
+        BTreeMap::new(),
+        |warning| eprintln!("warning: {warning}"),
+    )
+    .expect("load server guest");
+    let player = ServerPlayerInfo {
+        uuid: 0x8765,
+        name: "Alex".into(),
+        entity_id: 99,
+        dimension: "minecraft:overworld".into(),
+    };
+    rt.server_player_join(&player).unwrap();
+    rt.server_player_tick(&player, true).unwrap();
+    rt.server_receive(
+        "serverguest:ping",
+        &string_bytes("hello"),
+        &player,
+        &(),
+    )
+    .unwrap();
+    rt.server_config_receive(
+        "serverguest:config_ping",
+        &string_bytes("cfg"),
+        42,
+        false,
+        &(),
+    )
+    .unwrap();
+    rt.server_login_receive(
+        "serverguest:login_query",
+        &string_bytes("login-ok"),
+        true,
+        42,
+        false,
+    )
+    .unwrap();
+    rt.server_entity_tick(
+        &ServerEntityInfo { id: 9, kind: "minecraft:pig".into() },
+        "minecraft:overworld",
+    )
+    .unwrap();
+    use hzr_java_runtime::Value::{I, Null};
+    let server = rt.host.server.server;
+    let list = rt
+        .vm
+        .call(
+            &mut rt.host,
+            server,
+            &Method::new(
+                "net/minecraft/server/MinecraftServer",
+                "getPlayerList",
+                "()Lnet/minecraft/server/players/PlayerList;",
+            ),
+            &[],
+        )
+        .unwrap();
+    let message = rt.vm.string("hello broadcast").unwrap();
+    rt.vm
+        .call(
+            &mut rt.host,
+            list,
+            &Method::new(
+                "net/minecraft/server/players/PlayerList",
+                "broadcastSystemMessage",
+                "(Lnet/minecraft/network/chat/Component;Ljava/util/function/Function;Z)V",
+            ),
+            &[message, Null, I(0)],
+        )
+        .unwrap();
+    rt.vm
+        .call(
+            &mut rt.host,
+            server,
+            &Method::new(
+                "net/minecraft/server/MinecraftServer",
+                "sendSystemMessage",
+                "(Lnet/minecraft/network/chat/Component;)V",
+            ),
+            &[message],
+        )
+        .unwrap();
+    rt.server_player_leave(&player).unwrap();
+    let state = rt
+        .vm
+        .call_static(
+            &mut rt.host,
+            &Method::new("ServerGuest", "report", "()Ljava/lang/String;"),
+            &[],
+        )
+        .unwrap();
+    let state = rt.vm.text(state).unwrap().to_owned();
+    assert!(state.contains("mixinTicks=11"), "{state}");
+    let feedback = rt.take_server_feedback();
+    assert!(feedback.iter().any(|item| item.text == "hello broadcast"), "{feedback:?}");
+}

@@ -14,6 +14,7 @@ const SERVER_LEVEL: &str = "net/minecraft/server/level/ServerLevel";
 const SERVER_PLAYER: &str = "net/minecraft/server/level/ServerPlayer";
 const SERVER_PLAYER_GAME_MODE: &str = "net/minecraft/server/level/ServerPlayerGameMode";
 const CONNECTION: &str = "net/minecraft/server/network/ServerGamePacketListenerImpl";
+const SERVER_COMMON_LISTENER: &str = "net/minecraft/server/network/ServerCommonPacketListenerImpl";
 const PACKET_SENDER: &str = "net/fabricmc/fabric/api/networking/v1/PacketSender";
 const SERVER_CTX: &str = "net/fabricmc/fabric/api/networking/v1/ServerPlayNetworking$Context";
 const PLAYER_LIST: &str = "net/minecraft/server/players/PlayerList";
@@ -609,6 +610,24 @@ fn mixin_hook_key(target: &str, method: &str, point: &str) -> Option<&'static st
         }
         (ENTITY_CALLBACKS, "onTrackingEnd") => {
             if direction { "entity_unload_start" } else { "entity_unload_end" }
+        }
+        (SERVER_COMMON_LISTENER | CONNECTION | CONFIG_LISTENER, "handleCustomPayload") => {
+            if direction { "custom_payload_start" } else { "custom_payload_end" }
+        }
+        (LOGIN_LISTENER, "handleCustomQueryPacket") => {
+            if direction { "login_query_packet_start" } else { "login_query_packet_end" }
+        }
+        (SERVER_LEVEL, "addPlayer") => {
+            if direction { "level_player_add_start" } else { "level_player_add_end" }
+        }
+        (SERVER_LEVEL, "removePlayer") => {
+            if direction { "level_player_remove_start" } else { "level_player_remove_end" }
+        }
+        (SERVER_PLAYER_GAME_MODE, "tick") => {
+            if direction { "player_game_mode_tick_start" } else { "player_game_mode_tick_end" }
+        }
+        (SERVER_LEVEL, "tickNonPassenger") => {
+            if direction { "level_entity_tick_start" } else { "level_entity_tick_end" }
         }
         _ => return None,
     })
@@ -2826,6 +2845,43 @@ fn push_source_feedback(
     Ok(())
 }
 
+fn broadcast_server_message(
+    h: &mut Host,
+    backend: &mut Option<&mut dyn ServerHost>,
+    text: &str,
+    overlay: bool,
+) -> Result<()> {
+    if backend
+        .as_deref_mut()
+        .is_some_and(|backend| backend.broadcast_message(text, overlay))
+    {
+        return Ok(());
+    }
+    let players: Vec<u128> = h.server.players.keys().copied().collect();
+    if players.is_empty() {
+        if h.server.feedback.len() >= 256 {
+            return Err("feedback budget".into());
+        }
+        h.server.feedback.push(ServerFeedback {
+            player: None,
+            text: text.to_owned(),
+            success: true,
+        });
+    } else {
+        for uuid in players {
+            if h.server.feedback.len() >= 256 {
+                return Err("feedback budget".into());
+            }
+            h.server.feedback.push(ServerFeedback {
+                player: Some(uuid),
+                text: text.to_owned(),
+                success: true,
+            });
+        }
+    }
+    Ok(())
+}
+
 fn broadcast_feedback(
     h: &mut Host,
     vm: &Vm,
@@ -3516,6 +3572,24 @@ fn connection_object(vm: &mut Vm, server: Value, player: Value) -> Result<Value>
     Ok(connection)
 }
 
+fn custom_payload_packet_object(vm: &mut Vm, id: &str, data: &[u8]) -> Result<Value> {
+    let packet = vm.alloc("net/minecraft/network/protocol/common/ServerboundCustomPayloadPacket")?;
+    let ident = vm.intern("net/minecraft/resources/Identifier", id)?;
+    vm.set(packet, "#channel", ident)?;
+    let buf = buf_object(vm, data)?;
+    vm.set(packet, "#data", buf)?;
+    Ok(packet)
+}
+
+fn login_query_packet_object(vm: &mut Vm, data: &[u8], understood: bool) -> Result<Value> {
+    let packet = vm.alloc("net/minecraft/network/protocol/login/ServerboundCustomQueryAnswerPacket")?;
+    vm.set(packet, "#transactionId", I(0))?;
+    let buf = buf_object(vm, data)?;
+    vm.set(packet, "#data", buf)?;
+    vm.set(packet, "#understood", I(understood as i32))?;
+    Ok(packet)
+}
+
 fn entity_callbacks_object(vm: &mut Vm, level: Value) -> Result<Value> {
     let callbacks = vm.alloc(ENTITY_CALLBACKS)?;
     vm.set(callbacks, "this$0", level)?;
@@ -3707,8 +3781,15 @@ impl Runtime {
             let server = ensure_server(h, vm, dedicated)?;
             let level = server_level(h, vm, server, &info.dimension)?;
             let player = player_object(vm, h, info, server, level)?;
+            let game_mode = player_game_mode_object(vm, player, level)?;
+            if start {
+                server_mixin_event(vm, h, "player_game_mode_tick_start", game_mode, &[])?;
+            }
             let key = if start { "player_tick_start" } else { "player_tick_end" };
             server_mixin_event(vm, h, key, player, &[])?;
+            if !start {
+                server_mixin_event(vm, h, "player_game_mode_tick_end", game_mode, &[])?;
+            }
             Ok(())
         };
         self.collect(&[])?;
@@ -3742,12 +3823,14 @@ impl Runtime {
             vm.set(sender, "#player", player)?;
             vm.set(sender, "#server", server)?;
             let list = player_list_object(vm, server)?;
+            server_mixin_event(vm, h, "level_player_add_start", level, &[player])?;
             server_mixin_event(vm, h, "player_join_start", list, &[Null, player, Null])?;
             let key = format!("{PLAY}.JOIN");
             server_event(vm, h, &key, &[listener, sender, server])?;
             let key = format!("{PLAYER_EVENTS}.JOIN");
             server_event(vm, h, &key, &[player])?;
             server_mixin_event(vm, h, "player_join_end", list, &[Null, player, Null])?;
+            server_mixin_event(vm, h, "level_player_add_end", level, &[player])?;
             Ok(())
         };
         self.collect(&[])?;
@@ -3777,6 +3860,7 @@ impl Runtime {
             vm.set(listener, "player", player)?;
             vm.set(listener, "#server", server)?;
             let list = player_list_object(vm, server)?;
+            server_mixin_event(vm, h, "level_player_remove_start", level, &[player])?;
             server_mixin_event(vm, h, "player_leave_start", list, &[player])?;
             let key = format!("{PLAY}.DISCONNECT");
             server_event(vm, h, &key, &[listener, server])?;
@@ -3785,6 +3869,7 @@ impl Runtime {
             h.server.players.remove(&info.uuid);
             h.server.entities.remove(&info.entity_id);
             server_mixin_event(vm, h, "player_leave_end", list, &[player])?;
+            server_mixin_event(vm, h, "level_player_remove_end", level, &[player])?;
             Ok(())
         };
         self.collect(&[])?;
@@ -4613,6 +4698,14 @@ impl Runtime {
             let level = server_level(h, vm, server, dimension)?;
             let target = entity_object(vm, h, entity, server, level)?;
             sync_entity_position(vm, h.backend, target)?;
+            let level_start = server_mixin_event_outcome(
+                vm,
+                h,
+                "level_entity_tick_start",
+                level,
+                &[target],
+                Null,
+            )?;
             let start = server_mixin_event_outcome(
                 vm,
                 h,
@@ -4623,7 +4716,7 @@ impl Runtime {
             )?;
             let kind = vm.kind(target)?.to_owned();
             let mut called = false;
-            if !start.cancelled {
+            if !start.cancelled && !level_start.cancelled {
                 if let Some(method) = find_override(vm, &kind, "tick", &["()V"]) {
                     let _ = vm.call(h, target, &method, &[])?;
                     called = true;
@@ -4638,6 +4731,14 @@ impl Runtime {
                 "entity_tick_end",
                 target,
                 &[],
+                Null,
+            )?;
+            let _ = server_mixin_event_outcome(
+                vm,
+                h,
+                "level_entity_tick_end",
+                level,
+                &[target],
                 Null,
             )?;
             called
@@ -6158,14 +6259,33 @@ impl Runtime {
             let (vm, h) = (&mut self.vm, &mut call);
             let server = ensure_server(h, vm, dedicated)?;
             let listener = config_listener_object(vm, server, connection)?;
-            let sender = vm.alloc(PACKET_SENDER)?;
-            let phase = vm.intern(PACKET_SENDER, "configuration")?;
-            vm.set(sender, "#phase", phase)?;
-            vm.set(sender, "#connection", I(connection as i32))?;
-            vm.set(sender, "#server", server)?;
-            let ctx = config_context_object(vm, server, listener, sender)?;
-            let payload = wire::decode(vm, h, codec, data, wire)?;
-            vm.apply(h, handler, &[payload, ctx])?;
+            let packet = custom_payload_packet_object(vm, channel, data)?;
+            let start = server_mixin_event_outcome(
+                vm,
+                h,
+                "custom_payload_start",
+                listener,
+                &[packet],
+                Null,
+            )?;
+            if !start.cancelled {
+                let sender = vm.alloc(PACKET_SENDER)?;
+                let phase = vm.intern(PACKET_SENDER, "configuration")?;
+                vm.set(sender, "#phase", phase)?;
+                vm.set(sender, "#connection", I(connection as i32))?;
+                vm.set(sender, "#server", server)?;
+                let ctx = config_context_object(vm, server, listener, sender)?;
+                let payload = wire::decode(vm, h, codec, data, wire)?;
+                vm.apply(h, handler, &[payload, ctx])?;
+                let _ = server_mixin_event_outcome(
+                    vm,
+                    h,
+                    "custom_payload_end",
+                    listener,
+                    &[packet],
+                    Null,
+                )?;
+            }
             Ok(true)
         };
         self.collect(&[])?;
@@ -6271,14 +6391,33 @@ impl Runtime {
             let (vm, h) = (&mut self.vm, &mut call);
             let server = ensure_server(h, vm, dedicated)?;
             let listener = login_listener_object(vm, server, connection)?;
-            let sender = login_sender_object(vm, server, connection)?;
-            let sync = login_sync_object(vm)?;
-            let buf = buf_object(vm, data)?;
-            vm.apply(
+            let packet = login_query_packet_object(vm, data, understood)?;
+            let start = server_mixin_event_outcome(
+                vm,
                 h,
-                handler,
-                &[server, listener, I(understood as i32), buf, sync, sender],
+                "login_query_packet_start",
+                listener,
+                &[packet],
+                Null,
             )?;
+            if !start.cancelled {
+                let sender = login_sender_object(vm, server, connection)?;
+                let sync = login_sync_object(vm)?;
+                let buf = buf_object(vm, data)?;
+                vm.apply(
+                    h,
+                    handler,
+                    &[server, listener, I(understood as i32), buf, sync, sender],
+                )?;
+                let _ = server_mixin_event_outcome(
+                    vm,
+                    h,
+                    "login_query_packet_end",
+                    listener,
+                    &[packet],
+                    Null,
+                )?;
+            }
             Ok(true)
         };
         self.collect(&[])?;
@@ -6354,18 +6493,40 @@ impl Runtime {
         let handler = *self.host.receivers.get(id).ok_or("unregistered receiver")?;
         let codec = *self.host.incoming.get(id).ok_or("unregistered payload")?;
         self.vm.begin_callback()?;
-        let mut call = ServerCall { host: &mut self.host, backend };
+        {
+            let mut call = ServerCall { host: &mut self.host, backend };
             let (vm, h) = (&mut self.vm, &mut call);
-        let dedicated = h.server.dedicated;
-        let server = ensure_server(h, vm, dedicated)?;
-        let level = server_level(h, vm, server, &player.dimension)?;
-        let p = player_object(vm, h, player, server, level)?;
-        let payload = wire::decode(vm, h, codec, data, wire)?;
-        let ctx = vm.alloc(SERVER_CTX)?;
-        vm.set(ctx, "player", p)?;
-        vm.set(ctx, "#player", p)?;
-        vm.set(ctx, "#server", server)?;
-        vm.apply(h, handler, &[payload, ctx])?;
+            let dedicated = h.server.dedicated;
+            let server = ensure_server(h, vm, dedicated)?;
+            let level = server_level(h, vm, server, &player.dimension)?;
+            let p = player_object(vm, h, player, server, level)?;
+            let connection = connection_object(vm, server, p)?;
+            let packet = custom_payload_packet_object(vm, id, data)?;
+            let start = server_mixin_event_outcome(
+                vm,
+                h,
+                "custom_payload_start",
+                connection,
+                &[packet],
+                Null,
+            )?;
+            if !start.cancelled {
+                let payload = wire::decode(vm, h, codec, data, wire)?;
+                let ctx = vm.alloc(SERVER_CTX)?;
+                vm.set(ctx, "player", p)?;
+                vm.set(ctx, "#player", p)?;
+                vm.set(ctx, "#server", server)?;
+                vm.apply(h, handler, &[payload, ctx])?;
+                let _ = server_mixin_event_outcome(
+                    vm,
+                    h,
+                    "custom_payload_end",
+                    connection,
+                    &[packet],
+                    Null,
+                )?;
+            }
+        }
         self.collect(&[])?;
         Ok(())
     }
@@ -6662,6 +6823,17 @@ pub(super) fn binding(
         }
         (SERVER, "isSingleplayerOwner", []) => I(0),
         (SERVER, "getServer", []) => o,
+        (SERVER, "sendSystemMessage", [message]) => {
+            let text = text_of(h, vm, *message)?;
+            broadcast_server_message(h, &mut backend, &text, false)?;
+            Void
+        }
+        (PLAYER_LIST, "broadcastSystemMessage", [message, _, overlay]) => {
+            let text = text_of(h, vm, *message)?;
+            let overlay = overlay.boolean().unwrap_or(false);
+            broadcast_server_message(h, &mut backend, &text, overlay)?;
+            Void
+        }
         (PLAYER_LIST, "getPlayers", []) => {
             let players: Vec<Value> = h.server.players.values().copied().collect();
             vm.sequence(LIST, &players)?
