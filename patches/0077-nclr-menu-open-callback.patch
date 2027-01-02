@@ -1,6 +1,6 @@
 --- a/crates/horizon-client/src/entry.rs
 +++ b/crates/horizon-client/src/entry.rs
-@@ -499,9 +499,31 @@
+@@ -482,9 +482,31 @@
  /// Whether a screen owns the fingers right now: the title, a menu, a dialog or
  /// the sign editor. The shell's virtual mouse only sends a right click in that
  /// state, because in the world the same hold already digs or uses.

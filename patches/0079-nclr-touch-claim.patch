@@ -1,6 +1,6 @@
 --- a/crates/horizon-client/src/entry.rs
 +++ b/crates/horizon-client/src/entry.rs
-@@ -565,8 +565,63 @@
+@@ -550,8 +550,63 @@
  pub fn set_ios_touch_snapshot_enabled(enabled: bool) {
      IOS_TOUCH_SNAPSHOT_ENABLED.store(enabled, Ordering::SeqCst);
  }
@@ -44,14 +44,6 @@
 +/// `Some(true)` claimed by a mod, `Some(false)` free for the shell's relay,
 +/// `None` until the game has run the hook for this finger.
 +#[cfg(target_os = "ios")]
-+pub fn clear_ios_touch_claim(id: u64) {
-+    IOS_TOUCH_CLAIMED
-+        .lock()
-+        .unwrap_or_else(|error| error.into_inner())
-+        .remove(&id);
-+}
-+
-+#[cfg(target_os = "ios")]
 +pub fn ios_touch_claimed(id: u64) -> Option<bool> {
 +    IOS_TOUCH_CLAIMED
 +        .lock()
@@ -61,12 +53,20 @@
 +}
 +
 +#[cfg(target_os = "ios")]
++pub fn clear_ios_touch_claim(id: u64) {
++    IOS_TOUCH_CLAIMED
++        .lock()
++        .unwrap_or_else(|error| error.into_inner())
++        .remove(&id);
++}
++
++#[cfg(target_os = "ios")]
  pub fn set_ios_touch_snapshot(json: String) {
      let mut slot = IOS_TOUCH_SNAPSHOT
          .lock()
 --- a/crates/horizon-client/src/game.rs
 +++ b/crates/horizon-client/src/game.rs
-@@ -5115,6 +5115,16 @@
+@@ -5121,6 +5121,16 @@
          cancel
      }
      fn tick(&mut self) -> Result<()> {

@@ -52,7 +52,7 @@
      fn into_iter(self) -> Self::IntoIter {
          self.held.keys()
      }
-@@ -184,6 +191,21 @@
+@@ -184,6 +191,19 @@
      }
  
      #[test]
@@ -61,10 +61,8 @@
 +        assert!(keys.press(KeyCode::KeyW, Source::Synth));
 +        assert!(!keys.press(KeyCode::KeyW, Source::Keyboard), "already held");
 +        assert!(keys.held(Action::Forward));
-+        // The keyboard letting go leaves the relay's hold alone.
 +        assert!(!keys.release(&KeyCode::KeyW, Source::Keyboard));
 +        assert!(keys.held(Action::Forward));
-+        // And the relay's release ends the hold.
 +        assert!(keys.release(&KeyCode::KeyW, Source::Synth));
 +        assert!(!keys.held(Action::Forward));
 +        assert_eq!(keys.release_source(Source::Synth).len(), 0);
@@ -105,7 +103,7 @@
 +                    }
                  }
                  WindowEvent::RedrawRequested => {
-                     if let Some((page, id, address)) =
+                     if let Some((page, id, address)) = horizon_client::hud::game_menu::surface::take()
 --- a/crates/horizon-client/src/game/interface/play_input.rs
 +++ b/crates/horizon-client/src/game/interface/play_input.rs
 @@ -306,7 +306,8 @@

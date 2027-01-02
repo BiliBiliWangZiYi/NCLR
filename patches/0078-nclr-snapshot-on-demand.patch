@@ -1,6 +1,6 @@
 --- a/crates/horizon-client/src/entry.rs
 +++ b/crates/horizon-client/src/entry.rs
-@@ -555,11 +555,27 @@
+@@ -540,11 +540,27 @@
  #[cfg(target_os = "ios")]
  static IOS_TOUCH_SNAPSHOT: std::sync::Mutex<String> = std::sync::Mutex::new(String::new());
  
@@ -33,7 +33,7 @@
  #[cfg(target_os = "ios")]
 --- a/crates/horizon-client/src/game/interface/hud.rs
 +++ b/crates/horizon-client/src/game/interface/hud.rs
-@@ -863,7 +863,7 @@
+@@ -870,7 +870,7 @@
                  // keyboard button is the shell's own overlay, exported here
                  // so the relay can hand its tap to the IME path.
                  #[cfg(target_os = "ios")]

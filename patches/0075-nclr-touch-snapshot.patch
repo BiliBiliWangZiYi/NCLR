@@ -1,9 +1,12 @@
 --- a/crates/horizon-client-render/src/touch/draw.rs
 +++ b/crates/horizon-client-render/src/touch/draw.rs
-@@ -656,9 +656,102 @@
+@@ -694,9 +694,145 @@
      let at = |p: [f32; 2]| [center[0] + p[0] * radius, center[1] + p[1] * radius];
      for s in circle_points().windows(2) {
          b.fill_quad(a, [center, at(s[0]), at(s[1]), center], color);
++    }
++}
++
 +    }
 +}
 +
@@ -28,9 +31,6 @@
 +        Control::Offhand => &["f"],
 +        Control::Shield => &[],
 +        Control::Keyboard => &[],
-     }
- }
- 
 +impl TouchControls {
 +    /// The world controls the shell's native relay can act on, as a JSON
 +    /// value: every visible built-in control and launcher extra button with
@@ -97,18 +97,10 @@
 +            }
 +        }
 +        serde_json::json!({ "v": 1, "rows": rows })
-+    }
-+}
-+
- #[cfg(test)]
- mod tests {
-     use super::*;
---- a/crates/horizon-client/src/entry.rs
+     }
+ }
+ 
 +++ b/crates/horizon-client/src/entry.rs
-@@ -524,6 +524,28 @@
- #[cfg(target_os = "ios")]
- pub fn ios_native_menu_pointer() -> bool {
-     IOS_NATIVE_MENU_POINTER.load(Ordering::SeqCst)
 +}
 +
 +/// The world controls the shell's native key/mouse relay can act on, as the
@@ -131,12 +123,85 @@
 +        .lock()
 +        .unwrap_or_else(|error| error.into_inner())
 +        .clone()
++++ b/crates/horizon-client/src/game/interface/hud.rs
++                // The shell's native relay hit-tests what this module drew,
++                // so the snapshot is pushed with the same frame's rects. The
++                // keyboard button is the shell's own overlay, exported here
++                // so the relay can hand its tap to the IME path.
++                #[cfg(target_os = "ios")]
++                {
++                    let mut snapshot = self.touch.ios_snapshot(batch);
++                    if let Some(rows) = snapshot.get_mut("rows").and_then(|rows| rows.as_array_mut())
++                        && let Some([x, y, w, h]) = self.keyboard_button_rect(batch.width, batch.height)
++                    {
++                        let (width, height) = (batch.width.max(1.0), batch.height.max(1.0));
++                        rows.push(serde_json::json!({
++                            "id": "control.keyboard",
++                            "rect": [x / width, y / height, w / width, h / height],
++                            "pressed": false,
++                            "keys": ["keyboard"],
++                        }));
++                    }
++                    crate::entry::set_ios_touch_snapshot(snapshot.to_string());
+ #[cfg(test)]
+ mod tests {
+     use super::*;
+--- a/crates/horizon-client/src/entry.rs
++++ b/crates/horizon-client/src/entry.rs
+@@ -529,8 +529,50 @@
+ #[cfg(target_os = "ios")]
+ pub fn ios_native_menu_pointer() -> bool {
+     IOS_NATIVE_MENU_POINTER.load(Ordering::SeqCst)
++}
++
  }
++
++/// The world controls the shell's native key/mouse relay can act on, as the
++/// JSON `TouchControls::ios_snapshot` built this frame. The shell polls it
++/// while its overlay owns the world touches; an empty string means "no
++/// snapshot this frame" (the game is not showing the touch HUD).
++#[cfg(target_os = "ios")]
++static IOS_TOUCH_SNAPSHOT: std::sync::Mutex<String> = std::sync::Mutex::new(String::new());
  
++#[cfg(target_os = "ios")]
++pub fn set_ios_touch_snapshot(json: String) {
++    *IOS_TOUCH_SNAPSHOT
++        .lock()
++        .unwrap_or_else(|error| error.into_inner()) = json;
++}
++
++#[cfg(target_os = "ios")]
++pub fn ios_touch_snapshot() -> String {
++    IOS_TOUCH_SNAPSHOT
++        .lock()
++        .unwrap_or_else(|error| error.into_inner())
++        .clone()
++++ b/crates/horizon-client/src/game/interface/hud.rs
++                // The shell's native relay hit-tests what this module drew,
++                // so the snapshot is pushed with the same frame's rects. The
++                // keyboard button is the shell's own overlay, exported here
++                // so the relay can hand its tap to the IME path.
++                #[cfg(target_os = "ios")]
++                {
++                    let mut snapshot = self.touch.ios_snapshot(batch);
++                    if let Some(rows) = snapshot.get_mut("rows").and_then(|rows| rows.as_array_mut())
++                        && let Some([x, y, w, h]) = self.keyboard_button_rect(batch.width, batch.height)
++                    {
++                        let (width, height) = (batch.width.max(1.0), batch.height.max(1.0));
++                        rows.push(serde_json::json!({
++                            "id": "control.keyboard",
++                            "rect": [x / width, y / height, w / width, h / height],
++                            "pressed": false,
++                            "keys": ["keyboard"],
++                        }));
++                    }
++                    crate::entry::set_ios_touch_snapshot(snapshot.to_string());
  // Single atomic snapshot for the UIKit launch overlay. 0 is pre-loader,
+ // 1..=10 are STAGE_LINES, 11 releases the overlay until the next launch.
+ #[cfg(target_os = "ios")]
 --- a/crates/horizon-client/src/game/interface/hud.rs
 +++ b/crates/horizon-client/src/game/interface/hud.rs
-@@ -858,6 +858,25 @@
+@@ -865,6 +865,25 @@
                  && (!self.default_touch_ui_hidden() || self.touch.has_touchpad())
              {
                  self.touch.draw(batch, &self.gui.atlas);
@@ -159,6 +224,6 @@
 +                        }));
 +                    }
 +                    crate::entry::set_ios_touch_snapshot(snapshot.to_string());
-                 }
              }
              if !self.gamepad_hides_touch()
+                 && !self.ui.hide_gui
