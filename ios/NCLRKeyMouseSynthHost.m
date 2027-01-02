@@ -543,9 +543,12 @@ static NSDictionary<NSString *, id> *NCLRSynthSnapshotControl(NSDictionary<NSStr
         [self flushAndHide];
         return;
     }
-    // A real keyboard or mouse keeps the existing winit/GameController path:
-    // it is richer than this touch view and must not be second-guessed.
-    if (GCKeyboard.coalescedKeyboard != nil || GCMouse.mice.count > 0) {
+    // A real mouse keeps the existing winit/GameController path: its look and
+    // its menu pointer are richer than this touch view's. A real keyboard
+    // stays: the relay's keys hold mappings under their own source, so an
+    // on-screen walk button and the physical keyboard coexist without
+    // releasing each other's holds (engine patch 0076-nclr-synth-source).
+    if (GCMouse.mice.count > 0) {
         [self flushAndHide];
         return;
     }

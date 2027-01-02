@@ -5,6 +5,9 @@
 //! are the keyboard (see `view.rs` and `hardware_keyboard.rs`) and GameController
 //! mouse handlers are the mouse (see `hardware_mouse.rs`), as Horizon PE has them.
 use objc2_foundation::MainThreadMarker;
+use std::sync::Mutex;
+
+use crate::keyboard::{KeyCode, PhysicalKey};
 
 use super::app_state::{self, EventWrapper};
 use super::DEVICE_ID;
@@ -116,6 +119,13 @@ pub(crate) fn send_ime_key(usage: u16, pressed: bool) {
 /// one kind of event, but it is marked synthetic: `ios_input` must not mistake
 /// an on-screen W for a physical keyboard taking the player into keyboard/mouse
 /// mode.
+/// The modifiers the shell's relay holds, so a broadcast
+/// `ModifiersChanged` can carry them: the game's modifier word comes from
+/// these events, and an on-screen Ctrl must be in it for Ctrl+Q to work
+/// without a physical keyboard. A hardware keyboard's word comes from its
+/// own events; the two do not compose (a mixed hold shows the last talker).
+static SYNTHETIC_HELD_MODIFIERS: Mutex<Vec<PhysicalKey>> = Mutex::new(Vec::new());
+
 pub(crate) fn send_synthetic_key(usage: u16, pressed: bool, repeat: bool) {
     let Some(mtm) = MainThreadMarker::new() else {
         return;
@@ -126,29 +136,59 @@ pub(crate) fn send_synthetic_key(usage: u16, pressed: bool, repeat: bool) {
     let physical_key = super::hardware_keyboard::physical_key(usize::from(usage));
     let logical_key = super::hardware_keyboard::logical_key(physical_key, "");
     let location = super::hardware_keyboard::location(physical_key);
-    app_state::handle_nonuser_event(
-        mtm,
-        EventWrapper::StaticEvent(Event::WindowEvent {
-            window_id,
-            event: WindowEvent::KeyboardInput {
-                device_id: DEVICE_ID,
-                event: KeyEvent {
-                    physical_key,
-                    logical_key,
-                    text: None,
-                    location,
-                    state: if pressed {
-                        ElementState::Pressed
-                    } else {
-                        ElementState::Released
-                    },
-                    repeat,
-                    platform_specific: KeyEventExtra {},
-                },
-                is_synthetic: true,
-            },
-        }),
+    // A modifier edge updates the relay's word first: the key event that
+    // follows (a Ctrl press, or a key pressed under Ctrl) must see it.
+    let modifier_changed = matches!(
+        physical_key,
+        PhysicalKey::Code(
+            KeyCode::ShiftLeft
+                | KeyCode::ShiftRight
+                | KeyCode::ControlLeft
+                | KeyCode::ControlRight
+                | KeyCode::AltLeft
+                | KeyCode::AltRight
+                | KeyCode::SuperLeft
+                | KeyCode::SuperRight
+        )
     );
+    let mut events = Vec::new();
+    if modifier_changed {
+        let word = {
+            let mut held = SYNTHETIC_HELD_MODIFIERS
+                .lock()
+                .unwrap_or_else(|error| error.into_inner());
+            held.retain(|held_key| *held_key != physical_key);
+            if pressed {
+                held.push(physical_key);
+            }
+            super::hardware_keyboard::held_modifiers(held.iter().copied())
+        };
+        events.push(EventWrapper::StaticEvent(Event::WindowEvent {
+            window_id,
+            event: WindowEvent::ModifiersChanged(word.into()),
+        }));
+    }
+    events.push(EventWrapper::StaticEvent(Event::WindowEvent {
+        window_id,
+        event: WindowEvent::KeyboardInput {
+            device_id: DEVICE_ID,
+            event: KeyEvent {
+                physical_key,
+                logical_key,
+                text: None,
+                location,
+                state: if pressed {
+                    ElementState::Pressed
+                } else {
+                    ElementState::Released
+                },
+                repeat,
+                platform_specific: KeyEventExtra {},
+            },
+            is_synthetic: true,
+        },
+    }));
+    app_state::handle_nonuser_events(mtm, events);
 }
 
 /// The shell's virtual mouse: motion in points, its position in physical pixels,
