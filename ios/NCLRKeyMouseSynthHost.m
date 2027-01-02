@@ -1,6 +1,7 @@
 #import "NCLRKeyMouseSynthHost.h"
 #import "NCLRKeyMouseSynthView.h"
 #import "NCLRTouchpad.h"
+#import "NCLRControlLayout.h"
 #import <UIKit/UIKit.h>
 #import <GameController/GameController.h>
 #import <QuartzCore/QuartzCore.h>
@@ -58,11 +59,14 @@ extern void horizon_ios_touch_claim_clear(uint64_t identifier);
     NSString *_profileStamp;
     NSString *_snapshotStamp;
     NSString *_menuStamp;
+    NSString *_importedStamp;
+    NCLRControlLayout *_importedLayout;
     CGSize _layoutSize;
 }
 @property (nonatomic, strong, nullable) NCLRKeyMouseSynthWindow *overlayWindow;
 @property (nonatomic, strong, nullable) NCLRKeyMouseSynthView *synthView;
 @property (nonatomic, strong, nullable) NCLRTouchpadProfile *profile;
+@property (nonatomic, strong, nullable) NCLRControlLayout *importedLayout;
 @property (nonatomic, assign) BOOL debugHUD;
 @end
 
@@ -332,6 +336,8 @@ static void NCLRSynthMenuOpenChanged(int open) {
     _profileStamp = nil;
     _snapshotStamp = nil;
     _menuStamp = nil;
+    _importedLayout = nil;
+    _importedStamp = nil;
     _layoutSize = CGSizeZero;
 }
 
@@ -430,7 +436,40 @@ static void NCLRSynthMenuOpenChanged(int open) {
     _overlayWindow.hidden = YES;
 }
 
+/// An optional declarative layout in the instance directory
+/// (`control-layout.json`, quartz-native or an imported Pojav/FCL/ZL2/Prisma
+/// file) takes precedence over touchpad.json when present.
+- (void)loadImportedLayoutForViewport:(CGSize)viewport {
+    NSString *path = [NCLRSynthInstanceHome() stringByAppendingPathComponent:@"control-layout.json"];
+    NSDictionary<NSFileAttributeKey, id> *attrs = [NSFileManager.defaultManager attributesOfItemAtPath:path error:nil];
+    NSString *stamp = attrs
+        ? [NSString stringWithFormat:@"%@|%@|%@", attrs[NSFileModificationDate], attrs[NSFileSize],
+            NSStringFromCGSize(viewport)]
+        : nil;
+    if (!stamp) {
+        _importedLayout = nil;
+        _importedStamp = nil;
+        return;
+    }
+    if ([stamp isEqualToString:_importedStamp] && _importedLayout) return;
+    NSData *data = [NSData dataWithContentsOfFile:path];
+    NSDictionary *json = data
+        ? [NSJSONSerialization JSONObjectWithData:data options:0 error:nil] : nil;
+    _importedLayout = [NCLRControlLayout importAny:json];
+    _importedStamp = stamp;
+}
+
 - (void)reloadProfileForViewport:(CGSize)viewport force:(BOOL)force {
+    [self loadImportedLayoutForViewport:viewport];
+    if (_importedLayout) {
+        NSArray<NSDictionary<NSString *, id> *> *rows =
+            [_importedLayout synthRowsForViewport:viewport activeLayer:@"default"];
+        _synthView.snapshotPressedIds = nil;
+        _synthView.synth.doubleTapSprintEnabled = NO;
+        [_synthView reloadWithControls:rows movement:@"dpad" interaction:@"crosshair"];
+        _synthView.debugHUD = _debugHUD;
+        return;
+    }
     NSError *error = nil;
     NCLRTouchpadProfile *profile = [[NCLRTouchpadProfile alloc]
         initWithDocumentsDirectory:NCLRSynthDocuments()];
@@ -582,6 +621,13 @@ static NSDictionary<NSString *, id> *NCLRSynthSnapshotControl(NSDictionary<NSStr
 /// engine alongside the menu pointer's draw, hit-tested natively before the
 /// pointer so a keypad player can use the menu without raw engine touches.
 - (void)reloadMenuButtonsForViewport:(CGSize)viewport {
+    if (_importedLayout) {
+        [self loadImportedLayoutForViewport:viewport];
+        if (_importedLayout) {
+            [_synthView reloadMenuButtons:[_importedLayout menuSynthRowsForViewport:viewport]];
+            return;
+        }
+    }
     char *json = horizon_ios_menu_controls_json();
     if (!json) return;
     NSData *data = [NSData dataWithBytes:json length:strlen(json)];
@@ -618,6 +664,8 @@ static NSDictionary<NSString *, id> *NCLRSynthSnapshotControl(NSDictionary<NSStr
         _profile = nil;
         _snapshotStamp = nil;
         _menuStamp = nil;
+        _importedLayout = nil;
+        _importedStamp = nil;
     }
     if (!_overlayWindow) {
         NCLRKeyMouseSynthWindow *overlay = [[NCLRKeyMouseSynthWindow alloc] initWithWindowScene:scene];
@@ -638,6 +686,8 @@ static NSDictionary<NSString *, id> *NCLRSynthSnapshotControl(NSDictionary<NSStr
         _profileStamp = nil;
         _snapshotStamp = nil;
         _menuStamp = nil;
+        _importedLayout = nil;
+        _importedStamp = nil;
     }
     if (!CGRectEqualToRect(_overlayWindow.frame, gameWindow.frame)) {
         _overlayWindow.frame = gameWindow.frame;
