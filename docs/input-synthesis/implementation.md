@@ -197,11 +197,16 @@
 1. ~~菜单/虚拟鼠标仍走引擎~~ **已完成（第二切片）**：菜单/标题打开时 overlay 不再隐藏，`NCLRMenuPointerSynth`（引擎 `ios_menu_pointer::Pointer` 的忠实移植，含 0.5s 长按右键、二指滚轮、拖拽斜率）在原生层驱动光标拖动、L/R 按钮和滚轮；引擎补丁 `0074-nclr-native-menu-pointer` 新增 `entry::ios_native_menu_pointer()`，原生接管期间引擎停画自己的 L/R 对（壳层画），光标仍由引擎绘制（合成 `CursorMoved` 驱动）。配对位置沿用 `keymap.json` 的 `menuButtons`（NCLRKeymap，按控制器分）、旧引擎保存位 `ios-menu-pointer.json`（只读，引擎的 grip 已被 `menu-pointer-no-grip` 移除，原生同样不可拖）与 `virtualMouseSpeed`。overlay 在菜单/IME/后台/实体键鼠下仍隐藏或回退；引擎自身路由保留为回退。
 2. ~~仅接管 `touchpad`~~ **已完成（第三切片）**：`keypad` 与 legacy pixel（bedrock 控件）世界触摸同样走原生中继——引擎补丁 `0075-nclr-touch-snapshot` 每帧把世界控件（内置控件 + extraButtons + 键盘按钮）导出为 JSON（屏幕分数矩形 + 按下态 + 各自按键），壳层 `reloadSnapshotForViewport` 拉取并转成 synth 核心的通用控件行（键名→HID、内置 id 回退、hold 锁存），几何签名变化才重载；移动垫保持 D-pad 三分格，交互模式随 keymap.json 的 `bedrockInteraction`；内置控件的引擎侧锁存高亮（PadState）不会点亮，由原生按下高亮代替。三处启动门控合并为 `NCLRSynthRelayActive`（touchpad/keypad/legacy pixel）。TouchController hmod 的 `touch_input` 无法与原生 overlay 同时工作，因此检测到启用的 TouchController 模组时自动回退旧路径；完整兼容（把 claim 协议前移到原生层）留待后续。实体键盘/鼠标连接时同样自动回退旧路径。
 3. ~~键鼠 Source 走 `Source::Keyboard`~~ **已完成（第四切片，引擎补丁 `0076-nclr-synth-source`）**：`HeldKeys` 扩宽为 u16 并新增 `Source::Synth`——合成键与实体键盘各自独立持有同一映射键，任何一方松开都不释放对方的按住，键盘断连也不会丢掉屏幕控件的按住（winit 端 `send_synthetic_key` 的分发点按 `is_synthetic` 归属到 `Source::Synth`）。合成修饰键现在广播 `ModifiersChanged`（winit fork 内 `SYNTHETIC_HELD_MODIFIERS` 集合 + `held_modifiers`，修饰键边沿先更新词表再发键事件），未接实体键盘时 Ctrl+Q 等组合生效。宿主不再对实体键盘让路（键共存）；实体鼠标仍让路（其视角与菜单指针更完整，避免双指针）。已解决（后续提交）：winit fork 内两条修饰键广播路径共享一个组合词表——`HARDWARE_HELD_MODIFIERS`（view.rs 在硬件边沿镜像、断连/退后台清空）与 `SYNTHETIC_HELD_MODIFIERS`（relay 边沿维护），`combined_modifiers()` 取两半并集，硬件 Shift 与屏幕 Ctrl 同按都生效；键盘断连后 relay 的修饰键按住保留（它的键还按着）。
-4. **touch 交互**的空白直触走 CursorMoved + 左键，能否在真实引擎里达到 NCLR 原先的“点哪里打哪里”未验证；`crosshair` 交互预期较接近 RML。
-5. **无第二指右键/双指 tap**；RML 的菜单 L/R 按钮、双指手势等留给菜单迁移阶段。
-6. 键名到 HID 表目前覆盖主要键位；自定义布局中未覆盖的名字会被跳过（需要完善映射并以测试列出）。
-7. 布局是引擎绘制的；原生 view 只在按下时画高亮，不改变控件美术/编辑器。若拖拽/修改 `touchpad.json`，host 以 mtime/size 重新加载（多次初始化 profile，性能待优化）。
-8. `NCLRKeyMouseSynthHost` 80ms 轮询菜单是“第一切片”的折中；更稳的方案是由引擎在模式改变时主动通知壳层，或让原生 view 使用引擎同样的事件源。
+4. ~~touch 交互未验证~~ **已实现**：`crosshair` 交互下空白直触拖动视角、轻点左键、按住 0.35 s 挖掘、第二指右键、双指捏合滚动；`touch` 交互下空白直触移动虚拟光标并按下左键。真机效果仍待验收。
+5. ~~无第二指右键/双指 tap~~ **已完成**：世界核心补第二指右键与双指 tap；菜单核心补 RML 的双击按住拖动、双指轻点右键、0.5 s 长按右键、二指滚轮、可配 L/R 按钮；配对 grip 拖动是上游 `menu-pointer-no-grip` 的有意移除。
+6. ~~键名表覆盖不全~~ **已补全**：HID 键名表含全部 F1–F24、方向键别名、左右修饰键别名、小键盘别名与常见按键，Mac 单测逐项断言。
+7. ~~声明式动作/布局导入未做~~ **已完成**：`NCLRControlLayout` 实现 RML 风格 `ControlLayout`（canvas/layers/多动作/long/double/extra/toggle/passThrough/swipeable/forwardLock/doubleTapSprint + rawPayload 无损保留），导入 Pojav/FCL/ZL2/Prisma 与 quartz-native，GLFW 键码只在导入边界映射；实例目录放 `control-layout.json` 即优先于 touchpad.json，菜单网格也支持声明式行。控件美术与编辑器仍在引擎，原生画按下高亮。
+8. ~~80ms 轮询菜单~~ **已完成**：引擎补丁 `0077-nclr-menu-open-callback` 在菜单状态变化时主动回调壳层；80ms 定时器仅用于快照/布局刷新与认领重试。
+9. **TouchController hmod 共存**：`0079-nclr-touch-claim` 把 overlay 的每个手指转发到引擎 `touch_input` 钩子；模组认领的手指不进入合成器，其余手指仍合成；认领判定需一帧，故新手指延迟一帧。
+10. **实体鼠标共存**：世界模式保留 overlay（touchpad 按 `showInKeyboardMouseMode` 过滤控件）；菜单模式与 keypad/pixel 快照模式对 `GCMouse` 让路（避免双指针；引擎在硬件模式下隐藏内建触控 HUD）。
+11. **菜单内 keypad 网格原生化**：`0080-nclr-menu-keypad-snapshot` 导出 ESC 框与菜单按键，原生菜单视图先命中网格再走菜单指针。
+12. **keypad/pixel 语义与快照开销**：`0078-nclr-snapshot-on-demand` 使引擎仅在壳层启用时构建快照并跳过未变化字符串；原生绘制引擎锁存高亮，补双击前进冲刺（forwardLock）。
+13. **仍未验证（非代码缺失）**：真机安装、手感、灵敏度/方向、外设共存、模组共存、性能/掉帧；iOS 全量编译需带 iphoneos SDK 的机器/CI；`touch` 交互「点哪打哪」需实机对照。
 
 ## 10. 复现命令
 

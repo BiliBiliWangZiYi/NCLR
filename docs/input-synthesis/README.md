@@ -18,10 +18,10 @@
 - 新增 `NCLRKeyMouseSynthHost`：安装不抢 key 的 overlay `UIWindow`；轮询 `horizon_ios_menu_open()`，菜单/IME/后台时 `reset` 并隐藏，让 raw touch 回到引擎既有菜单路径；回世界再显示。
 - 新增纯逻辑核心 `NCLRKeyMouseSynth`（无 UIKit，Mac 可单测）：键鼠输出、组合键顺序、hold 锁存、repeat、多指所有权、组合/取消/reset 释放。
 - 新增 C ABI：`horizon_ios_synthetic_key`（winit `is_synthetic=true` 键盘输入，不误切硬件键鼠模式）、`horizon_ios_synthetic_mouse_button`；鼠标位置/滚轮/look 复用既有 `horizon_ios_hardware_mouse_position`、`horizon_ios_hardware_mouse_scroll`、`horizon_ios_add_motion`。
-- `main_l1.m` 在游戏启动时安装宿主（默认开；`touchpad` 控制器）；旧 `force-touch-bridge` 在接管时禁用，避免双发。可用 `Documents/disable-native-synth.txt` 或 `NCLR_NATIVE_KEYMOUSE_SYNTH=0` 回退；检测到已启用的 TouchController 模组或已连接实体键盘/鼠标时，宿主自动让路给现有引擎/硬件路径。
+- `main_l1.m` 在游戏启动时安装宿主（默认开；touchpad/keypad/legacy pixel 控制器）；旧 `force-touch-bridge` 在接管时禁用，避免双发。可用 `Documents/disable-native-synth.txt` 或 `NCLR_NATIVE_KEYMOUSE_SYNTH=0` 回退。实体键盘通过独立 `Source::Synth` 与合成键共存；TouchController 模组通过 `touch_input` 认领协议共存；实体鼠标在世界模式共存、在菜单模式让路。
 - 独立模拟器预览 harness（同一 `NCLRKeyMouseSynthView`，脚本化四指手势 + HUD）。
 
-**还没搬的**：菜单/标题虚拟鼠标仍是引擎 `ios_menu_pointer`（overlay 在菜单时隐藏）；keypad/pixel/legacy 触控、实体键鼠的独立 `Source` 仍走旧行为；RML 的声明式动作/布局导入未做。TouchController 模组启用时会自动回退旧路径（避免 overlay 截住 `touch_input` 认领）。详见 [goal.md](goal.md) 与 [implementation.md](implementation.md)。
+**后续切片已全部落地**：菜单/标题虚拟指针原生接管（含双击按住拖动、双指轻点右键）、keypad/pixel 世界控件快照中继、菜单内 keypad 网格原生化、声明式动作/图层与 Pojav/FCL/ZL2/Prisma 布局导入、`Source::Synth` 独立所有权与硬件/合成修饰键词复合、TouchController `touch_input` 认领共存、引擎主动菜单状态通知。当前唯一缺口是**真机验收**。详见 [implementation.md](implementation.md) §9。
 
 ## 现在能看的“效果”
 
@@ -35,7 +35,7 @@ iPad Pro 11-inch（M4）/ iOS 18.6 Simulator 上独立预览：`NCLRKeyMouseSynt
 
 | 项 | 结果 |
 | --- | --- |
-| `tests/test_keymouse_synth.m`（12 组/66 CHECK） | **PASSED**，0 failures |
+| `tests/test_keymouse_synth.m` + `test_menu_pointer.m` + `test_control_layout.m` | **PASSED**，0 failures |
 | `scripts/check-launcher-source.sh --compile` | **通过**（arm64-apple-ios15.0 ObjC/Swift 对象，包含新视图/核心/宿主） |
 | 模拟器预览 | 编译/安装/启动/截图成功；见上图 |
 | 引擎 iOS 库 & IPA | **通过**：`libhorizon_ios.a` 构建成功；干净 commit 的未签名 IPA 85,061,600 字节，SHA-256 `5f2e09ed...60b3c`，`verify-launcher-ipa.sh` 通过；详见 [implementation.md](implementation.md) §8 |
