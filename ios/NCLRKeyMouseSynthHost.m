@@ -24,6 +24,9 @@ extern void horizon_ios_set_native_menu_pointer(int enabled);
 /// string and must free it; NULL when the game showed no touch HUD.
 extern char *horizon_ios_touch_controls_json(void);
 extern void horizon_ios_set_touch_snapshot_enabled(int enabled);
+extern void horizon_ios_touch_claim(uint64_t identifier, int phase, float x, float y);
+extern int horizon_ios_touch_claim_result(uint64_t identifier);
+extern void horizon_ios_touch_claim_clear(uint64_t identifier);
 
 /// The launcher's keymap, shared with the keypad editor: where the menu
 /// pointer's L and R sit and how large they are (`menuButtons` in
@@ -50,6 +53,7 @@ extern void horizon_ios_set_touch_snapshot_enabled(int enabled);
     BOOL _running;
     BOOL _menuMode;
     BOOL _menuOpen;
+    BOOL _claimMode;
     NSString *_profileStamp;
     NSString *_snapshotStamp;
     CGSize _layoutSize;
@@ -115,8 +119,10 @@ BOOL NCLRKeyMouseSynthEnabled(void) {
     dispatch_once(&once, ^{
         NSString *value = NSProcessInfo.processInfo.environment[@"NCLR_NATIVE_KEYMOUSE_SYNTH"];
         BOOL forcedOff = [value isEqualToString:@"0"] || [value isEqualToString:@"false"];
-        enabled = !forcedOff && !NCLRSynthFlagFile(@"disable-native-synth.txt") &&
-            !NCLRSynthTouchControllerEnabled();
+        // A TouchController mod is no longer a reason to disable the relay:
+        // its `touch_input` hook sees every finger first and claims the ones
+        // on its own controls (see claimMode below).
+        enabled = !forcedOff && !NCLRSynthFlagFile(@"disable-native-synth.txt");
     });
     return enabled;
 }
@@ -292,6 +298,7 @@ static void NCLRSynthMenuOpenChanged(int open) {
     _sawMenu = NO;
     _suspended = NO;
     _menuOpen = horizon_ios_menu_open() != 0;
+    _claimMode = NCLRSynthTouchControllerEnabled();
     horizon_ios_set_touch_snapshot_enabled(NCLRSynthUsesSnapshot() ? 1 : 0);
     horizon_ios_register_menu_open_callback(&NCLRSynthMenuOpenChanged);
     _imeVisible = NO;
@@ -455,6 +462,29 @@ static void NCLRSynthMenuOpenChanged(int open) {
     _synthView.debugHUD = _debugHUD;
 }
 
+/// Offers one finger to the engine's `touch_input` mod hook before the synth
+/// acts on it. The hook runs on the next engine tick, so a brand-new finger
+/// waits one frame for the mod's decision; claim results for all phases are
+/// still forwarded so the mod sees the whole gesture.
+- (NCLRKeyMouseClaim)synthView:(NCLRKeyMouseSynthView *)view
+                  claimTouch:(NSUInteger)identifier
+                       phase:(NCLRKeyMouseTouchPhase)phase
+                       point:(CGPoint)point {
+    (void)view;
+    static const int phases[] = {0, 1, 2, 3};
+    CGFloat width = MAX(view.bounds.size.width, 1.0);
+    CGFloat height = MAX(view.bounds.size.height, 1.0);
+    horizon_ios_touch_claim((uint64_t)identifier, phases[phase],
+                            (float)(point.x / width), (float)(point.y / height));
+    int result = horizon_ios_touch_claim_result((uint64_t)identifier);
+    if (phase == NCLRKeyMouseTouchEnded || phase == NCLRKeyMouseTouchCancelled) {
+        horizon_ios_touch_claim_clear((uint64_t)identifier);
+    }
+    if (result == 1) return NCLRKeyMouseClaimClaimed;
+    if (result < 0) return NCLRKeyMouseClaimPending;
+    return NCLRKeyMouseClaimFree;
+}
+
 /// The interaction mode for the snapshot relay: the engine's bedrock
 /// interaction setting (`bedrockInteraction` in keymap.json), crosshair only
 /// when the player picked it.
@@ -560,6 +590,7 @@ static NSDictionary<NSString *, id> *NCLRSynthSnapshotControl(NSDictionary<NSStr
         NCLRKeyMouseSynthView *view = [[NCLRKeyMouseSynthView alloc] initWithFrame:overlay.bounds];
         view.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
         view.delegate = self;
+        view.claimMode = _claimMode;
         UIViewController *root = [UIViewController new];
         root.view = view;
         overlay.rootViewController = root;

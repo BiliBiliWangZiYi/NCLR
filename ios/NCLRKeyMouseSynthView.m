@@ -5,6 +5,7 @@
 @interface NCLRKeyMouseSynthView () {
     CADisplayLink *_tickLink;
     NSMutableArray<NSString *> *_hudLines;
+    NSMutableDictionary<NSNumber *, NSDictionary<NSString *, id> *> *_pendingClaims;
 }
 @property (nonatomic, strong, readwrite) NCLRKeyMouseSynth *synth;
 @property (nonatomic, strong, readwrite) NCLRMenuPointerSynth *menuSynth;
@@ -23,6 +24,7 @@
     _hudLines = [NSMutableArray array];
     _synth = [[NCLRKeyMouseSynth alloc] initWithControls:@[] movement:@"dpad" interaction:@"crosshair"];
     _menuSynth = [[NCLRMenuPointerSynth alloc] init];
+    _pendingClaims = [NSMutableDictionary dictionary];
     return self;
 }
 
@@ -66,6 +68,7 @@
 }
 
 - (NSArray<NCLRKeyMouseEvent *> *)resetSynth {
+    [_pendingClaims removeAllObjects];
     NSArray<NCLRKeyMouseEvent *> *events = [self.synth reset];
     [self emitEvents:events];
     NSArray<NCLRMenuPointerAction *> *menuEvents = [self.menuSynth reset];
@@ -170,8 +173,39 @@ static NSString *NCLRShortKeyName(uint16_t usage) {
     while (_hudLines.count > 8) [_hudLines removeObjectAtIndex:0];
 }
 
+- (NCLRKeyMouseClaim)askClaimFor:(NSUInteger)identifier
+                          phase:(NCLRKeyMouseTouchPhase)phase
+                          point:(CGPoint)point {
+    if (!self.claimMode ||
+        ![self.delegate respondsToSelector:@selector(synthView:claimTouch:phase:point:)]) {
+        return NCLRKeyMouseClaimFree;
+    }
+    return [self.delegate synthView:self claimTouch:identifier phase:phase point:point];
+}
+
+- (void)resolvePendingClaims {
+    if (_pendingClaims.count == 0) return;
+    NSArray<NSNumber *> *ids = _pendingClaims.allKeys;
+    for (NSNumber *key in ids) {
+        NSDictionary<NSString *, id> *pending = _pendingClaims[key];
+        CGPoint point = [pending[@"point"] CGPointValue];
+        NCLRKeyMouseClaim claim = [self askClaimFor:key.unsignedIntegerValue
+                                              phase:NCLRKeyMouseTouchBegan
+                                              point:point];
+        if (claim == NCLRKeyMouseClaimPending) continue;
+        [_pendingClaims removeObjectForKey:key];
+        if (claim == NCLRKeyMouseClaimFree) {
+            [self emitEvents:[self.synth touch:key.unsignedIntegerValue
+                                         phase:NCLRKeyMouseTouchBegan
+                                         point:point
+                                          time:[pending[@"time"] doubleValue]]];
+        }
+    }
+}
+
 - (void)tick:(CADisplayLink *)link {
     (void)link;
+    [self resolvePendingClaims];
     NSArray<NCLRKeyMouseEvent *> *events = [self.synth tick:CACurrentMediaTime()];
     if (events.count) [self emitEvents:events];
     if (self.isMenuMode) {
@@ -218,6 +252,27 @@ static NSUInteger NCLRTouchIdentifier(UITouch *touch) {
         [self emitMenuEvents:actions];
         [self setNeedsDisplay];
         return @[];
+    }
+    if (self.claimMode) {
+        NCLRKeyMouseClaim claim = [self askClaimFor:identifier phase:phase point:point];
+        if (claim == NCLRKeyMouseClaimPending) {
+            if (phase == NCLRKeyMouseTouchBegan) {
+                _pendingClaims[@(identifier)] = @{
+                    @"point": [NSValue valueWithCGPoint:point], @"time": @(time),
+                };
+            } else if (phase == NCLRKeyMouseTouchEnded || phase == NCLRKeyMouseTouchCancelled) {
+                [_pendingClaims removeObjectForKey:@(identifier)];
+            }
+            [self setNeedsDisplay];
+            return @[];
+        }
+        if (claim == NCLRKeyMouseClaimClaimed) {
+            [self emitEvents:[self.synth cancelTouch:identifier]];
+            [_pendingClaims removeObjectForKey:@(identifier)];
+            [self setNeedsDisplay];
+            return @[];
+        }
+        [_pendingClaims removeObjectForKey:@(identifier)];
     }
     NSArray<NCLRKeyMouseEvent *> *events = [self.synth touch:identifier phase:phase point:point time:time];
     [self emitEvents:events];

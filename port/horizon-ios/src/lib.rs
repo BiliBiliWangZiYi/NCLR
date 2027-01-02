@@ -594,6 +594,45 @@ pub extern "C" fn horizon_ios_set_native_menu_pointer(enabled: i32) {
     let _ = enabled;
 }
 
+/// Forwards a native overlay touch to the engine's `touch_input` mod hook
+/// (phase: 0 land, 1 move, 2 lift, 3 cancel; point: 0..1 fractions). The
+/// mod's claim result is read with `horizon_ios_touch_claim_result` on the
+/// following frame.
+#[unsafe(no_mangle)]
+pub extern "C" fn horizon_ios_touch_claim(id: u64, phase: i32, x: f32, y: f32) {
+    #[cfg(target_os = "ios")]
+    horizon_client::entry::push_ios_touch_claim(id, phase, [x, y]);
+    #[cfg(not(target_os = "ios"))]
+    let _ = (id, phase, x, y);
+}
+
+/// `1` claimed by a mod, `0` free for the shell's relay, `-1` until the
+/// game ran the hook for this finger.
+#[unsafe(no_mangle)]
+pub extern "C" fn horizon_ios_touch_claim_result(id: u64) -> i32 {
+    #[cfg(target_os = "ios")]
+    match horizon_client::entry::ios_touch_claimed(id) {
+        Some(true) => 1,
+        Some(false) => 0,
+        None => -1,
+    }
+    #[cfg(not(target_os = "ios"))]
+    {
+        let _ = id;
+        -1
+    }
+}
+
+/// Drops the claim result of a finger that ended, so a reused touch id
+/// cannot inherit a stale mod decision.
+#[unsafe(no_mangle)]
+pub extern "C" fn horizon_ios_touch_claim_clear(id: u64) {
+    #[cfg(target_os = "ios")]
+    horizon_client::entry::clear_ios_touch_claim(id);
+    #[cfg(not(target_os = "ios"))]
+    let _ = id;
+}
+
 /// Tells the game whether to build and publish the touch snapshot at all.
 /// Disabled while the shell's relay is off (a hardware mouse took over), so
 /// the game skips the per-frame JSON work.

@@ -593,6 +593,7 @@ typedef NS_ENUM(NSInteger, NCLRKeyMouseRole) {
 }
 
 - (void)removeContact:(NCLRKeyMouseContact *)contact events:(NSMutableArray<NCLRKeyMouseEvent *> *)events {
+    if (contact.holdingRight) [self releaseMouseButton:1 into:events];
     if (contact.role == NCLRKeyMouseRoleControl && contact.bindingIndex >= 0 &&
         contact.bindingIndex < (NSInteger)_bindings.count) {
         NCLRKeyMouseBinding *binding = _bindings[(NSUInteger)contact.bindingIndex];
@@ -871,6 +872,15 @@ typedef NS_ENUM(NSInteger, NCLRKeyMouseRole) {
             }
         }
     }
+    return events;
+}
+
+- (NSArray<NCLRKeyMouseEvent *> *)cancelTouch:(NSUInteger)identifier {
+    NSNumber *key = @(identifier);
+    NCLRKeyMouseContact *contact = _contacts[key];
+    if (!contact) return @[];
+    NSMutableArray<NCLRKeyMouseEvent *> *events = [self newEvents];
+    [self removeContact:contact events:events];
     return events;
 }
 

@@ -6,10 +6,25 @@ NS_ASSUME_NONNULL_BEGIN
 
 @class NCLRKeyMouseSynthView;
 
+/// The `touch_input` mod hook's decision for one finger while a
+/// TouchController mod is enabled. `Pending` defers the finger one frame
+/// until the engine has run the hook.
+typedef NS_ENUM(NSInteger, NCLRKeyMouseClaim) {
+    NCLRKeyMouseClaimFree,
+    NCLRKeyMouseClaimClaimed,
+    NCLRKeyMouseClaimPending,
+};
+
 @protocol NCLRKeyMouseSynthViewDelegate <NSObject>
 - (void)synthView:(NCLRKeyMouseSynthView *)view didEmitEvent:(NCLRKeyMouseEvent *)event;
 @optional
 - (void)synthViewDidRequestKeyboard:(NCLRKeyMouseSynthView *)view;
+/// Forwards a finger to the engine's `touch_input` mod hook before the
+/// synth sees it. Called again on every tick for pending fingers.
+- (NCLRKeyMouseClaim)synthView:(NCLRKeyMouseSynthView *)view
+                  claimTouch:(NSUInteger)identifier
+                       phase:(NCLRKeyMouseTouchPhase)phase
+                       point:(CGPoint)point;
 @end
 
 /// The native, full-screen UIKit view that owns the touch gesture. It shows
@@ -35,6 +50,9 @@ NS_ASSUME_NONNULL_BEGIN
 /// Control ids the engine reports as latched (`pressed` in the snapshot):
 /// highlighted even when no finger of this view is down on them.
 @property (nonatomic, copy, nullable) NSSet<NSString *> *snapshotPressedIds;
+/// When a TouchController mod is enabled, every finger is offered to the
+/// mod's `touch_input` hook first; claimed fingers never reach the synth.
+@property (nonatomic, assign) BOOL claimMode;
 
 - (void)reloadWithControls:(NSArray<NSDictionary<NSString *, id> *> *)controls
                   movement:(NSString *)movement
