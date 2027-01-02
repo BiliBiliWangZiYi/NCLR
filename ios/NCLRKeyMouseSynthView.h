@@ -47,6 +47,10 @@ typedef NS_ENUM(NSInteger, NCLRKeyMouseClaim) {
 @property (nonatomic, assign, getter=isMenuMode) BOOL menuMode;
 /// The menu pointer core behind menu mode (viewport, pair places, cursor).
 @property (nonatomic, strong, readonly) NCLRMenuPointerSynth *menuSynth;
+/// The keypad's own menu grid (ESC box and menu buttons) while a keypad
+/// menu is open; taps on it go here before the menu pointer.
+@property (nonatomic, strong, readonly) NCLRKeyMouseSynth *menuButtonSynth;
+- (void)reloadMenuButtons:(NSArray<NSDictionary<NSString *, id> *> *)controls;
 /// Control ids the engine reports as latched (`pressed` in the snapshot):
 /// highlighted even when no finger of this view is down on them.
 @property (nonatomic, copy, nullable) NSSet<NSString *> *snapshotPressedIds;

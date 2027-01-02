@@ -656,6 +656,28 @@ pub extern "C" fn horizon_ios_register_menu_open_callback(
     let _ = callback;
 }
 
+/// The keypad's menu grid (ESC box and menu buttons) while a menu is open,
+/// as JSON rows with screen-fraction rects and the keys they press. Caller
+/// owns the string and must free it; NULL when no menu grid was published.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn horizon_ios_menu_controls_json() -> *mut c_char {
+    #[cfg(target_os = "ios")]
+    {
+        let json = horizon_client::entry::ios_menu_snapshot();
+        if json.is_empty() {
+            return std::ptr::null_mut();
+        }
+        match CString::new(json) {
+            Ok(text) => text.into_raw(),
+            Err(_) => std::ptr::null_mut(),
+        }
+    }
+    #[cfg(not(target_os = "ios"))]
+    {
+        std::ptr::null_mut()
+    }
+}
+
 /// The world controls the game is showing this frame, as the JSON snapshot
 /// `TouchControls::ios_snapshot` built (rows with screen-fraction rects,
 /// pressed states and the keys each row presses). The shell's native relay

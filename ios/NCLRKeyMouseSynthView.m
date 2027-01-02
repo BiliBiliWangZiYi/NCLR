@@ -9,6 +9,7 @@
 }
 @property (nonatomic, strong, readwrite) NCLRKeyMouseSynth *synth;
 @property (nonatomic, strong, readwrite) NCLRMenuPointerSynth *menuSynth;
+@property (nonatomic, strong, readwrite) NCLRKeyMouseSynth *menuButtonSynth;
 @end
 
 @implementation NCLRKeyMouseSynthView
@@ -24,6 +25,9 @@
     _hudLines = [NSMutableArray array];
     _synth = [[NCLRKeyMouseSynth alloc] initWithControls:@[] movement:@"dpad" interaction:@"crosshair"];
     _menuSynth = [[NCLRMenuPointerSynth alloc] init];
+    _menuButtonSynth = [[NCLRKeyMouseSynth alloc] initWithControls:@[]
+                                                          movement:@"dpad"
+                                                       interaction:@"crosshair"];
     _pendingClaims = [NSMutableDictionary dictionary];
     return self;
 }
@@ -73,6 +77,7 @@
     [self emitEvents:events];
     NSArray<NCLRMenuPointerAction *> *menuEvents = [self.menuSynth reset];
     [self emitMenuEvents:menuEvents];
+    [self emitEvents:[self.menuButtonSynth reset]];
     [self setNeedsDisplay];
     return events;
 }
@@ -80,6 +85,14 @@
 /// Routes the menu pointer's actions to the same delegate as the world
 /// events: the cursor is an absolute move, a button is a mouse button and a
 /// wheel line count is a scroll.
+- (void)reloadMenuButtons:(NSArray<NSDictionary<NSString *, id> *> *)controls {
+    [self emitEvents:[self.menuButtonSynth replaceControls:controls
+                                                 movement:@"dpad"
+                                              interaction:@"crosshair"
+                                                 viewport:self.bounds.size]];
+    [self setNeedsDisplay];
+}
+
 - (void)emitMenuEvents:(NSArray<NCLRMenuPointerAction *> *)actions {
     for (NCLRMenuPointerAction *action in actions) {
         NCLRKeyMouseEvent *event = nil;
@@ -241,6 +254,14 @@ static NSUInteger NCLRTouchIdentifier(UITouch *touch) {
                                                      point:(CGPoint)point
                                                       time:(NSTimeInterval)time {
     if (self.isMenuMode) {
+        if (self.menuButtonSynth.controls.count > 0 &&
+            [self.menuButtonSynth hitBindingAtPoint:point] >= 0) {
+            NSArray<NCLRKeyMouseEvent *> *events =
+                [self.menuButtonSynth touch:identifier phase:phase point:point time:time];
+            [self emitEvents:events];
+            [self setNeedsDisplay];
+            return @[];
+        }
         static const NCLRMenuPointerPhase phases[] = {
             NCLRMenuPointerPhaseStart,
             NCLRMenuPointerPhaseMove,
@@ -363,6 +384,41 @@ static NSUInteger NCLRTouchIdentifier(UITouch *touch) {
     }
     // The menu pointer's L/R pair, drawn from the same geometry it hit-tests.
     if (self.isMenuMode) {
+        for (NSDictionary<NSString *, id> *control in self.menuButtonSynth.controls) {
+            NSString *identifier = control[@"id"];
+            NSValue *value = control[@"frame"];
+            if (![identifier isKindOfClass:NSString.class] || ![value isKindOfClass:NSValue.class]) continue;
+            CGRect frame = value.CGRectValue;
+            UIBezierPath *shape = [UIBezierPath
+                bezierPathWithRoundedRect:frame
+                             cornerRadius:MIN(CGRectGetWidth(frame), CGRectGetHeight(frame)) * 0.24];
+            [[UIColor colorWithRed:0.05 green:0.10 blue:0.15 alpha:0.58] setFill];
+            [shape fill];
+            shape.lineWidth = 1.5;
+            [[UIColor colorWithWhite:1.0 alpha:0.28] setStroke];
+            [shape stroke];
+            NSString *label = control[@"label"] ?: identifier;
+            CGFloat fontSize = MIN(MAX(MIN(CGRectGetWidth(frame), CGRectGetHeight(frame)) * 0.24, 9.0), 16.0);
+            NSDictionary<NSAttributedStringKey, id> *attrs = @{
+                NSFontAttributeName: [UIFont systemFontOfSize:fontSize weight:UIFontWeightSemibold],
+                NSForegroundColorAttributeName: [UIColor colorWithWhite:1.0 alpha:0.94],
+            };
+            CGSize textSize = [label sizeWithAttributes:attrs];
+            [label drawInRect:CGRectMake(CGRectGetMidX(frame) - textSize.width / 2.0,
+                                         CGRectGetMidY(frame) - textSize.height / 2.0,
+                                         textSize.width, textSize.height)
+               withAttributes:attrs];
+            if ([self.menuButtonSynth.pressedControlIdentifiers containsObject:identifier]) {
+                UIBezierPath *fill = [UIBezierPath
+                    bezierPathWithRoundedRect:frame
+                                 cornerRadius:MIN(CGRectGetWidth(frame), CGRectGetHeight(frame)) * 0.24];
+                [[UIColor colorWithRed:0.28 green:0.72 blue:1.0 alpha:0.18] setFill];
+                [fill fill];
+                fill.lineWidth = 2.0;
+                [[UIColor colorWithRed:0.45 green:0.85 blue:1.0 alpha:0.90] setStroke];
+                [fill stroke];
+            }
+        }
         NSSet<NSNumber *> *menuPressed = self.menuSynth.pressedButtons;
         for (NSInteger button = 0; button < 2; button++) {
             CGRect frame = button == 0 ? self.menuSynth.leftButtonFrame

@@ -87,6 +87,8 @@ typedef NS_ENUM(NSInteger, NCLRKeyMouseTouchPhase) {
 /// Release every held key/button and latch. Used on background, mode change,
 /// overlay removal and layout replacement. Always safe to call twice.
 - (NSArray<NCLRKeyMouseEvent *> *)reset;
+/// Index of the control whose frame contains `point`, or -1.
+- (NSInteger)hitBindingAtPoint:(CGPoint)point;
 /// Releases only what one finger holds, for a touch a mod claimed.
 - (NSArray<NCLRKeyMouseEvent *> *)cancelTouch:(NSUInteger)identifier;
 

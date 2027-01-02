@@ -23,6 +23,7 @@ extern void horizon_ios_set_native_menu_pointer(int enabled);
 /// screen-fraction rects and the keys each row presses. The caller owns the
 /// string and must free it; NULL when the game showed no touch HUD.
 extern char *horizon_ios_touch_controls_json(void);
+extern char *horizon_ios_menu_controls_json(void);
 extern void horizon_ios_set_touch_snapshot_enabled(int enabled);
 extern void horizon_ios_touch_claim(uint64_t identifier, int phase, float x, float y);
 extern int horizon_ios_touch_claim_result(uint64_t identifier);
@@ -56,6 +57,7 @@ extern void horizon_ios_touch_claim_clear(uint64_t identifier);
     BOOL _claimMode;
     NSString *_profileStamp;
     NSString *_snapshotStamp;
+    NSString *_menuStamp;
     CGSize _layoutSize;
 }
 @property (nonatomic, strong, nullable) NCLRKeyMouseSynthWindow *overlayWindow;
@@ -245,6 +247,8 @@ static NSValue *NCLRSynthMenuOffset(void) {
     horizon_ios_set_native_menu_pointer(0);
     _synthView.menuMode = NO; // Releases the menu's held buttons.
     _synthView.snapshotPressedIds = nil;
+    [_synthView reloadMenuButtons:@[]];
+    _menuStamp = nil;
 }
 
 /// Engine callback on every menu/title state change: the overlay reacts on
@@ -327,6 +331,7 @@ static void NCLRSynthMenuOpenChanged(int open) {
     _profile = nil;
     _profileStamp = nil;
     _snapshotStamp = nil;
+    _menuStamp = nil;
     _layoutSize = CGSizeZero;
 }
 
@@ -457,6 +462,8 @@ static void NCLRSynthMenuOpenChanged(int open) {
         records = shown;
     }
     _synthView.snapshotPressedIds = nil;
+    [_synthView reloadMenuButtons:@[]];
+    _menuStamp = nil;
     _synthView.synth.doubleTapSprintEnabled = NO;
     [_synthView reloadWithControls:records movement:profile.movement interaction:profile.interaction];
     _synthView.debugHUD = _debugHUD;
@@ -571,6 +578,36 @@ static NSDictionary<NSString *, id> *NCLRSynthSnapshotControl(NSDictionary<NSStr
     _synthView.debugHUD = _debugHUD;
 }
 
+/// The keypad's own menu grid (ESC box and menu buttons): published by the
+/// engine alongside the menu pointer's draw, hit-tested natively before the
+/// pointer so a keypad player can use the menu without raw engine touches.
+- (void)reloadMenuButtonsForViewport:(CGSize)viewport {
+    char *json = horizon_ios_menu_controls_json();
+    if (!json) return;
+    NSData *data = [NSData dataWithBytes:json length:strlen(json)];
+    free(json);
+    NSDictionary *snapshot = [NSJSONSerialization JSONObjectWithData:data options:0 error:nil];
+    NSArray<NSDictionary<NSString *, id> *> *rows =
+        [snapshot isKindOfClass:NSDictionary.class] ? snapshot[@"rows"] : nil;
+    if (![rows isKindOfClass:NSArray.class]) return;
+    NSMutableString *signature = [NSMutableString string];
+    NSMutableArray<NSDictionary<NSString *, id> *> *controls =
+        [NSMutableArray arrayWithCapacity:rows.count];
+    for (NSDictionary<NSString *, id> *row in rows) {
+        NSDictionary<NSString *, id> *control = NCLRSynthSnapshotControl(row, viewport);
+        if (!control) continue;
+        [controls addObject:control];
+        NSArray<NSNumber *> *rect = row[@"rect"];
+        [signature appendFormat:@"%@|%.3f,%.3f,%.3f,%.3f|%@|",
+            control[@"id"], [rect[0] doubleValue], [rect[1] doubleValue],
+            [rect[2] doubleValue], [rect[3] doubleValue], control[@"keys"] ?: @[]];
+    }
+    NSString *stamp = [NSString stringWithFormat:@"%@|%@", signature, NSStringFromCGSize(viewport)];
+    if ([_menuStamp isEqualToString:stamp]) return;
+    _menuStamp = stamp;
+    [_synthView reloadMenuButtons:controls];
+}
+
 - (void)installOverlayForWindow:(UIWindow *)gameWindow {
     UIWindowScene *scene = gameWindow.windowScene;
     if (!scene) return;
@@ -580,6 +617,7 @@ static NSDictionary<NSString *, id> *NCLRSynthSnapshotControl(NSDictionary<NSStr
         _synthView = nil;
         _profile = nil;
         _snapshotStamp = nil;
+        _menuStamp = nil;
     }
     if (!_overlayWindow) {
         NCLRKeyMouseSynthWindow *overlay = [[NCLRKeyMouseSynthWindow alloc] initWithWindowScene:scene];
@@ -599,6 +637,7 @@ static NSDictionary<NSString *, id> *NCLRSynthSnapshotControl(NSDictionary<NSStr
         _layoutSize = CGSizeZero;
         _profileStamp = nil;
         _snapshotStamp = nil;
+        _menuStamp = nil;
     }
     if (!CGRectEqualToRect(_overlayWindow.frame, gameWindow.frame)) {
         _overlayWindow.frame = gameWindow.frame;
@@ -653,6 +692,7 @@ static NSDictionary<NSString *, id> *NCLRSynthSnapshotControl(NSDictionary<NSStr
         // engine only draws the cursor and never its own L/R pair.
         [self installOverlayForWindow:gameWindow];
         [self enterMenuMode];
+        [self reloadMenuButtonsForViewport:_synthView.bounds.size];
         return;
     }
     [self leaveMenuMode];
