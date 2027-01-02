@@ -167,6 +167,53 @@ int main(void) {
                 NCLRMenuPointerActionWheel, @"wheel at speed 10");
             Check(wheel.lines == -1.0, @"wheel lines ignore the pointer speed");
         }
+        // RML double tap followed by a held drag keeps the left button down.
+        {
+            NCLRMenuPointerSynth *p = Synth();
+            Event(p, 1, NCLRMenuPointerPhaseStart, CGPointMake(10, 10), 0);
+            NSArray<NCLRMenuPointerAction *> *tap =
+                Event(p, 1, NCLRMenuPointerPhaseEnd, CGPointMake(10, 10), 0.1);
+            Check(tap.count == 2 && tap[0].button == 0 && tap[0].down, @"first tap clicks");
+            NSArray<NCLRMenuPointerAction *> *held =
+                Event(p, 2, NCLRMenuPointerPhaseStart, CGPointMake(14, 12), 0.25);
+            Check(held.count == 1 && held[0].button == 0 && held[0].down,
+                  @"the double tap presses the left button");
+            NCLRMenuPointerAction *cursor = Single(
+                Event(p, 2, NCLRMenuPointerPhaseMove, CGPointMake(24, 12), 0.30),
+                NCLRMenuPointerActionCursor, @"the double tap drag moves the cursor");
+            Check(cursor.point.x == 70 && cursor.point.y == 50,
+                  @"the double tap drag moves from the cursor");
+            NSArray<NCLRMenuPointerAction *> *release =
+                Event(p, 2, NCLRMenuPointerPhaseEnd, CGPointMake(24, 12), 0.35);
+            Check(release.count == 1 && release[0].button == 0 && !release[0].down,
+                  @"the double tap drag releases without a trailing click");
+            Check([p tick:1.0].count == 0, @"a held drag never right-clicks");
+        }
+        // A delayed second tap is a normal tap, not a held drag.
+        {
+            NCLRMenuPointerSynth *p = Synth();
+            Event(p, 1, NCLRMenuPointerPhaseStart, CGPointMake(10, 10), 0);
+            Event(p, 1, NCLRMenuPointerPhaseEnd, CGPointMake(10, 10), 0.1);
+            Check(Event(p, 2, NCLRMenuPointerPhaseStart, CGPointMake(10, 10), 0.5).count == 0,
+                  @"a tap outside the double-tap window does not hold");
+            NSArray<NCLRMenuPointerAction *> *tap =
+                Event(p, 2, NCLRMenuPointerPhaseEnd, CGPointMake(10, 10), 0.55);
+            Check(tap.count == 2 && tap[0].down && tap[1].button == 0 && !tap[1].down,
+                  @"a delayed second tap is an ordinary click");
+        }
+        // RML two-finger tap right-clicks once without a left click.
+        {
+            NCLRMenuPointerSynth *p = Synth();
+            Event(p, 1, NCLRMenuPointerPhaseStart, CGPointMake(10, 10), 0);
+            Event(p, 2, NCLRMenuPointerPhaseStart, CGPointMake(20, 20), 0.05);
+            NSArray<NCLRMenuPointerAction *> *right =
+                Event(p, 2, NCLRMenuPointerPhaseEnd, CGPointMake(20, 20), 0.15);
+            Check(right.count == 2 && right[0].button == 1 && right[0].down
+                  && right[1].button == 1 && !right[1].down,
+                  @"a two-finger tap right-clicks");
+            Check(Event(p, 1, NCLRMenuPointerPhaseEnd, CGPointMake(10, 10), 0.20).count == 0,
+                  @"the owner finger adds no left click");
+        }
         fprintf(stdout, "PASSED %d checks\n", Checks);
     }
     return 0;

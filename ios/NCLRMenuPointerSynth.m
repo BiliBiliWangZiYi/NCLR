@@ -29,6 +29,12 @@ static const NSTimeInterval RightClickHold = 0.5;
 static const CGFloat DragSlop = 3.0;
 /// Wheel travel per point of vertical drag, matching the engine's `/ 9.0`.
 static const CGFloat WheelDivisor = 9.0;
+/// RML's double tap window and travel: a second tap close in time and place
+/// enters a held left-button drag.
+static const NSTimeInterval DoubleTapWindow = 0.26;
+static const CGFloat DoubleTapSlop = 24.0;
+/// Two fingers that land and lift together without wheeling right-click.
+static const NSTimeInterval TwoFingerTapWindow = 0.30;
 
 /// The class extension gives the action factory its setters; the public
 /// interface keeps them readonly.
@@ -58,6 +64,12 @@ static const CGFloat WheelDivisor = 9.0;
 @property (nonatomic, assign) NSInteger button;
 /// The one-time right click already went out from `tick`.
 @property (nonatomic, assign) BOOL rightSent;
+/// A second finger joined this gesture: its owner cannot left-click alone.
+@property (nonatomic, assign) BOOL multitouch;
+/// The second finger emitted a wheel action, so this is not a two-finger tap.
+@property (nonatomic, assign) BOOL wheelSent;
+/// A double tap started a held left-button drag.
+@property (nonatomic, assign) BOOL dragHold;
 @end
 
 @implementation NCLRMenuPointerContact
@@ -68,6 +80,9 @@ static const CGFloat WheelDivisor = 9.0;
     NSNumber *_owner;
     NSNumber *_secondary;
     BOOL _scrolling;
+    NSTimeInterval _lastTapTime;
+    CGPoint _lastTapPoint;
+    BOOL _hasLastTap;
 }
 @end
 
@@ -174,6 +189,10 @@ static BOOL Contains(CGRect rect, CGPoint point) {
 
     if (phase == NCLRMenuPointerPhaseStart) {
         if (contact) return @[]; // A second touch with one identifier says nothing.
+        contact = [NCLRMenuPointerContact new];
+        contact.point = point;
+        contact.origin = point;
+        contact.since = time;
         CGRect left = self.leftButtonFrame;
         CGRect right = self.rightButtonFrame;
         NSInteger button = Contains(left, point) ? 0 : Contains(right, point) ? 1 : -1;
@@ -189,16 +208,26 @@ static BOOL Contains(CGRect rect, CGPoint point) {
             [output addObject:down];
         } else if (_owner == nil && !_scrolling) {
             _owner = key;
+            // RML's double-tap-and-hold drag: a second tap soon after the
+            // first, close enough to be the same gesture, presses the left
+            // button now and keeps it down until this finger lifts.
+            if (_hasLastTap && time - _lastTapTime <= DoubleTapWindow
+                && hypot(point.x - _lastTapPoint.x, point.y - _lastTapPoint.y) <= DoubleTapSlop) {
+                _hasLastTap = NO;
+                contact.dragHold = YES;
+                NCLRMenuPointerAction *down = [[NCLRMenuPointerAction alloc]
+                    initWithType:NCLRMenuPointerActionButton];
+                down.button = 0;
+                down.down = YES;
+                [output addObject:down];
+            }
         } else if (_secondary == nil) {
             _secondary = key;
             _scrolling = YES;
             NCLRMenuPointerContact *ownerContact = _contacts[_owner];
             ownerContact.dragged = YES;
+            ownerContact.multitouch = YES;
         }
-        contact = [NCLRMenuPointerContact new];
-        contact.point = point;
-        contact.origin = point;
-        contact.since = time;
         contact.button = button;
         _contacts[key] = contact;
         return output;
@@ -212,6 +241,7 @@ static BOOL Contains(CGRect rect, CGPoint point) {
         contact.point = point;
         if (contact.button >= 0) return @[];
         if ([_secondary isEqualToNumber:key]) {
+            if (fabs(dy) > 0.01) contact.wheelSent = YES;
             NCLRMenuPointerAction *wheel = [[NCLRMenuPointerAction alloc]
                 initWithType:NCLRMenuPointerActionWheel];
             wheel.lines = -dy / WheelDivisor;
@@ -240,14 +270,39 @@ static BOOL Contains(CGRect rect, CGPoint point) {
     }
 
     // End or Cancel.
-    if (contact.button >= 0) {
+    NCLRMenuPointerContact *ownerContact = _contacts[_owner];
+    if ([_secondary isEqualToNumber:key] && phase == NCLRMenuPointerPhaseEnd
+        && !contact.wheelSent && time - contact.since <= TwoFingerTapWindow
+        && ownerContact && !ownerContact.rightSent) {
+        // RML's two-finger tap: two fingers that land and lift together
+        // without wheeling right-click once, and the owner's own tap does
+        // not become a left click.
+        NCLRMenuPointerAction *down = [[NCLRMenuPointerAction alloc]
+            initWithType:NCLRMenuPointerActionButton];
+        down.button = 1;
+        down.down = YES;
+        NCLRMenuPointerAction *up = [[NCLRMenuPointerAction alloc]
+            initWithType:NCLRMenuPointerActionButton];
+        up.button = 1;
+        up.down = NO;
+        [output addObjectsFromArray:@[down, up]];
+        ownerContact.rightSent = YES;
+        _hasLastTap = NO;
+    } else if (contact.button >= 0) {
         NCLRMenuPointerAction *up = [[NCLRMenuPointerAction alloc]
             initWithType:NCLRMenuPointerActionButton];
         up.button = contact.button;
         up.down = NO;
         [output addObject:up];
+    } else if ([_owner isEqualToNumber:key] && contact.dragHold) {
+        // The double-tap drag's release: no trailing click.
+        NCLRMenuPointerAction *up = [[NCLRMenuPointerAction alloc]
+            initWithType:NCLRMenuPointerActionButton];
+        up.button = 0;
+        up.down = NO;
+        [output addObject:up];
     } else if (phase == NCLRMenuPointerPhaseEnd && [_owner isEqualToNumber:key]
-               && !_scrolling && !contact.dragged && !contact.rightSent) {
+               && !_scrolling && !contact.dragged && !contact.multitouch && !contact.rightSent) {
         // A still tap clicks: short is left, a 0.5 s rest is right.
         NSInteger button = time - contact.since >= RightClickHold ? 1 : 0;
         NCLRMenuPointerAction *down = [[NCLRMenuPointerAction alloc]
@@ -259,6 +314,13 @@ static BOOL Contains(CGRect rect, CGPoint point) {
         up.button = button;
         up.down = NO;
         [output addObjectsFromArray:@[down, up]];
+        if (button == 0) {
+            _lastTapTime = time;
+            _lastTapPoint = point;
+            _hasLastTap = YES;
+        } else {
+            _hasLastTap = NO;
+        }
     }
     [_contacts removeObjectForKey:key];
     if ([_owner isEqualToNumber:key]) _owner = nil;
@@ -278,7 +340,8 @@ static BOOL Contains(CGRect rect, CGPoint point) {
 - (NSArray<NCLRMenuPointerAction *> *)tick:(NSTimeInterval)time {
     if (_scrolling) return @[];
     NCLRMenuPointerContact *contact = _contacts[_owner];
-    if (!contact || contact.button >= 0 || contact.dragged || contact.rightSent) return @[];
+    if (!contact || contact.button >= 0 || contact.dragged || contact.rightSent
+        || contact.dragHold || contact.multitouch) return @[];
     if (time - contact.since < RightClickHold) return @[];
     contact.rightSent = YES;
     NCLRMenuPointerAction *down = [[NCLRMenuPointerAction alloc]
@@ -304,6 +367,7 @@ static BOOL Contains(CGRect rect, CGPoint point) {
         }
     }
     [_contacts removeAllObjects];
+    _hasLastTap = NO;
     _owner = nil;
     _secondary = nil;
     _scrolling = NO;

@@ -35,7 +35,9 @@ typedef NS_ENUM(NSInteger, NCLRMenuPointerActionType) {
 /// Pure, UIKit-free port of the engine's `ios_menu_pointer::Pointer`: the raw
 /// menu contacts share one owner and one cursor. One finger drags the cursor
 /// (relative, scaled by `speed`), a tap clicks, a finger resting 0.5 s
-/// right-clicks once, a second finger wheels. The launcher's own places for
+/// right-clicks once, a second finger wheels. Two RML gestures join the
+/// port: a double tap followed by a held drag keeps the left button down
+/// while the cursor moves, and a two-finger tap right-clicks. The launcher's own places for
 /// L and R (`centres`, fractions of the screen) and the size multiplier
 /// (`scale`) match the engine's `set_centres`/`set_scale`; `offset` is where
 /// an older engine build left the pair (`ios-menu-pointer.json`), honoured
