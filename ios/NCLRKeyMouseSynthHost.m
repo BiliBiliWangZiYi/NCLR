@@ -139,8 +139,8 @@ static NSString *NCLRSynthProfileStamp(NCLRTouchpadProfile *profile) {
     NSDictionary<NSFileAttributeKey, id> *attrs = [NSFileManager.defaultManager attributesOfItemAtPath:path error:nil];
     NSDate *date = attrs[NSFileModificationDate];
     NSNumber *size = attrs[NSFileSize];
-    return [NSString stringWithFormat:@"%@|%@|%@|%@", profile.movement, profile.interaction,
-            @(date.timeIntervalSince1970), size];
+    return [NSString stringWithFormat:@"%@|%@|%@|%@|%d", profile.movement, profile.interaction,
+            @(date.timeIntervalSince1970), size, NCLRSynthHardwareInputAttached() ? 1 : 0];
 }
 
 #pragma mark Menu pointer configuration
@@ -149,6 +149,11 @@ static NSString *NCLRSynthProfileStamp(NCLRTouchpadProfile *profile) {
 /// keypad and the legacy pixel configuration relay the engine's snapshot.
 static BOOL NCLRSynthUsesSnapshot(void) {
     return ![NCLRSynthControllerName() isEqualToString:@"touchpad"];
+}
+
+/// The engine enters keyboard/mouse mode when either device is attached.
+static BOOL NCLRSynthHardwareInputAttached(void) {
+    return GCKeyboard.coalescedKeyboard != nil || GCMouse.mice.count > 0;
 }
 
 /// The engine's game directory: where keymap.json, touch-controller.txt and
@@ -430,6 +435,16 @@ static void NCLRSynthMenuOpenChanged(int open) {
     _layoutSize = viewport;
     NSArray<NSDictionary<NSString *, id> *> *records =
         NCLRTouchpadRuntimeWorldRecords(profile, viewport);
+    // In keyboard/mouse mode the engine draws only the touchpad buttons
+    // explicitly opted in with showInKeyboardMouseMode; the relay must not
+    // highlight buttons the engine hid.
+    if (NCLRSynthHardwareInputAttached()) {
+        NSMutableArray<NSDictionary<NSString *, id> *> *shown = [NSMutableArray array];
+        for (NSDictionary<NSString *, id> *record in records) {
+            if ([record[@"showInKeyboardMouseMode"] boolValue]) [shown addObject:record];
+        }
+        records = shown;
+    }
     [_synthView reloadWithControls:records movement:profile.movement interaction:profile.interaction];
     _synthView.debugHUD = _debugHUD;
 }
@@ -562,12 +577,9 @@ static NSDictionary<NSString *, id> *NCLRSynthSnapshotControl(NSDictionary<NSStr
         [self flushAndHide];
         return;
     }
-    // A real mouse keeps the existing winit/GameController path: its look and
-    // its menu pointer are richer than this touch view's. A real keyboard
-    // stays: the relay's keys hold mappings under their own source, so an
-    // on-screen walk button and the physical keyboard coexist without
-    // releasing each other's holds (engine patch 0076-nclr-synth-source).
-    if (GCMouse.mice.count > 0) {
+    // The keypad/pixel snapshot relay needs the engine's touch HUD, which
+    // keyboard/mouse mode hides (the touchpad's opted-in buttons survive).
+    if (NCLRSynthUsesSnapshot() && NCLRSynthHardwareInputAttached()) {
         [self flushAndHide];
         return;
     }
@@ -581,6 +593,12 @@ static NSDictionary<NSString *, id> *NCLRSynthSnapshotControl(NSDictionary<NSStr
     BOOL menuOpen = _menuOpen;
     if (menuOpen) {
         _sawMenu = YES;
+        // A real mouse owns the menu pointer (its own cursor and look are
+        // richer than this touch view's); keep the world relay below.
+        if (GCMouse.mice.count > 0) {
+            [self flushAndHide];
+            return;
+        }
         // The native menu pointer owns the menu's raw touches now: keep the
         // overlay up and let it drive the cursor, buttons and wheel, so the
         // engine only draws the cursor and never its own L/R pair.
