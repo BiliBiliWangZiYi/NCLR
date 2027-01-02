@@ -7,7 +7,7 @@
 use objc2_foundation::MainThreadMarker;
 use std::sync::Mutex;
 
-use crate::keyboard::{KeyCode, PhysicalKey};
+use crate::keyboard::{KeyCode, ModifiersState, PhysicalKey};
 
 use super::app_state::{self, EventWrapper};
 use super::DEVICE_ID;
@@ -119,12 +119,66 @@ pub(crate) fn send_ime_key(usage: u16, pressed: bool) {
 /// one kind of event, but it is marked synthetic: `ios_input` must not mistake
 /// an on-screen W for a physical keyboard taking the player into keyboard/mouse
 /// mode.
-/// The modifiers the shell's relay holds, so a broadcast
-/// `ModifiersChanged` can carry them: the game's modifier word comes from
-/// these events, and an on-screen Ctrl must be in it for Ctrl+Q to work
-/// without a physical keyboard. A hardware keyboard's word comes from its
-/// own events; the two do not compose (a mixed hold shows the last talker).
+/// The modifiers each input path holds, kept so both broadcast paths
+/// publish one combined word: a physical Shift and an on-screen Ctrl held
+/// together must both show, whichever edge came last. The hardware half is
+/// mirrored by `view.rs` at its own edges; the synthetic half is the relay's
+/// (`send_synthetic_key`).
+static HARDWARE_HELD_MODIFIERS: Mutex<Vec<PhysicalKey>> = Mutex::new(Vec::new());
 static SYNTHETIC_HELD_MODIFIERS: Mutex<Vec<PhysicalKey>> = Mutex::new(Vec::new());
+
+fn is_modifier_key(physical_key: &PhysicalKey) -> bool {
+    matches!(
+        physical_key,
+        PhysicalKey::Code(
+            KeyCode::ShiftLeft
+                | KeyCode::ShiftRight
+                | KeyCode::ControlLeft
+                | KeyCode::ControlRight
+                | KeyCode::AltLeft
+                | KeyCode::AltRight
+                | KeyCode::SuperLeft
+                | KeyCode::SuperRight
+        )
+    )
+}
+
+/// One combined word from both halves: what every `ModifiersChanged` on iOS
+/// carries.
+pub(super) fn combined_modifiers() -> ModifiersState {
+    let hardware = HARDWARE_HELD_MODIFIERS
+        .lock()
+        .unwrap_or_else(|error| error.into_inner())
+        .clone();
+    let synthetic = SYNTHETIC_HELD_MODIFIERS
+        .lock()
+        .unwrap_or_else(|error| error.into_inner())
+        .clone();
+    super::hardware_keyboard::held_modifiers(hardware.iter().copied())
+        | super::hardware_keyboard::held_modifiers(synthetic.iter().copied())
+}
+
+/// Mirrors a hardware modifier edge into the combined word's hardware half.
+pub(super) fn sync_hardware_modifier(physical_key: PhysicalKey, pressed: bool) {
+    if !is_modifier_key(&physical_key) {
+        return;
+    }
+    let mut held = HARDWARE_HELD_MODIFIERS
+        .lock()
+        .unwrap_or_else(|error| error.into_inner());
+    held.retain(|held_key| *held_key != physical_key);
+    if pressed {
+        held.push(physical_key);
+    }
+}
+
+/// The keyboard went away (or the app resigned): the hardware half is empty.
+pub(super) fn clear_hardware_modifiers() {
+    HARDWARE_HELD_MODIFIERS
+        .lock()
+        .unwrap_or_else(|error| error.into_inner())
+        .clear();
+}
 
 pub(crate) fn send_synthetic_key(usage: u16, pressed: bool, repeat: bool) {
     let Some(mtm) = MainThreadMarker::new() else {
@@ -153,7 +207,7 @@ pub(crate) fn send_synthetic_key(usage: u16, pressed: bool, repeat: bool) {
     );
     let mut events = Vec::new();
     if modifier_changed {
-        let word = {
+        {
             let mut held = SYNTHETIC_HELD_MODIFIERS
                 .lock()
                 .unwrap_or_else(|error| error.into_inner());
@@ -161,11 +215,10 @@ pub(crate) fn send_synthetic_key(usage: u16, pressed: bool, repeat: bool) {
             if pressed {
                 held.push(physical_key);
             }
-            super::hardware_keyboard::held_modifiers(held.iter().copied())
-        };
+        }
         events.push(EventWrapper::StaticEvent(Event::WindowEvent {
             window_id,
-            event: WindowEvent::ModifiersChanged(word.into()),
+            event: WindowEvent::ModifiersChanged(combined_modifiers().into()),
         }));
     }
     events.push(EventWrapper::StaticEvent(Event::WindowEvent {
