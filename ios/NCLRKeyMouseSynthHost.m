@@ -18,6 +18,10 @@ extern int horizon_ios_menu_open(void);
 /// view draws one). The engine keeps its routing as a fallback for builds
 /// where the overlay never appears.
 extern void horizon_ios_set_native_menu_pointer(int enabled);
+/// The world controls the game drew this frame, as JSON rows with
+/// screen-fraction rects and the keys each row presses. The caller owns the
+/// string and must free it; NULL when the game showed no touch HUD.
+extern char *horizon_ios_touch_controls_json(void);
 
 /// The launcher's keymap, shared with the keypad editor: where the menu
 /// pointer's L and R sit and how large they are (`menuButtons` in
@@ -44,6 +48,7 @@ extern void horizon_ios_set_native_menu_pointer(int enabled);
     BOOL _running;
     BOOL _menuMode;
     NSString *_profileStamp;
+    NSString *_snapshotStamp;
     CGSize _layoutSize;
 }
 @property (nonatomic, strong, nullable) NCLRKeyMouseSynthWindow *overlayWindow;
@@ -137,6 +142,12 @@ static NSString *NCLRSynthProfileStamp(NCLRTouchpadProfile *profile) {
 }
 
 #pragma mark Menu pointer configuration
+
+/// The controller in use: the touchpad owns its own layout, the launcher
+/// keypad and the legacy pixel configuration relay the engine's snapshot.
+static BOOL NCLRSynthUsesSnapshot(void) {
+    return ![NCLRSynthControllerName() isEqualToString:@"touchpad"];
+}
 
 /// The engine's game directory: where keymap.json, touch-controller.txt and
 /// the menu pointer's saved place live (HORIZON_HOME, set at launch).
@@ -280,6 +291,7 @@ static NSValue *NCLRSynthMenuOffset(void) {
     _synthView = nil;
     _profile = nil;
     _profileStamp = nil;
+    _snapshotStamp = nil;
     _layoutSize = CGSizeZero;
 }
 
@@ -403,6 +415,85 @@ static NSValue *NCLRSynthMenuOffset(void) {
     _synthView.debugHUD = _debugHUD;
 }
 
+/// The interaction mode for the snapshot relay: the engine's bedrock
+/// interaction setting (`bedrockInteraction` in keymap.json), crosshair only
+/// when the player picked it.
+static NSString *NCLRSynthSnapshotInteraction(void) {
+    NSData *data = [NSData dataWithContentsOfFile:
+        [NCLRSynthInstanceHome() stringByAppendingPathComponent:@"keymap.json"]];
+    NSDictionary *json = data
+        ? [NSJSONSerialization JSONObjectWithData:data options:0 error:nil] : nil;
+    return [json[@"bedrockInteraction"] isEqualToString:@"crosshair"] ? @"crosshair" : @"touch";
+}
+
+/// Turns one engine snapshot row into a control row for the synth core: the
+/// core already understands `id` + `frame` + `keys` + `trigger`, maps key
+/// names to usages and falls back to the built-in ids. The movement pad
+/// exports no keys and keeps the `move` id the core handles as the D-pad.
+static NSDictionary<NSString *, id> *NCLRSynthSnapshotControl(NSDictionary<NSString *, id> *row,
+                                                              CGSize viewport) {
+    NSString *identifier = row[@"id"];
+    NSArray<NSNumber *> *rect = row[@"rect"];
+    if (![identifier isKindOfClass:NSString.class] || identifier.length == 0) return nil;
+    if (![rect isKindOfClass:NSArray.class] || rect.count != 4) return nil;
+    for (NSNumber *value in rect) {
+        if (![value isKindOfClass:NSNumber.class] || !isfinite(value.doubleValue)) return nil;
+    }
+    if ([identifier hasPrefix:@"control."]) identifier = [identifier substringFromIndex:8];
+    CGRect frame = CGRectMake([rect[0] doubleValue] * viewport.width,
+                              [rect[1] doubleValue] * viewport.height,
+                              [rect[2] doubleValue] * viewport.width,
+                              [rect[3] doubleValue] * viewport.height);
+    if (CGRectIsEmpty(frame)) return nil;
+    NSMutableDictionary<NSString *, id> *control = [NSMutableDictionary dictionary];
+    control[@"id"] = identifier;
+    control[@"frame"] = [NSValue valueWithCGRect:frame];
+    NSArray<NSString *> *keys = row[@"keys"];
+    if ([keys isKindOfClass:NSArray.class] && keys.count > 0) control[@"keys"] = keys;
+    // An extra button the engine latches on: a tap here holds until the next
+    // tap, the same toggle the engine's own touch path gives it.
+    if ([row[@"toggle"] boolValue]) control[@"trigger"] = @"hold";
+    return control;
+}
+
+/// The keypad and pixel controllers relay the engine's world controls: the
+/// game publishes a per-frame JSON snapshot of what it drew (ids, screen
+/// fractions, keys) and this view hit-tests it, pressing the same keys
+/// synthetically. Rows reload only when the geometry changed; `pressed` is
+/// the engine's own latch state and changes too often to key a reload on.
+- (void)reloadSnapshotForViewport:(CGSize)viewport force:(BOOL)force {
+    char *json = horizon_ios_touch_controls_json();
+    if (!json) return; // The game showed no touch HUD this frame; keep the rows.
+    NSData *data = [NSData dataWithBytes:json length:strlen(json)];
+    free(json);
+    NSDictionary *snapshot = [NSJSONSerialization JSONObjectWithData:data options:0 error:nil];
+    NSArray<NSDictionary<NSString *, id> *> *rows =
+        [snapshot isKindOfClass:NSDictionary.class] ? snapshot[@"rows"] : nil;
+    if (![rows isKindOfClass:NSArray.class]) return;
+    NSMutableString *signature = [NSMutableString string];
+    NSMutableArray<NSDictionary<NSString *, id> *> *controls =
+        [NSMutableArray arrayWithCapacity:rows.count];
+    for (NSDictionary<NSString *, id> *row in rows) {
+        NSDictionary<NSString *, id> *control = NCLRSynthSnapshotControl(row, viewport);
+        if (!control) continue;
+        [controls addObject:control];
+        NSArray<NSNumber *> *rect = row[@"rect"];
+        [signature appendFormat:@"%@|%.3f,%.3f,%.3f,%.3f|%@|%@|",
+            control[@"id"],
+            [rect[0] doubleValue], [rect[1] doubleValue],
+            [rect[2] doubleValue], [rect[3] doubleValue],
+            control[@"keys"] ?: @[], control[@"trigger"] ?: @""];
+    }
+    NSString *stamp = [NSString stringWithFormat:@"%@|%@", signature, NSStringFromCGSize(viewport)];
+    if (!force && [_snapshotStamp isEqualToString:stamp]) return;
+    _snapshotStamp = stamp;
+    _layoutSize = viewport;
+    [_synthView reloadWithControls:controls
+                          movement:@"dpad"
+                       interaction:NCLRSynthSnapshotInteraction()];
+    _synthView.debugHUD = _debugHUD;
+}
+
 - (void)installOverlayForWindow:(UIWindow *)gameWindow {
     UIWindowScene *scene = gameWindow.windowScene;
     if (!scene) return;
@@ -411,6 +502,7 @@ static NSValue *NCLRSynthMenuOffset(void) {
         _overlayWindow = nil;
         _synthView = nil;
         _profile = nil;
+        _snapshotStamp = nil;
     }
     if (!_overlayWindow) {
         NCLRKeyMouseSynthWindow *overlay = [[NCLRKeyMouseSynthWindow alloc] initWithWindowScene:scene];
@@ -428,6 +520,7 @@ static NSValue *NCLRSynthMenuOffset(void) {
         _synthView = view;
         _layoutSize = CGSizeZero;
         _profileStamp = nil;
+        _snapshotStamp = nil;
     }
     if (!CGRectEqualToRect(_overlayWindow.frame, gameWindow.frame)) {
         _overlayWindow.frame = gameWindow.frame;
@@ -435,7 +528,11 @@ static NSValue *NCLRSynthMenuOffset(void) {
     // Let the root view match the window before asking for its hit frames.
     [_overlayWindow layoutIfNeeded];
     _synthView.frame = _overlayWindow.bounds;
-    [self reloadProfileForViewport:_synthView.bounds.size force:NO];
+    if (NCLRSynthUsesSnapshot()) {
+        [self reloadSnapshotForViewport:_synthView.bounds.size force:NO];
+    } else {
+        [self reloadProfileForViewport:_synthView.bounds.size force:NO];
+    }
     _overlayWindow.hidden = NO;
     [_synthView setNeedsDisplay];
 }
