@@ -169,6 +169,7 @@ overlays=(
     nclr-p2p-offline
     nclr-p2p-admission
     nclr-native-menu-pointer
+    nclr-touch-snapshot
 )
 
 exec python3 "$ROOT/scripts/prepare_horizon.py" "$@" --pin "$PIN" \

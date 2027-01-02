@@ -594,6 +594,31 @@ pub extern "C" fn horizon_ios_set_native_menu_pointer(enabled: i32) {
     let _ = enabled;
 }
 
+/// The world controls the game is showing this frame, as the JSON snapshot
+/// `TouchControls::ios_snapshot` built (rows with screen-fraction rects,
+/// pressed states and the keys each row presses). The shell's native relay
+/// hit-tests against it and presses the same keys synthetically. The caller
+/// owns the returned C string and must free it; NULL when the game showed
+/// no touch HUD this frame.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn horizon_ios_touch_controls_json() -> *mut c_char {
+    #[cfg(target_os = "ios")]
+    {
+        let json = horizon_client::entry::ios_touch_snapshot();
+        if json.is_empty() {
+            return std::ptr::null_mut();
+        }
+        match CString::new(json) {
+            Ok(text) => text.into_raw(),
+            Err(_) => std::ptr::null_mut(),
+        }
+    }
+    #[cfg(not(target_os = "ios"))]
+    {
+        std::ptr::null_mut()
+    }
+}
+
 /// The shell reactivated the audio session after a call, keyboard dictation or a
 /// route change: open the output again, since the Core Audio unit may have stopped
 /// without an error cpal can see.

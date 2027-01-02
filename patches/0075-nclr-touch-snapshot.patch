@@ -1,0 +1,401 @@
+--- a/crates/horizon-client-render/src/touch/draw.rs
++++ b/crates/horizon-client-render/src/touch/draw.rs
+@@ -53,7 +53,11 @@
+     }
+ 
+     fn draw_controls(&self, b: &mut HudBatch, a: &HudAtlas, preview: bool) {
+-        let state = if preview { PadState::default() } else { self.state() };
++        let state = if preview {
++            PadState::default()
++        } else {
++            self.state()
++        };
+         for control in Control::ALL {
+             // Drawn once by the shell as a persistent overlay on every screen.
+             if control == Control::Keyboard {
+@@ -61,7 +65,11 @@
+             }
+             // Preview the configured scheme independently of hardware, HUD and
+             // transient in-world visibility. Respect explicitly hidden buttons.
+-            let visible = if preview { self.settings.visible(control) } else { self.visible(control) };
++            let visible = if preview {
++                self.settings.visible(control)
++            } else {
++                self.visible(control)
++            };
+             if !visible {
+                 continue;
+             }
+@@ -87,14 +95,24 @@
+             // crouch actually latches.
+             let double_tap = self.double_tap_sneak(control);
+             let pressed = !preview
+-                && (self.held(control, &state) || touched || self.touchpad_builtin_pressed(control))
++                && (self.held(control, &state)
++                    || touched
++                    || self.touchpad_builtin_pressed(control))
+                 && !double_tap;
+             if self.settings.experimental_pixel_touch
+                 && self.draw_pixel_button(b, a, control, bounds, pressed, preview)
+             {
+                 continue;
+             }
+-            styled_button(b, a, bounds, &self.label(control), pressed, color, self.settings.button_style);
++            styled_button(
++                b,
++                a,
++                bounds,
++                &self.label(control),
++                pressed,
++                color,
++                self.settings.button_style,
++            );
+         }
+         if (preview || !self.auxiliary_only)
+             && (preview || !(self.settings.experimental_pixel_touch && self.hud_hidden))
+@@ -109,7 +127,10 @@
+                 }
+                 let pressed = !preview
+                     && (self.extra_latched.contains(&index)
+-                        || self.fingers.values().any(|(role, _)| matches!(role, super::Role::Extra(i) if *i == index)));
++                        || self
++                            .fingers
++                            .values()
++                            .any(|(role, _)| matches!(role, super::Role::Extra(i) if *i == index)));
+                 let bounds = control_bounds(b, p.center, p.effective_width(), p.size);
+                 let caption = extra.label_text.as_deref().unwrap_or(extra.label.as_str());
+                 let colour = rgba(255, 255, 255, alpha(p.opacity));
+@@ -120,7 +141,15 @@
+                 if let Some(name) = art {
+                     b.sprite_scaled(a, name, bounds[0], bounds[1], bounds[2], bounds[3], colour);
+                 } else {
+-                    styled_button(b, a, bounds, caption, pressed, colour, self.settings.button_style);
++                    styled_button(
++                        b,
++                        a,
++                        bounds,
++                        caption,
++                        pressed,
++                        colour,
++                        self.settings.button_style,
++                    );
+                 }
+             }
+         }
+@@ -150,13 +179,7 @@
+         self.draw_keyboard_inner(b, a, bounds, true);
+     }
+ 
+-    fn draw_keyboard_inner(
+-        &self,
+-        b: &mut HudBatch,
+-        a: &HudAtlas,
+-        bounds: [f32; 4],
+-        preview: bool,
+-    ) {
++    fn draw_keyboard_inner(&self, b: &mut HudBatch, a: &HudAtlas, bounds: [f32; 4], preview: bool) {
+         if self.settings.experimental_pixel_touch {
+             let pressed = !preview && self.touchpad_builtin_pressed(Control::Keyboard);
+             self.draw_pixel_button(b, a, Control::Keyboard, bounds, pressed, preview);
+@@ -168,7 +191,12 @@
+             bounds,
+             &lang::get("horizon.touch.keyboard"),
+             false,
+-            rgba(255, 255, 255, alpha(self.placement(Control::Keyboard).opacity)),
++            rgba(
++                255,
++                255,
++                255,
++                alpha(self.placement(Control::Keyboard).opacity),
++            ),
+             self.settings.button_style,
+         );
+     }
+@@ -317,7 +345,15 @@
+             let cell = [width / 3.0, height / 3.0];
+             for ([dx, dy], label, pressed) in dpad(state.left) {
+                 let bounds = [x + cell[0] * dx, y + cell[1] * dy, cell[0], cell[1]];
+-                styled_button(b, a, bounds, label, pressed, color, self.settings.button_style);
++                styled_button(
++                    b,
++                    a,
++                    bounds,
++                    label,
++                    pressed,
++                    color,
++                    self.settings.button_style,
++                );
+             }
+             return;
+         }
+@@ -335,7 +371,8 @@
+     /// Whether this control is the experimental D-pad's double-tap crouch.
+     pub(super) fn double_tap_sneak(&self, control: Control) -> bool {
+         self.dpad_sneak_cell(control)
+-            && (!self.has_touchpad() || self.touchpad_builtin_trigger(control) == super::touchpad::Trigger::Hold)
++            && (!self.has_touchpad()
++                || self.touchpad_builtin_trigger(control) == super::touchpad::Trigger::Hold)
+     }
+ 
+     pub(super) fn dpad_sneak_cell(&self, control: Control) -> bool {
+@@ -480,17 +517,46 @@
+     let middle = [x + w / 2.0, y + h / 2.0];
+     let fill = if pressed { 92 } else { 46 };
+     if style == 1 {
+-        square_outline(b, a, bounds, 1.6, rgba(255, 255, 255, (u16::from(opacity) * 170 / 255) as u8));
++        square_outline(
++            b,
++            a,
++            bounds,
++            1.6,
++            rgba(255, 255, 255, (u16::from(opacity) * 170 / 255) as u8),
++        );
+         if pressed {
+-            square_fill(b, a, bounds, rgba(255, 255, 255, (u16::from(opacity) * 34 / 255) as u8));
++            square_fill(
++                b,
++                a,
++                bounds,
++                rgba(255, 255, 255, (u16::from(opacity) * 34 / 255) as u8),
++            );
+         }
+     } else {
+-        disc(b, a, middle, radius, rgba(0, 0, 0, (u16::from(opacity) * fill / 255) as u8));
++        disc(
++            b,
++            a,
++            middle,
++            radius,
++            rgba(0, 0, 0, (u16::from(opacity) * fill / 255) as u8),
++        );
+         if style != 2 {
+-            ring(b, a, middle, radius, rgba(255, 255, 255, (u16::from(opacity) * 150 / 255) as u8));
++            ring(
++                b,
++                a,
++                middle,
++                radius,
++                rgba(255, 255, 255, (u16::from(opacity) * 150 / 255) as u8),
++            );
+         }
+         if pressed {
+-            ring(b, a, middle, (radius - 2.0).max(0.0), rgba(255, 255, 255, (u16::from(opacity) * 220 / 255) as u8));
++            ring(
++                b,
++                a,
++                middle,
++                (radius - 2.0).max(0.0),
++                rgba(255, 255, 255, (u16::from(opacity) * 220 / 255) as u8),
++            );
+         }
+     }
+     if label.is_empty() {
+@@ -524,9 +590,27 @@
+ 
+ fn square_outline(b: &mut HudBatch, a: &HudAtlas, [x, y, w, h]: [f32; 4], t: f32, color: u32) {
+     b.fill_quad(a, [[x, y], [x + w, y], [x + w, y + t], [x, y + t]], color);
+-    b.fill_quad(a, [[x, y + h - t], [x + w, y + h - t], [x + w, y + h], [x, y + h]], color);
++    b.fill_quad(
++        a,
++        [
++            [x, y + h - t],
++            [x + w, y + h - t],
++            [x + w, y + h],
++            [x, y + h],
++        ],
++        color,
++    );
+     b.fill_quad(a, [[x, y], [x + t, y], [x + t, y + h], [x, y + h]], color);
+-    b.fill_quad(a, [[x + w - t, y], [x + w, y], [x + w, y + h], [x + w - t, y + h]], color);
++    b.fill_quad(
++        a,
++        [
++            [x + w - t, y],
++            [x + w, y],
++            [x + w, y + h],
++            [x + w - t, y + h],
++        ],
++        color,
++    );
+ }
+ 
+ /// How far the mining disc reaches inside a marker of `radius`, by progress.
+@@ -575,6 +659,99 @@
+     }
+ }
+ 
++/// The built-in control's vanilla keys, for the shell's native key/mouse
++/// relay. The engine drives these controls through the pad state, whose
++/// actions match the defaults, so the relay presses the same actions through
++/// the key binds; the movement pad exports no keys and maps its thirds grid
++/// to WASD itself.
++fn control_keys(control: Control) -> &'static [&'static str] {
++    match control {
++        Control::Move => &[],
++        Control::Sprint => &["left.control"],
++        Control::Jump => &["space"],
++        Control::Sneak => &["left.shift"],
++        Control::Attack => &["mouseLeft"],
++        Control::Use => &["mouseRight"],
++        Control::Chat => &["t"],
++        Control::Pause | Control::Settings => &["escape"],
++        Control::Inventory => &["e"],
++        Control::Debug => &["f3"],
++        Control::Perspective => &["f5"],
++        Control::Offhand => &["f"],
++        Control::Shield => &[],
++        Control::Keyboard => &[],
++    }
++}
++
++impl TouchControls {
++    /// The world controls the shell's native relay can act on, as a JSON
++    /// value: every visible built-in control and launcher extra button with
++    /// its screen-fraction rect, pressed state and the keys it presses. The
++    /// placement calls mirror `draw_controls`, so what the relay hit-tests
++    /// is what this module drew. The keyboard button is the shell's own
++    /// overlay and is not part of this.
++    pub fn ios_snapshot(&self, b: &HudBatch) -> serde_json::Value {
++        let (width, height) = (b.width.max(1.0), b.height.max(1.0));
++        let fractions = |bounds: [f32; 4]| {
++            [
++                bounds[0] / width,
++                bounds[1] / height,
++                bounds[2] / width,
++                bounds[3] / height,
++            ]
++        };
++        let state = self.state();
++        let aspect = self.aspect().max(0.1);
++        let mut rows = Vec::new();
++        for control in Control::ALL {
++            if control == Control::Keyboard || !self.visible(control) {
++                continue;
++            }
++            let p = self.placement(control);
++            let bounds = control_bounds(b, p.center, p.effective_width(), p.size);
++            let rect = p.rect(aspect);
++            let touched = self
++                .fingers
++                .values()
++                .any(|(_, point)| layout::contains(rect, *point));
++            let pressed = self.held(control, &state) || touched;
++            rows.push(serde_json::json!({
++                "id": format!("control.{}", format!("{control:?}").to_ascii_lowercase()),
++                "rect": fractions(bounds),
++                "pressed": pressed,
++                "keys": control_keys(control),
++            }));
++        }
++        if !self.auxiliary_only && !(self.settings.experimental_pixel_touch && self.hud_hidden) {
++            for (index, extra) in self.settings.extra_buttons.iter().enumerate() {
++                let p = self.extra_placement(index);
++                if self.settings.experimental_pixel_touch && p.center[1] < 0.3 {
++                    continue;
++                }
++                let pressed = self.extra_latched.contains(&index)
++                    || self
++                        .fingers
++                        .values()
++                        .any(|(role, _)| matches!(role, super::Role::Extra(i) if *i == index));
++                let bounds = control_bounds(b, p.center, p.effective_width(), p.size);
++                let keys: Vec<&str> = if extra.keys.is_empty() {
++                    vec![extra.label.as_str()]
++                } else {
++                    extra.keys.iter().map(String::as_str).collect()
++                };
++                rows.push(serde_json::json!({
++                    "id": format!("extra.{index}"),
++                    "rect": fractions(bounds),
++                    "pressed": pressed,
++                    "keys": keys,
++                    "toggle": extra.toggle,
++                }));
++            }
++        }
++        serde_json::json!({ "v": 1, "rows": rows })
++    }
++}
++
+ #[cfg(test)]
+ mod tests {
+     use super::*;
+@@ -627,10 +804,7 @@
+             },
+         );
+         t.draw_preview(&mut b, a);
+-        b.vertices
+-            .iter()
+-            .map(|v| (v.pos, v.uv, v.color))
+-            .collect()
++        b.vertices.iter().map(|v| (v.pos, v.uv, v.color)).collect()
+     }
+ 
+     #[test]
+@@ -657,10 +831,18 @@
+             assert_eq!(preview_picture(&t, &a), idle);
+             t.auxiliary_only = false;
+             t.update(1, [0.1, 0.6], true, false);
+-            assert_eq!(preview_picture(&t, &a), idle, "live touches do not change the preview: pixel={pixel}");
++            assert_eq!(
++                preview_picture(&t, &a),
++                idle,
++                "live touches do not change the preview: pixel={pixel}"
++            );
+             t.break_progress = 0.5;
+             t.sneaking = true;
+-            assert_eq!(preview_picture(&t, &a), idle, "latched or contextual state does not change the preview: pixel={pixel}");
++            assert_eq!(
++                preview_picture(&t, &a),
++                idle,
++                "latched or contextual state does not change the preview: pixel={pixel}"
++            );
+         }
+     }
+ 
+--- a/crates/horizon-client/src/entry.rs
++++ b/crates/horizon-client/src/entry.rs
+@@ -524,6 +524,28 @@
+ #[cfg(target_os = "ios")]
+ pub fn ios_native_menu_pointer() -> bool {
+     IOS_NATIVE_MENU_POINTER.load(Ordering::SeqCst)
++}
++
++/// The world controls the shell's native key/mouse relay can act on, as the
++/// JSON `TouchControls::ios_snapshot` built this frame. The shell polls it
++/// while its overlay owns the world touches; an empty string means "no
++/// snapshot this frame" (the game is not showing the touch HUD).
++#[cfg(target_os = "ios")]
++static IOS_TOUCH_SNAPSHOT: std::sync::Mutex<String> = std::sync::Mutex::new(String::new());
++
++#[cfg(target_os = "ios")]
++pub fn set_ios_touch_snapshot(json: String) {
++    *IOS_TOUCH_SNAPSHOT
++        .lock()
++        .unwrap_or_else(|error| error.into_inner()) = json;
++}
++
++#[cfg(target_os = "ios")]
++pub fn ios_touch_snapshot() -> String {
++    IOS_TOUCH_SNAPSHOT
++        .lock()
++        .unwrap_or_else(|error| error.into_inner())
++        .clone()
+ }
+ 
+ // Single atomic snapshot for the UIKit launch overlay. 0 is pre-loader,
+--- a/crates/horizon-client/src/game/interface/hud.rs
++++ b/crates/horizon-client/src/game/interface/hud.rs
+@@ -858,6 +858,12 @@
+                 && (!self.default_touch_ui_hidden() || self.touch.has_touchpad())
+             {
+                 self.touch.draw(batch, &self.gui.atlas);
++                // The shell's native relay hit-tests what this module drew,
++                // so the snapshot is pushed with the same frame's rects.
++                #[cfg(target_os = "ios")]
++                crate::entry::set_ios_touch_snapshot(
++                    self.touch.ios_snapshot(batch).to_string(),
++                );
+             }
+             if !self.gamepad_hides_touch()
+                 && !self.ui.hide_gui
